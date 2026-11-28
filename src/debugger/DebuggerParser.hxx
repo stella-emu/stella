@@ -54,8 +54,10 @@ class DebuggerParser
     /** Run the given command, and return the result */
     string run(string_view command);
 
-    /** Execute parser commands given in 'file' */
-    string exec(const FSNode& file, StringList* history = nullptr);
+    /** Execute parser commands given in 'file'; files written by dump and
+        saveSnap are named with 'prefix', or a timestamp when it's empty */
+    string exec(const FSNode& file, StringList* history = nullptr,
+                string_view prefix = {});
 
     /** Given a substring, determine matching substrings from the list
         of available commands.  Used in the debugger prompt for tab-completion */
@@ -67,9 +69,25 @@ class DebuggerParser
     /** String representation of all watches currently defined */
     string showWatches();
 
-    /** Prefix msg with the PromptWidget color-red control byte */
+    /** Prefix msg with the PromptWidget color-red control byte; for
+        highlighting only, use error() or warning() for messages */
     static string red(string_view msg = {}) {
       return static_cast<char>(kDbgColorRed & 0xffU) + string{msg};
+    }
+    /** Control byte marking an error; PromptWidget shows it as red, and
+        exec() reports any command whose result contains it as failed */
+    static constexpr char kErrorMark{'\x1b'};
+    /** Prefix msg with the error control byte */
+    static string error(string_view msg) {
+      return kErrorMark + string{msg};
+    }
+    /** A warning is shown in red, but doesn't mark the command as failed */
+    static string warning(string_view msg) {
+      return red(msg);
+    }
+    /** Whether a command result contains an error */
+    static bool hasError(string_view result) {
+      return result.find(kErrorMark) != string_view::npos;
     }
     /** Prefix msg with the PromptWidget inverse-video control byte (ASCII DEL, 0x7f) */
     static string inverse(string_view msg = {}) {
@@ -108,15 +126,16 @@ class DebuggerParser
     enum class ParseState: uInt8 { IN_SPACE, IN_BRACE, IN_ARG };
 
     enum class Parameters: uInt8 {
-      ARG_WORD,       // single 16-bit value
-      ARG_DWORD,      // single 32-bit value
-      ARG_BYTE,       // single 8-bit value
-      ARG_MULTI_BYTE, // multiple 8-bit values (must occur last)
-      ARG_BOOL,       // 0 or 1 only
-      ARG_LABEL,      // label (need not be defined, treated as string)
-      ARG_FILE,       // filename
-      ARG_BASE_SPCL,  // base specifier: 2, 10, or 16 (or "bin" "dec" "hex")
-      ARG_END_ARGS    // sentinel, occurs at end of list
+      ARG_WORD,        // single 16-bit value
+      ARG_DWORD,       // single 32-bit value
+      ARG_BYTE,        // single 8-bit value
+      ARG_MULTI_BYTE,  // multiple 8-bit values (must occur last)
+      ARG_MULTI_LABEL, // multiple unchecked tokens, e.g. a split expression (must occur last)
+      ARG_BOOL,        // 0 or 1 only
+      ARG_LABEL,       // label (need not be defined, treated as string)
+      ARG_FILE,        // filename
+      ARG_BASE_SPCL,   // base specifier: 2, 10, or 16 (or "bin" "dec" "hex")
+      ARG_END_ARGS     // sentinel, occurs at end of list
     };
 
     // List of commands available
@@ -136,8 +155,11 @@ class DebuggerParser
       // True when the executor re-parses all args itself via buildExprStr();
       // suppresses the normal YaccParser evaluation pass in evalArgs()
       bool skipEval{false};
-      // Expected argument types, in order, terminated by ARG_END_ARGS;
-      // MULTI_* entries repeat for all remaining arguments
+      // Expected argument types, in order, terminated by ARG_END_ARGS or a
+      // MULTI_* entry (which repeats for all remaining arguments).
+      // Every supplied argument is type-checked against its entry; trailing
+      // entries may be omitted, so an executor that needs more than one
+      // argument must check argCount itself.
       std::array<Parameters, 10> parms;
       // Member function that carries out the command
       void (DebuggerParser::*executor)();
@@ -163,9 +185,14 @@ class DebuggerParser
     IntArray args;
     StringList argStrings;
     uInt32 argCount{0};
+    // True for each argument that parsed, so args[] holds its value
+    BoolArray argValid;
 
     // Nesting depth of exec() calls; nonzero while a script is running
     uInt32 execDepth{0};
+    // Deepest exec() nesting allowed, so a script that runs itself
+    // can't exhaust the stack
+    static constexpr uInt32 kMaxExecDepth{16};
     // Filename prefix used by saveSnap/dump during script execution
     string execPrefix;
 

@@ -220,12 +220,17 @@ void Debugger::updateTime(uInt64 time)
 {
   DialogContainer::updateTime(time);
 
-  // The stack that asked to exit the ROM has unwound by now, so the console
-  // can safely be torn down
-  if(myExitRomPending)
+  // The stack that asked to exit has unwound by now, so the console can
+  // safely be torn down
+  if(myPendingExit != PendingExit::None)
   {
-    myExitRomPending = false;
-    myOSystem.eventHandler().handleEvent(Event::ExitGame);
+    if(std::exchange(myPendingExit, PendingExit::None) == PendingExit::ExitRom)
+      myOSystem.eventHandler().handleEvent(Event::ExitGame);
+    else
+    {
+      myOSystem.eventHandler().leaveDebugMode();
+      myOSystem.console().tia().clearPendingFrame();
+    }
     return;
   }
 
@@ -290,14 +295,11 @@ void Debugger::quit()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Debugger::exit(bool exitrom)
 {
+  // Deferred; see myPendingExit.  Exiting the ROM takes precedence.
   if(exitrom)
-    // Deferred; see myExitRomPending
-    myExitRomPending = true;
-  else
-  {
-    myOSystem.eventHandler().leaveDebugMode();
-    myOSystem.console().tia().clearPendingFrame();
-  }
+    myPendingExit = PendingExit::ExitRom;
+  else if(myPendingExit == PendingExit::None)
+    myPendingExit = PendingExit::Run;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -452,9 +454,16 @@ int Debugger::step(bool save)
     saveOldState();
 
   const uInt64 startCycle = mySystem->cycles();
+  auto& tia = myOSystem.console().tia();
 
   unlockSystem();
-  myOSystem.console().tia().updateScanlineByStep().flushLineCache();
+  tia.updateScanlineByStep();
+  // A break at the current cycle (breakpoint at PC, or a trap hit by the
+  // previous step) stops the first attempt before anything executes; the
+  // second attempt gets past it
+  if(mySystem->cycles() == startCycle)
+    tia.updateScanlineByStep();
+  tia.flushLineCache();
   lockSystem();
 
   if(save)
@@ -472,34 +481,53 @@ int Debugger::step(bool save)
 // to share between stack and variables, I doubt any 2600 games will ever
 // use recursion...
 
-int Debugger::trace()
+int Debugger::trace(uInt32 count)
 {
-  // 32 is the 6502 JSR instruction:
-  if(mySystem->peekOob(myCpuDebug->pc()) == 32)
+  saveOldState();
+
+  const uInt64 startCycle = mySystem->cycles();
+
+  for(uInt32 i = 0; i < count; ++i)
   {
-    saveOldState();
-
-    const uInt64 startCycle = mySystem->cycles();
-    const int targetPC = myCpuDebug->pc() + 3; // return address
-
-    // set temporary breakpoint at target PC (if not existing already)
-    const uInt16 bank = myCartDebug->getBank(targetPC);
-    if(!checkBreakPoint(targetPC, bank))
+    // 32 is the 6502 JSR instruction:
+    if(mySystem->peekOob(myCpuDebug->pc()) == 32)
     {
-      // add temporary breakpoint and remove later
-      setBreakPoint(targetPC, bank, BreakpointMap::ONE_SHOT);
+      const uInt64 jsrCycle = mySystem->cycles();
+      const int targetPC = myCpuDebug->pc() + 3; // return address
+
+      // set temporary breakpoint at target PC (if not existing already)
+      const uInt16 bank = myCartDebug->getBank(targetPC);
+      const bool tempBreak = !checkBreakPoint(targetPC, bank);
+      if(tempBreak)
+      {
+        // add temporary breakpoint and remove later
+        setBreakPoint(targetPC, bank, BreakpointMap::ONE_SHOT);
+      }
+
+      unlockSystem();
+      mySystem->m6502().execute(11900000); // max. ~10 seconds
+      // As in step(), a break at the current cycle blocks the first attempt
+      if(mySystem->cycles() == jsrCycle)
+        mySystem->m6502().execute(11900000);
+      myOSystem.console().tia().flushLineCache();
+      lockSystem();
+
+      // Execution can stop before the temporary breakpoint is hit (even at
+      // the return address, e.g. by a stack read trap); a stale one would
+      // trigger later, outside of trace
+      if(tempBreak)
+        clearBreakPoint(targetPC, bank);
+
+      // A breakpoint, trap or the time limit ended the subroutine early
+      if(myCpuDebug->pc() != targetPC)
+        break;
     }
-
-    unlockSystem();
-    mySystem->m6502().execute(11900000); // max. ~10 seconds
-    myOSystem.console().tia().flushLineCache();
-    lockSystem();
-
-    addState("trace");
-    return I32(mySystem->cycles() - startCycle);
+    else
+      step(false);
   }
-  else
-    return step();
+
+  addState("trace");
+  return I32(mySystem->cycles() - startCycle);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -915,6 +943,7 @@ void Debugger::setStartState()
 
   // Lock the bus each time the debugger is entered, so we don't disturb anything
   lockSystem();
+  myPendingExit = PendingExit::None;
 
   // Save initial state and add it to the rewind list (except when in currently rewinding)
   const RewindManager& r = myOSystem.state().rewindManager();
