@@ -72,8 +72,8 @@ class KeyPortari
 
     uint8_t getKeyCode(const Event &event);
 
-    static KeyCodeMappingArray AlphanumericKeyCodeMappingArray;
-    static KeyCodeMappingArray AsciiKeyCodeMappingArray;
+    static KeyCodeMappingArray KP24CharKeyCodeMappingArray;
+    static KeyCodeMappingArray KPAsciiKeyCodeMappingArray;
 
     // The actual KeyPortari controller
     class KPControl : public Controller

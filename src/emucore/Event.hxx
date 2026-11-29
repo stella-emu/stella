@@ -134,7 +134,11 @@ class Event
       KeyPortariUnderscore, KeyPortariLeftBrace, KeyPortariVerticalBar,
       KeyPortariRightBrace, KeyPortariTilde,
       KeyPortariApostrophe, KeyPortariEquals, KeyPortariPlus,
-      KeyPortariSlash, KeyPortariDelete,
+      KeyPortariSlash, KeyPortariDelete, KeyPortariBackspace,
+      KeyPortariHome, KeyPortariEnd, KeyPortariPageUp, KeyPortariPageDown,
+      KeyPortariF1, KeyPortariF2, KeyPortariF3,
+      KeyPortariF4, KeyPortariF5, KeyPortariF6,
+      KeyPortariF10, KeyPortariF11,
       
       Combo1, Combo2, Combo3, Combo4, Combo5, Combo6, Combo7, Combo8,
       Combo9, Combo10, Combo11, Combo12, Combo13, Combo14, Combo15, Combo16,

@@ -1328,8 +1328,21 @@ PhysicalKeyboardHandler::KeyPortariMapping = [] noexcept {
     {Event::KeyPortariTilde,         StellaKey::GRAVE, StellaMod::SHIFT},
     {Event::KeyPortariReturn,        StellaKey::RETURN},
     {Event::KeyPortariEnter,         StellaKey::KP_ENTER},
-    {Event::KeyPortariDelete,        StellaKey::BACKSPACE},
-    {Event::KeyPortariDelete,        StellaKey::DELETE}
+    {Event::KeyPortariBackspace,     StellaKey::BACKSPACE},
+    {Event::KeyPortariDelete,        StellaKey::DELETE},
+    {Event::KeyPortariHome,          StellaKey::HOME},
+    {Event::KeyPortariEnd,           StellaKey::END},
+    {Event::KeyPortariPageUp,        StellaKey::PAGEUP},
+    {Event::KeyPortariPageDown,      StellaKey::PAGEDOWN},
+    {Event::KeyPortariF1,            StellaKey::F1},
+    {Event::KeyPortariF2,            StellaKey::F2},
+    {Event::KeyPortariF3,            StellaKey::F3},
+    {Event::KeyPortariF3,            StellaKey::F4},
+    {Event::KeyPortariF5,            StellaKey::F5},
+    {Event::KeyPortariF3,            StellaKey::F3},
+    {Event::KeyPortariF6,            StellaKey::F3},
+    {Event::KeyPortariF10,           StellaKey::F10},
+    {Event::KeyPortariF11,           StellaKey::F11}
     };
     return EventMappingSpan{data};
 }();

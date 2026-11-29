@@ -25,6 +25,7 @@
 #include "KeyPortari.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
 KeyPortari::KeyPortari(const Properties &properties)
 {
   myProtocol = KeyPortari::Protocol::Ascii;
@@ -60,7 +61,7 @@ unique_ptr<Controller> KeyPortari::getPassthroughControllerPort(Controller::Type
 }
 
 uint8_t KeyPortari::getKeyCode(const Event &event) {
-  const KeyCodeMappingArray &keyCodeMappingArray = myProtocol == KeyPortari::Protocol::Alphanumeric ? AlphanumericKeyCodeMappingArray : AsciiKeyCodeMappingArray;
+  const KeyCodeMappingArray &keyCodeMappingArray = myProtocol == KeyPortari::Protocol::Alphanumeric ? KP24CharKeyCodeMappingArray : KPAsciiKeyCodeMappingArray;
   // iterate through possible keys
   for (auto &mapping : keyCodeMappingArray) {
     if (event.get(mapping.event)) {
@@ -70,7 +71,14 @@ uint8_t KeyPortari::getKeyCode(const Event &event) {
   return 0xff;
 }
 
-KeyPortari::KeyCodeMappingArray KeyPortari::AlphanumericKeyCodeMappingArray = {
+
+/*
+   24Char Key Codes
+   Must align with https://github.com/Al-Nafuur/KeyPortari/blob/main/src/charsets/24char.h
+*/
+
+KeyPortari::KeyCodeMappingArray KeyPortari::KP24CharKeyCodeMappingArray = {
+  {Event::KeyPortariBackspace,      2},
   {Event::KeyPortariUpArrow,       ' '},
   {Event::KeyPortariDownArrow,     ' '},
   {Event::KeyPortariLeftArrow,     ' '},
@@ -170,21 +178,39 @@ KeyPortari::KeyCodeMappingArray KeyPortari::AlphanumericKeyCodeMappingArray = {
   {Event::KeyPortariRightBrace,    ' '},
   {Event::KeyPortariTilde,         ' '},
   {Event::KeyPortariComma,         ' '},
-  {Event::KeyPortariEnter,         ' '},
+  {Event::KeyPortariEnter,           3},
   {Event::KeyPortariReturn,        ' '},
   {Event::KeyPortariSpace,         ' '},
   {Event::KeyPortariQuestion,      ' '},
   {Event::KeyPortariSlash,         ' '},
-  {Event::KeyPortariDelete,        ' '},
+  {Event::KeyPortariDelete,          2},
+  {Event::KeyPortariEnd,           ' '},
+  {Event::KeyPortariPageUp,        ' '},
+  {Event::KeyPortariPageDown,      ' '},
+  {Event::KeyPortariF1,            ' '},
+  {Event::KeyPortariF2,            ' '},
+  {Event::KeyPortariF3,            ' '},
+  {Event::KeyPortariF3,            ' '},
+  {Event::KeyPortariF5,            ' '},
+  {Event::KeyPortariF3,            ' '},
+  {Event::KeyPortariF6,            ' '},
+  {Event::KeyPortariF10,           ' '},
+  {Event::KeyPortariF11,           ' '}
 };
 
-KeyPortari::KeyCodeMappingArray KeyPortari::AsciiKeyCodeMappingArray = {
-  {Event::KeyPortariEscape,         27},
-  {Event::KeyPortariUpArrow,        11},
-  {Event::KeyPortariDownArrow,      10},
-  {Event::KeyPortariLeftArrow,       8},
-  {Event::KeyPortariRightArrow,     21},
-  {Event::KeyPortariTab,          '\t'},
+
+/*
+   ASCII Key Codes
+   Must align with https://github.com/Al-Nafuur/KeyPortari/blob/main/PS2Keymaps.h
+*/
+
+KeyPortari::KeyCodeMappingArray KeyPortari::KPAsciiKeyCodeMappingArray = {
+  {Event::KeyPortariEscape,        27},
+  {Event::KeyPortariUpArrow,       11},
+  {Event::KeyPortariDownArrow,     10},
+  {Event::KeyPortariLeftArrow,     4},
+  {Event::KeyPortariRightArrow,    21},
+  {Event::KeyPortariTab,           9},
   {Event::KeyPortariExclam,        '!'},
   {Event::KeyPortariDoubleQuote,   '"'},
   {Event::KeyPortariApostrophe,   '\''},
@@ -279,12 +305,25 @@ KeyPortari::KeyCodeMappingArray KeyPortari::AsciiKeyCodeMappingArray = {
   {Event::KeyPortariRightBrace,    '}'},
   {Event::KeyPortariTilde,         '~'},
   {Event::KeyPortariComma,         ','},
-  {Event::KeyPortariEnter,         '\r'},
-  {Event::KeyPortariReturn,        '\r'},
+  {Event::KeyPortariEnter,         13},
+  {Event::KeyPortariReturn,        13},
   {Event::KeyPortariSpace,         ' '},
   {Event::KeyPortariQuestion,      '?'},
   {Event::KeyPortariSlash,         '/'},
   {Event::KeyPortariDelete,        127},
+  {Event::KeyPortariBackspace,     8},
+  {Event::KeyPortariEnd,           2},
+  {Event::KeyPortariPageUp,        3},
+  {Event::KeyPortariPageDown,      25},
+  {Event::KeyPortariF1,            26},
+  {Event::KeyPortariF2,            14},
+  {Event::KeyPortariF3,            15},
+  {Event::KeyPortariF3,            16},
+  {Event::KeyPortariF5,            17},
+  {Event::KeyPortariF3,            18},
+  {Event::KeyPortariF6,            19},
+  {Event::KeyPortariF10,           20},
+  {Event::KeyPortariF11,           22}
 };
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
