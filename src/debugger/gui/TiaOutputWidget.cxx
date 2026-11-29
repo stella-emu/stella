@@ -58,9 +58,8 @@ TiaOutputWidget::~TiaOutputWidget()
 {
   // The framebuffer keeps a reference to every allocated surface, so release
   // ours explicitly (the dialog can be recreated, which would otherwise leak)
-  FrameBuffer& fb = instance().frameBuffer();
-  if(myTiaSurface)  fb.deallocateSurface(myTiaSurface);
-  if(myMarkSurface) fb.deallocateSurface(myMarkSurface);
+  if(myTiaSurface)  FrameBuffer::deallocateSurface(dialog().window(), myTiaSurface);
+  if(myMarkSurface) FrameBuffer::deallocateSurface(dialog().window(), myMarkSurface);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -86,7 +85,7 @@ void TiaOutputWidget::saveSnapshot(int execDepth, string_view execPrefix,
     if(execDepth > 0 && !execPrefix.empty())
       sspath += std::format("{}_", execPrefix);
     sspath += std::format("{:08X}",
-      static_cast<uInt32>(TimerManager::getTicks() / 1000));
+      U32(TimerManager::getTicks() / 1000));
   }
   else
   {
@@ -128,9 +127,9 @@ void TiaOutputWidget::saveSnapshot(int execDepth, string_view execPrefix,
     }
   }
   if(execDepth == 0)
-    instance().frameBuffer().showTextMessage(message);
+    dialog().showTextMessage(message);
 #else
-  instance().frameBuffer().showTextMessage("PNG image saving not supported");
+  dialog().showTextMessage("PNG image saving not supported");
 #endif
 }
 
@@ -144,11 +143,11 @@ void TiaOutputWidget::handleMouseDown(int x, int y, MouseButton b, int clickCoun
   widgetToImage(x, y, col, row);
 
   if(b == MouseButton::LEFT)
-    myZoom->setPos(col << 1, row);
+    myZoom->setPos(col * 2, row);
   // Grab right mouse button for command context menu
   else if(b == MouseButton::RIGHT)
   {
-    myClickX = col << 1;
+    myClickX = col * 2;
     myClickY = row;
 
     // Add menu at current x,y mouse location
@@ -176,7 +175,7 @@ void TiaOutputWidget::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
       {
         const string message = instance().debugger().parser().run(
           std::format("scanLine #{}", lines));
-        instance().frameBuffer().showTextMessage(message);
+        dialog().showTextMessage(message);
       }
     }
     else if(rmb == "bp")
@@ -184,7 +183,7 @@ void TiaOutputWidget::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
       const int scanline = myClickY + startLine;
       const string message = instance().debugger().parser().run(
         std::format("breakIf _scan==#{}", scanline));
-      instance().frameBuffer().showTextMessage(message);
+      dialog().showTextMessage(message);
     }
     else if(rmb == "zoom")
     {
@@ -245,10 +244,8 @@ void TiaOutputWidget::drawWidget(bool hilite)
   // render callback that composites them on top of the dialog's base surface.
   if(myTiaSurface == nullptr)
   {
-    FrameBuffer& fb = instance().frameBuffer();
-
     // 'none' (nearest-neighbour) scaling keeps the TIA pixels crisp at any size
-    myTiaSurface = fb.allocateSurface(
+    myTiaSurface = FrameBuffer::allocateSurface(dialog().window(),
       TIAConstants::viewableWidth, TIAConstants::frameBufferHeight,
       ScalingInterpolation::none);
     myTiaSurface->setVisible(true);
@@ -256,7 +253,7 @@ void TiaOutputWidget::drawWidget(bool hilite)
     // Pixel-locked overlay for the electron-beam cursor: same size/scaling as
     // the image so it can share the image's src/dst rectangles; blended so its
     // transparent background lets the image show through
-    myMarkSurface = fb.allocateSurface(
+    myMarkSurface = FrameBuffer::allocateSurface(dialog().window(),
       TIAConstants::viewableWidth, TIAConstants::frameBufferHeight,
       ScalingInterpolation::none);
     myMarkSurface->setVisible(true);
@@ -321,18 +318,17 @@ void TiaOutputWidget::updateSurface()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void TiaOutputWidget::recalcRects()
 {
-  const int srcW = static_cast<int>(myTiaSurface->srcRect().w()),
-            srcH = static_cast<int>(myTiaSurface->srcRect().h());
+  const int srcW = I32(myTiaSurface->srcRect().w()),
+            srcH = I32(myTiaSurface->srcRect().h());
   if(srcW <= 0 || srcH <= 0)
     return;
 
   // Fit the image into the widget area (inside a 1px border), preserving the
   // aspect ratio already baked into the horizontally doubled source
   const int availW = _w - 2, availH = _h - 2;
-  const float scale = std::min(static_cast<float>(availW) / srcW,
-                               static_cast<float>(availH) / srcH);
-  myImgW = static_cast<int>(srcW * scale);
-  myImgH = static_cast<int>(srcH * scale);
+  const float scale = std::min(FLT(availW) / srcW, FLT(availH) / srcH);
+  myImgW = I32(srcW * scale);
+  myImgH = I32(srcH * scale);
   // Anchor at the widget's top-left (matching the original TIA image layout)
   myImgX = 1;
   myImgY = 1;
@@ -340,7 +336,7 @@ void TiaOutputWidget::recalcRects()
   // Map widget-local logical coordinates to physical surface coordinates,
   // accounting for the dialog's on-screen position and any HiDPI scaling
   const Common::Rect& s_dst = dialog().surface().dstRect();
-  const Int32 dpi = instance().frameBuffer().hidpiScaleFactor();
+  const Int32 dpi = instance().frameBuffer().hidpiScaleFactor(dialog().window());
   myTiaSurface->setDstPos(s_dst.x() + (_x + myImgX) * dpi,
                           s_dst.y() + (_y + myImgY) * dpi);
   myTiaSurface->setDstSize(myImgW * dpi, myImgH * dpi);
@@ -380,10 +376,10 @@ void TiaOutputWidget::drawMarkers()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool TiaOutputWidget::widgetToImage(int lx, int ly, int& col, int& row) const
 {
-  const int width = static_cast<int>(instance().console().tia().width());
+  const int width = I32(instance().console().tia().width());
   uInt32 h = instance().console().tia().height();
   h = std::min<uInt32>(h, FrameManager::Metrics::baseHeightPAL);
-  const int height = static_cast<int>(h);
+  const int height = I32(h);
 
   if(myImgW <= 0 || myImgH <= 0)
   {
@@ -391,13 +387,13 @@ bool TiaOutputWidget::widgetToImage(int lx, int ly, int& col, int& row) const
     return false;
   }
 
-  const float fx = (lx - myImgX) / static_cast<float>(myImgW);
-  const float fy = (ly - myImgY) / static_cast<float>(myImgH);
+  const float fx = (lx - myImgX) / FLT(myImgW);
+  const float fy = (ly - myImgY) / FLT(myImgH);
   const bool inside = fx >= 0.F && fx < 1.F && fy >= 0.F && fy < 1.F;
 
   // Native TIA column / displayed row, clamped so callers can act on a point
   // in the (letterbox) border too
-  col = std::clamp(static_cast<int>(fx * width), 0, width - 1);
-  row = std::clamp(static_cast<int>(fy * height), 0, height - 1);
+  col = std::clamp(I32(fx * width), 0, width - 1);
+  row = std::clamp(I32(fy * height), 0, height - 1);
   return inside;
 }

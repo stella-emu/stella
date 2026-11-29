@@ -126,8 +126,8 @@ namespace {
         constexpr size_t headerSize = sizeof(FrameFormat) - 1;
         constexpr size_t timecodeReserve = 128; // generous; see "timecode[60]" above
         const size_t requiredSize = headerSize + timecodeReserve +
-          static_cast<size_t>(ff->vsync) + ff->vblank + ff->overscan + ff->visible + // sound
-          static_cast<size_t>(11) * ff->visible;                    // graph+color+bkcolor
+          SZT(ff->vsync) + ff->vblank + ff->overscan + ff->visible + // sound
+          SZT(11) * ff->visible;                    // graph+color+bkcolor
 
         if((ff->format & 0x80U) && requiredSize <= CartridgeMVC::MVC_FIELD_SIZE)
         {
@@ -1141,11 +1141,11 @@ void MovieCart::updateTransport()
       else if(myInputs.left && !myLastInputs.left)
         step = -2;
       else
-        step = (myFrameNumber & 1) ? -1 : 1;
+        step = (U32(myFrameNumber) & 1U) ? -1 : 1;
     }
     else
     {
-      step = (myFrameNumber & 1) ? -1 : 1;
+      step = (U32(myFrameNumber) & 1U) ? -1 : 1;
     }
   }
   else
@@ -1638,6 +1638,9 @@ CartridgeMVC::CartridgeMVC(string_view path, size_t size,
     myPath{path}
 {
     createRomAccessArrays(size);
+
+  // Store image scope to be accessible by getImage()
+  myImageScopes[ImageScope::FULL] = myImage;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1666,13 +1669,6 @@ void CartridgeMVC::reset()
 void CartridgeMVC::consoleChanged(ConsoleTiming timing)
 {
   myMovie->setConsoleTiming(timing);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-ByteSpan CartridgeMVC::getImage() const
-{
-  // not used
-  return myImage;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

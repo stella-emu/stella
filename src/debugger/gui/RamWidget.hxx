@@ -51,8 +51,7 @@ class RamWidget : public Widget, public CommandSender
     // the RAM grid, its labels/buttons and the detail row out for the width
     void setArea(int x, int y, int w, int h) override;
 
-    // My constructor cannot know how big I am -- that is however big my grid,
-    // buttons and detail row make me -- so report what my layout tree comes to
+    // Report my layout tree's size; it follows from my grid, buttons and detail row
     Common::Size naturalSize() const override;
 
     virtual string getLabel(int addr) const = 0;
@@ -120,6 +119,9 @@ class RamWidget : public Widget, public CommandSender
     uInt32 myRamSize{0};
     uInt32 myNumRows{0};
     uInt32 myPageSize{0};
+    // Hex digits in the page heading: a read port is a 16-bit address or a
+    // RAM index, so only RAM over 64K needs more than 4
+    int myPageDigits{4};
 
     unique_ptr<InputTextDialog> myInputBox;
 

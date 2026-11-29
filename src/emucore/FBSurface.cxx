@@ -31,9 +31,10 @@
 void FBSurface::pixel(uInt32 x, uInt32 y, ColorId color)
 {
   // Note: checkbounds() must be done in calling method
-  uInt32* buffer = myPixels + (y * static_cast<size_t>(myPitch)) + x;
+  uInt32* buffer = myPixels + (y * SZT(myPitch)) + x;
 
   *buffer = myPalette[color];
+  myPixelsDirty = true;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -105,11 +106,26 @@ void FBSurface::hLine(uInt32 x, uInt32 y, uInt32 x2, ColorId color)
     return;
 
   // NOLINTNEXTLINE(misc-const-correctness)
-  uInt32* buffer = myPixels + (y * static_cast<size_t>(myPitch)) + x;
+  uInt32* buffer = myPixels + (y * SZT(myPitch)) + x;
   const uInt32 ink = myPalette[color];
 
   while(x++ <= x2)
     *buffer++ = ink;
+  myPixelsDirty = true;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void FBSurface::hLineRgb(uInt32 x, uInt32 y, uInt32 x2, uInt32 color)
+{
+  if(!checkBounds(x, y) || !checkBounds(x2, 2))
+    return;
+
+  // NOLINTNEXTLINE(misc-const-correctness)
+  uInt32* buffer = myPixels + (y * SZT(myPitch)) + x;
+
+  while(x++ <= x2)
+    *buffer++ = color;
+  myPixelsDirty = true;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -118,7 +134,7 @@ void FBSurface::vLine(uInt32 x, uInt32 y, uInt32 y2, ColorId color)
   if(!checkBounds(x, y) || !checkBounds(x, y2))
     return;
 
-  uInt32* buffer = myPixels + (y * static_cast<size_t>(myPitch)) + x;
+  uInt32* buffer = myPixels + (y * SZT(myPitch)) + x;
   const uInt32 ink = myPalette[color];
 
   while(y++ <= y2)
@@ -126,6 +142,7 @@ void FBSurface::vLine(uInt32 x, uInt32 y, uInt32 y2, ColorId color)
     *buffer = ink;
     buffer += myPitch;
   }
+  myPixelsDirty = true;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -133,6 +150,13 @@ void FBSurface::fillRect(uInt32 x, uInt32 y, uInt32 w, uInt32 h, ColorId color)
 {
   while(h--)
     hLine(x, y+h, x+w-1, color);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void FBSurface::fillRectRgb(uInt32 x, uInt32 y, uInt32 w, uInt32 h, uInt32 color)
+{
+  while(h--)
+    hLineRgb(x, y+h, x+w-1, color);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -147,8 +171,7 @@ void FBSurface::drawChar(const GUI::Font& font, uInt8 chr,
     drawChar(font, chr, tx + 1, ty + 1, shadowColor);
   }
 
-  // The font hands out the glyph's mask and where to put it, so how a glyph
-  // is stored -- and how wide it is -- stays the font's business, not ours
+  // The font supplies each glyph's mask and placement; storage is the font's business
   const GUI::Glyph glyph = font.glyph(chr);
   if(glyph.mask == nullptr)
     return;
@@ -160,7 +183,7 @@ void FBSurface::drawChar(const GUI::Font& font, uInt8 chr,
     return;
 
   const uInt8* mask = glyph.mask;
-  uInt32* buffer = myPixels + (cy * static_cast<size_t>(myPitch)) + cx;
+  uInt32* buffer = myPixels + (cy * SZT(myPitch)) + cx;
   const uInt32 ink = myPalette[color];
 
   for(uInt32 y = 0; y < glyph.h; ++y)
@@ -172,6 +195,7 @@ void FBSurface::drawChar(const GUI::Font& font, uInt8 chr,
     mask += glyph.stride;
     buffer += myPitch;
   }
+  myPixelsDirty = true;
 #endif
 }
 
@@ -186,7 +210,7 @@ void FBSurface::drawIcon(const GUI::Icon& icon, uInt32 tx, uInt32 ty,
     return;
 
   const uInt32* rows = icon.bitmap();
-  uInt32* buffer = myPixels + (ty * static_cast<size_t>(myPitch)) + tx;
+  uInt32* buffer = myPixels + (ty * SZT(myPitch)) + tx;
   const uInt32 ink = myPalette[color];
 
   for(uInt32 y = 0; y < h; ++y)
@@ -199,6 +223,7 @@ void FBSurface::drawIcon(const GUI::Icon& icon, uInt32 tx, uInt32 ty,
 
     buffer += myPitch;
   }
+  myPixelsDirty = true;
 #endif
 }
 
@@ -211,32 +236,41 @@ void FBSurface::drawArrow(uInt32 tx, uInt32 ty, uInt32 w, uInt32 h,
   if(!checkBounds(tx, ty) || !checkBounds(tx + w - 1, ty + h - 1))
     return;
 
-  const int aw = static_cast<int>(w), ah = static_cast<int>(h),
-            thick = static_cast<int>(thickness);
-  uInt32* buffer = myPixels + (ty * static_cast<size_t>(myPitch)) + tx;
+  const int thick = I32(thickness);
+  uInt32* buffer = myPixels + (ty * SZT(myPitch)) + tx;
   const uInt32 ink = myPalette[color];
 
-  for(int y = 0; y < ah; ++y)
+  // An up/down arrow runs tip to base along y; a left/right one along x
+  const bool vertical = dir == ArrowDirection::Up || dir == ArrowDirection::Down;
+  const bool tipFirst = dir == ArrowDirection::Up || dir == ArrowDirection::Left;
+  const int length = I32(vertical ? h : w),
+            breadth = I32(vertical ? w : h);
+
+  for(int y = 0; y < I32(h); ++y)
   {
-    // How far down the arrow this row is, counting from the tip
-    const int t = (dir == ArrowDirection::Up) ? y : ah - 1 - y;
-
-    // The row's edges, measured in TWICE the distance from the centre line so
-    // that odd and even widths both come out exact with no rounding.  A filled
-    // arrow spans its box; a stroked one runs at 45 degrees and clips to it
-    const int outer = thick ? std::min(aw - 1, 2 * t)
-                            : (ah > 1 ? ((aw - 1) * t) / (ah - 1) : aw - 1);
-    const int inner = thick ? std::max(0, (2 * t) - (2 * (thick - 1))) : 0;
-
-    for(int x = 0; x < aw; ++x)
+    for(int x = 0; x < I32(w); ++x)
     {
-      const int d = std::abs((2 * x) - (aw - 1));
+      const int along = vertical ? y : x,
+                across = vertical ? x : y;
+
+      // How far along the arrow this pixel is, counting from the tip
+      const int t = tipFirst ? along : length - 1 - along;
+
+      // The edges at that point, measured in TWICE the distance from the centre
+      // line so that odd and even breadths both come out exact with no
+      // rounding.  A filled arrow spans its box; a stroked one runs at 45
+      // degrees and clips to it
+      const int outer = thick ? std::min(breadth - 1, 2 * t)
+                              : (length > 1 ? ((breadth - 1) * t) / (length - 1) : breadth - 1);
+      const int inner = thick ? std::max(0, (2 * t) - (2 * (thick - 1))) : 0;
+      const int d = std::abs((2 * across) - (breadth - 1));
 
       if(d >= inner && d <= outer + 1)
         buffer[x] = ink;
     }
     buffer += myPitch;
   }
+  myPixelsDirty = true;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -246,10 +280,11 @@ void FBSurface::drawPixels(const uInt32* data, uInt32 tx, uInt32 ty, uInt32 nump
     return;
 
   // NOLINTNEXTLINE(misc-const-correctness)
-  uInt32* buffer = myPixels + (ty * static_cast<size_t>(myPitch)) + tx;
+  uInt32* buffer = myPixels + (ty * SZT(myPitch)) + tx;
 
   for(uInt32 i = 0; i < numpixels; ++i)
     *buffer++ = data[i];
+  myPixelsDirty = true;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -358,7 +393,7 @@ int FBSurface::drawString(const GUI::Font& font, string_view s,
     drawString(font, leftStr, x, y, w, color, align, deltax, false, shadowColor,
                linkStart, linkLen, underline);
     if(linkStart != string::npos)
-      linkStart = std::max(0, static_cast<int>(linkStart - leftStr.length()));
+      linkStart = std::max(0, I32(linkStart - leftStr.length()));
 
     h -= font.getFontHeight();
     y += font.getFontHeight();

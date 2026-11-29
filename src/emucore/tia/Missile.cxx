@@ -20,7 +20,7 @@
 #include "TIA.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-Missile::Missile(uInt32 collisionMask)
+Missile::Missile(CollisionMask collisionMask)
   : myCollisionMaskDisabled{collisionMask}
 {
 }
@@ -58,9 +58,7 @@ void Missile::enam(uInt8 value)
   myEnam = (value & 0x02U) > 0;
 
   if (oldEnam != myEnam) {
-    // ENAM toggling changes whether the missile contributes pixels — flush
-    // since cached pixels were rendered with the old enable state. Guarded
-    // optimization.
+    // Cached pixels used the old ENAM state; the guard only skips needless flushes
     myTIA->flushLineCache();
 
     updateEnabled();
@@ -70,7 +68,7 @@ void Missile::enam(uInt8 value)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Missile::hmm(uInt8 value)
 {
-  myHmmClocks = (value >> 4U) ^ 0x08;
+  myHmmClocks = (U32(value) >> 4U) ^ 0x08U;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -133,7 +131,7 @@ void Missile::resmp(uInt8 value)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Missile::toggleCollisions(bool enabled)
 {
-  myCollisionMaskEnabled = enabled ? 0xFFFF : (0x8000U | myCollisionMaskDisabled);
+  myCollisionMaskEnabled = enabled ? CollisionMask::ALL : (CollisionMask::VISIBLE | myCollisionMaskDisabled);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -172,8 +170,7 @@ void Missile::nextLine()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Missile::setColor(uInt8 color)
 {
-  // Same pattern as Player::setColor — the "&& myIsEnabled" guard is an
-  // optimization that skips flushes when the missile isn't emitting.
+  // As in Player::setColor, "&& myIsEnabled" skips the flush while not emitting
   if (color != myObjectColor && myIsEnabled)  myTIA->flushLineCache();
 
   myObjectColor = color;
@@ -292,9 +289,9 @@ bool Missile::save(Serializer& out) const
 {
   try
   {
-    out.putInt(collision);
-    out.putInt(myCollisionMaskDisabled);
-    out.putInt(myCollisionMaskEnabled);
+    out.putShort(Bitmask::to_underlying(collision));
+    out.putShort(Bitmask::to_underlying(myCollisionMaskDisabled));
+    out.putShort(Bitmask::to_underlying(myCollisionMaskEnabled));
 
     out.putBool(myIsEnabled);
     out.putBool(myIsSuppressed);
@@ -334,9 +331,9 @@ bool Missile::load(Serializer& in)
 {
   try
   {
-    collision = in.getInt();
-    myCollisionMaskDisabled = in.getInt();
-    myCollisionMaskEnabled = in.getInt();
+    collision = Bitmask::from_underlying<CollisionMask>(in.getShort());
+    myCollisionMaskDisabled = Bitmask::from_underlying<CollisionMask>(in.getShort());
+    myCollisionMaskEnabled = Bitmask::from_underlying<CollisionMask>(in.getShort());
 
     myIsEnabled = in.getBool();
     myIsSuppressed = in.getBool();

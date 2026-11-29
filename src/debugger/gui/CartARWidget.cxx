@@ -93,10 +93,8 @@ CartridgeARWidget::CartridgeARWidget(
   myWriteState->setEditable(false);
   myLabelColumn.emplace_back(myWriteStateLbl);
 
-  // Only sound-load carts have anything to log here; myIsSoundLoad never
-  // changes after construction, so whether this exists at all is decided once.
-  // A heading of its own, not a label beside a control -- it has nothing to
-  // line up with, so it does not join myLabelColumn (see alignLabels())
+  // Only sound-load carts log anything (fixed at construction); the heading lines up
+  // with nothing, so it stays out of myLabelColumn
   if(myCart.myIsSoundLoad)
   {
     myLoadLog = new WrappedTextWidget(boss, _nfont, myCart.myLoadLog, 5, 5);
@@ -132,9 +130,8 @@ void CartridgeARWidget::layoutContent(GUI::BoxLayout& col) const
 
   if(myLoadLog)
   {
-    // WrappedTextWidget needs its width before it can report its own height
-    // (see its class comment), so it gets one here, matching the indent
-    // indentedFill() below gives it -- not a label beside it (see the ctor)
+    // WrappedTextWidget needs its width before it knows its height, so give it the
+    // one indentedFill() below will
     myLoadLog->setWidth(contentWidth(_w) - _fontWidth * 2);
     col.addAuto(indentedFill(myLoadLog, _fontWidth * 2));
   }
@@ -179,10 +176,10 @@ void CartridgeARWidget::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
 {
   if(cmd == Cmd::ConfigChanged)
   {
-    const auto configuration = static_cast<uInt8>(
-      (mySlice->getSelected() << 2) |
-      (myWriteEnable->getState() ? 0b010 : 0) |
-      (myRomPower->getState() ? 0 : 0b001));
+    const auto configuration = U8(
+      (U32(mySlice->getSelected()) << 2U) |
+      (myWriteEnable->getState() ? 0b010U : 0U) |
+      (myRomPower->getState() ? 0U : 0b001U));
 
     myCart.unlockHotspots();
     myCart.bank(configuration);
@@ -202,13 +199,13 @@ string CartridgeARWidget::bankState()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt32 CartridgeARWidget::internalRamSize()
 {
-  return static_cast<uInt32>(CartridgeAR::RAM_SIZE);
+  return U32(CartridgeAR::RAM_SIZE);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt32 CartridgeARWidget::internalRamRPort(int start)
 {
-  return static_cast<uInt32>(start);
+  return U32(start);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

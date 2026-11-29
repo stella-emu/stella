@@ -105,8 +105,8 @@ void VideoAudioDialog::layout()
   const Common::Size tabSize = myTab->naturalSize();
 
   myTab->setPos(xpos, VGAP + _th);
-  myTab->setWidth(static_cast<int>(tabSize.w));
-  myTab->setHeight(static_cast<int>(tabSize.h));
+  myTab->setWidth(I32(tabSize.w));
+  myTab->setHeight(I32(tabSize.h));
 
   _w = myTab->getWidth() + 2 * xpos;
   _h = _th + VGAP + myTab->getHeight() + VBORDER + buttonHeight + VBORDER;
@@ -368,9 +368,8 @@ void VideoAudioDialog::addPaletteTab()
     GUI::alignTracks({myPhaseShift, myTVHue, myTVSatur, myTVContrast,
                       myTVBright, myTVGamma}, myTIAPalette);
 
-    // Each R/G/B row's two sliders SHARE the span under the pop-up, so the shift
-    // slider's track still ends where the pop-up does -- lining up with the phase
-    // slider above it
+    // Each R/G/B row's two sliders share the span under the pop-up, so the shift
+    // slider ends where the pop-up does, level with the phase slider above
     const int rgbSpan = GUI::flushSpan(myTIAPalette, myTIAPaletteLbl, INDENT);
     GUI::alignTracks({myTVRedScale, myTVRedShift}, {myTVRedScaleLbl, nullptr},
                      rgbSpan, fontWidth);
@@ -411,9 +410,8 @@ void VideoAudioDialog::addPaletteTab()
     controls->addSpace(VGAP);
     controls->addAuto(labeledRow(myTVGammaLbl, myTVGamma));
 
-    // The palette takes the width left over, but it says how much room it needs
-    // -- a couple of characters per luminance -- and that is what gives the tab
-    // (and so the dialog) a width of its own
+    // The palette takes the leftover width but needs a couple of characters per
+    // luminance, which is what gives the tab (and dialog) its own width
     auto main = std::make_unique<BoxLayout>(Dir::Horizontal);
     main->addAuto(std::move(controls));
     main->addSpace(fontWidth * 2);
@@ -444,12 +442,12 @@ void VideoAudioDialog::addTVEffectsTab()
   myTab->setPaneWidget(tabID, pane);
 
   items.clear();
-  VarList::push_back(items, "Disabled", static_cast<uInt32>(NTSCFilter::Preset::OFF));
-  VarList::push_back(items, "RGB", static_cast<uInt32>(NTSCFilter::Preset::RGB));
-  VarList::push_back(items, "S-Video", static_cast<uInt32>(NTSCFilter::Preset::SVIDEO));
-  VarList::push_back(items, "Composite", static_cast<uInt32>(NTSCFilter::Preset::COMPOSITE));
-  VarList::push_back(items, "Bad adjust", static_cast<uInt32>(NTSCFilter::Preset::BAD));
-  VarList::push_back(items, "Custom", static_cast<uInt32>(NTSCFilter::Preset::CUSTOM));
+  VarList::push_back(items, "Disabled", U32(NTSCFilter::Preset::OFF));
+  VarList::push_back(items, "RGB", U32(NTSCFilter::Preset::RGB));
+  VarList::push_back(items, "S-Video", U32(NTSCFilter::Preset::SVIDEO));
+  VarList::push_back(items, "Composite", U32(NTSCFilter::Preset::COMPOSITE));
+  VarList::push_back(items, "Bad adjust", U32(NTSCFilter::Preset::BAD));
+  VarList::push_back(items, "Custom", U32(NTSCFilter::Preset::CUSTOM));
   myTVModeLbl = new LabelWidget(pane, _font, "TV mode");
   myTVMode = new PopUpWidget(pane, _font, items, Cmd::TvModeChanged);
   myTVMode->setToolTip(Event::PreviousVideoMode, Event::NextVideoMode);
@@ -518,16 +516,12 @@ void VideoAudioDialog::addTVEffectsTab()
               VGAP      = Dialog::vGap();
     const int INDENT = CheckboxWidget::prefixSize(_font);
 
-    // The two pop-ups read as one column and must END at the same place, so they
-    // share both a label column and a box width.  (The old code did this by
-    // padding a specimen -- "Bad adjust  " -- until the two came out equal.)
+    // The two pop-ups read as one column, so they share a label column and box width
     GUI::alignLabels({{myTVModeLbl}, {myTVPhosphorLbl}});
     GUI::alignPopUps({myTVMode, myTVPhosphor});
 
-    // Every slider sits a level in from those pop-ups and reads as one column of
-    // its own -- a SEPARATE alignLabels group from TV mode/Phosphor's, so its
-    // label column is its own width, not theirs; naming one label from each
-    // group lets alignTracks() cross that gap itself
+    // The sliders, a level in, are a separate alignLabels() group from the pop-ups';
+    // naming one label from each lets alignTracks() bridge the two
     GUI::alignLabels({{myTVSharpLbl}, {myTVResLbl}, {myTVArtifactsLbl},
                       {myTVFringeLbl}, {myTVBleedLbl}, {myTVPhosLevelLbl},
                       {myTVScanIntenseLbl}});
@@ -562,18 +556,16 @@ void VideoAudioDialog::addTVEffectsTab()
     modes->addSpace(VGAP);
     modes->addAuto(labeledRow(myTVBleedLbl, myTVBleed, 0, INDENT));
 
-    // Neither column fills, so nothing here claims the tab's leftover width
-    // (the widest tab in the dialog, not this one, may demand more than
-    // "modes" and "clones" need) -- send it past the clone buttons instead of
-    // letting "modes" swallow it invisibly, which would push the buttons out
+    // Neither column fills, so send the tab's leftover width past the clone buttons
+    // rather than let "modes" swallow it and push the buttons out
     auto main = std::make_unique<BoxLayout>(Dir::Horizontal);
     main->addAuto(std::move(modes));
     main->addSpace(fontWidth * 2);
     main->addAuto(std::move(clones));
     main->addStretchSpace();
 
-    // The scanline row: its intensity slider, then the mask pop-up filling the
-    // rest of the tab -- which is what runs it out under the buttons
+    // The scanline row: its intensity slider, then the mask pop-up filling the rest
+    // of the tab, which runs it out under the buttons
     auto scanRow = std::make_unique<BoxLayout>(Dir::Horizontal);
     scanRow->addSpace(INDENT);
     scanRow->addAuto(labeledRow(myTVScanIntenseLbl, myTVScanIntense));
@@ -716,11 +708,11 @@ void VideoAudioDialog::addAudioTab()
 
   // Mode
   items.clear();
-  VarList::push_back(items, "Low quality, medium lag", static_cast<int>(AudioSettings::Preset::lowQualityMediumLag));
-  VarList::push_back(items, "High quality, medium lag", static_cast<int>(AudioSettings::Preset::highQualityMediumLag));
-  VarList::push_back(items, "High quality, low lag", static_cast<int>(AudioSettings::Preset::highQualityLowLag));
-  VarList::push_back(items, "Ultra quality, minimal lag", static_cast<int>(AudioSettings::Preset::ultraQualityMinimalLag));
-  VarList::push_back(items, "Custom", static_cast<int>(AudioSettings::Preset::custom));
+  VarList::push_back(items, "Low quality, medium lag", I32(AudioSettings::Preset::lowQualityMediumLag));
+  VarList::push_back(items, "High quality, medium lag", I32(AudioSettings::Preset::highQualityMediumLag));
+  VarList::push_back(items, "High quality, low lag", I32(AudioSettings::Preset::highQualityLowLag));
+  VarList::push_back(items, "Ultra quality, minimal lag", I32(AudioSettings::Preset::ultraQualityMinimalLag));
+  VarList::push_back(items, "Custom", I32(AudioSettings::Preset::custom));
   myModePopupLbl = new LabelWidget(pane, _font, "Mode");
   myModePopup = new PopUpWidget(pane, _font, items, Cmd::ModeChanged);
   wid.push_back(myModePopup);
@@ -736,9 +728,9 @@ void VideoAudioDialog::addAudioTab()
 
   // Resampling quality
   items.clear();
-  VarList::push_back(items, "Low", static_cast<int>(AudioSettings::ResamplingQuality::nearestNeighbour));
-  VarList::push_back(items, "High", static_cast<int>(AudioSettings::ResamplingQuality::lanczos_2));
-  VarList::push_back(items, "Ultra", static_cast<int>(AudioSettings::ResamplingQuality::lanczos_3));
+  VarList::push_back(items, "Low", I32(AudioSettings::ResamplingQuality::nearestNeighbour));
+  VarList::push_back(items, "High", I32(AudioSettings::ResamplingQuality::lanczos_2));
+  VarList::push_back(items, "Ultra", I32(AudioSettings::ResamplingQuality::lanczos_3));
   myResamplingPopupLbl = new LabelWidget(pane, _font, "Resampling quality");
   myResamplingPopup = new PopUpWidget(pane, _font, items);
   wid.push_back(myResamplingPopup);
@@ -790,14 +782,8 @@ void VideoAudioDialog::addAudioTab()
                       {myHeadroomSliderLbl}, {myBufferSizeSliderLbl}});
     GUI::alignLabels({{myDpcPitchLbl}});
 
-    // Everything indented under Mode ends flush with IT -- not with the tab,
-    // which is wider (the widest tab in the dialog sets that).  The sliders'
-    // tracks reach it; the pop-ups, sitting a level further in, are given a cell
-    // that reaches it.  Volume is not one of them: it keeps its own track.
-    // Headroom/BufferSize are a SEPARATE alignLabels group from Mode's (shared
-    // with Freq/Resampling instead), so naming one label from each group lets
-    // alignTracks() cross that gap itself -- same gap flushWidth below crosses
-    // by hand for the pop-up rows it sizes
+    // Everything indented under Mode (except Volume) ends flush with it, not the tab;
+    // naming one label from each alignLabels() group lets alignTracks() bridge them
     GUI::alignTracks({myHeadroomSlider, myBufferSizeSlider}, myModePopup, INDENT,
                      myHeadroomSliderLbl, myModePopupLbl);
     // DpcPitch sits at Mode's OWN indent level (not a level further in), so only
@@ -863,6 +849,10 @@ void VideoAudioDialog::loadConfig()
 
   // Fullscreen
   myFullscreen->setState(settings.getBool("fullscreen"));
+#ifdef WINDOWED_SUPPORT
+  // Fullscreen and multiple windows don't mix (see FrameBuffer::toggleFullscreen())
+  myFullscreen->setEnabled(!instance().frameBuffer().secondaryWindowOpen());
+#endif
   // Fullscreen stretch setting
   myUseStretch->setState(settings.getBool("tia.fs_stretch"));
 #ifdef ADAPTABLE_REFRESH_SUPPORT
@@ -980,7 +970,7 @@ void VideoAudioDialog::loadConfig()
   myDpcPitch->setValue(audioSettings.dpcPitch());
 
   // Preset / mode
-  myModePopup->setSelected(static_cast<int>(audioSettings.preset()));
+  myModePopup->setSelected(I32(audioSettings.preset()));
 
   updateSettingsWithPreset(instance().audioSettings());
 
@@ -1002,7 +992,7 @@ void VideoAudioDialog::updateSettingsWithPreset(AudioSettings& audioSettings)
   myBufferSizeSlider->setValue(audioSettings.bufferSize());
 
   // Resampling quality
-  myResamplingPopup->setSelected(static_cast<int>(audioSettings.resamplingQuality()));
+  myResamplingPopup->setSelected(I32(audioSettings.resamplingQuality()));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1235,10 +1225,10 @@ void VideoAudioDialog::setDefaults()
       myVolumeSlider->setValue(AudioSettings::DEFAULT_VOLUME);
       myStereoSoundCheckbox->setState(AudioSettings::DEFAULT_STEREO);
       myDpcPitch->setValue(AudioSettings::DEFAULT_DPC_PITCH);
-      myModePopup->setSelected(static_cast<int>(AudioSettings::DEFAULT_PRESET));
+      myModePopup->setSelected(I32(AudioSettings::DEFAULT_PRESET));
 
       if constexpr(AudioSettings::DEFAULT_PRESET == AudioSettings::Preset::custom) {
-        myResamplingPopup->setSelected(static_cast<int>(AudioSettings::DEFAULT_RESAMPLING_QUALITY));
+        myResamplingPopup->setSelected(I32(AudioSettings::DEFAULT_RESAMPLING_QUALITY));
         myFreqPopup->setSelected(AudioSettings::DEFAULT_SAMPLE_RATE);
         myHeadroomSlider->setValue(AudioSettings::DEFAULT_HEADROOM);
         myBufferSizeSlider->setValue(AudioSettings::DEFAULT_BUFFER_SIZE);
@@ -1613,12 +1603,11 @@ unique_ptr<GUI::Layout> VideoAudioDialog::paletteLayout()
 
   const GUI::Font& ifont = instance().frameBuffer().infoFont();
 
-  // A chroma per row, a luminance per column, plus a column for the hex digit
-  // naming the chroma.  The swatches FILL their cells, so the grid tiles the
-  // area it is given exactly -- whatever size that is, and with no gaps
+  // A chroma per row, a luminance per column, plus the chroma's hex digit; the
+  // swatches fill their cells, so the grid tiles its area exactly
   auto grid = std::make_unique<GridLayout>(1 + NUM_LUMA, NUM_CHROMA);
 
-  grid->columnFixed(0, static_cast<int>(ifont.getMaxCharWidth() * 1.5));
+  grid->columnFixed(0, I32(ifont.getMaxCharWidth() * 1.5));
   for(int lum = 0; lum < NUM_LUMA; ++lum)
     grid->columnStretch(1 + lum);
   for(int idx = 0; idx < NUM_CHROMA; ++idx)

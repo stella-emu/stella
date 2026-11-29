@@ -91,13 +91,6 @@ class Cartridge4A50 : public Cartridge
     bool patch(uInt16 address, uInt8 value) override;
 
     /**
-      Access the internal ROM image for this cartridge.
-
-      @return  A const span to the internal ROM image data
-    */
-    ByteSpan getImage() const override;
-
-    /**
       Save the current state of this cart to the given Serializer.
 
       @param out  The Serializer object to use
@@ -120,6 +113,13 @@ class Cartridge4A50 : public Cartridge
     */
     string name() const override { return "Cartridge4A50"; }
 
+    /**
+      Query the internal RAM size of the cart.
+
+      @return The internal RAM size
+    */
+    uInt32 internalRamSize() const override { return U32(32_KB); }
+
   #ifdef DEBUGGER_SUPPORT
     /**
       Get debugger widget responsible for accessing the inner workings
@@ -136,14 +136,21 @@ class Cartridge4A50 : public Cartridge
 
       @param address  The address to query
     */
-    Device::AccessFlags getAccessFlags(uInt16 address) const override;
+    Device::AccessType getAccessFlags(uInt16 address) const override;
     /**
       Change the given address to use the given access flags.
 
       @param address  The address to modify
       @param flags    A bitfield of AccessType directives for the given address
     */
-    void setAccessFlags(uInt16 address, Device::AccessFlags flags) override;
+    void setAccessFlags(uInt16 address, Device::AccessType flags) override;
+
+    /**
+      Get cartridge RAM contents for direct external access
+
+      @return  Mutable span over RAM array.
+    */
+    ByteSpan getRAM() override { return myRAM; }
   #endif
 
   public:
@@ -223,10 +230,11 @@ class Cartridge4A50 : public Cartridge
     uInt16 mySliceMiddle{0};  // index pointer for $1800-$1dff slice
     uInt16 mySliceHigh{0};    // index pointer for $1e00-$1eff slice
 
-    // Indicates whether the given slice is mapped to ROM or RAM
-    bool myIsRomLow{true};    // true = ROM -- false = RAM at $1000-$17ff
-    bool myIsRomMiddle{true}; // true = ROM -- false = RAM at $1800-$1dff
-    bool myIsRomHigh{true};   // true = ROM -- false = RAM at $1e00-$1eFF
+    // Indicates whether the given slice is mapped to ROM (true) or RAM (false):
+    // $1000-$17ff, $1800-$1dff and $1e00-$1eff
+    bool myIsRomLow{true};
+    bool myIsRomMiddle{true};
+    bool myIsRomHigh{true};
 
     // The previous address and data values (from peek and poke)
     uInt16 myLastAddress{0};

@@ -26,6 +26,7 @@
 */
 
 #include <cstdint>
+#include <cstddef>
 // Types for 8/16/32/64-bit signed and unsigned integers
 using Int8   = int8_t;
 using uInt8  = uint8_t;
@@ -36,10 +37,27 @@ using uInt32 = uint32_t;
 using Int64  = int64_t;
 using uInt64 = uint64_t;
 
+// Short-named stand-ins for static_cast<...> to the types above, for the common
+// case of narrowing/re-signing a value.
+template<typename T> constexpr Int8   I8 (T x) { return static_cast<Int8>(x);   }
+template<typename T> constexpr uInt8  U8 (T x) { return static_cast<uInt8>(x);  }
+template<typename T> constexpr Int16  I16(T x) { return static_cast<Int16>(x);  }
+template<typename T> constexpr uInt16 U16(T x) { return static_cast<uInt16>(x); }
+template<typename T> constexpr Int32  I32(T x) { return static_cast<Int32>(x);  }
+template<typename T> constexpr uInt32 U32(T x) { return static_cast<uInt32>(x); }
+template<typename T> constexpr Int64  I64(T x) { return static_cast<Int64>(x);  }
+template<typename T> constexpr uInt64 U64(T x) { return static_cast<uInt64>(x); }
+
+// Same idea, for bool/float/double/size_t.
+template<typename T> constexpr float  FLT(T x) { return static_cast<float>(x);  }
+template<typename T> constexpr double DBL(T x) { return static_cast<double>(x); }
+template<typename T> constexpr size_t SZT(T x) { return static_cast<size_t>(x); }
+
 // The following code should provide access to the standard C++ objects and
 // types: cout, cerr, string, ostream, istream, etc.
 #include <array>
 #include <algorithm>
+#include <cassert>
 #include <bit>
 #include <iostream>
 #include <memory>
@@ -112,7 +130,7 @@ using FloatMSpan = MSpanOf<float>;
 // We use KB a lot; let's make a literal for it
 [[nodiscard]] constexpr size_t operator ""_KB(unsigned long long size)
 {
-  return static_cast<size_t>(size * 1024);
+  return SZT(size * 1024);
 }
 
 // Output contents of a vector
@@ -178,8 +196,7 @@ namespace BSPF
     #define FORCE_INLINE inline __attribute__((always_inline))
   #endif
 
-  // Portable restrict hint — tells the compiler that pointer arguments
-  // do not alias each other, enabling auto-vectorization of hot loops.
+  // Portable restrict hint: pointer arguments do not alias, enabling auto-vectorization
   #if defined(__clang__) || defined(__GNUC__)
     #define FORCE_RESTRICT __restrict__
   #elifdef _MSC_VER
@@ -208,6 +225,8 @@ namespace BSPF
   // if it is outside the specified range
   template<typename T> constexpr T clamp(T val, T lower, T upper)
   {
+    // A reversed range is a caller bug (and undefined for std::clamp)
+    assert(!(upper < lower));
     return std::clamp<T>(val, lower, upper);
   }
   template<typename T> constexpr void clamp(T& val, T lower, T upper, T setVal)
@@ -377,7 +396,7 @@ namespace BSPF
         while(pos < s1.size() && s1[pos] != c2)
         {
           if(isUpperAscii(s1[pos]))
-            return false;  // skipped an uppercase — not a valid match
+            return false;
           ++pos;
         }
         if(pos == s1.size())

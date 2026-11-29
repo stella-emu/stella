@@ -143,7 +143,7 @@ FORCE_INLINE void M6532::updatePA7EdgeDetect()
 void M6532::updateEmulation()
 {
   const uInt64 currentCycle = mySystem->cycles();
-  auto cycles = static_cast<uInt32>(currentCycle - myLastCycle);
+  auto cycles = U32(currentCycle - myLastCycle);
   const uInt32 subTimer = mySubTimer;
 
   // Guard against further state changes if the debugger alread forwarded emulation
@@ -159,7 +159,7 @@ void M6532::updateEmulation()
 
     if(timerTicks > myTimer) [[unlikely]]
     {
-      cycles -= ((myTimer + 1) << myDividerShift) - subTimer;
+      cycles -= ((U32(myTimer) + 1) << myDividerShift) - subTimer;
 
       myWrappedThisCycle = cycles == 0;
       myTimer = 0xFF;
@@ -229,13 +229,13 @@ uInt8 M6532::peek(uInt16 addr)
   {
     case 0x00:    // SWCHA - Port A I/O Register (Joystick)
     {
-      const uInt8 value = (myLeftPort->read() << 4U) | myRightPort->read();
+      const uInt8 value = (U32(myLeftPort->read()) << 4U) | myRightPort->read();
 
       // Each pin is high (1) by default and will only go low (0) if either
       //  (a) External device drives the pin low
       //  (b) Corresponding bit in SWACNT = 1 and SWCHA = 0
       // Thanks to A. Herbert for this info
-      return (myOutA | ~myDDRA) & value;
+      return (U32(myOutA) | ~U32(myDDRA)) & value;
     }
 
     case 0x01:    // SWACNT - Port A Data Direction Register
@@ -247,8 +247,8 @@ uInt8 M6532::peek(uInt16 addr)
     {
       // Sample the console switches at the current position within the input
       // window so a momentary Select/Reset press is seen between reads
-      return (myOutB | ~myDDRB) &
-             (myConsole.switches().read(mySystem->cycles()) | myDDRB);
+      return (U32(myOutB) | ~U32(myDDRB)) &
+             (U32(myConsole.switches().read(mySystem->cycles())) | myDDRB);
     }
 
     case 0x03:    // SWBCNT - Port B Data Direction Register
@@ -261,7 +261,7 @@ uInt8 M6532::peek(uInt16 addr)
     {
       // Timer Flag is always cleared when accessing INTIM
       if(!myWrappedThisCycle)
-        myInterruptFlag &= ~TimerBit;
+        myInterruptFlag &= ~U32(TimerBit);
   #ifdef DEBUGGER_SUPPORT
       myTimWrappedOnRead = myWrappedThisCycle;
       myTimReadCycles += 7;
@@ -274,7 +274,7 @@ uInt8 M6532::peek(uInt16 addr)
     {
       // PA7 Flag is always cleared after accessing TIMINT
       const uInt8 result = myInterruptFlag;
-      myInterruptFlag &= ~PA7Bit;
+      myInterruptFlag &= ~U32(PA7Bit);
     #ifdef DEBUGGER_SUPPORT
       myTimReadCycles += 7;
     #endif
@@ -356,7 +356,7 @@ void M6532::setTimerRegister(uInt8 value, uInt8 interval)
 
   // Interrupt timer flag is cleared (and invalid) when writing to the timer
   if(!myWrappedThisCycle)
-    myInterruptFlag &= ~TimerBit;
+    myInterruptFlag &= ~U32(TimerBit);
 #ifdef DEBUGGER_SUPPORT
   myTimWrappedOnWrite = myWrappedThisCycle;
 #endif
@@ -377,7 +377,7 @@ void M6532::setPinState(bool swcha)
       if(DDR bit is input)       set output as 1
       else if(DDR bit is output) set output as bit in ORA
   */
-  const uInt8 ioport = myOutA | ~myDDRA;
+  const uInt8 ioport = U32(myOutA) | ~U32(myDDRA);
 
   myLeftPort->write (Controller::DigitalPin::One,   ioport & 0b00010000U);
   myLeftPort->write (Controller::DigitalPin::Two,   ioport & 0b00100000U);
@@ -412,6 +412,7 @@ bool M6532::save(Serializer& out) const
     out.putInt(myTimReadCycles);
     out.putBool(myTimWrappedOnRead);
     out.putBool(myTimWrappedOnWrite);
+    out.putLong(myBusyRateTimReadCycles);
   #endif
 
     out.putByte(myDDRA);
@@ -450,7 +451,7 @@ bool M6532::load(Serializer& in)
     // bit masks used on the hot path
     if(myDivider != 1 && myDivider != 8 && myDivider != 64 && myDivider != 1024)
       return false;
-    myDividerShift = static_cast<uInt8>(std::bit_width(myDivider) - 1);
+    myDividerShift = U8(std::bit_width(myDivider) - 1);
     myWrappedThisCycle = in.getBool();
     myLastCycle = in.getLong();
     mySetTimerCycle = in.getLong();
@@ -458,6 +459,7 @@ bool M6532::load(Serializer& in)
     myTimReadCycles = in.getInt();
     myTimWrappedOnRead = in.getBool();
     myTimWrappedOnWrite = in.getBool();
+    myBusyRateTimReadCycles = in.getLong();
   #endif
 
     myDDRA = in.getByte();
@@ -513,7 +515,7 @@ Int32 M6532::intimClocks()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt32 M6532::timerClocks() const
 {
-  return static_cast<uInt32>(mySystem->cycles() - mySetTimerCycle);
+  return U32(mySystem->cycles() - mySetTimerCycle);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -522,14 +524,18 @@ void M6532::createAccessBases()
   myRAMAccessBase.fill(Device::NONE);
   myStackAccessBase.fill(Device::NONE);
   myIOAccessBase.fill(Device::NONE);
-  myRAMAccessCounter.fill(0);
-  myStackAccessCounter.fill(0);
-  myIOAccessCounter.fill(0);
+  myRAMCodePeekCounter.fill(0);
+  myRAMDataPeekCounter.fill(0);
+  myRAMPokeCounter.fill(0);
+  myStackPeekCounter.fill(0);
+  myStackPokeCounter.fill(0);
+  myIOPeekCounter.fill(0);
+  myIOPokeCounter.fill(0);
   myZPAccessDelay.fill(ZP_DELAY);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-Device::AccessFlags M6532::getAccessFlags(uInt16 address) const
+Device::AccessType M6532::getAccessFlags(uInt16 address) const
 {
   if(address & IO_BIT)
     return myIOAccessBase[address & IO_MASK];
@@ -540,7 +546,7 @@ Device::AccessFlags M6532::getAccessFlags(uInt16 address) const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void M6532::setAccessFlags(uInt16 address, Device::AccessFlags flags)
+void M6532::setAccessFlags(uInt16 address, Device::AccessType flags)
 {
   // ignore none flag
   if(flags != Device::NONE)
@@ -561,19 +567,45 @@ void M6532::setAccessFlags(uInt16 address, Device::AccessFlags flags)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void M6532::increaseAccessCounter(uInt16 address, bool isWrite)
+void M6532::increaseAccessCounter(uInt16 address, Device::AccessType flag)
 {
+  const bool isWrite = (flag == Device::WRITE);
   if(address & IO_BIT)
-    myIOAccessCounter[(isWrite ? IO_SIZE : 0) + (address & IO_MASK)]++;
+  {
+    if(isWrite)
+      myIOPokeCounter[address & IO_MASK]++;
+    else
+      myIOPeekCounter[address & IO_MASK]++;
+  }
   else
   {
+    static_assert(STACK_MASK == RAM_MASK, "Mask mismatch");
+    const uInt16 maskedAddr = address & RAM_MASK;
     // The first access, either by direct RAM or stack access is assumed as initialization
-    if(myZPAccessDelay[address & RAM_MASK])
-      myZPAccessDelay[address & RAM_MASK]--;
-    else if(address & STACK_BIT)
-      myStackAccessCounter[(isWrite ? STACK_SIZE : 0) + (address & STACK_MASK)]++;
+    if(myZPAccessDelay[maskedAddr])
+      myZPAccessDelay[maskedAddr]--;
     else
-      myRAMAccessCounter[(isWrite ? RAM_SIZE : 0) + (address & RAM_MASK)]++;
+    {
+      if(isWrite)
+      {
+        if(address & STACK_BIT)
+          myStackPokeCounter[maskedAddr]++;
+        // The stack accesses will also be counted in myRAMPokeCounter
+        // and must later be subtracted if needed
+        myRAMPokeCounter[maskedAddr]++;
+      }
+      else
+      {
+        if(address & STACK_BIT)
+          myStackPeekCounter[maskedAddr]++;
+        // The stack accesses will also be counted in myRAMCodePeekCounter
+        // or myRAMDataPeekCounter and must later be subtracted if needed
+        if(flag == Device::CODE)
+          myRAMCodePeekCounter[maskedAddr]++;
+        else
+          myRAMDataPeekCounter[maskedAddr]++;
+      }
+    }
   }
 }
 
@@ -591,22 +623,32 @@ string M6532::getAccessCounters() const
 
   // Helper: append a labeled section
   const auto addSection = [&](string_view label, uInt16 baseAddr,
-                              uInt16 size, const auto& counters,
-                              uInt16 offset = 0)
+                              uInt16 size, const auto& counters)
   {
     out += label;
     out += '\n';
     for(uInt16 addr = 0x00; addr < size; ++addr)
-      addEntry(addr | baseAddr, counters[offset + addr]);
+      addEntry(addr | baseAddr, counters[addr]);
     out += '\n';
   };
 
-  addSection("RAM reads:\n",   0x080, RAM_SIZE,   myRAMAccessCounter,   0);
-  addSection("RAM writes:\n",  0x080, RAM_SIZE,   myRAMAccessCounter,   RAM_SIZE);
-  addSection("Stack reads:\n", 0x180, STACK_SIZE, myStackAccessCounter, 0);
-  addSection("Stack writes:\n",0x180, STACK_SIZE, myStackAccessCounter, STACK_SIZE);
-  addSection("IO reads:\n",    0x280, IO_SIZE,    myIOAccessCounter,    0);
-  addSection("IO writes:\n",   0x280, IO_SIZE,    myIOAccessCounter,    IO_SIZE);
+  // Create temporary access counter buffers with the stack subtracted from the RAM accesses
+  // (because we have counted stack accesses in both)
+  static_assert(RAM_SIZE == STACK_SIZE, "Size mismatch");
+  std::array<Device::AccessCounter, SZT(RAM_SIZE)> ramPeekCounterWOStack{};
+  std::array<Device::AccessCounter, SZT(RAM_SIZE)> ramPokeCounterWOStack{};
+  for (unsigned int i = 0; i < RAM_SIZE; i++)
+  {
+    ramPeekCounterWOStack[i] = myRAMCodePeekCounter[i] + myRAMDataPeekCounter[i] - myStackPeekCounter[i];
+    ramPokeCounterWOStack[i] = myRAMPokeCounter[i] - myStackPokeCounter[i];
+  }
+
+  addSection("RAM reads:\n",   0x080, RAM_SIZE,   ramPeekCounterWOStack);
+  addSection("RAM writes:\n",  0x080, RAM_SIZE,   ramPokeCounterWOStack);
+  addSection("Stack reads:\n", 0x180, STACK_SIZE, myStackPeekCounter);
+  addSection("Stack writes:\n",0x180, STACK_SIZE, myStackPokeCounter);
+  addSection("IO reads:\n",    0x280, IO_SIZE,    myIOPeekCounter);
+  addSection("IO writes:\n",   0x280, IO_SIZE,    myIOPokeCounter);
 
   return out;
 }

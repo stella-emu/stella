@@ -232,6 +232,9 @@ CartridgeELF::CartridgeELF(ByteSpan image, string_view md5,
   myImage.assign(image.size(), 0);
   std::copy_n(image.data(), image.size(), myImage.data());
 
+  // Store image scope to be accessible by getImage()
+  myImageScopes[ImageScope::FULL] = myImage;
+
   myLastPeekResult.assign(0x1000, 0);
 
   createRomAccessArrays(0x1000);
@@ -247,6 +250,10 @@ void CartridgeELF::reset()
 
   setupConfig();
   resetWithConfig();
+
+  // Not in resetWithConfig(), which a state load also runs: drawing from
+  // the system RNG there would change its sequence after the load
+  myVcsLib.seedRandom(mySystem->randGenerator().next());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -256,8 +263,9 @@ void CartridgeELF::install(System& system)
 
   for (uInt16 addr = 0; addr < 0x1000; addr += System::PAGE_SIZE) {
     System::PageAccess access(this, System::PageAccessType::READ);
-    access.romPeekCounter = &myRomAccessCounter[addr];
-    access.romPokeCounter = &myRomAccessCounter[addr];
+    access.romCodePeekCounter = &myRomCodePeekCounter[addr];
+    access.romDataPeekCounter = &myRomDataPeekCounter[addr];
+    access.romPokeCounter = &myRomPokeCounter[addr];
 
     mySystem->setPageAccess(0x1000 + addr, access);
   }
@@ -350,12 +358,6 @@ bool CartridgeELF::poke(uInt16 address, uInt8 value)
 void CartridgeELF::consoleChanged(ConsoleTiming timing)
 {
   myConsoleTiming = timing;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-ByteSpan CartridgeELF::getImage() const
-{
-  return myImage;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -610,7 +612,7 @@ void CartridgeELF::runArm()
   )
     return;
 
-  const auto cyclesGoal = static_cast<uInt32>(
+  const auto cyclesGoal = U32(
     (mySystem->cycles() + ARM_RUNAHED_MAX) * myArmCyclesPer6502Cycle - getArmCycles());
   uInt32 cycles = 0;
 

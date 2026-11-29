@@ -22,7 +22,8 @@
 #include "FrameManager.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-FrameManager::FrameManager()
+FrameManager::FrameManager(uInt32 jitterSeed)
+  : myJitterEmulation{jitterSeed}
 {
   // Establish the reset state without invoking the virtual-dispatching reset()
   // from the constructor: doing so lets GCC's LTO devirtualizer speculatively
@@ -87,7 +88,7 @@ void FrameManager::onNextLine()
       const Int32 jitter =
         (myJitterEnabled && myTotalFrames > Metrics::initialGarbageFrames) ? myJitterEmulation.jitter() : 0;
 
-      if (static_cast<Int32>(myLineInState) >= static_cast<Int32>(myYStart) + jitter) setState(State::frame);
+      if (I32(myLineInState) >= I32(myYStart) + jitter) setState(State::frame);
       break;
     }
 
@@ -149,11 +150,8 @@ void FrameManager::onSetVblank(uInt64 cycles)
 void FrameManager::onSetVsync(uInt64 cycles)
 {
   if (myVsync) {
-    // VSYNC rising edge.  Don't commit to waitForVsyncEnd immediately — real
-    // TVs require at least 2 full scanlines of VSYNC before locking.  Record
-    // timing state and let onNextLine() promote this to waitForVsyncEnd once
-    // the minimum scanline count is reached.  Pulses shorter than 2 scanlines
-    // are ignored entirely.
+    // VSYNC rising edge: a TV needs 2 full scanlines of VSYNC to lock, so onNextLine()
+    // promotes this to waitForVsyncEnd only then (shorter pulses are ignored)
     if (myState == State::waitForVsyncEnd || myVsyncPending) return;
 
     myVsyncStart = cycles;
@@ -190,7 +188,7 @@ void FrameManager::setState(FrameManager::State state)
 
       if (myTotalFrames > Metrics::initialGarbageFrames)
         myJitterEmulation.frameComplete(myCurrentFrameFinalLines,
-            static_cast<Int32>(myVsyncEnd - myVsyncStart), static_cast<Int32>(myVblankCycles));
+            I32(myVsyncEnd - myVsyncStart), I32(myVblankCycles));
 
       notifyFrameStart();
 
@@ -260,12 +258,13 @@ bool FrameManager::onLoad(Serializer& in)
   myY = in.getInt();
   myLastY = in.getInt();
 
-  // Reject a corrupt save state before myY/myLastY can drive TIA::nextLine()
-  // or TIA::onFrameComplete() to build a row pointer or fill_n span that
-  // reaches past myBackBuffer
+  // Reject a corrupt save state before myY can drive TIA::nextLine() or
+  // TIA::onFrameComplete() to build a row pointer or fill_n span that
+  // reaches past myBackBuffer.  myLastY is a scanline (myYStart + myY), only
+  // ever compared, and legitimately reaches past frameBufferHeight when the
+  // picture is moved down
   if (myState > State::frame ||
-      myY >= TIAConstants::frameBufferHeight ||
-      myLastY >= TIAConstants::frameBufferHeight)
+      myY >= TIAConstants::frameBufferHeight)
     throw std::runtime_error("frame manager: invalid save state");
 
   myVcenter = in.getInt();
@@ -309,12 +308,12 @@ void FrameManager::recalculateMetrics() {
       throw std::runtime_error("frame manager: invalid TV mode");
   }
 
-  myHeight = BSPF::clamp<uInt32>(roundf(static_cast<float>(baseHeight) * (1.F - myVSizeAdjust / 100.F)), 0, myFrameLines);
-  myYStart = BSPF::clamp<uInt32>(ystartBase + (baseHeight - static_cast<Int32>(myHeight)) / 2 - myVcenter, 0, myFrameLines);
+  myHeight = BSPF::clamp<uInt32>(roundf(FLT(baseHeight) * (1.F - myVSizeAdjust / 100.F)), 0, myFrameLines);
+  myYStart = BSPF::clamp<uInt32>(ystartBase + (baseHeight - I32(myHeight)) / 2 - myVcenter, 0, myFrameLines);
   // The - 1 keeps myYStart >= 1 when vcenter is at its maximum, preventing
   // waitForFrameStart from exiting on scanline 0 when a negative vsizeadjust
   // makes myHeight exceed baseHeight and reduces centerOffset below maxVcenter.
-  myMaxVcenter = BSPF::clamp<Int32>(ystartBase + (baseHeight - static_cast<Int32>(myHeight)) / 2 - 1, 0, TIAConstants::maxVcenter);
+  myMaxVcenter = BSPF::clamp<Int32>(ystartBase + (baseHeight - I32(myHeight)) / 2 - 1, 0, TIAConstants::maxVcenter);
 
   //cout << "myVSizeAdjust " << myVSizeAdjust << " " << myHeight << '\n' << std::flush;
 

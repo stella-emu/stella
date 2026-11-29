@@ -20,6 +20,7 @@
 
 #include "OSystem.hxx"
 #include "EventHandler.hxx"
+#include "FBMessageHandler.hxx"
 #include "FrameBuffer.hxx"
 #include "FBSurface.hxx"
 #include "Font.hxx"
@@ -58,11 +59,8 @@ Dialog::Dialog(OSystem& instance, DialogContainer& parent, const GUI::Font& font
 
   _toolTip = std::make_unique<ToolTip>(*this, font);
 
-  // Make ourselves known to the container from here on, the way a Widget adds
-  // itself to its boss's child list.  Every Dialog has a container (not every
-  // one has an owning Dialog or Widget), so this is the one hook that reaches
-  // all of them -- which is what lets a font change find a dialog nobody
-  // remembered to forward it to
+  // Register with the container, as a Widget joins its boss's child list; every
+  // Dialog has one, so a font change reaches dialogs nobody forwarded it to
   parent.registerDialog(this);
 }
 
@@ -71,6 +69,19 @@ Dialog::Dialog(OSystem& instance, DialogContainer& parent,
                int w, int h)
   : Dialog(instance, parent, instance.frameBuffer().font(), "", w, h)
 {
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+FrameBuffer::WindowState& Dialog::window() const
+{
+  return parent().window();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Dialog::showTextMessage(string_view message, MessagePosition position,
+                             bool force) const
+{
+  window().msgHandler->showText(message, position, force);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -83,8 +94,8 @@ Dialog::~Dialog()
 
   if(instance().hasFrameBuffer())
   {
-    instance().frameBuffer().deallocateSurface(_surface);
-    instance().frameBuffer().deallocateSurface(_shadeSurface);
+    FrameBuffer::deallocateSurface(window(), _surface);
+    FrameBuffer::deallocateSurface(window(), _shadeSurface);
   }
   else
     cerr << "!!! framebuffer not available\n";
@@ -114,17 +125,20 @@ void Dialog::open()
   // Make sure we have a valid surface to draw into
   // Technically, this shouldn't be needed until drawDialog(), but some
   // dialogs cause drawing to occur within loadConfig()
-  if(_surface == nullptr)
-    _surface = instance().frameBuffer().allocateSurface(_w, _h);
-  else if(static_cast<uInt32>(_w) > _surface->width() || static_cast<uInt32>(_h) > _surface->height())
-    _surface->resize(_w, _h);
+  {
+    const FrameBuffer& fb = instance().frameBuffer();
 
-  _surface->setSrcSize(_w, _h);
+    if(_surface == nullptr)
+      _surface = FrameBuffer::allocateSurface(window(), _w, _h);
+    else if(U32(_w) > _surface->width() || U32(_h) > _surface->height())
+      _surface->resize(_w, _h);
+    _surface->setSrcSize(_w, _h);
+
+    // Take hidpi scaling into account
+    const uInt32 scale = fb.hidpiScaleFactor(window());
+    _surface->setDstSize(_w * scale, _h * scale);
+  }
   _layer = parent().addDialog(this);
-
-  // Take hidpi scaling into account
-  const uInt32 scale = instance().frameBuffer().hidpiScaleFactor();
-  _surface->setDstSize(_w * scale, _h * scale);
 
   setPosition();
 
@@ -147,8 +161,8 @@ void Dialog::open()
   // can be bigger than the current window; inform the user instead of silently
   // clipping it (drawing out-of-bounds is safely skipped by FBSurface)
   if(exceedsScreen())
-    instance().frameBuffer().showTextMessage("Dialog too large for screen",
-                                             MessagePosition::BottomCenter, true);
+    showTextMessage("Dialog too large for screen",
+                    MessagePosition::BottomCenter, true);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -308,15 +322,15 @@ void Dialog::positionAt(uInt32 pos)
 {
   const bool fullscreen = instance().settings().getBool("fullscreen");
   const double overscan = fullscreen ? instance().settings().getInt("tia.fs_overscan") / 200.0 : 0.0;
-  const Common::Size& screen = instance().frameBuffer().screenSize();
+  const Common::Size& screen = FrameBuffer::screenSize(window());
   const Common::Rect& dst = _surface->dstRect();
   // shift stacked dialogs
   const Int32 hgap = (screen.w >> 6U) * _layer + screen.w * overscan;
   const Int32 vgap = (screen.w >> 6U) * _layer + screen.h * overscan;
-  const int top = std::min(std::max(0, static_cast<Int32>(screen.h - dst.h())), vgap);
-  const int btm = std::max(0, static_cast<Int32>(screen.h - dst.h() - vgap));
-  const int left = std::min(std::max(0, static_cast<Int32>(screen.w - dst.w())), hgap);
-  const int right = std::max(0, static_cast<Int32>(screen.w - dst.w() - hgap));
+  const int top = std::min(std::max(0, I32(screen.h - dst.h())), vgap);
+  const int btm = std::max(0, I32(screen.h - dst.h() - vgap));
+  const int left = std::min(std::max(0, I32(screen.w - dst.w())), hgap);
+  const int right = std::max(0, I32(screen.w - dst.w() - hgap));
 
   switch (pos)
   {
@@ -342,8 +356,8 @@ void Dialog::positionAt(uInt32 pos)
       // stays anchored at the top-left instead of wrapping off-screen via
       // unsigned underflow
       _surface->setDstPos(
-        std::max(0, (static_cast<Int32>(screen.w) - static_cast<Int32>(dst.w())) / 2),
-        std::max(0, (static_cast<Int32>(screen.h) - static_cast<Int32>(dst.h())) / 2));
+        std::max(0, (I32(screen.w) - I32(dst.w())) / 2),
+        std::max(0, (I32(screen.h) - I32(dst.h())) / 2));
       break;
   }
 }
@@ -391,8 +405,8 @@ void Dialog::render()
       // Create shading surface
       constexpr uInt32 data = 0xff000000;
 
-      _shadeSurface = instance().frameBuffer().allocateSurface(
-        1, 1, ScalingInterpolation::sharp, &data);
+      _shadeSurface = FrameBuffer::allocateSurface(
+        window(), 1, 1, ScalingInterpolation::sharp, &data);
       _shadeSurface->enableBlend(true);
       _shadeSurface->setBlendLevel(25); // darken background dialogs by 25%
     }
@@ -414,12 +428,12 @@ void Dialog::relayout()
   layoutHelp();
 
   // Grow the backing surface if needed, then refresh src/dst scaling
-  if(static_cast<uInt32>(_w) > _surface->width() ||
-     static_cast<uInt32>(_h) > _surface->height())
+  if(U32(_w) > _surface->width() ||
+     U32(_h) > _surface->height())
     _surface->resize(_w, _h);
   _surface->setSrcSize(_w, _h);
 
-  const uInt32 scale = instance().frameBuffer().hidpiScaleFactor();
+  const uInt32 scale = instance().frameBuffer().hidpiScaleFactor(window());
   _surface->setDstSize(_w * scale, _h * scale);
 
   setPosition();
@@ -440,7 +454,7 @@ void Dialog::refreshFont()
 
   // Recompute the title-bar height for the new font (setTitle only ran at
   // construction, with the old font); layout() reads _th to place its content
-  _th = _title.empty() ? 0 : static_cast<int>(_font.getLineHeight() * 1.25);
+  _th = _title.empty() ? 0 : I32(_font.getLineHeight() * 1.25);
 
   relayout();
 }
@@ -453,7 +467,7 @@ bool Dialog::exceedsScreen() const
 
   // Compare in the same (hidpi-scaled) units positionAt() uses: the surface's
   // destination rect against the screen size
-  const Common::Size& screen = instance().frameBuffer().screenSize();
+  const Common::Size& screen = FrameBuffer::screenSize(window());
   const Common::Rect& dst = _surface->dstRect();
   return dst.w() > screen.w || dst.h() > screen.h;
 }
@@ -498,7 +512,7 @@ int Dialog::addToFocusList(const WidgetArray& list)
   if(!list.empty())
     _myFocus.widget = list[0];
 
-  return static_cast<int>(_focusList.size());
+  return I32(_focusList.size());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -533,7 +547,7 @@ int Dialog::addToFocusList(const WidgetArray& list, const TabWidget* w, int tabI
   if(!list.empty())
     focus[id].widget = list[0];
 
-  return static_cast<int>(focus.size());
+  return I32(focus.size());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -575,10 +589,8 @@ void Dialog::releaseFocus(const Widget* w)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 string Dialog::tabStateKey(const TabWidget* tab) const
 {
-  // The title is what tells two dialogs apart (RTTI is disabled, so the class
-  // itself cannot be asked).  An untitled dialog gets no key, and so simply
-  // does not take part -- which is what the debugger, the one dialog whose tab
-  // count varies from ROM to ROM, relies on
+  // The title tells dialogs apart (no RTTI); an untitled one gets no key and opts
+  // out, which the debugger relies on since its tab count varies by ROM
   if(_builtTitle.empty())
     return {};
 
@@ -594,8 +606,7 @@ void Dialog::saveActiveTab(int tabID, int id)
 
   const string key = tabStateKey(_myTabList[id].widget);
   if(!key.empty())
-    // The key is never registered as a permanent setting, so this can only
-    // ever reach the temporary settings -- it is remembered for this run only
+    // The key is never a permanent setting, so this is remembered for this run only
     instance().settings().setValue(key, tabID);
 }
 
@@ -1067,11 +1078,8 @@ void Dialog::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
   switch(cmd)
   {
     case TabWidget::Cmd::TabChanged:
-      // Only a visible dialog can be reporting a tab the *user* chose.  While
-      // it is being built or opened this same command also arrives for tabs
-      // nobody selected -- activateTabs() announces every tab in turn, and
-      // TabWidget::loadConfig() re-announces the active one -- and remembering
-      // those would store whichever tab happened to be announced last
+      // Only a visible dialog reports a tab the user chose; while building or opening,
+      // activateTabs() and TabWidget::loadConfig() announce tabs nobody selected
       if(_visible)
       {
         // Remember the choice, so reopening this dialog returns to it
@@ -1152,10 +1160,8 @@ int Dialog::buttonGroupWidth() const
   const int BUTTON_GAP = Dialog::buttonGap(),
             HBORDER    = Dialog::hBorder();
 
-  // Every button in the group ends up as wide as the widest of them (see
-  // layoutButtonGroup), so count them and multiply -- this holds whether or not
-  // they have been equalized yet, which is what lets a dialog derive its own
-  // width from this before the group is laid out
+  // Every button ends up as wide as the widest (see layoutButtonGroup), so count
+  // and multiply; that holds before they are equalized, so a dialog can size from it
   int bwidth = standardButtonWidth(), left = 0, right = 0;
 
   for(const auto* b: {_defaultWidget, _extraWidget, _okWidget, _cancelWidget})
@@ -1318,8 +1324,8 @@ Widget* Dialog::TabFocus::getNewFocus()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool Dialog::getDynamicBounds(uInt32& w, uInt32& h) const
 {
-  const Common::Rect& r = instance().frameBuffer().imageRect();
-  const uInt32 scale = instance().frameBuffer().hidpiScaleFactor();
+  const Common::Rect& r = FrameBuffer::imageRect(window());
+  const uInt32 scale = instance().frameBuffer().hidpiScaleFactor(window());
 
   if(r.w() <= FBMinimum::Width || r.h() <= FBMinimum::Height)
   {
@@ -1329,8 +1335,8 @@ bool Dialog::getDynamicBounds(uInt32& w, uInt32& h) const
   }
   else
   {
-    w = static_cast<uInt32>(0.95 * r.w() / scale);
-    h = static_cast<uInt32>(0.95 * r.h() / scale);
+    w = U32(0.95 * r.w() / scale);
+    h = U32(0.95 * r.h() / scale);
     return true;
   }
 }

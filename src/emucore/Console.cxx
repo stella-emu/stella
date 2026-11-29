@@ -89,14 +89,14 @@ namespace {
     speed = std::abs(speed);
 
     return BSPF::clamp(
-      static_cast<int>(std::round(100 * (speed >= 1 ? speed - 1 : -1 / speed + 1))),
+      I32(std::round(100 * (speed >= 1 ? speed - 1 : -1 / speed + 1))),
       MIN_SPEED, MAX_SPEED
     );
   }
 
   constexpr float unmapSpeed(int speed)
   {
-    const float f_speed = static_cast<float>(speed) / 100;
+    const float f_speed = FLT(speed) / 100;
 
     return speed < 0 ? -1 / (f_speed - 1) : 1 + f_speed;
   }
@@ -132,22 +132,22 @@ Console::Console(OSystem& osystem, unique_ptr<Cartridge>& cart,
   #endif
   };
   myTIA  = std::make_unique<TIA>(*this, [this] { return timing(); }, myOSystem.settings(), callback);
-  myFrameManager = std::make_unique<FrameManager>();
+
+  // Reinitialize the RNG; with '-seed', every run starts the same way
+  const int seed = myOSystem.settings().getInt("seed");
+  myOSystem.random().initSeed(seed != 0 ? U32(seed) : U32(TimerManager::getTicks()));
+
+  myFrameManager = std::make_unique<FrameManager>(myOSystem.random().next());
   mySwitches = std::make_unique<Switches>(myEvent, myProperties, myOSystem.settings());
 
   myTIA->setFrameManager(myFrameManager.get());
   myOSystem.sound().stopWav();
 
-  // Reinitialize the RNG
-  myOSystem.random().initSeed(static_cast<uInt32>(TimerManager::getTicks()));
-
   // Construct the system and components
   mySystem = std::make_unique<System>(myOSystem.random(), *my6502, *myRiot, *myTIA, *myCart);
 
-  // The real controllers for this console will be added later
-  // For now, we just add dummy joystick controllers, since autodetection
-  // runs the emulation for a while, and this may interfere with 'smart'
-  // controllers such as the AVox and SaveKey
+  // Placeholders until setControllers() adds the real controllers, which
+  // autodetection needs (smart controllers check System::autodetectMode())
   myLeftControl  = std::make_unique<Joystick>(Controller::Jack::Left, myEvent, *mySystem);
   myRightControl = std::make_unique<Joystick>(Controller::Jack::Right, myEvent, *mySystem);
 
@@ -306,11 +306,21 @@ void Console::autodetectFrameLayout(bool reset)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Console::redetectFrameLayout()
 {
+  // Detection runs the emulation ahead and then restores it, so emulated time
+  // runs on; the raw stream mustn't see the restore as a jump
+  RawStream* const rawStream = myTIA->rawStream();
+  myTIA->setRawStream(nullptr);
+
   Serializer s;
 
   save(s);
   autodetectFrameLayout(false);
-  load(s);
+  // Reading and writing share one position, so read back from the start
+  s.rewind();
+  if(!load(s))
+    cerr << "ERROR: Console::redetectFrameLayout\n";
+
+  myTIA->setRawStream(rawStream);
 
   initializeAudio();
 }
@@ -823,7 +833,7 @@ void Console::toggleCorrectAspectRatio(bool toggle)
 void Console::setTIAProperties()
 {
   const Int32 vcenter = BSPF::clamp(
-    static_cast<Int32>(BSPF::stoi(myProperties.get(PropType::Display_VCenter))),
+    I32(BSPF::stoi(myProperties.get(PropType::Display_VCenter))),
                                   TIAConstants::minVcenter, TIAConstants::maxVcenter);
 
   if(gameRefreshRate() == 60)
@@ -1356,7 +1366,7 @@ void Console::changeJitterSense(int direction) const
   if(!myTIA->toggleJitter(3))
     direction = 0;
 
-  sensitivity = BSPF::clamp(static_cast<Int32>(sensitivity + direction),
+  sensitivity = BSPF::clamp(I32(sensitivity + direction),
     JitterEmulation::MIN_SENSITIVITY, JitterEmulation::MAX_SENSITIVITY);
   myOSystem.settings().setValue(prefix + "tv.jitter", enabled);
 
@@ -1391,7 +1401,7 @@ void Console::changeJitterRecovery(int direction) const
   if(!myTIA->toggleJitter(3))
     direction = 0;
 
-  recovery = BSPF::clamp(static_cast<Int32>(recovery + direction),
+  recovery = BSPF::clamp(I32(recovery + direction),
     JitterEmulation::MIN_RECOVERY, JitterEmulation::MAX_RECOVERY);
   myOSystem.settings().setValue(prefix + "tv.jitter", enabled);
 

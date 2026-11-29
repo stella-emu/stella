@@ -93,7 +93,7 @@ EmulationTiming& EmulationTiming::updateAudioQueueHeadroom(uInt32 audioQueueHead
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 EmulationTiming& EmulationTiming::updateSpeedFactor(float speedFactor)
 {
-  mySpeedFactor = static_cast<double>(speedFactor);
+  mySpeedFactor = DBL(speedFactor);
   recalculate();
 
   return *this;
@@ -154,6 +154,22 @@ uInt32 EmulationTiming::prebufferFragmentCount() const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt32 EmulationTiming::nominalCyclesPerSecond(ConsoleTiming consoleTiming)
+{
+  switch (consoleTiming) {
+    case ConsoleTiming::ntsc:
+      return 262 * 76 * 60;
+
+    case ConsoleTiming::pal:
+    case ConsoleTiming::secam:
+      return 312 * 76 * 50;
+
+    default:
+      throw std::runtime_error("invalid console timing");
+  }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void EmulationTiming::recalculate()
 {
   switch (myFrameLayout) {
@@ -169,26 +185,14 @@ void EmulationTiming::recalculate()
       throw std::runtime_error("invalid frame layout");
   }
 
-  switch (myConsoleTiming) {
-    case ConsoleTiming::ntsc:
-      myAudioSampleRate = static_cast<uInt32>(round(mySpeedFactor * 262 * 76 * 60) / 38);
-      break;
-
-    case ConsoleTiming::pal:
-    case ConsoleTiming::secam:
-      myAudioSampleRate = static_cast<uInt32>(round(mySpeedFactor * 312 * 76 * 50) / 38);
-      break;
-
-    default:
-      throw std::runtime_error("invalid console timing");
-  }
-
+  myAudioSampleRate =
+    U32(round(mySpeedFactor * nominalCyclesPerSecond(myConsoleTiming)) / 38);
   myCyclesPerSecond = myAudioSampleRate * 38;
 
   myCyclesPerFrame = 76 * myLinesPerFrame;
-  myMaxCyclesPerTimeslice = static_cast<uInt32>(round(mySpeedFactor * myCyclesPerFrame * 2));
-  myMinCyclesPerTimeslice = static_cast<uInt32>(round(mySpeedFactor * myCyclesPerFrame / 2));
-  myAudioFragmentSize = static_cast<uInt32>(round(mySpeedFactor * AUDIO_HALF_FRAMES_PER_FRAGMENT * myLinesPerFrame));
+  myMaxCyclesPerTimeslice = U32(round(mySpeedFactor * myCyclesPerFrame * 2));
+  myMinCyclesPerTimeslice = U32(round(mySpeedFactor * myCyclesPerFrame / 2));
+  myAudioFragmentSize = U32(round(mySpeedFactor * AUDIO_HALF_FRAMES_PER_FRAGMENT * myLinesPerFrame));
 
   myPrebufferFragmentCount = discreteDivCeil(
     myPlaybackPeriod * myAudioSampleRate,

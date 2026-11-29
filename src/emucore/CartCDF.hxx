@@ -129,13 +129,6 @@ class CartridgeCDF : public CartridgeARM
     bool patch(uInt16 address, uInt8 value) override;
 
     /**
-      Access the internal ROM image for this cartridge.
-
-      @return  A const span to the internal ROM image data
-    */
-    ByteSpan getImage() const override;
-
-    /**
       Save the current state of this cart to the given Serializer.
 
       @param out  The Serializer object to use
@@ -168,7 +161,7 @@ class CartridgeCDF : public CartridgeARM
 
       @return The internal RAM size
     */
-    uInt32 internalRamSize() const override { return static_cast<uInt32>(myRAM.size()); }
+    uInt32 internalRamSize() const override { return U32(myRAM.size()); }
 
     /**
       Read a byte from cart internal RAM.
@@ -201,6 +194,13 @@ class CartridgeCDF : public CartridgeARM
                                  const GUI::Font& nfont) override;
     CartDebugWidget* infoWidget(GuiObject* boss, const GUI::Font& lfont,
                                 const GUI::Font& nfont) override;
+
+    /**
+      Get RAM contents for direct external access
+
+      @return  Mutable span over RAM array.
+    */
+    ByteSpan getRAM() override { return myRAM; }
 #endif
 
     /**
@@ -344,6 +344,13 @@ class CartridgeCDF : public CartridgeARM
     // set to address of #value if last byte peeked was A9 (LDA #),
     // or for CDFJ+ variations if A0 (LDY #) or A2 (LDX #)
     uInt16 myLDAXYimmediateOperandAddress{LDAXY_OVERRIDE_INACTIVE};
+
+    // CPU cycle of the peek that armed the override above; the operand must
+    // be fetched on the very next cycle, as a real LDA/LDX/LDY # does.
+    // Otherwise a zero-page operand that happens to be $A9/$A2/$A0 (e.g.
+    // 'ora $A2') arms it, the RIOT read that follows goes unseen here, and
+    // the next opcode is taken as a fast-fetch operand
+    uInt64 myLDAXYarmCycle{0};
 
     // Some CDFJ+ drivers also override LDX # and/or LDY # for fast fetcher
     // use. These flag if this has been done.

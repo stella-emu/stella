@@ -12,7 +12,7 @@
                               Release History
 ===========================================================================
 
-7.0 to 8.0 (mmm dd, 2026)
+7.0 to 8.0 (Dec dd, 2026)
 
   * Ported Stella to SDL3, with all the improvements that the latest
     version of SDL provides (issue #978).
@@ -28,6 +28,11 @@
     type with 24 KB of flat RAM across six non-contiguous 4 KB windows
     (issue #1149).
 
+  * Added Memory View (Christian Hammers), a new debugger window that
+    shows RIOT RAM, cartridge RAM and ROM as a live map of reads, writes
+    and executed code, for most bankswitching schemes.  Breakpoints and
+    traps can be set directly from the map (issue #1161, #1196).
+
   * Further enhanced UA bankswitching to support more Brazilian carts,
     including one discovered by bootsector and Eric Fraga of AtariAge.
     (issue #1152).
@@ -38,6 +43,9 @@
 
   * Added support for AR/Supercharger cassette load from MP3 and WAV,
     using real Supercharger BIOS (issue #286).
+
+  * Added full KidVid audio support; simply place KidVidAudio.zip in
+    your config directory (see docs).
 
   * Paddle / Driving Controller; extra buttons added for both left and
     right paddle.
@@ -68,6 +76,13 @@
   * Added 'statedir' and 'statewithrom' commandline arguments and
     associated UI items that allow to change state file location,
     including always putting it with the ROM (issue #1086).
+
+  * Added 'seed' commandline argument, which sets the seed of Stella's
+    random number generator, so that a run can be repeated exactly.
+
+  * Added 'rawstream' commandline argument (Newbroo-Games), which writes
+    every frame, audio sample and RIOT RAM state to a file for use by
+    external tools (issue #1185).
 
   * Converted Perl programs in src/tools to Python, and found/fixed
     some bugs in the process.
@@ -101,7 +116,7 @@
     - Duplicate label warning; debugger now warns when a label is defined
       that already exists
     - resMP1() display bug fixed in the debugger output
-    - Yacc/Bison (debugger parsing) code converted to modern C++
+    - Yacc/Bison (debugger prompt parsing) code converted to modern C++
     - Uppercase hex setting was not being saved; fixed
     - Cheat code dialog; double-Escape bug fixed, also fixes long-standing
       debugger "Search RAM" Escape lockup
@@ -110,6 +125,43 @@
       (issue #1120)
     - Fix controller widget crash in I/O tab in certain cases (issue #954)
     - Improve AR/Supercharger debugger area (issue #200)
+    - Fixed Step and Trace (buttons and prompt commands) doing nothing
+      when stepping from a breakpoint address
+    - 'step' and 'trace' prompt commands now honour their count argument,
+      which was previously ignored
+    - Prompt command arguments are now validated more strictly; 'type'
+      with an invalid end address no longer hangs, 'ram' and 'rom' reject
+      values over $ff, 'cheat' accepts more than one code, and extra
+      arguments are reported instead of silently ignored
+    - Fixed a nested 'exec' in a debugger script changing the file prefix
+      used by the outer script
+    - Fixed crash when a debugger script runs itself (directly or via
+      another script) with 'exec'
+    - Expressions that can't be parsed are now reported as errors,
+      instead of being treated as -1; negative values are also now
+      printed correctly
+    - 'help' now reports unknown commands
+    - Prompt commands and scripts now accept tabs between arguments, and
+      leading blanks before a command
+    - Fixed crash when continuing emulation after a 'trace' that stopped
+      before the subroutine returned (e.g. at a breakpoint inside it)
+    - 'runTo' and 'stepWhile' can now be rewound/unwound
+    - 'timer' now reports invalid arguments, instead of silently using
+      an invalid bank
+    - 'runTo' now reports the correct instruction count, and 'runTo' /
+      'runToPc' can be rewound even when the target wasn't found
+    - Errors in debugger scripts are now listed (with line numbers) in
+      the script's summary, instead of only in the dbg.logexec log
+    - Debugger scripts run at startup (autoexec, romname.script,
+      -dbg.script) now name their 'dump'/'saveSnap' files with a
+      timestamp, instead of no prefix
+    - 'exec' now reports a missing script file by the name given
+    - Fixed 'run' in the middle of a debugger script (or autoexec.script)
+      leaving bankswitching disabled when later commands stepped the
+      emulation; 'run' now takes effect once the script has finished
+    - Fixed watches on expressions (e.g. 'watch {a+1}') always showing
+      'BAD WATCH', and watches containing spaces not loading from a
+      saved debugger script
 
   * Efficiency improvements:
     - Serializer completely reworked; much faster state save/load,
@@ -130,6 +182,8 @@
     - Keymap and JoyMap switched from unordered_map to sorted vector with
       binary search (faster for sizes involved)
     - Fixed state save files being very large when they didn't need to be
+    - Dialog surfaces now upload up to 50% less data per frame, and bezels
+      up to 98% less data per frame
 
   * For the Windows port:
     - FSNodeWINDOWS now uses UTF-16 internally; fixes corruption and not
@@ -157,7 +211,7 @@
   * For the libretro port:
     - RetroAchievements; basic support added
     - KidVid WAV playback; libretro port can now play WAV files for KidVid
-      carts (files go in saves/stella/)
+      carts (KidVidAudio.zip goes in saves/stella/)
     - Keyboard/Keypad controller handling added; Star Raiders now playable
     - SaveKey/AtariVox support added (NVRAM files go in saves/stella/nvram)
     - Expanded controller list in RetroArch UI with documentation
@@ -170,12 +224,17 @@
     - OSD messaging from Stella routed to libretro core
     - Fast-forward audio suppression
 
+  * Codebase now uses C++23 features; minimum required compilers are listed
+    above.
+
   * Removed R77 port; SDL3 not supported on that platform.
 
   * Updated included libraries (libpng, zlib, etc) to latest stable version.
 
-  * Codebase now uses C++23 features; minimum required compilers are listed
-    above.
+  * Updated internal ROM properties database to ROM-Hunter version 20
+    (thanks go to RomHunter for his tireless research in this area).
+    Related to this, updated the snapshot collection, and added internal
+    tools to handle future RomHunter releases.
 
 -Have fun!
 

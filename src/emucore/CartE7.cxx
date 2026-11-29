@@ -34,7 +34,7 @@ void CartridgeE7::initialize(ByteSpan image)
 
   // E7 assumes the 8K/12K/16K layouts (4/6/8 2K banks) it was designed for;
   // below 3 banks the hardcoded hotspot-page offset in install() lands past
-  // the end of myRomAccessBase/myRomAccessCounter, and romBankCount() == 0
+  // the end of myRomAccessBase and the ROM access counters, and romBankCount() == 0
   // divides by zero in bank(). A forced E7 type (extension/properties/-bs)
   // bypasses CartDetector's size gate, so this must be checked here.
   if(romBankCount() < 3)  // NOLINT(clang-analyzer-optin.cplusplus.VirtualCall)
@@ -42,6 +42,15 @@ void CartridgeE7::initialize(ByteSpan image)
 
   std::copy_n(image.data(), std::min<size_t>(romSize(), image.size()), myImage.data());
   createRomAccessArrays(romSize() + myRAM.size());
+
+#ifdef DEBUGGER_SUPPORT
+  myRamAccessSize = U32(RAM_SIZE);
+  myRamPeekAccessOffset = U32(romSize());
+  myRamPokeAccessOffset = U32(romSize());
+#endif
+
+  // Store image scope to be accessible by getImage()
+  myImageScopes[ImageScope::FULL] = myImage;
 
   myRAM.fill(0xFF);
   myCurrentBank.fill(0);
@@ -91,8 +100,9 @@ void CartridgeE7::setAccess(uInt16 addrFrom, uInt16 size,
     else if(type == System::PageAccessType::WRITE)  // all RAM writes mapped to ::poke()
       access.directPokeBase = nullptr;
     access.romAccessBase = &myRomAccessBase[codeOffset + (addr & addrMask)];
-    access.romPeekCounter = &myRomAccessCounter[codeOffset + (addr & addrMask)];
-    access.romPokeCounter = &myRomAccessCounter[codeOffset + (addr & addrMask) + myAccessSize];
+    access.romCodePeekCounter = &myRomCodePeekCounter[codeOffset + (addr & addrMask)];
+    access.romDataPeekCounter = &myRomDataPeekCounter[codeOffset + (addr & addrMask)];
+    access.romPokeCounter = &myRomPokeCounter[codeOffset + (addr & addrMask)];
     mySystem->setPageAccess(addr, access);
   }
 }
@@ -106,22 +116,23 @@ void CartridgeE7::install(System& system)
 
   // The hotspots at $1FE0-$1FE7 live in the page starting here; that page is
   // handled separately below since it must dispatch through peek()/poke()
-  constexpr uInt16 HOTSPOT_PAGE = 0x1FE0U & ~System::PAGE_MASK;
+  constexpr uInt16 HOTSPOT_PAGE = 0x1FE0U & ~U32(System::PAGE_MASK);
 
   // Set the page accessing methods for the hot spots
   for(uInt16 addr = HOTSPOT_PAGE; addr < 0x2000; addr += System::PAGE_SIZE)
   {
     access.romAccessBase = &myRomAccessBase[0x1fc0];
-    access.romPeekCounter = &myRomAccessCounter[0x1fc0];
-    access.romPokeCounter = &myRomAccessCounter[0x1fc0 + myAccessSize];
+    access.romCodePeekCounter = &myRomCodePeekCounter[0x1fc0];
+    access.romDataPeekCounter = &myRomDataPeekCounter[0x1fc0];
+    access.romPokeCounter = &myRomPokeCounter[0x1fc0];
     mySystem->setPageAccess(addr, access);
   }
 
   // Setup the second segment to always point to the last ROM bank
-  const auto offset = static_cast<uInt16>(myRAMBank * BANK_SIZE);
+  const auto offset = U16(myRAMBank * BANK_SIZE);
   setAccess(0x1A00, HOTSPOT_PAGE - 0x1A00,
             offset, myImage.data(), offset,
-            System::PageAccessType::READ, static_cast<uInt16>(BANK_SIZE - 1));
+            System::PageAccessType::READ, U16(BANK_SIZE - 1));
   myCurrentBank[1] = myRAMBank;
 
   // Install some default banks for the RAM and first segment
@@ -140,7 +151,7 @@ void CartridgeE7::checkSwitchBank(uInt16 address)
   else if(romBankCount() == 6 && (address >= 0x0FE0) && (address <= 0x0FE7))
   {
     static constexpr std::array<int, 8> banks = {
-      0, 1, 0, 1, 2, 3, 4 ,5
+      0, 1, 0, 1, 2, 3, 4, 5
     };
 
     bank(banks[address & 0x0007U]);
@@ -259,9 +270,11 @@ void CartridgeE7::bankRAM(uInt16 bank)
 
   // Setup the page access methods for the current bank
   // Set the page accessing method for the 256 bytes of RAM reading pages
-  setAccess(0x1800, 0x100, 0x0400 + offset, myRAM.data(), romSize() + BANK_SIZE / 2, System::PageAccessType::WRITE);
+  setAccess(0x1800, 0x100, 0x0400 + offset, myRAM.data(), romSize() + BANK_SIZE / 2 + offset,
+    System::PageAccessType::WRITE);
   // Set the page accessing method for the 256 bytes of RAM reading pages
-  setAccess(0x1900, 0x100, 0x0400 + offset, myRAM.data(), romSize() + BANK_SIZE / 2, System::PageAccessType::READ);
+  setAccess(0x1900, 0x100, 0x0400 + offset, myRAM.data(), romSize() + BANK_SIZE / 2 + offset,
+    System::PageAccessType::READ);
 
   myBankChanged = true;
 }
@@ -339,12 +352,6 @@ bool CartridgeE7::patch(uInt16 address, uInt8 value)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-ByteSpan CartridgeE7::getImage() const
-{
-  return myImage;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeE7::save(Serializer& out) const
 {
   try
@@ -391,7 +398,7 @@ bool CartridgeE7::load(Serializer& in)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt16 CartridgeE7::romBankCount() const
 {
-  return static_cast<uInt16>(myImage.size() >> 11U);
+  return U16(myImage.size() >> 11U);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -399,3 +406,31 @@ uInt16 CartridgeE7::romSize() const
 {
   return romBankCount() * BANK_SIZE;  // NOLINT(clang-analyzer-optin.cplusplus.VirtualCall)
 }
+
+#ifdef DEBUGGER_SUPPORT
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Common::RwAddress CartridgeE7::ramBankOrigin(uInt16 bank, uInt16 PC) const
+{
+  switch (bank)
+  {
+    case 0:
+      // Lower 1KB of total RAM can only be mapped
+      // on the first 1KB of address space
+      return {true, 0x1400, 0x1000};
+    case 1:
+      {
+        // Note that this will show invalid addresses for the 3 RAM pages
+        // within the second 1KB RAM section which are currently not mapped.
+        // There is no easy way to improve this right now. It only affects
+        // the Memory View address display though.
+        const uInt16 negOffset = myCurrentRAM << 8U; // * RAM_BANK_SIZE (256)
+        return {true, U32(0x1900 - negOffset), U32(0x1800 - negOffset)};
+      }
+    default:
+      break;
+  }
+
+  // Bank currently not mapped / unknown
+  return {false, 0x1000};
+}
+#endif

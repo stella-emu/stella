@@ -27,7 +27,7 @@ class EditTextWidget : public EditableWidget
   public:
     /**
       A box `chars` characters wide and `lines` lines tall.  State the content
-      you need to show — how many characters, how many lines — and I derive my
+      you need to show (how many characters, how many lines) and I derive my
       own pixel size from the font; see calcWidth()/calcHeight() if a dialog
       ever needs that pixel size itself (to line a column up with a sibling
       that isn't an EditTextWidget, say).
@@ -70,7 +70,7 @@ class EditTextWidget : public EditableWidget
     // Get total width of widget
     static int calcWidth(const GUI::Font& font, string_view str)
     {
-      return calcWidth(font, static_cast<int>(str.size()));
+      return calcWidth(font, I32(str.size()));
     }
     // The height of a box built to show this many lines.  A dialog says it in
     // LINES; the pixels (and the frame the ctor adds) are the widget's business

@@ -67,10 +67,8 @@ void InputTextDialog::initialize(const GUI::Font& lfont, const GUI::Font& nfont,
   myWidthChars = widthChars;
   myMaxLen.resize(labels.size(), 0);
 
-  // Create a label + editbox for each entry; layout() assigns all geometry.
-  // A label takes its width from its own text (the auto-sizing ctor), because
-  // the label column is sized from what the labels ask for -- one built at a
-  // placeholder width would report that width and collapse the column
+  // A label + editbox per entry; labels self-size from their text, since the label
+  // column is sized from what they ask for
   for(const auto& label: labels)
   {
     myLbl.push_back(new LabelWidget(this, lfont, label));
@@ -105,7 +103,7 @@ void InputTextDialog::layout()
             VBORDER      = Dialog::vBorder(),
             HBORDER      = Dialog::hBorder(),
             VGAP         = Dialog::vGap();
-  const int numRows = static_cast<int>(myInput.size());
+  const int numRows = I32(myInput.size());
 
   // A label + editbox per row.  The label column is as wide as the longest of
   // the labels (nobody measures one), and the fields line up beside it
@@ -143,7 +141,7 @@ void InputTextDialog::layout()
 
   _w = std::max(HBORDER * 2 + fontWidth * myWidthChars,
                 Dialog::buttonGroupWidth());
-  _h = _th + static_cast<int>(natural.h) + buttonHeight + VBORDER;
+  _h = _th + I32(natural.h) + buttonHeight + VBORDER;
 
   root->doLayout(0, _th, _w, _h - _th);
 
@@ -161,7 +159,7 @@ void InputTextDialog::show()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void InputTextDialog::show(uInt32 x, uInt32 y, const Common::Rect& bossRect)
 {
-  const uInt32 scale = instance().frameBuffer().hidpiScaleFactor();
+  const uInt32 scale = instance().frameBuffer().hidpiScaleFactor(window());
   myXOrig = bossRect.x() + x * scale;
   myYOrig = bossRect.y() + y * scale;
 
@@ -183,7 +181,7 @@ void InputTextDialog::setPosition()
 
     // Now make sure that the entire menu can fit inside the screen bounds
     // If not, we reset its position
-    if(!instance().frameBuffer().screenRect().adjustToFit(
+    if(!FrameBuffer::screenRect(window()).adjustToFit(
         myXOrig, myXOrig, surface().dstRect()))
       surface().setDstPos(myXOrig, myYOrig);
   }
@@ -201,7 +199,7 @@ void InputTextDialog::setMessage(string_view title)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 const string& InputTextDialog::getResult(int idx)
 {
-  if(static_cast<uInt32>(idx) < myInput.size())
+  if(U32(idx) < myInput.size())
     return myInput[idx]->getText();
   else
     return EmptyString();
@@ -210,21 +208,21 @@ const string& InputTextDialog::getResult(int idx)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void InputTextDialog::setText(string_view str, int idx)
 {
-  if(static_cast<uInt32>(idx) < myInput.size())
+  if(U32(idx) < myInput.size())
     myInput[idx]->setText(str);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void InputTextDialog::setTextFilter(const EditableWidget::TextFilter& f, int idx)
 {
-  if(static_cast<uInt32>(idx) < myInput.size())
+  if(U32(idx) < myInput.size())
     myInput[idx]->setTextFilter(f);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void InputTextDialog::setMaxLen(int len, int idx)
 {
-  if(static_cast<uInt32>(idx) < myInput.size())
+  if(U32(idx) < myInput.size())
   {
     // Remember the limit so layout() keeps this input at its fixed width
     // instead of stretching it to fill the row
@@ -237,14 +235,14 @@ void InputTextDialog::setMaxLen(int len, int idx)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void InputTextDialog::setToolTip(string_view str, int idx)
 {
-  if(static_cast<uInt32>(idx) < myLbl.size())
+  if(U32(idx) < myLbl.size())
     myLbl[idx]->setToolTip(str);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void InputTextDialog::setFocus(int idx)
 {
-  if(static_cast<uInt32>(idx) < myInput.size())
+  if(U32(idx) < myInput.size())
     Dialog::setFocus(getFocusList()[idx]);
 }
 

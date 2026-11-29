@@ -41,6 +41,9 @@ CartridgeCTY::CartridgeCTY(ByteSpan image, string_view md5,
   // Subspan pointing to the first tune
   myFrequencyImage = myTuneData;
 
+  // Store image scope to be accessible by getImage()
+  myImageScopes[ImageScope::FULL] = myImage;
+
   myMusicCounters.fill(0);
   myMusicFrequencies.fill(0);
 }
@@ -156,7 +159,7 @@ uInt8 CartridgeCTY::peek(uInt16 address)
       case 0x02:  // Get Tune position (low byte)
         return myTunePosition & 0xFFU;
       case 0x03:  // Get Tune position (high byte)
-        return (myTunePosition >> 8U) & 0xFFU;
+        return (U32(myTunePosition) >> 8U) & 0xFFU;
       default:
         return myRAM[address];
     }
@@ -255,15 +258,16 @@ bool CartridgeCTY::bank(uInt16 bank, uInt16)
   // Remember what bank we're in
   // Constrain to a valid bank so a corrupt bank value (e.g. from a
   // tampered save state) can never offset myImage[] out of bounds
-  myBankOffset = (bank % romBankCount()) << 12;
+  myBankOffset = (U32(bank) % romBankCount()) << 12U;
 
   // Setup the page access methods for the current bank
   System::PageAccess access(this, System::PageAccessType::READ);
   for(uInt16 addr = 0x1080; addr < 0x2000; addr += System::PAGE_SIZE)
   {
     access.romAccessBase = &myRomAccessBase[myBankOffset + (addr & 0x0FFFU)];
-    access.romPeekCounter = &myRomAccessCounter[myBankOffset + (addr & 0x0FFFU)];
-    access.romPokeCounter = &myRomAccessCounter[myBankOffset + (addr & 0x0FFFU) + myAccessSize];
+    access.romCodePeekCounter = &myRomCodePeekCounter[myBankOffset + (addr & 0x0FFFU)];
+    access.romDataPeekCounter = &myRomDataPeekCounter[myBankOffset + (addr & 0x0FFFU)];
+    access.romPokeCounter = &myRomPokeCounter[myBankOffset + (addr & 0x0FFFU)];
     mySystem->setPageAccess(addr, access);
   }
   return myBankChanged = true;
@@ -297,12 +301,6 @@ bool CartridgeCTY::patch(uInt16 address, uInt8 value)
     myImage[myBankOffset + address] = value;
 
   return myBankChanged = true;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-ByteSpan CartridgeCTY::getImage() const
-{
-  return myImage;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -359,7 +357,7 @@ bool CartridgeCTY::load(Serializer& in)
     myFrequencyImage = ByteSpan{myTuneData}.subspan(tuneOffset);
 
     // Guard the tune position so note indexing stays within the current tune
-    if((static_cast<size_t>(myTunePosition) + 1) * 3 > myFrequencyImage.size())
+    if((SZT(myTunePosition) + 1) * 3 > myFrequencyImage.size())
       myTunePosition = 0;
   }
   catch(...)
@@ -573,7 +571,7 @@ void CartridgeCTY::saveScore(uInt8 index)
     catch(...)
     {
       // Maybe add logging here that save failed?
-      cerr << name() << ": ERROR saving score table " << static_cast<int>(index) << '\n';
+      cerr << name() << ": ERROR saving score table " << I32(index) << '\n';
     }
   }
 }
@@ -602,13 +600,13 @@ void CartridgeCTY::wipeAllScores()
 FORCE_INLINE void CartridgeCTY::updateMusicModeDataFetchers()
 {
   // Calculate the number of cycles since the last update
-  const auto cycles = static_cast<uInt32>(mySystem->cycles() - myAudioCycles);
+  const auto cycles = U32(mySystem->cycles() - myAudioCycles);
   myAudioCycles = mySystem->cycles();
 
   // Calculate the number of CTY OSC clocks since the last update
   const double clocks = ((20000.0 * cycles) / myClockRate) + myFractionalClocks;
-  const auto wholeClocks = static_cast<uInt32>(clocks);
-  myFractionalClocks = clocks - static_cast<double>(wholeClocks);
+  const auto wholeClocks = U32(clocks);
+  myFractionalClocks = clocks - DBL(wholeClocks);
 
   // Let's update counters and flags of the music mode data fetchers
   if(wholeClocks > 0)

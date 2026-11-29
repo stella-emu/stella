@@ -41,6 +41,7 @@ class TIADebug;
 class DebuggerParser;
 class RewindManager;
 class TiaWindow;
+class MemViewWindow;
 
 #include <unordered_map>
 
@@ -159,11 +160,28 @@ class Debugger : public DialogContainer
     void invalidateTiaWindow();
 
     /**
-      The companion TIA window's DialogContainer, or nullptr when it isn't
-      open.  Used by EventHandler to route events that target the secondary
-      window to it instead of the main debugger overlay.
+      The memory-view window; these mirror the TIA window's methods above.
+      The debugger, TIA and memory-view windows may all be open at once.
     */
-    DialogContainer* tiaWindowContainer() const;
+    void toggleMemViewWindow();
+    void openMemViewWindow();
+    void closeMemViewWindow();
+    bool memViewWindowOpen() const { return myMemViewWindowOpen; }
+    void renderMemViewWindow();
+    void resizeMemViewWindow(int width, int height);
+    void rescaleMemViewWindow();
+    void applyMemViewWindowMode();
+
+    /**
+      Render every open companion window.  Called once per frame by the main
+      loop; each is a no-op unless open or pending.
+    */
+    void renderSecondaryWindow();
+
+    /**
+      Re-apply the current HiDPI scale factor to every open companion window.
+    */
+    void rescaleSecondaryWindows();
 
     /**
       Wrapper method for EventHandler::enterDebugMode() for those classes
@@ -177,8 +195,9 @@ class Debugger : public DialogContainer
     bool startWithFatalError(string_view message = "");
 
     /**
-      Wrapper method for EventHandler::leaveDebugMode() for those classes
-      that don't have access to EventHandler.
+      Leave the debugger, either to the emulation or to the ROM launcher.
+      The request is acted on from updateTime(), so the rest of a script
+      still runs inside the debugger.
     */
     void exit(bool exitrom);
 
@@ -232,6 +251,16 @@ class Debugger : public DialogContainer
     RomWidget& rom() const              { return myDialog->rom();       }
     TiaOutputWidget& tiaOutput() const  { return myDialog->tiaOutput(); }
 
+    /**
+      The debugger's own keys, for use from its companion windows (see
+      DebuggerDialog::handleGlobalKeyDown()).  Return true if handled.
+    */
+    bool handleGlobalKeyDown(StellaKey key, StellaMod mod, bool repeated) const {
+      return myDialog->handleGlobalKeyDown(key, mod, repeated);
+    }
+    bool handleGlobalKeyUp(StellaKey key, StellaMod mod) const {
+      return myDialog->handleGlobalKeyUp(key, mod);
+    }
 
     BreakpointMap& breakPoints() const;
 
@@ -286,9 +315,9 @@ class Debugger : public DialogContainer
     static constexpr uInt8 set_bit(uInt8 input, uInt8 bit, bool on)
     {
       if(on)
-        return static_cast<uInt8>(input | (1U << bit));
+        return U8(input | (1U << bit));
       else
-        return static_cast<uInt8>(input & ~(1U << bit));
+        return U8(input & ~(1U << bit));
     }
     static constexpr void set_bits(uInt8 reg, BoolArray& bits)
     {
@@ -324,18 +353,18 @@ class Debugger : public DialogContainer
     static Debugger& debugger() { return *myStaticDebugger; }
 
     /** Convenience methods to access peek/poke from System */
-    uInt8 peek(uInt16 addr, Device::AccessFlags flags = Device::NONE);
-    uInt16 dpeek(uInt16 addr, Device::AccessFlags flags = Device::NONE);
-    void poke(uInt16 addr, uInt8 value, Device::AccessFlags flags = Device::NONE);
+    uInt8 peek(uInt16 addr, Device::AccessType flags = Device::NONE);
+    uInt16 dpeek(uInt16 addr, Device::AccessType flags = Device::NONE);
+    void poke(uInt16 addr, uInt8 value, Device::AccessType flags = Device::NONE);
 
     /** Convenience method to access the 6502 from System */
     M6502& m6502() const;
 
     /** These are now exposed so Expressions can use them. */
-    int peekAsInt(int addr, Device::AccessFlags flags = Device::NONE);
-    int dpeekAsInt(int addr, Device::AccessFlags flags = Device::NONE);
-    Device::AccessFlags getAccessFlags(uInt16 addr) const;
-    void setAccessFlags(uInt16 addr, Device::AccessFlags flags);
+    int peekAsInt(int addr, Device::AccessType flags = Device::NONE);
+    int dpeekAsInt(int addr, Device::AccessType flags = Device::NONE);
+    Device::AccessType getAccessFlags(uInt16 addr) const;
+    void setAccessFlags(uInt16 addr, Device::AccessType flags);
     Device::AccessCounter getAccessCounter(uInt16 addr) const;
 
     static uInt32 getBaseAddress(uInt32 addr, bool read);
@@ -351,6 +380,7 @@ class Debugger : public DialogContainer
     */
     void lockSystem();
     void unlockSystem();
+    bool systemIsLocked() const { return mySystemIsLocked; }
 
     /**
       Answers whether the debugger can be exited.  Currently this only
@@ -386,7 +416,7 @@ class Debugger : public DialogContainer
     void setQuitState();
 
     int step(bool save = true);
-    int trace();
+    int trace(uInt32 count = 1);
     void nextScanline(int lines);
     void nextFrame(int frames);
     uInt16 rewindStates(uInt16 numStates, string& message);
@@ -434,6 +464,8 @@ class Debugger : public DialogContainer
     System*  mySystem{nullptr};
 
     unique_ptr<DebuggerDialog> myDialog;
+
+    bool mySystemIsLocked{false};
     unique_ptr<DebuggerParser> myParser;
     unique_ptr<CartDebug>      myCartDebug;
     unique_ptr<CpuDebug>       myCpuDebug;
@@ -465,14 +497,18 @@ class Debugger : public DialogContainer
     // emulation-mode (phosphor) path against the live console
     bool myTiaWindowPending{false};
 
-    // Deferred ROM exit: 'exitRom' tears the console down, but it can be
-    // reached from call stacks that keep using that console after it returns
-    // -- a script run from the prompt's first-time load (which happens inside
-    // the dialog's loadConfig(), itself inside createConsole() under '-debug'),
-    // or DebuggerParser::run(), which touches its own members afterwards.  So
-    // record the request here and act on it from updateTime(), once the stack
-    // that asked for it has unwound
-    bool myExitRomPending{false};
+    // The memory-view window's DialogContainer.  Mirrors myTiaWindow/
+    // myTiaWindowOpen/myTiaSettleCountdown/myTiaWindowPending above.
+    unique_ptr<MemViewWindow> myMemViewWindow;
+    bool myMemViewWindowOpen{false};
+    int myMemViewSettleCountdown{0};
+    bool myMemViewWindowPending{false};
+
+    // Deferred exits: 'run' and 'exitRom' can run from a script, or from stacks that
+    // still use the console after they return, so the request is acted on from
+    // updateTime() once they unwind
+    enum class PendingExit: uInt8 { None, Run, ExitRom };
+    PendingExit myPendingExit{PendingExit::None};
 
     // Various builtin functions and operations
     struct BuiltinFunction {

@@ -97,14 +97,12 @@ void DebuggerDialog::layout()
   // The debugger owns the (resizable) window, and so its size; take ours from
   // it every time, which is what makes a live resize re-flow this dialog
   const Common::Size& size = instance().debugger().size();
-  _w = static_cast<int>(size.w);
-  _h = static_cast<int>(size.h);
+  _w = I32(size.w);
+  _h = I32(size.h);
 
   auto root = buildLayout();
 
-  // The window minimum is the same tree's answer to a different question, so it
-  // follows the font, the current ROM's tabs and the proportional band by
-  // construction -- and can never depend on the size we happen to be at
+  // The window minimum comes from the same tree, never from the current size
   myMinSize = root->minSize();
 
   root->doLayout(0, 0, _w, _h);
@@ -128,14 +126,11 @@ unique_ptr<GUI::Layout> DebuggerDialog::buildLayout()
   left->addPercent(buildTopBand(), TIA_BAND_PERCENT,
                    FrameManager::Metrics::baseHeightPAL);
   left->addSpace(1 + VBORDER);
-  left->addStretch(GUI::widgetItem(myTab, static_cast<int>(tabNatural.w),
-                                          static_cast<int>(tabNatural.h)));
+  left->addStretch(GUI::widgetItem(myTab, I32(tabNatural.w),
+                                          I32(tabNatural.h)));
 
-  // The two halves meet at the centre with the divider between them: the prompt
-  // gets exactly half the window and the disassembly the other half, whatever
-  // either of them holds.  Stating it as two halves rather than two equal
-  // stretches matters -- stretch cells share the LEFTOVER, so unequal content
-  // would put the divider off centre
+  // Two halves, not two equal stretches: stretch cells share the LEFTOVER, so
+  // unequal content would put the divider off centre
   auto root = std::make_unique<BoxLayout>(Dir::Horizontal);
   root->addPercent(std::move(left), 50);
   root->addSpace(1);
@@ -150,13 +145,8 @@ unique_ptr<GUI::Layout> DebuggerDialog::buildTopBand()
   using GUI::BoxLayout;
   using Dir = BoxLayout::Dir;
 
-  // The image is as wide as its own height calls for, so extra width goes to the
-  // status area beside it -- but it is also the one thing here that gives way,
-  // and this is where it does: a TALLER window makes the image want to be wider
-  // without making the window any wider, so unchecked it would squeeze the
-  // status column below what its fields need.  Its cell says it can be squeezed
-  // away entirely (a floor of 0), so the window minimum is decided by the status
-  // fields and the tabs alone -- what a small display can least afford to lose
+  // Extra width goes to the status area, but the image is what gives way: its cell
+  // can squeeze to 0, so only the status fields and tabs set the window minimum
   const int available = _w / 2 - (1 + HBORDER) - myTiaInfo->minWidth();
   const int imageWidth = std::max(0, std::min(tiaImageWidth(), available));
 
@@ -230,6 +220,15 @@ void DebuggerDialog::handleKeyDown(StellaKey key, StellaMod mod, bool repeated)
   if(_focusedWidget && _focusedWidget->handleKeyDown(key, mod))
     return;
 
+  if(handleGlobalKeyDown(key, mod, repeated))
+    return;
+
+  Dialog::handleKeyDown(key, mod);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool DebuggerDialog::handleGlobalKeyDown(StellaKey key, StellaMod mod, bool repeated)
+{
   // special debugger keys first (cannot be remapped)
   if(StellaModTest::isControl(mod))
   {
@@ -237,16 +236,16 @@ void DebuggerDialog::handleKeyDown(StellaKey key, StellaMod mod, bool repeated)
     {
       case StellaKey::S:
         doStep();
-        return;
+        return true;
       case StellaKey::T:
         doTrace();
-        return;
+        return true;
       case StellaKey::L:
         doScanlineAdvance();
-        return;
+        return true;
       case StellaKey::F:
         doAdvance();
-        return;
+        return true;
       default:
         break;
     }
@@ -263,7 +262,7 @@ void DebuggerDialog::handleKeyDown(StellaKey key, StellaMod mod, bool repeated)
         // make consistent, exit debugger on key UP
         if(!repeated)
           myExitPressed = true;
-        return;
+        return true;
 
         // events which can be handled 1:1
       case Event::ToggleP0Collision:
@@ -303,54 +302,62 @@ void DebuggerDialog::handleKeyDown(StellaKey key, StellaMod mod, bool repeated)
       case Event::ConsoleRightDiffToggle:
         if(!repeated)
           instance().eventHandler().handleEvent(event);
-        return;
+        return true;
 
         // events which need special handling in debugger
       case Event::TakeSnapshot:
         if(!repeated)
           instance().debugger().parser().run("saveSnap");
-        return;
+        return true;
 
       case Event::Rewind1Menu:
         doRewind();
-        return;
+        return true;
 
       case Event::Rewind10Menu:
         doRewind10();
-        return;
+        return true;
 
       case Event::RewindAllMenu:
         doRewindAll();
-        return;
+        return true;
 
       case Event::Unwind1Menu:
         doUnwind();
-        return;
+        return true;
 
       case Event::Unwind10Menu:
         doUnwind10();
-        return;
+        return true;
 
       case Event::UnwindAllMenu:
         doUnwindAll();
-        return;
+        return true;
 
       default:
         break;
     }
   }
-  Dialog::handleKeyDown(key, mod);
+  return false;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void DebuggerDialog::handleKeyUp(StellaKey key, StellaMod mod)
+{
+  handleGlobalKeyUp(key, mod);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool DebuggerDialog::handleGlobalKeyUp(StellaKey key, StellaMod mod)
 {
   if(myExitPressed
      && Event::ExitMode == instance().eventHandler().eventForKey(EventMode::kEmulationMode, key, mod))
   {
     myExitPressed = false;
     instance().debugger().parser().run("run");
+    return true;
   }
+  return false;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -403,6 +410,11 @@ void DebuggerDialog::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
     case RomWidget::Cmd::InvalidateListing:
       // Only do a full redraw if the disassembly tab is actually showing
       myRom->invalidate(myRomTab->getActiveTab() == 0);
+      break;
+
+    case RomWidget::Cmd::MemViewButton:
+      // Open Memory View
+      instance().debugger().openMemViewWindow();
       break;
 
     default:
@@ -776,12 +788,8 @@ unique_ptr<GUI::Layout> DebuggerDialog::buildRomArea()
 
   const int bheight = lfont().getLineHeight() + 2;
 
-  // Every column in this band -- the register grids, the grid operations and the
-  // step buttons -- ends level with the others.  The grids set the height, and
-  // the button columns divide it into ROWS rows that SHARE what is left after a
-  // fixed VGAP between each: the engine divides the same slack the same way in
-  // every column, so they stay level at any font without anyone measuring anyone.
-  // The rows take the slack rather than the gaps, so it goes into the buttons
+  // Every column in this band ends level: the grids set the height, and the button
+  // columns split it into ROWS rows sharing the slack, so it goes into the buttons
   const int bwidth = lfont().getStringWidth("Frame +1 ");
   const int lastRow = (DataGridOpsWidget::ROWS - 1) * 2;
 
@@ -852,8 +860,8 @@ unique_ptr<GUI::Layout> DebuggerDialog::buildRomArea()
   column->addSpace(SECTION_GAP);
   column->addAuto(band(alignedItem(myRam, HAlign::Fill, VAlign::Top), HBORDER, 0));
   column->addSpace(HGAP);
-  column->addStretch(band(widgetItem(myRomTab, static_cast<int>(romNatural.w),
-                                               static_cast<int>(romNatural.h)),
+  column->addStretch(band(widgetItem(myRomTab, I32(romNatural.w),
+                                               I32(romNatural.h)),
                           VBORDER, 1));
   column->addSpace(1);
 

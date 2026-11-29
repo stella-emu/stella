@@ -138,9 +138,8 @@ unique_ptr<GUI::Layout> CartridgeCDFWidget::layoutDatastreams() const
   using GUI::HAlign;
   using GUI::VAlign;
 
-  // The stream labels down the left of the pointer grid: one per GRID row, which
-  // no cell can say -- so the column is built to the grid's own row pitch, and
-  // starts where the grid insets its first row's text (as RamWidget's do)
+  // Stream labels, one per grid row: built at the grid's row pitch and starting
+  // where it insets its first row's text (as RamWidget's do)
   auto streams = std::make_unique<BoxLayout>(BoxLayout::Dir::Vertical);
   streams->addSpace(myDatastreamPointers->firstTextY()
                     - myDatastreamLabels[0]->firstTextY());
@@ -229,8 +228,7 @@ void CartridgeCDFWidget::layoutContent(GUI::BoxLayout& col) const
   col.addSpace(_lineHeight / 2);
   col.addAuto(anchoredItem(myMusicLbl));
 
-  // Packed with no gap between rows -- the grids' own borders are enough to
-  // tell them apart, and the tab has a lot of these to fit
+  // No row gap: the grids' own borders separate them, and the tab has many to fit
   auto music = std::make_unique<BoxLayout>(Dir::Vertical);
   music->addAuto(baselineRow(myCountersLbl,      myMusicCounters));
   music->addAuto(baselineRow(myFrequenciesLbl,   myMusicFrequencies));
@@ -283,7 +281,7 @@ void CartridgeCDFWidget::saveOldState()
     // F = Fractional
 
     myOldState.datastreampointers.push_back(
-      myCart.getDatastreamPointer(i) >> (isCDFJplus() ? 8 : 12));
+      myCart.getDatastreamPointer(i) >> (isCDFJplus() ? 8U : 12U));
     myOldState.datastreamincrements.push_back(myCart.getDatastreamIncrement(i));
   }
 
@@ -308,7 +306,7 @@ void CartridgeCDFWidget::saveOldState()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CartridgeCDFWidget::loadConfig()
 {
-  const Int32 ds_shift = isCDFJplus() ? 8 : 12;
+  const uInt32 ds_shift = isCDFJplus() ? 8 : 12;
   myBank->setSelectedIndex(myCart.getBank());
 
   // Get registers, using change tracking
@@ -325,7 +323,7 @@ void CartridgeCDFWidget::loadConfig()
     clearAll();
     alist.push_back(0);  vlist.push_back(myCart.myRAM[myCart.myFastFetcherOffset]);
     changed.push_back(myCart.myRAM[myCart.myFastFetcherOffset] !=
-      static_cast<uInt32>(myOldState.fastfetchoffset[0]));
+      U32(myOldState.fastfetchoffset[0]));
     myFastFetcherOffset->setList(alist, vlist, changed);
   }
 

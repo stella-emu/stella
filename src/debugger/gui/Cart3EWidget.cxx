@@ -37,8 +37,7 @@ string Cartridge3EWidget::description()
   const uInt16 numRomBanks = myCart.romBankCount();
   const uInt16 numRamBanks = myCart.ramBankCount();
   const auto* end = image.data() + image.size();
-  const uInt16 start = ((static_cast<uInt16>(end[-3]) << 8U) |
-                                             end[-4]) & ~uInt16{0xFFF};
+  const uInt16 start = ((U32(end[-3]) << 8U) | U32(end[-4])) & ~0xFFFU;
 
   const string startupLine = myCart.startBank() < numRomBanks
     ? std::format("Startup bank = {} (ROM)\n", myCart.startBank())
@@ -107,10 +106,8 @@ void Cartridge3EWidget::layoutBankSelect(GUI::BoxLayout& col) const
   using GUI::anchoredItem;
   using GUI::labeledRow;
 
-  // A row per selector, each annotated with the kind of bank it selects.  Both
-  // boxes sit in the tab's label column (see collectBankLabels), so they line up
-  // with each other and with the ROM info fields above -- and the row's width no
-  // longer grows with the bank labels, as a side-by-side pair's did
+  // A row per selector, annotated with its bank kind; both sit in the tab's label
+  // column (see collectBankLabels), lining up with the ROM info fields above
   const std::array<LabelWidget*, 2> labels{myBankLbl, myRAMBankLbl};
   const std::array<LabelWidget*, 2> types{myROMTypeLbl, myRAMTypeLbl};
 

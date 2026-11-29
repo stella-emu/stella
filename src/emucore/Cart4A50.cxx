@@ -45,6 +45,9 @@ Cartridge4A50::Cartridge4A50(ByteSpan image, string_view md5,
   // Instead, access will be through the getAccessFlags and setAccessFlags
   // methods below
   createRomAccessArrays(128_KB + myRAM.size());
+
+  // Store full image scope to be accessible by getImage()
+  myImageScopes[ImageScope::FULL] = ByteSpan{myImage}.first(mySize);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -186,7 +189,7 @@ bool Cartridge4A50::poke(uInt16 address, uInt8 value)
 
 #ifdef DEBUGGER_SUPPORT
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-Device::AccessFlags Cartridge4A50::getAccessFlags(uInt16 address) const
+Device::AccessType Cartridge4A50::getAccessFlags(uInt16 address) const
 {
   if((address & 0x1800U) == 0x1000)           // 2K region from 0x1000 - 0x17ff
   {
@@ -214,11 +217,11 @@ Device::AccessFlags Cartridge4A50::getAccessFlags(uInt16 address) const
   {
     return myRomAccessBase[(address & 0xffU) + 0x1ff00];
   }
-  return 0;
+  return Device::NONE;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void Cartridge4A50::setAccessFlags(uInt16 address, Device::AccessFlags flags)
+void Cartridge4A50::setAccessFlags(uInt16 address, Device::AccessType flags)
 {
   if((address & 0x1800U) == 0x1000)           // 2K region from 0x1000 - 0x17ff
   {
@@ -350,12 +353,6 @@ bool Cartridge4A50::patch(uInt16 address, uInt8 value)
     myImage[(address & 0xffU) + 0x1ff00] = value;
   }
   return myBankChanged = true;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-ByteSpan Cartridge4A50::getImage() const
-{
-  return ByteSpan{myImage}.first(mySize);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

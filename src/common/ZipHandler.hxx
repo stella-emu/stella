@@ -28,6 +28,10 @@
 
 #include "bspf.hxx"
 
+#ifdef __LIB_RETRO__
+  struct retro_vfs_file_handle;
+#endif
+
 /**
   This class implements a thin wrapper around the zip file management code
   from the MAME project.
@@ -126,7 +130,7 @@ class ZipHandler
       uInt64 uncompressedLength{0};  // uncompressed size
       uInt32 startDiskNumber{0};     // disk number start
       uInt64 localHeaderOffset{0};   // relative offset of local header
-      string_view filename;          // view into myCd — valid for ZipFile lifetime
+      string_view filename;          // view into myCd, valid for ZipFile lifetime
     };
 
     // Contains extracted end of central directory information
@@ -147,6 +151,11 @@ class ZipHandler
 
       string  myFilename;     // copy of ZIP filename (for caching)
       std::fstream myStream;  // C++ fstream file handle
+    #ifdef __LIB_RETRO__
+      // Frontend VFS file handle, used instead of myStream when available
+      struct VfsClose { void operator()(retro_vfs_file_handle* file) const; };
+      std::unique_ptr<retro_vfs_file_handle, VfsClose> myVfsFile;
+    #endif
       uInt64  myLength{0};    // length of zip file
       uInt16  myRomfiles{0};  // number of ROM files in central directory
 
@@ -215,26 +224,26 @@ class ZipHandler
         }
         constexpr uInt16 read_word(size_t offs) const
         {
-          return (static_cast<uInt16>(myBuf[offs + 1]) << 8U) |
-                 (static_cast<uInt16>(myBuf[offs + 0]) << 0U);
+          return (U32(myBuf[offs + 1]) << 8U) |
+                 (U32(myBuf[offs + 0]) << 0U);
         }
         constexpr uInt32 read_dword(size_t offs) const
         {
-          return (static_cast<uInt32>(myBuf[offs + 3]) << 24U) |
-                 (static_cast<uInt32>(myBuf[offs + 2]) << 16U) |
-                 (static_cast<uInt32>(myBuf[offs + 1]) << 8U)  |
-                 (static_cast<uInt32>(myBuf[offs + 0]) << 0U);
+          return (U32(myBuf[offs + 3]) << 24U) |
+                 (U32(myBuf[offs + 2]) << 16U) |
+                 (U32(myBuf[offs + 1]) << 8U)  |
+                 (U32(myBuf[offs + 0]) << 0U);
         }
         constexpr uInt64 read_qword(size_t offs) const
         {
-          return (static_cast<uInt64>(myBuf[offs + 7]) << 56U) |
-                 (static_cast<uInt64>(myBuf[offs + 6]) << 48U) |
-                 (static_cast<uInt64>(myBuf[offs + 5]) << 40U) |
-                 (static_cast<uInt64>(myBuf[offs + 4]) << 32U) |
-                 (static_cast<uInt64>(myBuf[offs + 3]) << 24U) |
-                 (static_cast<uInt64>(myBuf[offs + 2]) << 16U) |
-                 (static_cast<uInt64>(myBuf[offs + 1]) << 8U)  |
-                 (static_cast<uInt64>(myBuf[offs + 0]) << 0U);
+          return (U64(myBuf[offs + 7]) << 56U) |
+                 (U64(myBuf[offs + 6]) << 48U) |
+                 (U64(myBuf[offs + 5]) << 40U) |
+                 (U64(myBuf[offs + 4]) << 32U) |
+                 (U64(myBuf[offs + 3]) << 24U) |
+                 (U64(myBuf[offs + 2]) << 16U) |
+                 (U64(myBuf[offs + 1]) << 8U)  |
+                 (U64(myBuf[offs + 0]) << 0U);
         }
         string_view read_string(size_t offs, size_t len = string_view::npos) const
         {
@@ -341,7 +350,7 @@ class ZipHandler
         bool   encrypted() const           { return static_cast<bool>(myValue & 0x0001U); }
         bool   implode8kDict() const       { return static_cast<bool>(myValue & 0x0002U); }
         bool   implode3Trees() const       { return static_cast<bool>(myValue & 0x0004U); }
-        uInt32 deflateOption() const       { return static_cast<uInt32>((myValue >> 1U) & 0x0003); }
+        uInt32 deflateOption() const       { return (U32(myValue) >> 1U) & 0x0003U;       }
         bool   lzmaEosMark() const         { return static_cast<bool>(myValue & 0x0002U); }
         bool   useDescriptor() const       { return static_cast<bool>(myValue & 0x0008U); }
         bool   patchData() const           { return static_cast<bool>(myValue & 0x0020U); }

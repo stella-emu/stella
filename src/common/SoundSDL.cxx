@@ -21,6 +21,7 @@
 #include <iomanip>
 
 #include "SDL_lib.hxx"
+#include "FSNode.hxx"
 #include "Logger.hxx"
 #include "FrameBuffer.hxx"
 #include "OSystem.hxx"
@@ -65,6 +66,9 @@ SoundSDL::~SoundSDL()
 {
   ASSERT_MAIN_THREAD;
 
+  // The WAV stream must go before the audio subsystem is shut down below
+  myWavHandler.close();
+
   if(!myIsInitializedFlag)
     return;
 
@@ -89,9 +93,11 @@ bool SoundSDL::openDevice()
   {
     SDL_DestroyAudioStream(myStream);
     myStream = nullptr;
+    // This also unbinds the WAV stream, which is rebound below
+    SDL_CloseAudioDevice(myDevice);
   }
 
-  mySpec = { SDL_AUDIO_F32, 2, static_cast<int>(myAudioSettings.sampleRate()) };
+  mySpec = { SDL_AUDIO_F32, 2, I32(myAudioSettings.sampleRate()) };
 
   myDevice = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &mySpec);
   if(myDevice == 0)
@@ -103,6 +109,7 @@ bool SoundSDL::openDevice()
     return SOUND_ERROR();
   if(!SDL_SetAudioStreamGetCallback(myStream, audioCallback, this))
     return SOUND_ERROR();
+  myWavHandler.rebind(myDevice);
 
   return myIsInitializedFlag = true;
 }
@@ -140,7 +147,7 @@ void SoundSDL::open(shared_ptr<AudioQueue> audioQueue,
 
   // Do we need to re-open the sound device?
   // Only do this when absolutely necessary
-  if(myAudioSettings.sampleRate() != static_cast<uInt32>(mySpec.freq))
+  if(myAudioSettings.sampleRate() != U32(mySpec.freq))
     openDevice();
 
   Logger::debug("SoundSDL::open started ...");
@@ -205,7 +212,7 @@ void SoundSDL::setVolume(uInt32 volume, bool persist)
   if(myIsInitializedFlag && (volume <= 100))
   {
     myVolumeFactor = myAudioSettings.enabled()
-      ? static_cast<float>(volume) / 100.F
+      ? FLT(volume) / 100.F
       : 0.F;
 
     SDL_SetAudioStreamGain(myStream, myVolumeFactor);
@@ -275,10 +282,10 @@ string SoundSDL::about() const
     "    Headroom:      {:.1f} frames\n"
     "    Buffer size:   {:.1f} frames\n",
     myAudioSettings.volume(),
-    static_cast<uInt32>(mySpec.channels),
+    U32(mySpec.channels),
     myAudioQueue->isStereo() ? " (Stereo)" : " (Mono)",
     presetStr,
-    static_cast<uInt32>(mySpec.freq),
+    U32(mySpec.freq),
     resampleStr,
     0.5 * myAudioSettings.headroom(),
     0.5 * myAudioSettings.bufferSize()
@@ -349,7 +356,9 @@ void SoundSDL::audioCallback(void* object, SDL_AudioStream* stream,
     // The stream is 32-bit float (even though this callback is 8-bits), since
     // the resampler and TIA audio subsystem always generate float samples
     auto* s = reinterpret_cast<float*>(buf.data());
-    self->myResampler->fillFragment(s, additional_amt >> 2);
+    // SDL documents additional_amt as a byte count, never negative, so the
+    // unsigned shift below is fine
+    self->myResampler->fillFragment(s, U32(additional_amt) >> 2U);
 
     SDL_PutAudioStreamData(stream, buf.data(), additional_amt);
   }
@@ -381,53 +390,118 @@ uInt32 SoundSDL::wavSize() const
 bool SoundSDL::WavHandler::play(SDL_AudioDeviceID device,
     const string& fileName, uInt32 position, uInt32 length)
 {
-  // Load WAV file
-  if(fileName != myFilename || myBuffer == nullptr)
+  // One stream is created on first use, then reused for every WAV
+  if(myStream == nullptr)
   {
-    if(myBuffer)
-    {
-      SDL_free(myBuffer);
-      myBuffer = nullptr;
-    }
-    SDL_zero(mySpec);
-    if(!SDL_LoadWAV(fileName.c_str(), &mySpec, &myBuffer, &myLength))
+    myStream = SDL_CreateAudioStream(nullptr, nullptr);
+    if(myStream == nullptr)
       return false;
+    if(!SDL_SetAudioStreamGetCallback(myStream, WavHandler::wavCallback, this) ||
+       !SDL_BindAudioStream(device, myStream))
+    {
+      SDL_DestroyAudioStream(myStream);  myStream = nullptr;
+      return false;
+    }
+    SDL_SetAudioStreamGain(myStream, myVolumeFactor);
   }
 
-  if(position > myLength)
+  // Reuse a loaded WAV, else load it over the less recently played one;
+  // wavCallback never reads that one, so loading needs no lock
+  const auto loaded = std::ranges::find_if(myWavs, [&](const Wav& w) { // NOLINT(readability-qualified-auto)
+    return w.buffer && w.name == fileName;
+  });
+  const size_t idx = loaded != myWavs.end() ? SZT(loaded - myWavs.begin()) : 1 - myLast;
+  const Wav& wav = myWavs[idx];
+  if(loaded == myWavs.end() && !load(myWavs[idx], fileName))
+  {
+    // Whatever was playing stops, as when this WAV can't be started below
+    stop();
+    return false;
+  }
+
+  // wavCallback runs under this same lock, so it never sees a half-changed WAV
+  SDL_LockAudioStream(myStream);
+  const bool started = [&] -> bool {
+    // Stop the current WAV, dropping whatever of it is still queued
+    myRemaining = 0;
+    SDL_ClearAudioStream(myStream);
+
+    if(position > wav.length || !SDL_SetAudioStreamFormat(myStream, &wav.spec, nullptr))
+      return false;
+
+    myLast = idx;
+    myRemaining = length
+      ? std::min(length, wav.length - position)
+      : wav.length - position;
+    myPos = wav.buffer + position;
+
+    return true;
+  }();
+  SDL_UnlockAudioStream(myStream);
+  myPlaying = started;
+
+  return started;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool SoundSDL::WavHandler::load(Wav& wav, const string& fileName)
+{
+  release(wav);
+
+  // The file may be an entry in a ZIP archive
+  ByteArray file;
+  try
+  {
+    FSNode(fileName, FSNode::ZipMode::Data).read(file);
+  }
+  catch(const std::runtime_error&)
+  {
+    return false;
+  }
+
+  if(!SDL_LoadWAV_IO(SDL_IOFromConstMem(file.data(), file.size()), true,
+                     &wav.spec, &wav.buffer, &wav.length))
     return false;
 
-  if(myStream)
-    SDL_UnbindAudioStream(myStream);
-
-  myStream = SDL_CreateAudioStream(&mySpec, nullptr);
-  if(myStream == nullptr)
-    return false;
-  if(!SDL_BindAudioStream(device, myStream))
-    return false;
-  if(!SDL_SetAudioStreamGetCallback(myStream, WavHandler::wavCallback, this))
-    return false;
-  SDL_SetAudioStreamGain(myStream, myVolumeFactor);
-
-  myFilename = fileName;
-  myRemaining = length
-    ? std::min(length, myLength - position)
-    : myLength;
-  myPos = myBuffer + position;
-
+  wav.name = fileName;
   return true;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void SoundSDL::WavHandler::release(Wav& wav)
+{
+  SDL_free(wav.buffer);
+  wav = Wav{};
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void SoundSDL::WavHandler::stop()
 {
-  if(myBuffer)
+  if(myPlaying)
   {
-    // Clean up
+    // Clean up under the stream lock, as in play(); the WAV stays loaded
+    SDL_LockAudioStream(myStream);
     myRemaining = 0;
-    SDL_UnbindAudioStream(myStream);  myStream = nullptr;
-    SDL_free(myBuffer);  myBuffer = nullptr;
+    SDL_ClearAudioStream(myStream);
+    SDL_UnlockAudioStream(myStream);
+    myPlaying = false;
   }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void SoundSDL::WavHandler::close()
+{
+  stop();
+  SDL_DestroyAudioStream(myStream);  myStream = nullptr;
+  for(auto& wav: myWavs)
+    release(wav);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void SoundSDL::WavHandler::rebind(SDL_AudioDeviceID device) const
+{
+  if(myStream)
+    SDL_BindAudioStream(device, myStream);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -453,13 +527,13 @@ void SoundSDL::WavHandler::wavCallback(void* object, SDL_AudioStream* stream,
                                        int additional_amt, int)
 {
   auto* self = static_cast<WavHandler*>(object);
-  auto len = static_cast<uInt32>(additional_amt);
+  auto len = U32(additional_amt);
   auto& remaining = self->myRemaining;
 
   if(remaining)
   {
     if(self->mySpeed != 1.0)
-      len = static_cast<uInt32>(std::round(len / self->mySpeed));
+      len = U32(std::round(len / self->mySpeed));
 
     if(len > remaining)  // NOLINT(readability-use-std-min-max)
       len = remaining;
@@ -476,8 +550,8 @@ SoundSDL::WavHandler::~WavHandler()
 {
   ASSERT_MAIN_THREAD;
 
-  if(myBuffer)
-    SDL_free(myBuffer);
+  for(const auto& wav: myWavs)
+    SDL_free(wav.buffer);
 }
 
 #endif  // SOUND_SUPPORT

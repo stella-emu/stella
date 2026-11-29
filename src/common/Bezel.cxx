@@ -75,7 +75,7 @@ string Bezel::getName(const Properties& props, int& index)
     " (Europe)", " (Germany)", " (France) (Unl)", " (Australia)"
   };
   static constexpr int SUFFIX_START = 2;
-  static constexpr int SUFFIX_END = SUFFIX_START + static_cast<int>(suffixes.size());
+  static constexpr int SUFFIX_END = SUFFIX_START + I32(suffixes.size());
 
   if(index < SUFFIX_END && pos != string_view::npos && pos > 0)
   {
@@ -104,9 +104,7 @@ string Bezel::getName(int& index) const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt32 Bezel::borderSize(uInt32 x, uInt32 y, uInt32 size, Int32 step) const
 {
-  uInt32* pixels{nullptr};
-  uInt32  pitch{0};
-  mySurface->basePtr(pixels, pitch);
+  auto [pixels, pitch] = mySurface->readBasePtr();
 
   pixels += x + y * pitch;
 
@@ -135,7 +133,7 @@ bool Bezel::load()
   if(show)
   {
     if(!mySurface)
-      mySurface = myFB.allocateSurface(1, 1); // dummy size
+      mySurface = FrameBuffer::allocateSurface(myFB.primaryWindow(), 1, 1); // dummy size
     try
     {
       const string& path = myOSystem.bezelDir().getPath();
@@ -175,10 +173,10 @@ bool Bezel::load()
     if(settings.getBool("bezel.win.auto"))
     {
       // Determine transparent window inside bezel image
-      const uInt32 xCenter = w >> 1;
+      const uInt32 xCenter = w / 2;
       top = borderSize(xCenter, 0, h, w);
       bottom = h - 1 - borderSize(xCenter, h - 1, h, -w);
-      const uInt32 yCenter = (bottom + top) >> 1U;
+      const uInt32 yCenter = (bottom + top) / 2;
       left = borderSize(0, yCenter, w, 1);
       right = w - 1 - borderSize(w - 1, yCenter, w, -1);
     }
@@ -189,8 +187,8 @@ bool Bezel::load()
       // P1: 25, 25, 11, 22%
       // P2: 23, 23,  7, 20%
       const auto bezelBorder = [&](Int32 dim, string_view key) {
-        return std::min(dim - 1, static_cast<Int32>(
-            std::lround(dim * settings.getInt(key) / 100.0)));
+        return std::min(dim - 1,
+                        I32(std::lround(dim * settings.getInt(key) / 100.0)));
       };
       left   = bezelBorder(w, "bezel.win.left");
       right  = w - 1 - bezelBorder(w, "bezel.win.right");
@@ -207,7 +205,7 @@ bool Bezel::load()
     else
     {
       if(mySurface)
-        myFB.deallocateSurface(mySurface);
+        FrameBuffer::deallocateSurface(myFB.primaryWindow(), mySurface);
       mySurface = nullptr;
       myInfo = Info();
       myFB.showTextMessage("Invalid bezel image ('" + imageName + "')!");
@@ -228,17 +226,18 @@ void Bezel::apply()
 {
   if(isShown())
   {
+    const FrameBuffer::WindowState& win = myFB.primaryWindow();
     const uInt32 bezelW =
-      std::min(myFB.screenSize().w,
-      static_cast<uInt32>(std::round(myFB.imageRect().w() * myInfo.ratioW())));
+      std::min(FrameBuffer::screenSize(win).w,
+               U32(std::round(FrameBuffer::imageRect(win).w() * myInfo.ratioW())));
     const uInt32 bezelH =
-      std::min(myFB.screenSize().h,
-      static_cast<uInt32>(std::round(myFB.imageRect().h() * myInfo.ratioH())));
+      std::min(FrameBuffer::screenSize(win).h,
+               U32(std::round(FrameBuffer::imageRect(win).h() * myInfo.ratioH())));
 
     // Position and scale bezel
     mySurface->setDstSize(bezelW, bezelH);
-    mySurface->setDstPos((myFB.screenSize().w - bezelW) / 2, // center
-                         (myFB.screenSize().h - bezelH) / 2);
+    mySurface->setDstPos((FrameBuffer::screenSize(win).w - bezelW) / 2, // center
+                         (FrameBuffer::screenSize(win).h - bezelH) / 2);
     mySurface->setScalingInterpolation(ScalingInterpolation::sharp);
     // Note: Variable bezel window positions are handled in VideoModeHandler::Mode
 

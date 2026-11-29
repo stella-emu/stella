@@ -43,10 +43,15 @@ RomWidget::RomWidget(GuiObject* boss, const GUI::Font& lfont,
   myBank = new EditTextWidget(boss, nfont, 1);
   myBank->setEditable(false);
 
+  // Add an extra button to the Disassembly tab to open Memory View
+  static constexpr string TEXT_MEMORY_VIEW = "Memory View";
+  myMvButton = new ButtonWidget(boss, lfont, TEXT_MEMORY_VIEW, Cmd::MemViewButton);
+
   myRomList = new RomListWidget(boss, lfont, dfont);
   // NOLINTEND(cppcoreguidelines-prefer-member-initializer)
   myRomList->setTarget(this);
   addFocusWidget(myRomList);
+  addFocusWidget(myMvButton);
 
   reflow();
 }
@@ -69,22 +74,23 @@ void RomWidget::reflow()
   using GUI::widgetItem;
   using Dir = BoxLayout::Dir;
 
-  // This tab insets itself by the same small border on every side -- the listing
-  // fills it, and its frame is meant to sit close to the tab's own, as it did
-  // before the engine laid this widget out.  VGAP is the gap BETWEEN the two
-  // rows, and was standing in for the vertical border as well, which left the
-  // listing twice as far off the bottom of the tab as it should be
+  // A small, even border on every side keeps the listing's frame close to the tab's;
+  // VGAP is only the gap between the two rows
   constexpr int HBORDER = 2, VBORDER = 2, VGAP = 4;
 
   // The label and the bank display are sibling widgets parented to the boss,
   // not children of this widget, so they are positioned explicitly here
   BoxLayout root(Dir::Vertical, VGAP, HBORDER, VBORDER);
 
-  // The bank info row: a label, then the bank display filling the rest
+  // The bank info row: a label, the bank display filling the middle, then the
+  // memory view button
   auto infoRow = std::make_unique<BoxLayout>(Dir::Horizontal);
   infoRow->addAuto(anchoredItem(myInfoLbl));
   infoRow->addStretch(alignedItem(myBank, HAlign::Fill, VAlign::Center));
-  root.addFixed(std::move(infoRow), std::max(_lineHeight, myBank->getHeight()));
+  infoRow->addSpace(_fontWidth);
+  infoRow->addAuto(alignedItem(myMvButton, HAlign::Left, VAlign::Center));
+  root.addFixed(std::move(infoRow),
+    std::max({_lineHeight, myBank->getHeight(), myMvButton->getHeight()}));
 
   // The disassembly fills whatever is left
   root.addStretch(widgetItem(myRomList));
@@ -229,7 +235,7 @@ void RomWidget::runtoPC(int disasm_line)
   const uInt16 address = getAddress(disasm_line);
 
   if(address != 0)
-    instance().frameBuffer().showTextMessage(
+    dialog().showTextMessage(
       instance().debugger().run(std::format("runtopc #{}", address))
     );
 }
@@ -244,7 +250,7 @@ void RomWidget::setTimer(int disasm_line)
     Debugger& dbg = instance().debugger();
     const string& msg = dbg.run(std::format("timer #{} {}",
       address, dbg.cartDebug().getBank(address)));
-    instance().frameBuffer().showTextMessage(msg);
+    dialog().showTextMessage(msg);
   }
 }
 
@@ -299,4 +305,10 @@ uInt16 RomWidget::getAddress(int disasm_line)
 void RomWidget::scrollTo(int line)
 {
   myRomList->setSelected(line);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void RomWidget::updateMemViewButton()
+{
+  myMvButton->setEnabled(!instance().debugger().memViewWindowOpen());
 }

@@ -239,6 +239,7 @@ class Event
       SALeftAxis0Value, SALeftAxis1Value, SARightAxis0Value, SARightAxis1Value,
       QTPaddle3AFire, QTPaddle3BFire, QTPaddle4AFire, QTPaddle4BFire,
       UIHelp,
+      OpenMemView,
       LastType
     };
 
@@ -432,7 +433,7 @@ class Event
     }
 
     /**
-      Whether 'type' carries a continuous whole-window value — an analog axis or
+      Whether 'type' carries a continuous whole-window value: an analog axis or
       mouse motion (the contiguous MouseAxis* range, NOT the mouse buttons that
       follow it, which are bound to digital pins).  These are read once per
       window via get(type) and never replayed, so set() leaves them out of the

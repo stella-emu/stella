@@ -36,7 +36,7 @@
   - bits 0..3: mapped 1K bank (0..3 = ROM bank, 4..f = RAM bank)
   - bit 5: 0 = read, 1 = write (RAM only)
   Initially bank 0 is mapped to all four segments.
-  The scheme supports 4K ROM and 2K RAM.
+  The scheme supports 4K ROM and 12K RAM.
 
   $0c80.. and $0d80.. control the modem (not implemented, except for PROM access).
 
@@ -90,6 +90,25 @@ class CartridgeGL : public CartridgeEnhanced
     {
       return new CartridgeGLWidget(boss, lfont, nfont, *this);
     }
+
+    /**
+      Determine a RAM's bank origin
+
+      @param bank  The RAM bank to query
+      @param PC    The current PC
+      @return  The origin of the bank
+    */
+    Common::RwAddress ramBankOrigin(uInt16 bank, uInt16 PC = 0) const override;
+
+    /**
+      Increase the given address's access counter.  The claimed RIOT pages
+      are used for bankswitching only and never reach the RIOT, so there
+      is nothing to count.
+
+      @param address The address to modify
+      @param flag    One flag indicating the kind of access (e.g. CODE, DATA, WRITE)
+    */
+    void increaseAccessCounter(uInt16 address, AccessType flag = NONE) override { }
   #endif
 
   public:

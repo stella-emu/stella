@@ -37,8 +37,8 @@ ListWidget::ListWidget(GuiObject* boss, const GUI::Font& font, bool useScrollbar
 
   _editMode = false;
 
-  // My real dimensions -- and the row count that follows from them -- arrive
-  // via setWidth()/setHeight(), which reserve the scrollbar's room the same way
+  // My real size (and so row count) arrives via setWidth()/setHeight(), which
+  // reserve the scrollbar's room the same way
   if(_useScrollbar)
   {
     _scrollBar = new ScrollBarWidget(boss, font);
@@ -90,10 +90,8 @@ bool ListWidget::scrollBarNeeded() const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void ListWidget::updateScrollBarRoom()
 {
-  // Nothing to re-split before we have been given a footprint.  The guard is
-  // for the subclass that re-wraps its text to the new width: that lands back
-  // in recalc(), and the answer there cannot change again -- a wider list
-  // never needs MORE lines -- so one pass is always enough
+  // Nothing to re-split before we have a footprint; the guard stops a re-wrapping
+  // subclass re-entering recalc(), where one pass is always enough
   if(_fullWidth == 0 || _inScrollBarRoom)
     return;
 
@@ -195,7 +193,7 @@ const string& ListWidget::getSelectedString() const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void ListWidget::scrollTo(int item)
 {
-  item = BSPF::clamp(item, 0, static_cast<int>(_list.size() - 1));
+  item = BSPF::clamp(item, 0, I32(_list.size() - 1));
 
   if(_currentPos != item)
   {
@@ -207,9 +205,8 @@ void ListWidget::scrollTo(int item)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 int ListWidget::getWidth() const
 {
-  // Our footprint is what setWidth() was given, however we have since split it
-  // with the scrollbar -- a hidden bar must not shrink what we report, or the
-  // focus rect (and anything else measuring us) would no longer fit us
+  // Report the width setWidth() was given, however the scrollbar has since split
+  // it, or the focus rect would no longer fit us
   return _fullWidth != 0
     ? _fullWidth
     : _w + ScrollBarWidget::scrollBarWidth(_font);
@@ -218,7 +215,7 @@ int ListWidget::getWidth() const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void ListWidget::recalc()
 {
-  const int size = static_cast<int>(_list.size());
+  const int size = I32(_list.size());
 
   if(_currentPos >= size - _rows)
   {
@@ -233,7 +230,7 @@ void ListWidget::recalc()
 
   if(_useScrollbar)
   {
-    _scrollBar->setNumEntries(static_cast<int>(_list.size()));
+    _scrollBar->setNumEntries(I32(_list.size()));
     _scrollBar->setEntriesPerPage(_rows);
     // hide the scrollbar if no longer necessary, which hands its room back to
     // the list (and take it again once there is something to scroll)
@@ -368,7 +365,7 @@ bool ListWidget::handleEvent(Event::Type e)
 
   bool handled = true;
   const int oldSelectedItem = _selectedItem;
-  const int size = static_cast<int>(_list.size());
+  const int size = I32(_list.size());
 
   switch(e)
   {
@@ -472,8 +469,8 @@ void ListWidget::scrollToCurrent(int item)
 
   if(_currentPos < 0 || std::cmp_greater_equal(_rows, _list.size()))
     _currentPos = 0;
-  else if(_currentPos + _rows > static_cast<int>(_list.size()))
-    _currentPos = static_cast<int>(_list.size()) - _rows;
+  else if(_currentPos + _rows > I32(_list.size()))
+    _currentPos = I32(_list.size()) - _rows;
 
   if(_useScrollbar)
   {

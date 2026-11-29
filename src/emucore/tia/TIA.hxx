@@ -44,6 +44,7 @@
 
 class AudioQueue;
 class DispatchResult;
+class RawStream;
 
 /**
   This class is a device that emulates the Television Interface Adaptor
@@ -151,6 +152,13 @@ class TIA : public Device
       playback with sound.
     */
     void setAudioRewindMode(bool enable);
+
+    /**
+      Send every finished frame and every audio sample, untouched, to the
+      raw stream (nullptr to stop).
+    */
+    void setRawStream(RawStream* stream);
+    RawStream* rawStream() const { return myRawStream; }
 
     /**
       Clear the configured frame manager and deteach the lifecycle callbacks.
@@ -364,14 +372,46 @@ class TIA : public Device
       Answers the system cycles from the start of the current frame.
     */
     uInt32 frameCycles() const {
-      return static_cast<uInt32>(mySystem->cycles() - myCyclesAtFrameStart);
+      return U32(mySystem->cycles() - myCyclesAtFrameStart);
     }
 
     /**
       Answers the system cycles used by WSYNC from the start of the current frame.
     */
     uInt32 frameWSyncCycles() const {
-      return static_cast<uInt32>(myFrameWsyncCycles);
+      return U32(myFrameWsyncCycles);
+    }
+
+    /**
+      Answers the sum of system cycles induced by WSYNC-skipped lines during the last
+      busyRateFrames() frames.
+    */
+    uInt64 busyRateWsyncCycles() const {
+      return myBusyRateWsyncCycles;
+    }
+
+    /**
+      Answers the sum of total frame cycles during the last busyRateFrames() frames.
+    */
+    uInt64 busyRateTotalCycles() const {
+      return myBusyRateTotalCycles;
+    }
+
+    /**
+      Answers the number of frames since the start of summing WSYNC-skipped
+      system cycles
+    */
+    uInt32 busyRateFrames() const {
+      return myBusyRateFrames;
+    }
+
+    /**
+      Resets the values for busy statistics regarding TIA (RIOT needs to be resetted as well)
+    */
+    void resetBusyRate() {
+       myBusyRateWsyncCycles = 0;
+       myBusyRateTotalCycles = 0;
+       myBusyRateFrames = 0;
     }
   #endif  // DEBUGGER_SUPPORT
 
@@ -642,21 +682,22 @@ class TIA : public Device
      *
      * @param address  The address to query
      */
-    Device::AccessFlags getAccessFlags(uInt16 address) const override;
+    Device::AccessType getAccessFlags(uInt16 address) const override;
     /**
      * Change the given address to use the given access flags.
      *
      * @param address  The address to modify
      * @param flags    A bitfield of AccessType directives for the given address
      */
-    void setAccessFlags(uInt16 address, Device::AccessFlags flags) override;
+    void setAccessFlags(uInt16 address, Device::AccessType flags) override;
 
     /**
       Increase the given address's access counter
 
       @param address The address to modify
+      @param flag    One flag indicating the kind of access (e.g. CODE, DATA, WRITE)
     */
-    void increaseAccessCounter(uInt16 address, bool isWrite) override;
+    void increaseAccessCounter(uInt16 address, Device::AccessType flag) override;
 
     /**
       Query the access counters
@@ -879,6 +920,8 @@ class TIA : public Device
 
     Audio myAudio;
 
+    RawStream* myRawStream{nullptr};
+
     /**
      * The paddle readout circuits.
      */
@@ -903,16 +946,16 @@ class TIA : public Device
     //
     // Values are 8-bit TIA color indices (palette mapping happens later
     // in TIASurface).
-    std::array<uInt8, static_cast<size_t>(TIAConstants::H_PIXEL * TIAConstants::frameBufferHeight)> myFramebuffer{};
+    std::array<uInt8, SZT(TIAConstants::H_PIXEL * TIAConstants::frameBufferHeight)> myFramebuffer{};
 
-    std::array<uInt8, static_cast<size_t>(TIAConstants::H_PIXEL * TIAConstants::frameBufferHeight)> myBackBuffer{};
+    std::array<uInt8, SZT(TIAConstants::H_PIXEL * TIAConstants::frameBufferHeight)> myBackBuffer{};
 
     // Pointer to the first pixel of the current scanline in myBackBuffer.
     // Precomputed once per line in nextLine() so renderPixel() avoids a
     // y*H_PIXEL multiply on every one of the 160 visible clocks per scanline.
     uInt8* myCurrentRowPtr{nullptr};
 
-    std::array<uInt8, static_cast<size_t>(TIAConstants::H_PIXEL * TIAConstants::frameBufferHeight)> myFrontBuffer{};
+    std::array<uInt8, SZT(TIAConstants::H_PIXEL * TIAConstants::frameBufferHeight)> myFrontBuffer{};
 
     // We snapshot frame statistics when the back buffer is copied to the front buffer
     // and when the front buffer is copied to the frame buffer
@@ -956,13 +999,12 @@ class TIA : public Device
     /**
      * Single 15-bit accumulator that collapses the 15 per-pair collision
      * flip-flops of the real chip into one OR-accumulated register. Each
-     * bit corresponds to a unique object pair via the encoding in the
-     * CollisionMask enum in TIA.cxx; see TIA::updateCollision for how a
-     * single AND across all six objects sets every relevant pair bit, and
-     * TIA::collCX* for how individual pair bits are extracted on read.
-     * Cleared by CXCLR.
+     * bit corresponds to a unique object pair via the CollisionMask encoding
+     * in TIAConstants.hxx; see TIA::updateCollision for how a single AND
+     * across all six objects sets every relevant pair bit, and TIA::collCX*
+     * for how individual pair bits are extracted on read. Cleared by CXCLR.
      */
-    uInt32 myCollisionMask{0};
+    CollisionMask myCollisionMask{CollisionMask::NONE};
 
     /**
      * The movement clock counts the extra ticks sent to the objects during
@@ -988,7 +1030,7 @@ class TIA : public Device
      * current one (cloneLastLine).
      *
      * The contract: any state change that could alter rendering must call
-     * flushLineCache(). Flushing is always safe — it merely replays the
+     * flushLineCache(). Flushing is always safe, as it merely replays the
      * partial current line. Call sites that guard the flush on "value
      * actually changed" do so as an optimization to skip unneeded replays;
      * see TIA::flushLineCache.
@@ -1040,7 +1082,7 @@ class TIA : public Device
     /**
      * Shadow registers: the last value written to each TIA register as the
      * program saw it, before any DelayQueue processing. The simulation
-     * never reads these — they exist purely so the debugger can display
+     * never reads these; they exist purely so the debugger can display
      * "what the CPU just wrote" without having to wait for the delayed
      * effect to take place. Pokes that go through the delay queue update
      * the shadow in delayedWrite once the entry fires; pokes that take
@@ -1082,6 +1124,22 @@ class TIA : public Device
      * System cycles used by WSYNC during current frame.
      */
     uInt64 myFrameWsyncCycles{0};
+
+    /**
+     * Sum of system cycles induced by WSYNC calls during the last myBusyRateFrames frames.
+     */
+    uInt64 myBusyRateWsyncCycles{0};
+
+    /**
+     * Sum of total frame cycles during the last myBusyRateFrames frames.
+     */
+    uInt64 myBusyRateTotalCycles{0};
+
+    /**
+     * Number of frames since the start of summing WSYNC-skipped system cycles
+     * for statistics
+     */
+    uInt32 myBusyRateFrames{0};
   #endif  // DEBUGGER_SUPPORT
 
     /**
@@ -1099,7 +1157,7 @@ class TIA : public Device
   #ifdef DEBUGGER_SUPPORT
     // The arrays containing information about every byte of TIA
     // indicating whether and how (RW) it is used.
-    std::array<Device::AccessFlags, TIA_SIZE> myAccessBase{};
+    std::array<Device::AccessType, TIA_SIZE> myAccessBase{};
     // The arrays containing information about every byte of TIA
     // indicating how often it is accessed (read and write).
     std::array<Device::AccessCounter, TIA_SIZE + TIA_READ_SIZE> myAccessCounter{};

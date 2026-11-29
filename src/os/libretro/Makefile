@@ -168,9 +168,24 @@ else ifeq ($(platform), libnx)
    include $(DEVKITPRO)/libnx/switch_rules
    TARGET := $(TARGET_NAME)_libretro_$(platform).a
    DEFINES := -DSWITCH=1 -D__SWITCH__ -DARM
-   CXXFLAGS += $(DEFINES) -fPIE -I$(LIBNX)/include/ -ffunction-sections -fdata-sections -ftls-model=local-exec -specs=$(LIBNX)/switch.specs
+   # -std=c++23 defines __STRICT_ANSI__, which is what newlib reads to decide
+   # whether POSIX names exist at all - and libretro.cxx calls strdup. devkitA64
+   # has it; the header just will not declare it without this.
+   CXXFLAGS += $(DEFINES) -D_GNU_SOURCE -fPIE -I$(LIBNX)/include/ -ffunction-sections -fdata-sections -ftls-model=local-exec -specs=$(LIBNX)/switch.specs
    CXXFLAGS += -march=armv8-a -mtune=cortex-a57 -mtp=soft -mcpu=cortex-a57+crc+fp+simd -ffast-math $(ASFLAGS)
    STATIC_LINKING = 1
+
+# Nintendo Switch 2 (libounce)
+else ifeq ($(platform), libounce)
+   include $(DEVKITPRO)/libounce/switch2_rules
+   TARGET := $(TARGET_NAME)_libretro_$(platform).elf
+   DEFINES := -DSWITCH2=1 -D__SWITCH2__ -DARM
+   CXXFLAGS += $(DEFINES) -D_GNU_SOURCE -fPIC -I$(DEVKITPRO)/libounce/include -ffunction-sections -fdata-sections -ftls-model=initial-exec
+   CXXFLAGS += -march=armv8.2-a+crypto -mtune=cortex-a78 -mtp=soft -mcpu=cortex-a78c+crypto -ffast-math $(ASFLAGS)
+   LDFLAGS += -L$(PORTLIBS_PREFIX)/lib/shared
+   LDFLAGS += -Wl,-rpath-link,$(PORTLIBS_PREFIX)/lib/shared
+   LDFLAGS += -shared
+   LDFLAGS += -Wl,-soname,$(TARGET:.elf=.nro)
 
 # Classic Platforms ####################
 # Platform affix = classic_<ISA>_<µARCH>
@@ -593,7 +608,7 @@ else
 endif
 
 CXXFLAGS += $(CODE_DEFINES) $(WARNINGS_DEFINES) $(fpic)
-CXXFLAGS += -D__LIB_RETRO__ -DSOUND_SUPPORT -MMD
+CXXFLAGS += -D__LIB_RETRO__ -DSOUND_SUPPORT -DZIP_SUPPORT -MMD
 CXXFLAGS += -DHAVE_STDINT_H
 
 ifeq (,$(findstring msvc,$(platform)))
@@ -636,7 +651,11 @@ info:
 	$(info CXXFLAGS: $(CXXFLAGS))
 	$(info -------)
 
+ifeq ($(platform), libounce)
+all: $(TARGET:.elf=.nro)
+else
 all: $(TARGET)
+endif
 
 -include $(OBJECTS:.o=.d))
 
@@ -647,17 +666,26 @@ else
 	+$(LD) $(fpic) $(SHARED) $(LINKOUT)$@ $(OBJECTS) $(LDFLAGS) $(LIBS)
 endif
 
+ifeq ($(platform), libounce)
+$(TARGET:.elf=.nro): $(TARGET)
+	elf2nro $< $@
+endif
+
 %.o: %.cxx
 	@if [ $(SILENT) -ne 1 ]; then\
 		$(if $@, $(shell echo echo CXX $<),);\
 	fi
 	$(CXX) $(INCFLAGS) $(CPPFLAGS) $(CXXFLAGS) -c $(OBJOUT)$@ $<
 
-%.o: %.c	@if [ $(SILENT) -ne 1 ]; then\
+# C sources take the platform's C++ flags, minus those only valid for C++
+CXX_ONLY_FLAGS := -std=% -stdlib=% -fno-rtti -fno-exceptions -fno-aligned-allocation -EH% -ZW%
+
+%.o: %.c
+	@if [ $(SILENT) -ne 1 ]; then\
 		$(if $@, $(shell echo echo CC $<),);\
 	fi
-	$(CC) $(INCFLAGS) -c $(OBJOUT)$@ $<
+	$(CC) $(INCFLAGS) $(CPPFLAGS) $(CFLAGS) $(filter-out $(CXX_ONLY_FLAGS),$(CXXFLAGS)) -c $(OBJOUT)$@ $<
 
 clean:
-	rm -f $(OBJECTS) $(OBJECTS:.o=.d) $(TARGET)
+	rm -f $(OBJECTS) $(OBJECTS:.o=.d) $(TARGET) $(TARGET:.elf=.nro)
 endif

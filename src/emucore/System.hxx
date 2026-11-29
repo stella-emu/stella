@@ -74,9 +74,9 @@ class System : public Serializable
       from a cartridge's install() method before any pages are installed.
     */
     void setAddressBits(AddressSpace space) {
-      const auto bits = static_cast<uInt16>(space);
-      myAddressMask   = static_cast<uInt16>((1U << bits) - 1);
-      myNumPages      = static_cast<uInt16>(1U << static_cast<uInt32>(bits - PAGE_SHIFT));
+      const auto bits = U16(space);
+      myAddressMask   = U16((1U << bits) - 1);
+      myNumPages      = U16(1U << U32(bits - PAGE_SHIFT));
     }
 
     // The current address mask (0x1FFF for 13-bit, 0xFFFF for 16-bit)
@@ -200,7 +200,7 @@ class System : public Serializable
       @param flags    Access type hint for the debugger (CODE, DATA, GFX, etc.)
       @return The byte at the address
     */
-    uInt8 peek(uInt16 address, Device::AccessFlags flags = Device::NONE)
+    uInt8 peek(uInt16 address, Device::AccessType flags = Device::NONE)
     {
       return peekImpl<false>(address, flags);
     }
@@ -209,12 +209,13 @@ class System : public Serializable
       Read the byte at the specified address out-of-band (e.g. from the
       debugger or high-score manager).  Skips bus-stuffing overdrive and
       calls the device's peekOob() so it can suppress emulation side-effects.
+      Access flags are still recorded, but access counters are not increased.
 
       @param address  The address to read
       @param flags    Access type hint for the debugger (CODE, DATA, GFX, etc.)
       @return The byte at the address
     */
-    uInt8 peekOob(uInt16 address, Device::AccessFlags flags = Device::NONE)
+    uInt8 peekOob(uInt16 address, Device::AccessType flags = Device::NONE)
     {
       return peekImpl<true>(address, flags);
     }
@@ -228,7 +229,7 @@ class System : public Serializable
       @param value    The byte to write
       @param flags    Access type hint for the debugger
     */
-    void poke(uInt16 address, uInt8 value, Device::AccessFlags flags = Device::NONE)
+    void poke(uInt16 address, uInt8 value, Device::AccessType flags = Device::NONE)
     {
       pokeImpl<false>(address, value, flags);
     }
@@ -236,13 +237,14 @@ class System : public Serializable
     /**
       Write a byte to the specified address out-of-band (e.g. from the
       debugger).  Skips bus-stuffing overdrive and calls the device's
-      pokeOob() so it can suppress emulation side-effects.
+      pokeOob() so it can suppress emulation side-effects.  Access flags
+      are still recorded, but access counters are not increased.
 
       @param address  The address to write
       @param value    The byte to write
       @param flags    Access type hint for the debugger
     */
-    void pokeOob(uInt16 address, uInt8 value, Device::AccessFlags flags = Device::NONE)
+    void pokeOob(uInt16 address, uInt8 value, Device::AccessType flags = Device::NONE)
     {
       pokeImpl<true>(address, value, flags);
     }
@@ -265,15 +267,16 @@ class System : public Serializable
       address.  Note that while any flag can be used, the disassembly
       only really acts on CODE/GFX/PGFX/COL/PCOL/BCOL/AUD/DATA/ROW.
     */
-    Device::AccessFlags getAccessFlags(uInt16 address) const;
-    void setAccessFlags(uInt16 address, Device::AccessFlags flags) const;
+    Device::AccessType getAccessFlags(uInt16 address) const;
+    void setAccessFlags(uInt16 address, Device::AccessType flags) const;
 
     /**
       Increase the given address's access counter
 
-      @param address The address to modify
+      @param address  The address to modify
+      @param flag     One flag indicating the kind of access (e.g. CODE, DATA, WRITE)
     */
-    void increaseAccessCounter(uInt16 address, bool isWrite) const;
+    void increaseAccessCounter(uInt16 address, Device::AccessType flag) const;
 
     /**
       Get the read-access counter for the given address.
@@ -326,15 +329,17 @@ class System : public Serializable
         data is read. This is used by the debugger/disassembler to format
         address sections accordingly.
       */
-      Device::AccessFlags* romAccessBase{nullptr};
+      Device::AccessType* romAccessBase{nullptr};
 
       /**
         Per-address read-access counter indexed by page offset.  Tracks how
         many times each address has been read; used by the debugger to show
         access frequencies.  Null for device-mapped pages that manage their
         own counters.
+        We differentiate between data reads and program counter (code) accesses.
       */
-      Device::AccessCounter* romPeekCounter{nullptr};
+      Device::AccessCounter* romDataPeekCounter{nullptr};
+      Device::AccessCounter* romCodePeekCounter{nullptr};
 
       /**
         Per-address write-access counter indexed by page offset.  Tracks how
@@ -440,7 +445,7 @@ class System : public Serializable
       @return  The page index
     */
     uInt16 pageIndex(uInt16 addr) const {
-      return static_cast<uInt16>(static_cast<uInt32>(addr & myAddressMask) >> PAGE_SHIFT);
+      return U16(U32(addr & myAddressMask) >> PAGE_SHIFT);
     }
 
     /**
@@ -457,7 +462,7 @@ class System : public Serializable
       @return The byte at the specified address
     */
     template<bool oob = false>
-    uInt8 peekImpl(uInt16 address, Device::AccessFlags flags);
+    uInt8 peekImpl(uInt16 address, Device::AccessType flags);
 
     /**
       Change the byte at the specified address to the given value.
@@ -475,7 +480,7 @@ class System : public Serializable
       @param value    The value to be stored at the address
     */
     template<bool oob = false>
-    void pokeImpl(uInt16 address, uInt8 value, Device::AccessFlags flags);
+    void pokeImpl(uInt16 address, uInt8 value, Device::AccessType flags);
 
   private:
     // The system RNG
@@ -537,7 +542,7 @@ class System : public Serializable
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 template<bool oob>
-inline uInt8 System::peekImpl(uInt16 addr, Device::AccessFlags flags)
+inline uInt8 System::peekImpl(uInt16 addr, Device::AccessType flags)
 {
   const uInt16 pageOffset  = addr & PAGE_MASK;
   const uInt16 page        = pageIndex(addr);
@@ -546,16 +551,18 @@ inline uInt8 System::peekImpl(uInt16 addr, Device::AccessFlags flags)
 #ifdef DEBUGGER_SUPPORT
   // Set access type
   if(access.romAccessBase)
-    *(access.romAccessBase + pageOffset) |= (flags | (addr & Device::HADDR));
+    *(access.romAccessBase + pageOffset) |= (flags | Device::addrBits(addr));
   else
     access.device->setAccessFlags(addr, flags);
-  // Increase access counter
-  if(flags != Device::NONE)
+  // Increase access counter (out-of-band accesses aren't counted)
+  if constexpr(!oob)
   {
-    if(access.romPeekCounter)
-      *(access.romPeekCounter + pageOffset) += 1;
-    else
-      access.device->increaseAccessCounter(addr);
+    if((flags == Device::DATA) && access.romDataPeekCounter)
+      *(access.romDataPeekCounter + pageOffset) += 1;
+    else if((flags == Device::CODE) && access.romCodePeekCounter)
+      *(access.romCodePeekCounter + pageOffset) += 1;
+    else if(flags != Device::NONE)
+      access.device->increaseAccessCounter(addr, flags);
   }
 #endif
 
@@ -583,7 +590,7 @@ inline uInt8 System::peekImpl(uInt16 addr, Device::AccessFlags flags)
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 template<bool oob>
-inline void System::pokeImpl(uInt16 addr, uInt8 value, Device::AccessFlags flags)
+inline void System::pokeImpl(uInt16 addr, uInt8 value, Device::AccessType flags)
 {
   if constexpr(!oob)
     if(myCartridgeDoesBusStuffing) [[unlikely]]
@@ -596,16 +603,19 @@ inline void System::pokeImpl(uInt16 addr, uInt8 value, Device::AccessFlags flags
 #ifdef DEBUGGER_SUPPORT
   // Set access type
   if(access.romAccessBase)
-    *(access.romAccessBase + pageOffset) |= (flags | (addr & Device::HADDR));
+    *(access.romAccessBase + pageOffset) |= (flags | Device::addrBits(addr));
   else
     access.device->setAccessFlags(addr, flags);
-  // Increase access counter
-  if(flags != Device::NONE)
+  // Increase access counter (out-of-band accesses aren't counted)
+  if constexpr(!oob)
   {
-    if(access.romPokeCounter)
-      *(access.romPokeCounter + pageOffset) += 1;
-    else
-      access.device->increaseAccessCounter(addr, true);
+    if(flags != Device::NONE)
+    {
+      if(access.romPokeCounter)
+        *(access.romPokeCounter + pageOffset) += 1;
+      else
+        access.device->increaseAccessCounter(addr, Device::WRITE);
+    }
   }
 #endif
 

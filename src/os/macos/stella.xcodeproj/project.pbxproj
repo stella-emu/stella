@@ -184,7 +184,9 @@
 		2D91751009BA90380026E9FF /* OpenGL.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2DEB3D4C0629BD24007EBBD3 /* OpenGL.framework */; };
 		2D91751209BA90380026E9FF /* ApplicationServices.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2D17D98E08BC398400E47F69 /* ApplicationServices.framework */; };
 		2DEFB40C09C3386F00754289 /* Cart.icns in Resources */ = {isa = PBXBuildFile; fileRef = 2DEFB40B09C3386F00754289 /* Cart.icns */; };
+		40071556A1199DC53E8D8235 /* RawStream.cxx in Sources */ = {isa = PBXBuildFile; fileRef = 9F24C1B9876386A2FD6D51FA /* RawStream.cxx */; };
 		55FE2A501EE4880500078ADE /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 55FE2A3C1EE487CA00078ADE /* InfoPlist.strings */; };
+		5DB49B1227067319AA99C6DA /* RawStream.hxx in Headers */ = {isa = PBXBuildFile; fileRef = 110E32567797E88CDA4F6F1B /* RawStream.hxx */; };
 		AA111111AA111111AA111111 /* MacOSUtils.hxx in Headers */ = {isa = PBXBuildFile; fileRef = AA333333AA333333AA333333 /* MacOSUtils.hxx */; };
 		AA222222AA222222AA222222 /* MacOSUtils.mm in Sources */ = {isa = PBXBuildFile; fileRef = AA444444AA444444AA444444 /* MacOSUtils.mm */; };
 		C9C1D5A22F31D99E00DA20D5 /* KeyPortari.hxx in Headers */ = {isa = PBXBuildFile; fileRef = C9C1D5A12F31D99E00DA20D5 /* KeyPortari.hxx */; };
@@ -278,6 +280,25 @@
 		DC30924D212F74930020DAD0 /* TimerManager.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC30924B212F74930020DAD0 /* TimerManager.hxx */; };
 		DC3131ED2C540CE2008A1E43 /* CortexM0.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC3131EB2C540CE2008A1E43 /* CortexM0.cxx */; };
 		DC3131EE2C540CE2008A1E43 /* CortexM0.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC3131EC2C540CE2008A1E43 /* CortexM0.hxx */; };
+		DC35E6F830701E37002F7CFA /* ScrollBarHWidget.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC35E6F630701E37002F7CFA /* ScrollBarHWidget.hxx */; };
+		DC35E6F930701E37002F7CFA /* ScrollBarHWidget.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC35E6F730701E37002F7CFA /* ScrollBarHWidget.cxx */; };
+		DC35E70C30701E66002F7CFA /* MemViewAccessLayer.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC35E6FA30701E66002F7CFA /* MemViewAccessLayer.hxx */; };
+		DC35E70D30701E66002F7CFA /* MemViewLayer.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC35E6FE30701E66002F7CFA /* MemViewLayer.hxx */; };
+		DC35E70E30701E66002F7CFA /* MemViewWindow.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC35E70630701E66002F7CFA /* MemViewWindow.hxx */; };
+		DC35E70F30701E66002F7CFA /* MemViewWindowDialog.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC35E70830701E66002F7CFA /* MemViewWindowDialog.hxx */; };
+		DC35E71030701E66002F7CFA /* MemViewParams.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC35E70230701E66002F7CFA /* MemViewParams.hxx */; };
+		DC35E71130701E66002F7CFA /* MemViewMarkerLayer.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC35E70030701E66002F7CFA /* MemViewMarkerLayer.hxx */; };
+		DC35E71230701E66002F7CFA /* MemViewWidget.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC35E70430701E66002F7CFA /* MemViewWidget.hxx */; };
+		DC35E71330701E66002F7CFA /* MemViewDataLayer.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC35E6FC30701E66002F7CFA /* MemViewDataLayer.hxx */; };
+		DC35E71430701E66002F7CFA /* MemViewWindowDialog.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC35E70930701E66002F7CFA /* MemViewWindowDialog.cxx */; };
+		DC35E71530701E66002F7CFA /* MemViewWidget.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC35E70530701E66002F7CFA /* MemViewWidget.cxx */; };
+		DC35E71630701E66002F7CFA /* MemViewAccessLayer.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC35E6FB30701E66002F7CFA /* MemViewAccessLayer.cxx */; };
+		DC35E71730701E66002F7CFA /* MemViewParams.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC35E70330701E66002F7CFA /* MemViewParams.cxx */; };
+		DC35E71830701E66002F7CFA /* MemViewWindow.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC35E70730701E66002F7CFA /* MemViewWindow.cxx */; };
+		DC35E71930701E66002F7CFA /* MemViewLayer.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC35E6FF30701E66002F7CFA /* MemViewLayer.cxx */; };
+		DC35E71A30701E66002F7CFA /* MemViewDataLayer.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC35E6FD30701E66002F7CFA /* MemViewDataLayer.cxx */; };
+		DC35E71B30701E66002F7CFA /* MemViewMarkerLayer.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC35E70130701E66002F7CFA /* MemViewMarkerLayer.cxx */; };
+		DC35E71C30701E66002F7CFA /* module.mk in Resources */ = {isa = PBXBuildFile; fileRef = DC35E70A30701E66002F7CFA /* module.mk */; };
 		DC36D2C814CAFAB0007DC821 /* CartFA2.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC36D2C614CAFAB0007DC821 /* CartFA2.cxx */; };
 		DC36D2C914CAFAB0007DC821 /* CartFA2.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC36D2C714CAFAB0007DC821 /* CartFA2.hxx */; };
 		DC39F2A02DC107F3006D74A8 /* FBSurfaceSDL.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC39F29D2DC107F3006D74A8 /* FBSurfaceSDL.cxx */; };
@@ -912,6 +933,7 @@
 
 /* Begin PBXFileReference section */
 		1058C7A1FEA54F0111CA2CBB /* Cocoa.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Cocoa.framework; path = System/Library/Frameworks/Cocoa.framework; sourceTree = SDKROOT; };
+		110E32567797E88CDA4F6F1B /* RawStream.hxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = RawStream.hxx; sourceTree = "<group>"; };
 		29B97324FDCFA39411CA2CEA /* AppKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AppKit.framework; path = System/Library/Frameworks/AppKit.framework; sourceTree = SDKROOT; };
 		29B97325FDCFA39411CA2CEA /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
 		2D02207F08A301F200B9C76B /* InputTextDialog.cxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.cpp; path = InputTextDialog.cxx; sourceTree = "<group>"; };
@@ -1090,6 +1112,7 @@
 		2DEFB40B09C3386F00754289 /* Cart.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = Cart.icns; sourceTree = SOURCE_ROOT; };
 		2DF971D70892CEA400F64D23 /* DebuggerSystem.hxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.h; path = DebuggerSystem.hxx; sourceTree = "<group>"; };
 		2DF971DF0892CEA400F64D23 /* Expression.hxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.h; path = Expression.hxx; sourceTree = "<group>"; };
+		9F24C1B9876386A2FD6D51FA /* RawStream.cxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = RawStream.cxx; sourceTree = "<group>"; };
 		AA333333AA333333AA333333 /* MacOSUtils.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = MacOSUtils.hxx; sourceTree = SOURCE_ROOT; };
 		AA444444AA444444AA444444 /* MacOSUtils.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = MacOSUtils.mm; sourceTree = SOURCE_ROOT; };
 		C9C1D5A02F31D99E00DA20D5 /* KeyPortari.cxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = KeyPortari.cxx; sourceTree = "<group>"; };
@@ -1183,6 +1206,25 @@
 		DC30924B212F74930020DAD0 /* TimerManager.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = TimerManager.hxx; sourceTree = "<group>"; };
 		DC3131EB2C540CE2008A1E43 /* CortexM0.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = CortexM0.cxx; sourceTree = "<group>"; };
 		DC3131EC2C540CE2008A1E43 /* CortexM0.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = CortexM0.hxx; sourceTree = "<group>"; };
+		DC35E6F630701E37002F7CFA /* ScrollBarHWidget.hxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = ScrollBarHWidget.hxx; sourceTree = "<group>"; };
+		DC35E6F730701E37002F7CFA /* ScrollBarHWidget.cxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ScrollBarHWidget.cxx; sourceTree = "<group>"; };
+		DC35E6FA30701E66002F7CFA /* MemViewAccessLayer.hxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = MemViewAccessLayer.hxx; sourceTree = "<group>"; };
+		DC35E6FB30701E66002F7CFA /* MemViewAccessLayer.cxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = MemViewAccessLayer.cxx; sourceTree = "<group>"; };
+		DC35E6FC30701E66002F7CFA /* MemViewDataLayer.hxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = MemViewDataLayer.hxx; sourceTree = "<group>"; };
+		DC35E6FD30701E66002F7CFA /* MemViewDataLayer.cxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = MemViewDataLayer.cxx; sourceTree = "<group>"; };
+		DC35E6FE30701E66002F7CFA /* MemViewLayer.hxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = MemViewLayer.hxx; sourceTree = "<group>"; };
+		DC35E6FF30701E66002F7CFA /* MemViewLayer.cxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = MemViewLayer.cxx; sourceTree = "<group>"; };
+		DC35E70030701E66002F7CFA /* MemViewMarkerLayer.hxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = MemViewMarkerLayer.hxx; sourceTree = "<group>"; };
+		DC35E70130701E66002F7CFA /* MemViewMarkerLayer.cxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = MemViewMarkerLayer.cxx; sourceTree = "<group>"; };
+		DC35E70230701E66002F7CFA /* MemViewParams.hxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = MemViewParams.hxx; sourceTree = "<group>"; };
+		DC35E70330701E66002F7CFA /* MemViewParams.cxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = MemViewParams.cxx; sourceTree = "<group>"; };
+		DC35E70430701E66002F7CFA /* MemViewWidget.hxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = MemViewWidget.hxx; sourceTree = "<group>"; };
+		DC35E70530701E66002F7CFA /* MemViewWidget.cxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = MemViewWidget.cxx; sourceTree = "<group>"; };
+		DC35E70630701E66002F7CFA /* MemViewWindow.hxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = MemViewWindow.hxx; sourceTree = "<group>"; };
+		DC35E70730701E66002F7CFA /* MemViewWindow.cxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = MemViewWindow.cxx; sourceTree = "<group>"; };
+		DC35E70830701E66002F7CFA /* MemViewWindowDialog.hxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = MemViewWindowDialog.hxx; sourceTree = "<group>"; };
+		DC35E70930701E66002F7CFA /* MemViewWindowDialog.cxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = MemViewWindowDialog.cxx; sourceTree = "<group>"; };
+		DC35E70A30701E66002F7CFA /* module.mk */ = {isa = PBXFileReference; lastKnownFileType = text; path = module.mk; sourceTree = "<group>"; };
 		DC36D2C614CAFAB0007DC821 /* CartFA2.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = CartFA2.cxx; sourceTree = "<group>"; };
 		DC36D2C714CAFAB0007DC821 /* CartFA2.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = CartFA2.hxx; sourceTree = "<group>"; };
 		DC39F2982DC107F3006D74A8 /* EventHandlerSDL.hxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = EventHandlerSDL.hxx; sourceTree = "<group>"; };
@@ -2006,6 +2048,7 @@
 				DCCF47DC14B60DEE00814FAB /* JoystickWidget.cxx */,
 				DCCF4B0114BA27EB00814FAB /* KeyboardWidget.hxx */,
 				DCCF4B0014BA27EB00814FAB /* KeyboardWidget.cxx */,
+				DC35E70B30701E66002F7CFA /* memview */,
 				DCCF4AD014B7E6C300814FAB /* NullControlWidget.hxx */,
 				DCB5EA6D3010F1080080ED3E /* NullControlWidget.cxx */,
 				DCCF49B614B7544A00814FAB /* PaddleWidget.hxx */,
@@ -2109,6 +2152,8 @@
 				DC1BC6642066B4390076F74A /* PKeyboardHandler.cxx */,
 				DCD6FC9211C28C6F005DA767 /* PNGLibrary.hxx */,
 				DCD6FC9111C28C6F005DA767 /* PNGLibrary.cxx */,
+				110E32567797E88CDA4F6F1B /* RawStream.hxx */,
+				9F24C1B9876386A2FD6D51FA /* RawStream.cxx */,
 				DCBD31E62299ADB400567357 /* Rect.hxx */,
 				E06508B72272447200B341AC /* repository */,
 				DCDDEAC11F5DBF0400C67366 /* RewindManager.hxx */,
@@ -2502,6 +2547,8 @@
 				DC8685BF28AAAF7D00DF21AA /* RomImageWidget.cxx */,
 				DCE3BBF60C95CEDC00A671DF /* RomInfoWidget.hxx */,
 				DCE3BBF50C95CEDC00A671DF /* RomInfoWidget.cxx */,
+				DC35E6F630701E37002F7CFA /* ScrollBarHWidget.hxx */,
+				DC35E6F730701E37002F7CFA /* ScrollBarHWidget.cxx */,
 				2DDBEACB084578BF00812C11 /* ScrollBarWidget.hxx */,
 				2DDBEACA084578BF00812C11 /* ScrollBarWidget.cxx */,
 				DCDE17F917724E5D00EB1AC6 /* SnapshotDialog.hxx */,
@@ -2610,6 +2657,30 @@
 				DC0EF9492C59578C0007F3B5 /* VcsLib.hxx */,
 			);
 			path = elf;
+			sourceTree = "<group>";
+		};
+		DC35E70B30701E66002F7CFA /* memview */ = {
+			isa = PBXGroup;
+			children = (
+				DC35E6FA30701E66002F7CFA /* MemViewAccessLayer.hxx */,
+				DC35E6FB30701E66002F7CFA /* MemViewAccessLayer.cxx */,
+				DC35E6FC30701E66002F7CFA /* MemViewDataLayer.hxx */,
+				DC35E6FD30701E66002F7CFA /* MemViewDataLayer.cxx */,
+				DC35E6FE30701E66002F7CFA /* MemViewLayer.hxx */,
+				DC35E6FF30701E66002F7CFA /* MemViewLayer.cxx */,
+				DC35E70030701E66002F7CFA /* MemViewMarkerLayer.hxx */,
+				DC35E70130701E66002F7CFA /* MemViewMarkerLayer.cxx */,
+				DC35E70230701E66002F7CFA /* MemViewParams.hxx */,
+				DC35E70330701E66002F7CFA /* MemViewParams.cxx */,
+				DC35E70430701E66002F7CFA /* MemViewWidget.hxx */,
+				DC35E70530701E66002F7CFA /* MemViewWidget.cxx */,
+				DC35E70630701E66002F7CFA /* MemViewWindow.hxx */,
+				DC35E70730701E66002F7CFA /* MemViewWindow.cxx */,
+				DC35E70830701E66002F7CFA /* MemViewWindowDialog.hxx */,
+				DC35E70930701E66002F7CFA /* MemViewWindowDialog.cxx */,
+				DC35E70A30701E66002F7CFA /* module.mk */,
+			);
+			path = memview;
 			sourceTree = "<group>";
 		};
 		DC3EE83B1E2C0E4400905161 /* zlib */ = {
@@ -3111,6 +3182,14 @@
 				DC70065E241EC97900A459AB /* Stella14x28tFont.hxx in Headers */,
 				2D91746909BA90380026E9FF /* EventMappingWidget.hxx in Headers */,
 				2D91746A09BA90380026E9FF /* InputDialog.hxx in Headers */,
+				DC35E70C30701E66002F7CFA /* MemViewAccessLayer.hxx in Headers */,
+				DC35E70D30701E66002F7CFA /* MemViewLayer.hxx in Headers */,
+				DC35E70E30701E66002F7CFA /* MemViewWindow.hxx in Headers */,
+				DC35E70F30701E66002F7CFA /* MemViewWindowDialog.hxx in Headers */,
+				DC35E71030701E66002F7CFA /* MemViewParams.hxx in Headers */,
+				DC35E71130701E66002F7CFA /* MemViewMarkerLayer.hxx in Headers */,
+				DC35E71230701E66002F7CFA /* MemViewWidget.hxx in Headers */,
+				DC35E71330701E66002F7CFA /* MemViewDataLayer.hxx in Headers */,
 				DC47455609C34BFA00EDDA3A /* BankRomCheat.hxx in Headers */,
 				DC47455709C34BFA00EDDA3A /* Cheat.hxx in Headers */,
 				DC47455909C34BFA00EDDA3A /* CheatCodeDialog.hxx in Headers */,
@@ -3315,6 +3394,7 @@
 				DCCE03582251050C008C246F /* ControlLowLevel.hxx in Headers */,
 				DC3DAFAC1F2E233B00A64410 /* PointingDevice.hxx in Headers */,
 				DC7A24D5173B1CF600B20FE9 /* Variant.hxx in Headers */,
+				DC35E6F830701E37002F7CFA /* ScrollBarHWidget.hxx in Headers */,
 				DC7A24E0173B1DBC00B20FE9 /* FileListWidget.hxx in Headers */,
 				DC13B540176FF2F500B8B4BB /* RomListSettings.hxx in Headers */,
 				DC3EE85D1E2C0E6D00905161 /* gzguts.h in Headers */,
@@ -3354,6 +3434,7 @@
 				DC047FEF1A4A6F3600348F0F /* JoystickDialog.hxx in Headers */,
 				CFE3F60E1E84A9A200A8204E /* CartCDFWidget.hxx in Headers */,
 				DCF3A6F01DFC75E3008A8AF3 /* DrawCounterDecodes.hxx in Headers */,
+				5DB49B1227067319AA99C6DA /* RawStream.hxx in Headers */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3394,7 +3475,7 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
-				LastUpgradeCheck = 2660;
+				LastUpgradeCheck = 2700;
 				ORGANIZATIONNAME = "Stella-emu";
 			};
 			buildConfigurationList = 2D91752109BA903B0026E9FF /* Build configuration list for PBXProject "stella" */;
@@ -3423,6 +3504,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				55FE2A501EE4880500078ADE /* InfoPlist.strings in Resources */,
+				DC35E71C30701E66002F7CFA /* module.mk in Resources */,
 				2D91746F09BA90380026E9FF /* Stella.icns in Resources */,
 				2D91747109BA90380026E9FF /* docs in Resources */,
 				2DEFB40C09C3386F00754289 /* Cart.icns in Resources */,
@@ -3661,6 +3743,7 @@
 				DC816CFD25757D9A00FBCCDA /* HighScoresManager.cxx in Sources */,
 				DC47455809C34BFA00EDDA3A /* CheatCodeDialog.cxx in Sources */,
 				DC47455A09C34BFA00EDDA3A /* CheatManager.cxx in Sources */,
+				DC35E6F930701E37002F7CFA /* ScrollBarHWidget.cxx in Sources */,
 				DC47455C09C34BFA00EDDA3A /* CheetahCheat.cxx in Sources */,
 				DC47455E09C34BFA00EDDA3A /* RamCheat.cxx in Sources */,
 				DC3131ED2C540CE2008A1E43 /* CortexM0.cxx in Sources */,
@@ -3824,6 +3907,14 @@
 				DC479403258C56B800F52462 /* PlusROM.cxx in Sources */,
 				DC676A411729A0B000E4E73D /* Cart3EWidget.cxx in Sources */,
 				DCBA539A25557E2800087DD7 /* UndoHandler.cxx in Sources */,
+				DC35E71430701E66002F7CFA /* MemViewWindowDialog.cxx in Sources */,
+				DC35E71530701E66002F7CFA /* MemViewWidget.cxx in Sources */,
+				DC35E71630701E66002F7CFA /* MemViewAccessLayer.cxx in Sources */,
+				DC35E71730701E66002F7CFA /* MemViewParams.cxx in Sources */,
+				DC35E71830701E66002F7CFA /* MemViewWindow.cxx in Sources */,
+				DC35E71930701E66002F7CFA /* MemViewLayer.cxx in Sources */,
+				DC35E71A30701E66002F7CFA /* MemViewDataLayer.cxx in Sources */,
+				DC35E71B30701E66002F7CFA /* MemViewMarkerLayer.cxx in Sources */,
 				DC676A431729A0B000E4E73D /* Cart4A50Widget.cxx in Sources */,
 				DC3EE85A1E2C0E6D00905161 /* deflate.c in Sources */,
 				DC676A451729A0B000E4E73D /* CartARWidget.cxx in Sources */,
@@ -3864,6 +3955,7 @@
 				DCAACB16188D636F00A4D282 /* CartDFWidget.cxx in Sources */,
 				E0D4153D25A120340031A8D6 /* SettingsRepositoryMACOS.mm in Sources */,
 				DC3EE8561E2C0E6D00905161 /* adler32.c in Sources */,
+				40071556A1199DC53E8D8235 /* RawStream.cxx in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3912,6 +4004,7 @@
 					SOUND_SUPPORT,
 					WINDOWED_SUPPORT,
 					BSPF_MACOS,
+					HAVE_UNISTD_H,
 					MAC_OSX,
 					"PNG_ARM_NEON_OPT=0",
 				);
@@ -3980,6 +4073,7 @@
 					SOUND_SUPPORT,
 					WINDOWED_SUPPORT,
 					BSPF_MACOS,
+					HAVE_UNISTD_H,
 					MAC_OSX,
 					"PNG_ARM_NEON_OPT=0",
 				);

@@ -21,6 +21,8 @@
 #ifdef DEBUGGER_SUPPORT
   #include "Debugger.hxx"
   #include "Base.hxx"
+  #include "M6532.hxx"
+  #include "TIA.hxx"
 #endif
 
 #include "Cart.hxx"
@@ -87,8 +89,26 @@ bool Cartridge::bankChanged()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt16 Cartridge::bankSize(uInt16 bank) const
 {
-  return static_cast<uInt16>(
+  return U16(
     std::min(getImage().size() / romBankCount(), 4_KB)); // assuming that each bank has the same size
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+ByteSpan Cartridge::getImage(ImageScope scope) const
+{
+  // Look for desired scope
+  auto it = myImageScopes.find(scope);
+  if (it != myImageScopes.end())
+    return it->second;
+  if (scope == ImageScope::PROGRAM)
+  {
+    // Try to return FULL scope instead
+    it = myImageScopes.find(ImageScope::FULL);
+    if (it != myImageScopes.end())
+      return it->second;
+  }
+  // Nothing found
+  return {};
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -130,17 +150,46 @@ void Cartridge::pokeRAM(uInt8& dest, uInt16 address, uInt8 value)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Cartridge::createRomAccessArrays(size_t size)
 {
-  myAccessSize = static_cast<uInt32>(size);
+  myAccessSize = U32(size);
+
+#ifdef DEBUGGER_SUPPORT
+  // These parameters must be overwritten by derived carts with RAM or
+  // special offsets to get correct result in the memory viewer
+  // (everything not set defaults to zero):
+  myRomAccessSizes[ImageScope::FULL] = myAccessSize;
+  myRomAccessSizes[ImageScope::PROGRAM] = myAccessSize;
+  myRomAccessOffsets[ImageScope::FULL] = 0;
+  myRomAccessOffsets[ImageScope::PROGRAM] = 0;
+
+  myRamAccessSize = 0;
+  myRamPeekAccessOffset = 0;
+  myRamPokeAccessOffset = 0;
+#endif
 
   // Always create ROM access base even if DEBUGGER_SUPPORT is disabled,
   // since other parts of the code depend on it existing
-  myRomAccessBase = std::make_unique<Device::AccessFlags[]>(size);
+  myRomAccessBase = std::make_unique<Device::AccessType[]>(size);
   std::fill_n(myRomAccessBase.get(), size, Device::ROW);
-  myRomAccessCounter = std::make_unique<Device::AccessCounter[]>(size * 2);
-  std::fill_n(myRomAccessCounter.get(), size * 2, 0);
+  myRomCodePeekCounter = std::make_unique<Device::AccessCounter[]>(size);
+  std::fill_n(myRomCodePeekCounter.get(), size, 0);
+  myRomDataPeekCounter = std::make_unique<Device::AccessCounter[]>(size);
+  std::fill_n(myRomDataPeekCounter.get(), size, 0);
+  myRomPokeCounter = std::make_unique<Device::AccessCounter[]>(size);
+  std::fill_n(myRomPokeCounter.get(), size, 0);
 }
 
 #ifdef DEBUGGER_SUPPORT
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Cartridge::increaseAccessCounter(uInt16 address, AccessType flag)
+{
+  // Carts claiming TIA or RIOT pages pass those accesses through,
+  // so their access counters must be passed on as well
+  if((address & 0x1080U) == 0x0080U)
+    mySystem->m6532().increaseAccessCounter(address, flag);
+  else if((address & 0x1080U) == 0x0000U)
+    mySystem->tia().increaseAccessCounter(address, flag);
+}
+
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 string Cartridge::getAccessCounters() const
 {
@@ -161,7 +210,8 @@ string Cartridge::getAccessCounters() const
     for(uInt16 addr = 0; addr < bankSz; ++addr)
       out += std::format("{},{}, ",
         Common::Base::toString(addr | origin, Common::Base::Fmt::_16_4),
-        Common::Base::toString(myRomAccessCounter[offset + addr],
+        Common::Base::toString(myRomCodePeekCounter[offset + addr] +
+                              myRomDataPeekCounter[offset + addr],
                               Common::Base::Fmt::_10_8));
     out += '\n';
 
@@ -169,7 +219,7 @@ string Cartridge::getAccessCounters() const
     for(uInt16 addr = 0; addr < bankSz; ++addr)
       out += std::format("{},{}, ",
         Common::Base::toString(addr | origin, Common::Base::Fmt::_16_4),
-        Common::Base::toString(myRomAccessCounter[offset + addr + myAccessSize],
+        Common::Base::toString(myRomPokeCounter[offset + addr],
                               Common::Base::Fmt::_10_8));
     out += '\n';
 
@@ -185,15 +235,15 @@ uInt16 Cartridge::bankOrigin(uInt16 bank, uInt16 PC) const
   // to distinguish mirrors, so derive the origin directly from the PC alignment.
   const uInt16 bankSz = bankSize(bank);
   if (bankSz < 4_KB && PC)
-    return static_cast<uInt16>(PC - (PC % bankSz));
+    return U16(PC - (PC % bankSz));
 
   // Isolate the high 3 address bits, count them, include the PC if provided
   // and select the most frequent to define the bank origin
-  constexpr int intervals = 0x8000 / 0x100;
+  constexpr int origins = 8;  // number of possible origins (top 3 bits)
   const uInt32 offset = bank * bankSize();
   //uInt16 addrMask = (4_KB - 1) & ~(bankSize(bank) - 1);
   //int addrShift = 0;
-  std::array<uInt16, intervals> count{}; // up to 128 256 byte interval origins
+  std::array<uInt16, origins> count{};
 
   //if(addrMask)
   //  addrShift = log(addrMask) / log(2);
@@ -203,16 +253,16 @@ uInt16 Cartridge::bankOrigin(uInt16 bank, uInt16 PC) const
     count[PC >> 13U]++;
   for(uInt16 addr = 0x0000; addr < bankSize(bank); ++addr)
   {
-    const Device::AccessFlags flags = myRomAccessBase[offset + addr];
+    const Device::AccessType flags = myRomAccessBase[offset + addr];
     // only count really accessed addresses
-    if(flags & ~Device::ROW)
+    if(Bitmask::Enum{flags}.any_of(~Device::ROW))
     {
       //uInt16 addrBit = addr >> addrShift;
-      count[(flags & Device::HADDR) >> 13]++;
+      count[Device::haddrIndex(flags)]++;
     }
   }
   uInt16 max = 0, maxIdx = 0;
-  for(int idx = 0; idx < intervals; ++idx)
+  for(int idx = 0; idx < origins; ++idx)
   {
     if(count[idx] > max)
     {
@@ -220,7 +270,69 @@ uInt16 Cartridge::bankOrigin(uInt16 bank, uInt16 PC) const
       maxIdx = idx;
     }
   }
-  return maxIdx << 13U | 0x1000; //| (offset & 0xfff);
+  return U32(maxIdx) << 13U | 0x1000U; //| (offset & 0xfff);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Device::AccessCounter* Cartridge::getRomCodePeekCounter(ImageScope scope) const
+{
+  return myRomCodePeekCounter.get() + getRomCounterOffset(scope) + getRomScopeOffset(scope);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Device::AccessCounter* Cartridge::getRomDataPeekCounter(ImageScope scope) const
+{
+  return myRomDataPeekCounter.get() + getRomCounterOffset(scope) + getRomScopeOffset(scope);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Device::AccessCounter* Cartridge::getRomPokeCounter(ImageScope scope) const
+{
+  return myRomPokeCounter.get() + getRomCounterOffset(scope) + getRomScopeOffset(scope);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt32 Cartridge::getRomCounterSize(ImageScope scope) const
+{
+  const auto it = myRomAccessSizes.find(scope);
+  return (it != myRomAccessSizes.end()) ? it->second : 0;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt32 Cartridge::getRomCounterOffset(ImageScope scope) const
+{
+  const auto it = myRomAccessOffsets.find(scope);
+  return (it != myRomAccessOffsets.end()) ? it->second : 0;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt32 Cartridge::getRomScopeOffset(ImageScope scope) const {
+  const auto it = myRomOffsets.find(scope);
+  return (it != myRomOffsets.end()) ? it->second : 0;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Device::AccessCounter* Cartridge::getRamCodePeekCounter() const
+{
+  return myRomCodePeekCounter.get() + myRamPeekAccessOffset;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Device::AccessCounter* Cartridge::getRamDataPeekCounter() const
+{
+  return myRomDataPeekCounter.get() + myRamPeekAccessOffset;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Device::AccessCounter* Cartridge::getRamPokeCounter() const
+{
+  return myRomPokeCounter.get() + myRamPokeAccessOffset;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt32 Cartridge::getRamCounterSize() const
+{
+  return myRamAccessSize;
 }
 #endif
 
@@ -244,7 +356,7 @@ uInt16 Cartridge::initializeStartBank(uInt16 defaultBank)
   else if(propsBank >= 0)
     return myStartBank = BSPF::clamp(propsBank, 0, romBankCount() - 1);
   else
-    return myStartBank = BSPF::clamp(static_cast<int>(defaultBank), 0, romBankCount() - 1);
+    return myStartBank = BSPF::clamp(I32(defaultBank), 0, romBankCount() - 1);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

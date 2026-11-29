@@ -51,7 +51,7 @@ void RomImageWidget::setArea(int x, int y, int w, int h)
                             _w * 9 / 16, myImageHeight * 9 / 16);
 
   // Resize the navigation overlay (redrawn from scratch in drawWidget())
-  const uInt32 scale = instance().frameBuffer().hidpiScaleFactor();
+  const uInt32 scale = instance().frameBuffer().hidpiScaleFactor(dialog().window());
   if(myNavSurface)
   {
     myNavSurface->resize(_w, myImageHeight);
@@ -119,15 +119,16 @@ void RomImageWidget::reloadProperties(const FSNode& node)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void RomImageWidget::parseProperties(const FSNode& node, bool full)
 {
-  FrameBuffer& fb = instance().frameBuffer();
+  const FrameBuffer& fb = instance().frameBuffer();
   const uInt64 startTime = TimerManager::getTicks() / 1000;
 
   if(myNavSurface == nullptr)
   {
     // Create navigation surface
-    const uInt32 scale = fb.hidpiScaleFactor();
+    const uInt32 scale = fb.hidpiScaleFactor(dialog().window());
 
-    myNavSurface = fb.allocateSurface(_w, myImageHeight);
+    myNavSurface = FrameBuffer::allocateSurface(dialog().window(),
+                                                _w, myImageHeight);
     myNavSurface->setDstSize(_w * scale, myImageHeight * scale);
     myNavSurface->setBlendLevel(60);
     myNavSurface->enableBlend(true);
@@ -138,8 +139,11 @@ void RomImageWidget::parseProperties(const FSNode& node, bool full)
   // only draw certain parts of it
   if(mySurface == nullptr)
   {
-    mySurface = fb.allocateSurface(_w, myImageHeight, ScalingInterpolation::blur);
-    myFrameSurface = fb.allocateSurface(1, 1, ScalingInterpolation::sharp);
+    mySurface = FrameBuffer::allocateSurface(dialog().window(),
+                                             _w, myImageHeight,
+                                             ScalingInterpolation::blur);
+    myFrameSurface = FrameBuffer::allocateSurface(dialog().window(), 1, 1,
+                                                  ScalingInterpolation::sharp);
     myFrameSurface->setVisible(true);
 
     dialog().addRenderCallback([this] {
@@ -214,7 +218,7 @@ void RomImageWidget::parseProperties(const FSNode& node, bool full)
 
   // Update maximum load time
   myMaxLoadTime = std::min(
-    static_cast<uInt64>(500ULL / timeFactor),
+    U64(500ULL / timeFactor),
     std::max(myMaxLoadTime, TimerManager::getTicks() / 1000 - startTime));
 }
 
@@ -234,7 +238,7 @@ bool RomImageWidget::changeImage(int direction)
 void RomImageWidget::toggleImageZoom()
 {
 #ifdef IMAGE_SUPPORT
-  myMousePos = Common::Point(_w >> 1, myImageHeight >> 1);
+  myMousePos = Common::Point(_w / 2, myImageHeight / 2);
   myZoomMode = !myIsZoomed;
   myZoomTimer = myZoomMode ? DELAY_TIME * REQUEST_SPEED : 0;
   zoomSurfaces(!myIsZoomed);
@@ -383,7 +387,7 @@ void RomImageWidget::zoomSurfaces(bool zoomed, bool force)
 {
   if(zoomed != myIsZoomed || force)
   {
-    const uInt32 scaleDpi = instance().frameBuffer().hidpiScaleFactor();
+    const uInt32 scaleDpi = instance().frameBuffer().hidpiScaleFactor(dialog().window());
 
     myIsZoomed = zoomed;
 
@@ -391,8 +395,8 @@ void RomImageWidget::zoomSurfaces(bool zoomed, bool force)
     {
       // Scale surface to available widget area
       const float scale = std::min(
-        static_cast<float>(_w - 2) / mySrcRect.w(),
-        static_cast<float>(myImageHeight - 1) / mySrcRect.h()) * scaleDpi;
+        FLT(_w - 2) / mySrcRect.w(),
+        FLT(myImageHeight - 1) / mySrcRect.h()) * scaleDpi;
       const uInt32 w = mySrcRect.w() * scale;
       const uInt32 h = mySrcRect.h() * scale;
 
@@ -405,15 +409,14 @@ void RomImageWidget::zoomSurfaces(bool zoomed, bool force)
 
       const Int32 b = 3 * scaleDpi;
       const Common::Size maxSize = instance().frameBuffer().fullScreen()
-        ? instance().frameBuffer().screenSize()
+        ? FrameBuffer::screenSize(dialog().window())
         : dialog().surface().dstRect().size();
       const Int32 lw = maxSize.w - b * 2;
       const Int32 lh = maxSize.h - b * 2;
       const Int32 iw = mySrcRect.w() * scaleDpi;
       const Int32 ih = mySrcRect.h() * scaleDpi;
-      const float zoom = std::min({1.F, // do not zoom beyond original size
-                                   static_cast<float>(lw) / iw,
-                                   static_cast<float>(lh) / ih});
+      // do not zoom beyond original size
+      const float zoom = std::min({1.F, FLT(lw) / iw, FLT(lh) / ih});
       const Int32 w = iw * zoom;
       const Int32 h = ih * zoom;
 
@@ -436,7 +439,7 @@ void RomImageWidget::positionSurfaces()
   // Make sure when positioning the image surface that we take
   // the dialog surface position into account
   const Common::Rect& s_dst = dialog().surface().dstRect();
-  const Int32 scaleDpi = instance().frameBuffer().hidpiScaleFactor();
+  const Int32 scaleDpi = instance().frameBuffer().hidpiScaleFactor(dialog().window());
   const Int32 w = mySurface->dstRect().w();
   const Int32 h = mySurface->dstRect().h();
 
@@ -446,8 +449,8 @@ void RomImageWidget::positionSurfaces()
     const uInt32 x = s_dst.x() + _x * scaleDpi;
     const uInt32 y = s_dst.y() + _y * scaleDpi + 1;
 
-    mySurface->setDstPos(x + ((_w * scaleDpi - w) >> 1),
-                         y + ((myImageHeight * scaleDpi - h) >> 1));
+    mySurface->setDstPos(x + (_w * scaleDpi - w) / 2,
+                         y + (myImageHeight * scaleDpi - h) / 2);
     myNavSurface->setDstPos(x, y);
   }
   else
@@ -459,17 +462,17 @@ void RomImageWidget::positionSurfaces()
     const Int32 b = 3 * scaleDpi;
     const bool fs = instance().frameBuffer().fullScreen();
     const Common::Size maxSize = fs
-      ? instance().frameBuffer().screenSize()
+      ? FrameBuffer::screenSize(dialog().window())
       : dialog().surface().dstRect().size();
     const Int32 lw = maxSize.w - b * 2;
     const Int32 lh = maxSize.h - b * 2;
     // Position at right top
     const Int32 x = std::min(
-      static_cast<Int32>(s_dst.x()) + (_x + zx) * scaleDpi - w / 2 + b,
+      I32(s_dst.x()) + (_x + zx) * scaleDpi - w / 2 + b,
       lw - w + b);
     const Int32 y = std::min(
       lh - h + b,
-      std::max(static_cast<Int32>(s_dst.y()) + (zy + _y) * scaleDpi - h / 2 + b, b));
+      std::max(I32(s_dst.y()) + (zy + _y) * scaleDpi - h / 2 + b, b));
 
     mySurface->setDstPos(x, y);
     myFrameSurface->setDstPos(x - b, y - b);
@@ -525,7 +528,7 @@ void RomImageWidget::handleMouseMoved(int x, int y)
 
   if(myZoomRect.contains(x, y))
     myMouseArea = Area::ZOOM;
-  else if(x < _w >> 1)
+  else if(x < _w / 2)
     myMouseArea = Area::LEFT;
   else
     myMouseArea = Area::RIGHT;
@@ -581,8 +584,8 @@ void RomImageWidget::drawWidget(bool hilite)
 #endif
     if(!mySurfaceErrorMsg.empty())
     {
-      const uInt32 x = _x + ((_w - _font.getStringWidth(mySurfaceErrorMsg)) >> 1);
-      const uInt32 y = _y + ((myImageHeight - _font.getLineHeight()) >> 1);
+      const uInt32 x = _x + (_w - _font.getStringWidth(mySurfaceErrorMsg)) / 2;
+      const uInt32 y = _y + (myImageHeight - _font.getLineHeight()) / 2;
       s.drawString(_font, mySurfaceErrorMsg, x, y, _w - 10, _textcolor);
     }
 
@@ -613,7 +616,7 @@ void RomImageWidget::drawWidget(bool hilite)
         const int w = _w / 64;
         const int w2 = 1; // w / 2;
         const int ax = !dir ? _w / 12 - w / 2 : _w - _w / 12 - w / 2;
-        const int ay = myImageHeight >> 1;
+        const int ay = myImageHeight / 2;
         const int dx = (_w / 32) * (!dir ? 1 : -1);
         const int dy = myImageHeight / 16;
 

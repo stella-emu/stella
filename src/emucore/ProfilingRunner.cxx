@@ -21,6 +21,7 @@
 #include "FSNode.hxx"
 #include "Cart.hxx"
 #include "CartCreator.hxx"
+#include "CartDetector.hxx"
 #include "MD5.hxx"
 #include "Control.hxx"
 #include "M6502.hxx"
@@ -102,6 +103,13 @@ bool ProfilingRunner::runOne(const ProfilingRun& run)
     return false;
   }
 
+  // Same size check as OSystem::openROM(), which streams MVC ROMs instead
+  if (CartDetector::isProbablyMVC(imageFile) == 0 &&
+      imageFile.getSize() > Cartridge::maxSize()) {
+    cout << "ERROR: " << run.romFile << " is too large\n";
+    return false;
+  }
+
   ByteArray image;
   const size_t size = imageFile.read(image);
   if (size == 0) {
@@ -166,7 +174,7 @@ bool ProfilingRunner::runOne(const ProfilingRun& run)
 
   (cout << '\n').flush();
 
-  FrameManager frameManager;
+  FrameManager frameManager(rng.next());
   tia.setFrameManager(&frameManager);
   tia.setLayout(frameLayout);
 
@@ -174,7 +182,7 @@ bool ProfilingRunner::runOne(const ProfilingRun& run)
 
   const EmulationTiming emulationTiming(frameLayout, consoleTiming);
   uInt64 cycles = 0;
-  const uInt64 cyclesTarget = static_cast<uInt64>(run.runtime) * emulationTiming.cyclesPerSecond();
+  const uInt64 cyclesTarget = U64(run.runtime) * emulationTiming.cyclesPerSecond();
 
   DispatchResult dispatchResult;
   dispatchResult.setOk(0);
@@ -190,8 +198,8 @@ bool ProfilingRunner::runOne(const ProfilingRun& run)
 
     if (tia.newFramePending()) tia.renderToFrameBuffer();
 
-    const uInt32 percentNow = static_cast<uInt32>(std::min((100 * cycles) /
-      cyclesTarget, static_cast<uInt64>(100)));
+    const uInt32 percentNow = U32(std::min((100 * cycles) /
+      cyclesTarget, U64(100)));
     updateProgress(percent, percentNow);
 
     percent = percentNow;

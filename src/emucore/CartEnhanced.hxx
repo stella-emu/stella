@@ -106,6 +106,13 @@ class CartridgeEnhanced : public Cartridge
     uInt16 ramBankCount() const override;
 
     /**
+      Query the internal offset of the RAM 'banks' in relation to the total
+      RAM and ROM banks. Sometimes the RAM banks will be internally enumerated
+      after the ROM ones.
+    */
+    uInt16 ramBankOffset() const override { return romBankCount(); }
+
+    /**
       Query whether the current PC allows code execution.
 
       @return  true, if code execution is allowed
@@ -143,13 +150,6 @@ class CartridgeEnhanced : public Cartridge
       @return    Success or failure of the patch operation
     */
     bool patch(uInt16 address, uInt8 value) override;
-
-    /**
-      Access the internal ROM image for this cartridge.
-
-      @return  A const span to the internal ROM image data
-    */
-    ByteSpan getImage() const override;
 
     /**
       Save the current state of this cart to the given Serializer.
@@ -191,7 +191,7 @@ class CartridgeEnhanced : public Cartridge
     uInt16 hotspot() const override { return 0; }
     // TODO: handle cases where there the hotspots cover multiple pages
 
-    uInt32 internalRamSize() const override { return static_cast<uInt32>(myRamSize); }
+    uInt32 internalRamSize() const override { return U32(myRamSize); }
 
     /**
       Answer whether this is a PlusROM cart.  Note that until the
@@ -218,12 +218,30 @@ class CartridgeEnhanced : public Cartridge
         myPlusROM->setMessageCallback(myMsgCallback);
     }
 
+  #ifdef DEBUGGER_SUPPORT
+    /**
+      Determine a RAM's bank origin
+
+      @param bank  The RAM bank to query
+      @param PC    The current PC
+      @return  The origin of the bank
+    */
+    Common::RwAddress ramBankOrigin(uInt16 bank, uInt16 PC = 0) const override;
+
+    /**
+      Get RAM contents for direct external access
+
+      @return  Mutable span over RAM array.
+    */
+    ByteSpan getRAM() override { return myRAM; }
+  #endif
+
   protected:
     // The '2 ^ N = bank segment size' exponent
     uInt16 myBankShift{BANK_SHIFT};             // default 12 (-> one 4K segment)
 
     // The size of a bank's segment
-    uInt16 myBankSize{static_cast<uInt16>(4_KB)};
+    uInt16 myBankSize{U16(4_KB)};
 
     // The mask for a bank segment
     uInt16 myBankMask{ROM_MASK};
@@ -335,7 +353,7 @@ class CartridgeEnhanced : public Cartridge
       @return  The calculated offset
     */
     uInt32 romAddressSegmentOffset(uInt16 address) const {
-      return myCurrentSegOffset[((address & ROM_MASK) >> myBankShift) % myBankSegs];
+      return myCurrentSegOffset[((U32(address) & ROM_MASK) >> myBankShift) % myBankSegs];
     }
 
     /**
@@ -345,16 +363,10 @@ class CartridgeEnhanced : public Cartridge
       @param address  The address to get the offset for
       @return  The calculated offset
     */
-    // TODO: myCurrentSegOffset is unvalidated after a save-state load; if
-    // it's ever < myImage.size() here the subtraction underflows into an
-    // out-of-range offset for peek()/poke()'s myRAM[...] accesses. Not
-    // confirmed reachable today (needs a RAM-banking scheme whose image
-    // size isn't bank-aligned). If it ever is, bounds-check the result
-    // against myRAM.size() at the two call sites, as peek()'s ROM read was.
-    uInt16 ramAddressSegmentOffset(uInt16 address) const {
-      return static_cast<uInt16>(
-        (myCurrentSegOffset[((address & ROM_MASK) >> myBankShift) % myBankSegs] - myImage.size())
-        >> (myBankShift - myRamBankShift));
+    uInt32 ramAddressSegmentOffset(uInt16 address) const {
+      return U32(
+        (myCurrentSegOffset[((U32(address) & ROM_MASK) >> myBankShift) % myBankSegs] - myImage.size())
+        >> U32(myBankShift - myRamBankShift));
     }
 
   private:

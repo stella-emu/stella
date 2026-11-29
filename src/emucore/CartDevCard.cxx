@@ -27,6 +27,9 @@ CartridgeDevCard::CartridgeDevCard(ByteSpan image, string_view md5,
   // copy towards end of buffer (supports smaller ROMs):
   std::ranges::copy(image.first(len), myImage.end() - len);
   createRomAccessArrays(RAM_SIZE);
+
+  // Store image scope to be accessible by getImage()
+  myImageScopes[ImageScope::FULL] = myImage;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -47,7 +50,7 @@ void CartridgeDevCard::install(System& system)
 
   for(auto win = 0UZ; win < NUM_WINDOWS; ++win)
   {
-    const auto winBase = static_cast<uInt32>(win * WINDOW_SIZE);
+    const auto winBase = U32(win * WINDOW_SIZE);
     for(uInt32 addr = WINDOWS[win]; addr < WINDOWS[win] + WINDOW_SIZE;
         addr += System::PAGE_SIZE)
     {
@@ -55,9 +58,10 @@ void CartridgeDevCard::install(System& system)
       access.directPeekBase = myRAM.data() + offset;
       access.directPokeBase = myRAM.data() + offset;
       access.romAccessBase  = myRomAccessBase.get() + offset;
-      access.romPeekCounter = myRomAccessCounter.get() + offset;
-      access.romPokeCounter = myRomAccessCounter.get() + offset + RAM_SIZE;
-      mySystem->setPageAccess(static_cast<uInt16>(addr), access);
+      access.romCodePeekCounter = myRomCodePeekCounter.get() + offset;
+      access.romDataPeekCounter = myRomDataPeekCounter.get() + offset;
+      access.romPokeCounter = myRomPokeCounter.get() + offset;
+      mySystem->setPageAccess(U16(addr), access);
     }
   }
 }
@@ -74,12 +78,6 @@ bool CartridgeDevCard::patch(uInt16 address, uInt8 value)
 {
   myRAM[ramOffset(address)] = value;
   return true;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-ByteSpan CartridgeDevCard::getImage() const
-{
-  return myImage;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -116,7 +114,7 @@ bool CartridgeDevCard::load(Serializer& in)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt16 CartridgeDevCard::bankOrigin(uInt16 /*bank*/, uInt16 PC) const
 {
-  const uInt32 win = (static_cast<uInt32>(PC >> 12U) - 5U) / 2U;
+  const uInt32 win = (U32(PC >> 12U) - 5U) / 2U;
   return win < NUM_WINDOWS ? WINDOWS[win] : WINDOWS[0];
 }
 #endif

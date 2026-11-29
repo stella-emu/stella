@@ -113,7 +113,7 @@ void AboutDialog::layout()
   // The pages are written to 55 characters, so that is the dialog's width; its
   // height is however much room they ask for, plus the button row below them
   _w = 55 * fontWidth + HBORDER * 2;
-  _h = _th + static_cast<int>(root->naturalSize().h) + buttonHeight + VBORDER;
+  _h = _th + I32(root->naturalSize().h) + buttonHeight + VBORDER;
 
   root->doLayout(0, _th, _w, _h - _th);
 
@@ -126,8 +126,8 @@ void AboutDialog::layout()
 }
 
 // The following commands can be put at the start of a line (all subject to change):
-//   \C, \L, \R  -- set center/left/right alignment
-//   \c0 - \c5   -- set a custom color:
+//   \C, \L, \R     set center/left/right alignment
+//   \c0 - \c5      set a custom color:
 //                  0 normal text (green)
 //                  1 highlighted text (light green)
 //                  2 light border (light gray)

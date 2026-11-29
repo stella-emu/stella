@@ -136,9 +136,8 @@ void OptionsDialog::layout()
   const int VGAP    = Dialog::vGap();
   const int HGAP    = Dialog::buttonGap();
 
-  // Every option button is as wide as the widest of them, so the two columns come
-  // out even.  The Close button below is NOT one of them -- it keeps the width its
-  // own (deliberately roomy) label needs -- hence the subrange
+  // Equal-width option buttons keep the two columns even; the subrange leaves out
+  // the Close button, which keeps its own roomy width
   GUI::alignButtons(std::span{myButtons}.first(myButtons.size() - 1));
 
   // Two columns of equal buttons over six rows, plus a seventh row holding the
@@ -164,8 +163,8 @@ void OptionsDialog::layout()
   // The dialog is exactly as large as the button grid asks to be
   const Common::Size natural = grid->naturalSize();
 
-  _w = static_cast<int>(natural.w);
-  _h = _th + static_cast<int>(natural.h);
+  _w = I32(natural.w);
+  _h = _th + I32(natural.h);
 
   // Position the grid in the dialog area below the title bar
   grid->doLayout(0, _th, _w, _h - _th);

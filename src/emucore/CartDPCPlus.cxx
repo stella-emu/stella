@@ -51,13 +51,12 @@ CartridgeDPCPlus::CartridgeDPCPlus(ByteSpan image, string_view md5,
   myThumbEmulator = std::make_unique<Thumbulator>
       (reinterpret_cast<uInt16*>(myImage.data()),
        reinterpret_cast<uInt16*>(myDPCRAM.data()),
-       static_cast<uInt32>(32_KB),
-      0x00000C00,
-      0x00000C08,
-      0x40001FFC,
+       U32(32_KB),
+       0x00000C00,
+       0x00000C08,
+       0x40001FFC,
        devSettings ? settings.getBool("dev.thumb.trapfatal") : false,
-       devSettings ? static_cast<double>(
-          settings.getFloat("dev.thumb.cyclefactor")) : 1.0,
+       devSettings ? DBL(settings.getFloat("dev.thumb.cyclefactor")) : 1.0,
        Thumbulator::ConfigureFor::DPCplus,
        this);
 
@@ -76,6 +75,10 @@ CartridgeDPCPlus::CartridgeDPCPlus(ByteSpan image, string_view md5,
   if(myDriverMD5 == "5f80b5a5adbe483addc3f6e6f1b472f8" ||
      myDriverMD5 == "8dd73b44fd11c488326ce507cbeb19d1" )
     myFractionalLowMask = 0x0F0000;
+
+  // Store image scopes to be accessible by getImage()
+  myImageScopes[ImageScope::FULL] = ByteSpan{myImage}.first(mySize);
+  myImageScopes[ImageScope::PROGRAM] = myProgramImage;
 
   this->setInitialState();  // NOLINT(clang-analyzer-optin.cplusplus.VirtualCall)
 
@@ -164,13 +167,13 @@ FORCE_INLINE void CartridgeDPCPlus::priorClockRandomNumberGenerator()
 FORCE_INLINE void CartridgeDPCPlus::updateMusicModeDataFetchers()
 {
   // Calculate the number of cycles since the last update
-  const auto cycles = static_cast<uInt32>(mySystem->cycles() - myAudioCycles);
+  const auto cycles = U32(mySystem->cycles() - myAudioCycles);
   myAudioCycles = mySystem->cycles();
 
   // Calculate the number of DPC+ OSC clocks since the last update
   const double clocks = ((20000.0 * cycles) / myClockRate) + myFractionalClocks;
-  const auto wholeClocks = static_cast<uInt32>(clocks);
-  myFractionalClocks = clocks - static_cast<double>(wholeClocks);
+  const auto wholeClocks = U32(clocks);
+  myFractionalClocks = clocks - DBL(wholeClocks);
 
   // Let's update counters and flags of the music mode data fetchers
   if(wholeClocks > 0)
@@ -194,9 +197,9 @@ inline void CartridgeDPCPlus::callFunction(uInt8 value)
       if(ROMdata < myProgramImage.size() && destBase < myDisplayImage.size())
       {
         const uInt32 count = std::min({
-          static_cast<uInt32>(myParameter[3]),
-          static_cast<uInt32>(myProgramImage.size() - ROMdata),
-          static_cast<uInt32>(myDisplayImage.size() - destBase)
+          U32(myParameter[3]),
+          U32(myProgramImage.size() - ROMdata),
+          U32(myDisplayImage.size() - destBase)
         });
         for(uInt32 i = 0; i < count; ++i)
           myDisplayImage[destBase + i] = myProgramImage[ROMdata + i];
@@ -210,8 +213,8 @@ inline void CartridgeDPCPlus::callFunction(uInt8 value)
       if(destBase < myDisplayImage.size())
       {
         const uInt32 count = std::min(
-          static_cast<uInt32>(myParameter[3]),
-          static_cast<uInt32>(myDisplayImage.size() - destBase)
+          U32(myParameter[3]),
+          U32(myDisplayImage.size() - destBase)
         );
         for(uInt32 i = 0; i < count; ++i)
           myDisplayImage[destBase + i] = myParameter[0];
@@ -224,7 +227,7 @@ inline void CartridgeDPCPlus::callFunction(uInt8 value)
               // time for Stella as ARM code "runs in zero 6507 cycles".
     case 255: // call without IRQ driven audio
       try {
-        auto cycles = static_cast<uInt32>(mySystem->cycles() - myARMCycles);
+        auto cycles = U32(mySystem->cycles() - myARMCycles);
 
         myARMCycles = mySystem->cycles();
         myThumbEmulator->run(cycles, value == 254);
@@ -274,10 +277,13 @@ uInt8 CartridgeDPCPlus::peek(uInt16 address)
 
     // Get the index of the data fetcher that's being accessed
     const uInt32 index = address & 0x07U;
-    const uInt32 function = (address >> 3U) & 0x07;
+    const uInt32 function = (U32(address) >> 3U) & 0x07U;
 
     // Update flag for selected data fetcher
-    const uInt8 flag = (((myTops[index]-(myCounters[index] & 0x00ffU)) & 0xFFU) > ((myTops[index]-myBottoms[index]) & 0xFF)) ? 0xFF : 0;
+    const uInt8 flag =
+      ((myTops[index]-(myCounters[index] & 0x00ffU)) & 0xFFU) >
+      (U32(myTops[index]-myBottoms[index]) & 0xFFU)
+      ? 0xFF : 0;
 
     switch(function)
     {
@@ -319,7 +325,7 @@ uInt8 CartridgeDPCPlus::peek(uInt16 address)
                 myDisplayImage[(myMusicWaveforms[1] << 5U) + (myMusicCounters[1] >> 27U)] +
                 myDisplayImage[(myMusicWaveforms[2] << 5U) + (myMusicCounters[2] >> 27U)];
 
-            result = static_cast<uInt8>(i);
+            result = U8(i);
             break;
           }
 
@@ -337,7 +343,7 @@ uInt8 CartridgeDPCPlus::peek(uInt16 address)
       case 0x01:
       {
         result = myDisplayImage[myCounters[index]];
-        myCounters[index] = (myCounters[index] + 0x1) & 0x0fff;
+        myCounters[index] = (U32(myCounters[index]) + 0x1) & 0x0fffU;
         break;
       }
 
@@ -345,7 +351,7 @@ uInt8 CartridgeDPCPlus::peek(uInt16 address)
       case 0x02:
       {
         result = myDisplayImage[myCounters[index]] & flag;
-        myCounters[index] = (myCounters[index] + 0x1) & 0x0fff;
+        myCounters[index] = (U32(myCounters[index]) + 0x1) & 0x0fffU;
         break;
       }
 
@@ -447,19 +453,19 @@ bool CartridgeDPCPlus::poke(uInt16 address, uInt8 value)
   {
     // Get the index of the data fetcher that's being accessed
     const uInt32 index = address & 0x07U;
-    const uInt32 function = ((address - 0x28) >> 3) & 0x0f;
+    const uInt32 function = (U32(address - 0x28) >> 3U) & 0x0fU;
 
     switch(function)
     {
       // DFxFRACLOW - fractional data pointer low byte
       case 0x00:
         myFractionalCounters[index] =
-          (myFractionalCounters[index] & myFractionalLowMask) | (static_cast<uInt16>(value) << 8U);
+          (myFractionalCounters[index] & myFractionalLowMask) | (U32(value) << 8U);
         break;
 
       // DFxFRACHI - fractional data pointer high byte
       case 0x01:
-        myFractionalCounters[index] = ((static_cast<uInt16>(value) & 0x0FU) << 16U) |
+        myFractionalCounters[index] = ((U16(value) & 0x0FU) << 16U) |
                                        (myFractionalCounters[index] & 0x00ffffU);
         break;
 
@@ -518,7 +524,7 @@ bool CartridgeDPCPlus::poke(uInt16 address, uInt8 value)
       // DFxPUSH - Push value into data bank
       case 0x07:
       {
-        myCounters[index] = (myCounters[index] - 0x1) & 0x0fff;
+        myCounters[index] = (U32(myCounters[index]) - 0x1) & 0x0fffU;
         myDisplayImage[myCounters[index]] = value;
         break;
       }
@@ -526,7 +532,7 @@ bool CartridgeDPCPlus::poke(uInt16 address, uInt8 value)
       // DFxHI - data pointer high byte
       case 0x08:
       {
-        myCounters[index] = ((static_cast<uInt16>(value) & 0x0FU) << 8U) | (myCounters[index] & 0x00ffU);
+        myCounters[index] = ((U16(value) & 0x0FU) << 8U) | (myCounters[index] & 0x00ffU);
         break;
       }
 
@@ -546,17 +552,17 @@ bool CartridgeDPCPlus::poke(uInt16 address, uInt8 value)
           }
           case 0x02:  // RWRITE1 - update byte 1 of random number
           {
-            myRandomNumber = (myRandomNumber & 0xFFFF00FF) | (value<<8U);
+            myRandomNumber = (myRandomNumber & 0xFFFF00FF) | (U32(value)<<8U);
             break;
           }
           case 0x03:  // RWRITE2 - update byte 2 of random number
           {
-            myRandomNumber = (myRandomNumber & 0xFF00FFFF) | (value<<16U);
+            myRandomNumber = (myRandomNumber & 0xFF00FFFF) | (U32(value)<<16U);
             break;
           }
           case 0x04:  // RWRITE3 - update byte 3 of random number
           {
-            myRandomNumber = (myRandomNumber & 0x00FFFFFFU) | (value<<24U);
+            myRandomNumber = (myRandomNumber & 0x00FFFFFFU) | (U32(value)<<24U);
             break;
           }
           case 0x05:  // NOTE0
@@ -574,7 +580,7 @@ bool CartridgeDPCPlus::poke(uInt16 address, uInt8 value)
       case 0x0a:
       {
         myDisplayImage[myCounters[index]] = value;
-        myCounters[index] = (myCounters[index] + 0x1) & 0x0fff;
+        myCounters[index] = (U32(myCounters[index]) + 0x1) & 0x0fffU;
         break;
       }
 
@@ -632,7 +638,7 @@ bool CartridgeDPCPlus::bank(uInt16 bank, uInt16)
   // Remember what bank we're in
   // Constrain to a valid bank so a corrupt bank value (e.g. from a
   // tampered save state) can never offset myProgramImage[] out of bounds
-  myBankOffset = (bank % romBankCount()) << 12;
+  myBankOffset = U32(bank % romBankCount()) << 12U;
 
   // Setup the page access methods for the current bank
   System::PageAccess access(this, System::PageAccessType::READ);
@@ -641,8 +647,9 @@ bool CartridgeDPCPlus::bank(uInt16 bank, uInt16)
   for(uInt16 addr = 0x1080; addr < 0x2000; addr += System::PAGE_SIZE)
   {
     access.romAccessBase = &myRomAccessBase[myBankOffset + (addr & 0x0FFFU)];
-    access.romPeekCounter = &myRomAccessCounter[myBankOffset + (addr & 0x0FFFU)];
-    access.romPokeCounter = &myRomAccessCounter[myBankOffset + (addr & 0x0FFFU) + 24_KB];
+    access.romCodePeekCounter = &myRomCodePeekCounter[myBankOffset + (addr & 0x0FFFU)];
+    access.romDataPeekCounter = &myRomDataPeekCounter[myBankOffset + (addr & 0x0FFFU)];
+    access.romPokeCounter = &myRomPokeCounter[myBankOffset + (addr & 0x0FFFU)];
     mySystem->setPageAccess(addr, access);
   }
   return myBankChanged = true;
@@ -673,12 +680,6 @@ bool CartridgeDPCPlus::patch(uInt16 address, uInt8 value)
   }
   else
     return false;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-ByteSpan CartridgeDPCPlus::getImage() const
-{
-  return ByteSpan{myImage}.first(mySize);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

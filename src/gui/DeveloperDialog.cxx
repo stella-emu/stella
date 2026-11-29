@@ -92,8 +92,8 @@ void DeveloperDialog::layout()
   const Common::Size tabSize = myTab->naturalSize();
 
   myTab->setPos(xpos, VGAP + _th);
-  myTab->setWidth(static_cast<int>(tabSize.w));
-  myTab->setHeight(static_cast<int>(tabSize.h));
+  myTab->setWidth(I32(tabSize.w));
+  myTab->setHeight(I32(tabSize.h));
 
   _w = myTab->getWidth() + 2 * xpos;
   _h = _th + VGAP + myTab->getHeight() + VBORDER + buttonHeight + VBORDER;
@@ -232,10 +232,8 @@ void DeveloperDialog::addEmulationTab(const GUI::Font& font)
 
   pane->setHelpAnchor("DeveloperEmulator");
 
-  // Describe the layout once; the pane runs it on every resize.  Three of the
-  // options have a second option beside them, and those three share a column —
-  // which is what a grid is for: the column is as wide as the widest option in
-  // it, and the rows that have no second option simply span across it
+  // Described once, run on every resize: a grid, since three options have a second
+  // beside them sharing a column, and the other rows span across it
   pane->setLayout([this](GUI::BoxLayout& col) {
     using GUI::BoxLayout;
     using GUI::GridLayout;
@@ -634,9 +632,8 @@ void DeveloperDialog::addVideoTab(const GUI::Font& font)
 
     for(int i = 0; i < DEBUG_COLORS; ++i)
     {
-      // The pop-up width is the dialog's choice, not the pop-up's own, so it is
-      // re-applied here and follows a live font change (PopUpWidget does not
-      // re-derive its width -- see its refreshFont)
+      // The pop-up width is the dialog's choice, so re-apply it here to follow a live
+      // font change (PopUpWidget does not re-derive it)
       myDbgColour[i]->setBoxWidth(fontWidth * 6);
 
       auto colourRow = std::make_unique<BoxLayout>(Dir::Horizontal);
@@ -1447,7 +1444,7 @@ void DeveloperDialog::handleSize()
   {
     for(i = horizon; i < RewindManager::NUM_HORIZONS; ++i)
     {
-      if(static_cast<uInt64>(size) * RewindManager::INTERVAL_CYCLES[interval]
+      if(U64(size) * RewindManager::INTERVAL_CYCLES[interval]
          <= RewindManager::HORIZON_CYCLES[i])
       {
         found = true;
@@ -1499,7 +1496,7 @@ void DeveloperDialog::handleInterval()
   {
     for(i = horizon; i < RewindManager::NUM_HORIZONS; ++i)
     {
-      if(static_cast<uInt64>(size) * RewindManager::INTERVAL_CYCLES[interval]
+      if(U64(size) * RewindManager::INTERVAL_CYCLES[interval]
          <= RewindManager::HORIZON_CYCLES[i])
       {
         found = true;
@@ -1537,7 +1534,7 @@ void DeveloperDialog::handleHorizon()
   {
     for(i = interval; i >= 0; --i)
     {
-      if(static_cast<uInt64>(size) * RewindManager::INTERVAL_CYCLES[i]
+      if(U64(size) * RewindManager::INTERVAL_CYCLES[i]
          <= RewindManager::HORIZON_CYCLES[horizon])
       {
         found = true;

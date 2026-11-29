@@ -54,10 +54,8 @@ EmulationWorker::~EmulationWorker()
 
   myThread.join();
 
-  // A pending exception here was never surfaced by a normal start()/end()
-  // cycle before the app began shutting down. Destructors must not throw --
-  // rethrowing would call std::terminate() and skip main()'s save-on-exit,
-  // cheat-database and settings writes -- so report it and move on instead
+  // An exception never surfaced before shutdown; rethrowing from a destructor would
+  // terminate and skip main()'s save-on-exit writes, so just report it
   try
   {
     handlePossibleException();
@@ -295,7 +293,7 @@ void EmulationWorker::dispatchEmulation(std::unique_lock<std::mutex>& lock)
 
   if (myDispatchResult->getStatus() == DispatchResult::Status::ok) {
     // If emulation finished successfully, we are free to go for another round
-    const duration<double> timesliceSeconds(static_cast<double>(totalCycles) / static_cast<double>(myCyclesPerSecond));
+    const duration<double> timesliceSeconds(DBL(totalCycles) / DBL(myCyclesPerSecond));
     myVirtualTime += duration_cast<high_resolution_clock::duration>(timesliceSeconds);
 
     // If we aren't fast enough to keep up with the emulation, we stop immediatelly to avoid

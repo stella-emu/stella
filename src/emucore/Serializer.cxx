@@ -79,6 +79,28 @@ void Serializer::rewind()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Serializer::clear()
+{
+  if(!myMemory)
+    throw std::runtime_error("Serializer is not a memory stream");
+
+  myMemory->pos = myMemory->size = 0;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+size_t Serializer::swapBuffer(vector<std::byte>& buffer)
+{
+  if(!myMemory)
+    throw std::runtime_error("Serializer is not a memory stream");
+
+  const size_t written = myMemory->size;
+  std::swap(myMemory->buffer, buffer);
+  myMemory->pos = myMemory->size = 0;
+
+  return written;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 size_t Serializer::size()
 {
   if(myMemory)
@@ -94,7 +116,7 @@ size_t Serializer::size()
     const auto end = myFile->stream.tellg();
     myFile->stream.seekg(curG);
     myFile->stream.seekp(curP);
-    return static_cast<size_t>(end);
+    return SZT(end);
   }
   else
     return 0;
@@ -246,7 +268,7 @@ bool Serializer::getBool()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 string Serializer::getString()
 {
-  const uInt32 len = getInt();
+  const uInt16 len = getShort();
 
   // A serialized string cannot be larger than the entire stream.  Reject a
   // corrupt/hostile length before allocating, to avoid a huge allocation
@@ -336,7 +358,10 @@ void Serializer::putDouble(double value)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Serializer::putString(string_view str)
 {
-  putInt(static_cast<uInt32>(str.size()));
+  if(str.size() > 0xFFFF)
+    throw std::runtime_error("Serializer: string too long");
+
+  putShort(U16(str.size()));
   putByteArray(ByteSpan(reinterpret_cast<const uInt8*>(str.data()), str.size()));
 }
 

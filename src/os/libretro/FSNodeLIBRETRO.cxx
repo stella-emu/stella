@@ -58,8 +58,8 @@ size_t vfsReadFile(const string& path, ByteArray& buffer, size_t size)
 
   // If a requested size to read is provided (size > 0), honour it
   const size_t sizeToRead = (size > 0)
-    ? std::min(static_cast<size_t>(fileSize), size)
-    : static_cast<size_t>(fileSize);
+    ? std::min(SZT(fileSize), size)
+    : SZT(fileSize);
 
   buffer.resize(sizeToRead);
   const int64_t bytesRead = libretro_vfs->read(file, buffer.data(), sizeToRead);
@@ -68,8 +68,8 @@ size_t vfsReadFile(const string& path, ByteArray& buffer, size_t size)
   if(bytesRead <= 0)
     return 0;
 
-  buffer.resize(static_cast<size_t>(bytesRead));
-  return static_cast<size_t>(bytesRead);
+  buffer.resize(SZT(bytesRead));
+  return SZT(bytesRead);
 }
 
 /**
@@ -92,7 +92,7 @@ size_t vfsWriteFile(const string& path, const void* data, size_t size)
     libretro_vfs->flush(file);
   libretro_vfs->close(file);
 
-  return bytesWritten > 0 ? static_cast<size_t>(bytesWritten) : 0;
+  return bytesWritten > 0 ? SZT(bytesWritten) : 0;
 }
 
 }  // namespace
@@ -130,26 +130,25 @@ bool FSNodeLIBRETRO::setFlags()
     {
       _isDirectory = (flags & RETRO_VFS_STAT_IS_DIRECTORY) != 0;
       _isFile = !_isDirectory && !(flags & RETRO_VFS_STAT_IS_CHARACTER_SPECIAL);
-      _size = static_cast<size_t>(file_size);
+      _size = SZT(file_size);
 
       if(_isDirectory && !_path.empty() && _path.back() != FSNode::PATH_SEPARATOR)
         _path += FSNode::PATH_SEPARATOR;
 
       return true;
     }
-    else
-    {
-      // Not present on disk, but it may still be the in-memory ROM: either the
-      // path isn't directly readable (e.g. Android), or the frontend extracted
-      // the ROM from an archive and handed us an archive-relative path
-      // (e.g. 'game.zip#game.a26')
-      _isDirectory = false;
-      _isFile = isMemoryROM();
-      _size = _isFile ? libretro_get_rom_size() : 0;
-      return _isFile;
-    }
   }
-  return false;
+
+  // Not present on disk, or no VFS/stat callback for us to ask in the first
+  // place: it may still be the in-memory ROM.  Either the path isn't
+  // directly readable (e.g. Android), the frontend extracted the ROM from
+  // an archive and handed us an archive-relative path (e.g.
+  // 'game.zip#game.a26'), or the frontend implements no VFS at all, which
+  // the libretro API allows.
+  _isDirectory = false;
+  _isFile = isMemoryROM();
+  _size = _isFile ? libretro_get_rom_size() : 0;
+  return _isFile;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -197,7 +196,7 @@ size_t FSNodeLIBRETRO::getSize() const
   {
     int32_t file_size = 0;
     libretro_vfs->stat(_path.c_str(), &file_size);
-    _size = static_cast<size_t>(file_size);
+    _size = SZT(file_size);
   }
   return _size.value_or(0);
 }
@@ -286,9 +285,8 @@ size_t FSNodeLIBRETRO::read(ByteArray& image, size_t size) const
   if(const size_t bytesRead = vfsReadFile(_path, image, size); bytesRead > 0)
     return bytesRead;
 
-  // File not accessible through the VFS — serve the in-memory ROM buffer.
-  // This handles platforms (e.g. Android) where need_fullpath=false means
-  // RetroArch loads the ROM into memory but the path isn't directly readable.
+  // Not accessible through the VFS, so serve the in-memory ROM buffer (e.g. Android,
+  // where need_fullpath=false loads the ROM into memory but the path isn't readable)
   if(isMemoryROM())
   {
     image.resize(Cartridge::maxSize());

@@ -235,18 +235,18 @@ int LauncherDialog::addRomWidgets()
   int imageWidth = 0;
   if(savedFraction > 0.F)
     imageWidth = clampRomInfoWidth(
-      static_cast<int>(std::round(savedFraction * (_w - HBORDER * 2))), listHeight);
+      I32(std::round(savedFraction * (_w - HBORDER * 2))), listHeight);
   else
   {
     const float zoom = myShowRomInfo
       ? instance().settings().getFloat("romviewer") : 1.F;
-    imageWidth = static_cast<int>(getRomInfoZoom(listHeight, zoom)
+    imageWidth = I32(getRomInfoZoom(listHeight, zoom)
                                   * TIAConstants::viewableWidth);
   }
   // Remember the ROM info width as a fraction of the content width, so it scales
   // proportionally when the window is resized (see layout())
   myRomInfoFraction = imageWidth > 0
-    ? static_cast<float>(imageWidth) / (_w - HBORDER * 2) : 0.F;
+    ? FLT(imageWidth) / (_w - HBORDER * 2) : 0.F;
 
   // remember initial ROM directory for returning there via home button
   instance().settings().setValue("startromdir", getRomDir());
@@ -384,12 +384,12 @@ void LauncherDialog::layout()
   // minimum computed at the end of the previous layout (the widgets have no
   // usable geometry until this method runs, so the minimum can't be read up
   // front).  Most WMs honour SDL's minimum-size hint; this clamp is a fallback.
-  const uInt32 scale = instance().frameBuffer().hidpiScaleFactor();
-  const Common::Rect& image = instance().frameBuffer().imageRect();
-  const int w = std::max(static_cast<int>(image.w() / scale),
-                         static_cast<int>(myMinSize.w));
-  const int h = std::max(static_cast<int>(image.h() / scale),
-                         static_cast<int>(myMinSize.h));
+  const uInt32 scale = instance().frameBuffer().hidpiScaleFactor(window());
+  const Common::Rect& image = FrameBuffer::imageRect(window());
+  const int w = std::max(I32(image.w() / scale),
+                         I32(myMinSize.w));
+  const int h = std::max(I32(image.h() / scale),
+                         I32(myMinSize.h));
 
   // Persist the launcher window size, so it is restored next time (on restart
   // and when returning from a game).  While an interactive resize is in
@@ -399,7 +399,7 @@ void LauncherDialog::layout()
   const bool resizing = parent().resizeInProgress();
   if(!resizing)
     instance().settings().setValue("launcherres",
-        Common::Size(static_cast<uInt32>(w), static_cast<uInt32>(h)));
+        Common::Size(U32(w), U32(h)));
   _w = w;
   _h = h;
 
@@ -441,9 +441,8 @@ void LauncherDialog::layout()
     ? (largeIcons ? GUI::icon_subdirs_large_on  : GUI::icon_subdirs_small_on)
     : (largeIcons ? GUI::icon_subdirs_large_off : GUI::icon_subdirs_small_off));
 
-  // Filtering row: the filter field absorbs the slack; everything else packs
-  // around it.  This row is the widest thing in the dialog, so it is what the
-  // window minimum ends up being -- which is why everything in it always fits
+  // Filtering row: the filter field absorbs the slack.  As the widest row, it sets
+  // the window minimum, so everything in it always fits
   const auto makeFilterRow = [&] {
     auto row = std::make_unique<BoxLayout>(Dir::Horizontal, 0, HBORDER, 0);
     row->addAuto(anchoredItem(myReloadButton));
@@ -538,17 +537,14 @@ void LauncherDialog::layout()
     return stack;
   };
 
-  // The ROM image is square, so how WIDE the column may be depends on how TALL
-  // the main row is -- and only the layout knows that.  So lay the stack out
-  // once with the list alone, ask the list what height it was given, and lay it
-  // out again for real.  (The ROM widgets are not in that first pass, so nothing
-  // rescales an image for it.)
+  // The square image's width depends on the main row's height, so lay out once
+  // with the list alone to learn that height, then again for real
   int imageWidth = 0;
   if(showRom)
   {
     makeRoot(0)->doLayout(0, 0, _w, _h);
     imageWidth = clampRomInfoWidth(
-        static_cast<int>(std::round(myRomInfoFraction * (_w - HBORDER * 2))),
+        I32(std::round(myRomInfoFraction * (_w - HBORDER * 2))),
         myList->getHeight());
   }
 
@@ -558,13 +554,8 @@ void LauncherDialog::layout()
   auto root = makeRoot(imageWidth);
   root->doLayout(0, 0, _w, _h);
 
-  // The layout tree also yields the minimum content size (from the items'
-  // declared minimums, so it is independent of the current size), used to
-  // clamp the next layout and as the window manager's minimum-size hint.
-  // The hint is NOT re-applied while an interactive resize is in progress —
-  // re-asserting a minimum mid-drag fights the resize itself (the window can
-  // only shrink up to the last hint per motion, felt as heavy lag).  The
-  // settle pass applies the final value once the drag ends.
+  // The tree also yields the minimum size, but the hint is applied only by the settle
+  // pass: re-asserting a minimum mid-drag fights the resize itself
   myMinSize = root->minSize();
   if(!resizing)
     instance().frameBuffer().setWindowMinSize(myMinSize);
@@ -701,8 +692,8 @@ void LauncherDialog::saveConfig()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void LauncherDialog::updateUI()
 {
-  // Only enable the 'up' button if there's a parent directory (and the
-  // button row is even shown -- showButtonWidgets() sets the other half)
+  // Only enable the 'up' button if there's a parent directory and the button row
+  // is shown (showButtonWidgets() handles the other half)
   if(myGoUpButton)
     myGoUpButton->setEnabled(myShowButtons && myList->currentDir().hasParent());
   // Only enable the navigation buttons if function is available
@@ -774,16 +765,16 @@ float LauncherDialog::getRomInfoZoom(int listHeight, float zoom) const
     if((_w - (HBORDER * 2 + fontWidth + 30) - zoom * TIAConstants::viewableWidth)
        / fontWidth < MIN_LAUNCHER_CHARS)
     {
-      zoom = static_cast<float>(_w - (HBORDER * 2 + fontWidth + 30) - MIN_LAUNCHER_CHARS * fontWidth)
+      zoom = FLT(_w - (HBORDER * 2 + fontWidth + 30) - MIN_LAUNCHER_CHARS * fontWidth)
         / TIAConstants::viewableWidth;
     }
     if((listHeight - 12 - zoom * TIAConstants::viewableHeight) <
        MIN_ROMINFO_ROWS * smallFont.getLineHeight() +
        MIN_ROMINFO_LINES * smallFont.getFontHeight())
     {
-      zoom = static_cast<float>(listHeight - 12 -
-                   MIN_ROMINFO_ROWS * smallFont.getLineHeight() -
-                   MIN_ROMINFO_LINES * smallFont.getFontHeight())
+      zoom = FLT(listHeight - 12 -
+                 MIN_ROMINFO_ROWS * smallFont.getLineHeight() -
+                 MIN_ROMINFO_LINES * smallFont.getFontHeight())
         / TIAConstants::viewableHeight;
     }
 
@@ -791,7 +782,7 @@ float LauncherDialog::getRomInfoZoom(int listHeight, float zoom) const
     if((zoom * TIAConstants::viewableWidth)
        / smallFont.getMaxCharWidth() < MIN_ROMINFO_CHARS + 6)
     {
-      zoom = static_cast<float>(MIN_ROMINFO_CHARS * smallFont.getMaxCharWidth() + 6)
+      zoom = FLT(MIN_ROMINFO_CHARS * smallFont.getMaxCharWidth() + 6)
         / TIAConstants::viewableWidth;
     }
   }
@@ -1137,7 +1128,7 @@ void LauncherDialog::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
       const int imageWidth = clampRomInfoWidth((_w - HBORDER) - data,
                                                myList->getHeight());
 
-      myRomInfoFraction = static_cast<float>(imageWidth) / contentW;
+      myRomInfoFraction = FLT(imageWidth) / contentW;
       instance().settings().setValue("romwidth", myRomInfoFraction);
 
       layout();
@@ -1248,9 +1239,8 @@ void LauncherDialog::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
       break;
 
     case Cmd::FontChanged:
-      // The launcher font was changed at runtime.  Swap it in place (every
-      // widget references the same Font object), then refresh the cached
-      // font-derived state and re-flow — no restart required.
+      // The launcher font changed at runtime; every widget shares the one Font object,
+      // so refresh the cached font-derived state and re-flow, with no restart
       instance().refreshFonts();
       // A larger font can raise the content minimum past the window's
       // current size; layout() (run by refreshFont() above) has already
@@ -1294,7 +1284,7 @@ void LauncherDialog::loadRom()
       instance().settings().setValue("romdir", currentNode().getParent().getShortPath());
   }
   else
-    instance().frameBuffer().showTextMessage(result, MessagePosition::MiddleCenter, true);
+    showTextMessage(result, MessagePosition::MiddleCenter, true);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

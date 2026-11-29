@@ -92,10 +92,10 @@ void TiaDisplayWidget::visibleRegion(uInt32& sx, uInt32& sy,
 {
   float vwf = 0.F, vhf = 0.F;
   visibleSize(vwf, vhf);
-  vw = static_cast<uInt32>(std::lround(vwf));
-  vh = static_cast<uInt32>(std::lround(vhf));
-  sx = static_cast<uInt32>(std::lround(mySrcX));
-  sy = static_cast<uInt32>(std::lround(mySrcY));
+  vw = U32(std::lround(vwf));
+  vh = U32(std::lround(vhf));
+  sx = U32(std::lround(mySrcX));
+  sy = U32(std::lround(mySrcY));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -149,15 +149,15 @@ void TiaDisplayWidget::recalcRects()
   const float contentW = vwf * 2.F, contentH = vhf;
   const float scale = std::min(availW / contentW, availH / contentH);
 
-  myImgW = static_cast<int>(contentW * scale);
-  myImgH = static_cast<int>(contentH * scale);
+  myImgW = I32(contentW * scale);
+  myImgH = I32(contentH * scale);
   myImgX = 1 + (availW - myImgW) / 2;
   myImgY = 1 + (availH - myImgH) / 2;
 
   // Map widget-local logical coordinates to physical surface coordinates,
   // accounting for the dialog's on-screen position and any HiDPI scaling
   const Common::Rect& s_dst = dialog().surface().dstRect();
-  const Int32 dpi = instance().frameBuffer().hidpiScaleFactor();
+  const Int32 dpi = instance().frameBuffer().hidpiScaleFactor(dialog().window());
   myTiaSurface->setDstPos(s_dst.x() + (_x + myImgX) * dpi,
                           s_dst.y() + (_y + myImgY) * dpi);
   myTiaSurface->setDstSize(myImgW * dpi, myImgH * dpi);
@@ -171,9 +171,9 @@ void TiaDisplayWidget::applyZoom(float zoom, int anchorX, int anchorY)
   visibleSize(vw, vh);
 
   const float fracX = (myImgW > 0)
-    ? std::clamp((anchorX - myImgX) / static_cast<float>(myImgW), 0.F, 1.F) : 0.5F;
+    ? std::clamp((anchorX - myImgX) / FLT(myImgW), 0.F, 1.F) : 0.5F;
   const float fracY = (myImgH > 0)
-    ? std::clamp((anchorY - myImgY) / static_cast<float>(myImgH), 0.F, 1.F) : 0.5F;
+    ? std::clamp((anchorY - myImgY) / FLT(myImgH), 0.F, 1.F) : 0.5F;
   const float srcPtX = mySrcX + fracX * vw;
   const float srcPtY = mySrcY + fracY * vh;
 
@@ -238,8 +238,8 @@ void TiaDisplayWidget::handleMouseMoved(int x, int y)
     // Convert the widget-space drag into source pixels; pan opposite the drag
     float vw = 0.F, vh = 0.F;
     visibleSize(vw, vh);
-    mySrcX -= dx * vw / static_cast<float>(myImgW);
-    mySrcY -= dy * vh / static_cast<float>(myImgH);
+    mySrcX -= dx * vw / FLT(myImgW);
+    mySrcY -= dy * vh / FLT(myImgH);
     clampSource();
     setDirty();
   }
@@ -268,10 +268,8 @@ void TiaDisplayWidget::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void TiaDisplayWidget::drawWidget(bool hilite)
 {
-  // Lazily create the display surface the first time we draw.  This runs while
-  // the companion (secondary) backend is the active render target, so the
-  // surface binds to the companion window's renderer.  A render callback then
-  // composites it on top of the dialog's base surface.
+  // Create the display surface on first draw, bound to this dialog's window;
+  // a render callback composites it over the dialog's base surface
   if(myTiaSurface == nullptr)
   {
     // Nearest-neighbour ('none') scaling: crisp pixels (this view is for
@@ -279,7 +277,7 @@ void TiaDisplayWidget::drawWidget(bool hilite)
     // 'sharp' is quasi-integer scaling, which truncates the scale to an integer
     // and so collapses to a zero-size texture (black) for any sub-1x fit, and
     // 'blur' is bilinear, which softens the pixels.
-    myTiaSurface = instance().frameBuffer().allocateSurface(
+    myTiaSurface = FrameBuffer::allocateSurface(dialog().window(),
       TIAConstants::frameBufferWidth, TIAConstants::frameBufferHeight,
       ScalingInterpolation::none);
     myTiaSurface->setVisible(true);
@@ -288,7 +286,7 @@ void TiaDisplayWidget::drawWidget(bool hilite)
     // marks).  Same size/scaling as the image so it can share the image's
     // src/dst rectangles; blended so its transparent background lets the image
     // show through and only the drawn marks appear on top.
-    myMarkSurface = instance().frameBuffer().allocateSurface(
+    myMarkSurface = FrameBuffer::allocateSurface(dialog().window(),
       TIAConstants::frameBufferWidth, TIAConstants::frameBufferHeight,
       ScalingInterpolation::none);
     myMarkSurface->setVisible(true);

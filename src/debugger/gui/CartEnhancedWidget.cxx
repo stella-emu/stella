@@ -88,13 +88,13 @@ string CartridgeEnhancedWidget::ramDescription()
     info = std::format("{} bytes RAM @ ${} - ${}\n",
       myCart.myRamSize,
       Base::hex4(ADDR_BASE),
-      Base::hex4(static_cast<int>(ADDR_BASE | (myCart.myRamSize * 2 - 1))));
+      Base::hex4(I32(ADDR_BASE | (myCart.myRamSize * 2 - 1))));
 
   info += std::format("  ${} - ${} (R), ${} - ${} (W)\n",
     Base::hex4(ADDR_BASE | myCart.myReadOffset),
-    Base::hex4(ADDR_BASE | (myCart.myReadOffset + myCart.myRamMask)),
+    Base::hex4(ADDR_BASE | U32(myCart.myReadOffset + myCart.myRamMask)),
     Base::hex4(ADDR_BASE | myCart.myWriteOffset),
-    Base::hex4(ADDR_BASE | (myCart.myWriteOffset + myCart.myRamMask)));
+    Base::hex4(ADDR_BASE | U32(myCart.myWriteOffset + myCart.myRamMask)));
   return info;
 }
 
@@ -108,7 +108,7 @@ string CartridgeEnhancedWidget::romDescription()
     for(int bank = 0, offset = 0xFFC; std::cmp_less(bank, myCart.romBankCount());
         ++bank, offset += 0x1000)
     {
-      const uInt16 start = (((static_cast<uInt16>(image[offset + 1]) << 8U) | image[offset]) / 0x1000) * 0x1000;
+      const uInt16 start = (((U32(image[offset + 1]) << 8U) | image[offset]) / 0x1000) * 0x1000;
       const string_view hash = myCart.romBankCount() > 10 && bank < 10 ? " #" : "#";
       info += std::format("Bank {}{} @ ${} - ${}",
         hash, bank, Base::hex4(start + myCart.myRomOffset), Base::hex4(start + 0xFFF));
@@ -126,8 +126,8 @@ string CartridgeEnhancedWidget::romDescription()
   else
   {
     const auto* end = image.data() + image.size();
-    uInt16 start = (((static_cast<uInt16>(end[-3]) << 8U) | end[-4]) / 0x1000) * 0x1000;
-    const uInt16 last = start + static_cast<uInt16>(image.size()) - 1;
+    uInt16 start = (((U32(end[-3]) << 8U) | end[-4]) / 0x1000) * 0x1000;
+    const uInt16 last = start + U16(image.size()) - 1;
     // special check for ROMs where the extra RAM is not included in the image (e.g. CV).
     if((start & 0xFFFU) < image.size())
       start += myCart.myRomOffset;
@@ -332,7 +332,7 @@ void CartridgeEnhancedWidget::loadConfig()
       string result;
       result.reserve(arr.size() * 3);
       for(const auto i: arr)
-        result += std::format("{} ", Base::hex2(static_cast<int>(i)));
+        result += std::format("{} ", Base::hex2(I32(i)));
       return result;
     };
 
@@ -372,7 +372,7 @@ void CartridgeEnhancedWidget::handleCommand(CommandSender* sender, GuiCmd::Code 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt32 CartridgeEnhancedWidget::internalRamSize()
 {
-  return static_cast<uInt32>(myCart.myRamSize);
+  return U32(myCart.myRamSize);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -404,18 +404,18 @@ string CartridgeEnhancedWidget::internalRamDescription()
     desc += std::format("{}${} - ${} used for read access\n",
       indent,
       Base::hex4(ADDR_BASE | myCart.myReadOffset),
-      Base::hex4(ADDR_BASE | (myCart.myReadOffset + myCart.myRamMask)));
+      Base::hex4(ADDR_BASE | U32(myCart.myReadOffset + myCart.myRamMask)));
 
   desc += std::format("{}${} - ${} used for write access",
     indent,
     Base::hex4(ADDR_BASE | myCart.myWriteOffset),
-    Base::hex4(ADDR_BASE | (myCart.myWriteOffset + myCart.myRamMask)));
+    Base::hex4(ADDR_BASE | U32(myCart.myWriteOffset + myCart.myRamMask)));
 
   if(myCart.myReadOffset > myCart.myWriteOffset)
     desc += std::format("\n{}${} - ${} used for read access",
       indent,
       Base::hex4(ADDR_BASE | myCart.myReadOffset),
-      Base::hex4(ADDR_BASE | (myCart.myReadOffset + myCart.myRamMask)));
+      Base::hex4(ADDR_BASE | U32(myCart.myReadOffset + myCart.myRamMask)));
 
   return desc;
 }
@@ -454,5 +454,6 @@ uInt8 CartridgeEnhancedWidget::internalRamGetValue(int addr)
 string CartridgeEnhancedWidget::internalRamLabel(int addr)
 {
   const CartDebug& dbg = instance().debugger().cartDebug();
-  return dbg.getLabel(addr + ADDR_BASE + myCart.myReadOffset, false, -1, true);
+  return dbg.getLabel((U32(addr) & myCart.myRamMask) + ADDR_BASE + myCart.myReadOffset,
+                      false, -1, true);
 }

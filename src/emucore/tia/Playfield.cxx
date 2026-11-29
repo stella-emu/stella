@@ -19,7 +19,7 @@
 #include "TIA.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-Playfield::Playfield(uInt32 collisionMask)
+Playfield::Playfield(CollisionMask collisionMask)
   : myCollisionMaskDisabled{collisionMask}
 {
 }
@@ -45,7 +45,7 @@ void Playfield::reset()
   myScoreHaste = 0;
   myDebugEnabled = false;
 
-  collision = 0;
+  collision = CollisionMask::NONE;
 
   updatePattern();
 }
@@ -55,12 +55,10 @@ void Playfield::pf0(uInt8 value)
 {
   if (myPf0 == value >> 4U) return;
 
-  // PF0 nibble changed — the low 4 bits of the 20-bit pattern shift in,
-  // and any pixels already drawn on this line used the old pattern. The
-  // early return above is an optimization.
+  // Pixels already drawn this line used the old PF0 nibble (the pattern's low 4 bits)
   myTIA->flushLineCache();
 
-  myPattern = (myPattern & 0x000FFFF0U) | static_cast<uInt32>(value >> 4U);
+  myPattern = (myPattern & 0x000FFFF0U) | U32(value >> 4U);
   myPf0 = value >> 4U;
 
   updatePattern();
@@ -71,7 +69,7 @@ void Playfield::pf1(uInt8 value)
 {
   if (myPf1 == value) return;
 
-  // PF1 byte changed — bit-shuffled into the middle 8 bits of myPattern.
+  // PF1 changed, and is bit-shuffled into the middle 8 bits of myPattern
   myTIA->flushLineCache();
 
   myPattern = (myPattern & 0x000FF00FU)
@@ -93,10 +91,10 @@ void Playfield::pf2(uInt8 value)
 {
   if (myPf2 == value) return;
 
-  // PF2 byte changed — slotted into the high 8 bits of myPattern.
+  // PF2 changed, and is slotted into the high 8 bits of myPattern
   myTIA->flushLineCache();
 
-  myPattern = (myPattern & 0x00000FFFU) | static_cast<uInt32>(value << 12U);
+  myPattern = (myPattern & 0x00000FFFU) | U32(value << 12U);
   myPf2 = value;
 
   updatePattern();
@@ -110,8 +108,7 @@ void Playfield::ctrlpf(uInt8 value)
 
   if (myReflected == reflected && myColorMode == colorMode) return;
 
-  // CTRLPF affects reflect mode (right-half indexing) and score-mode color
-  // selection — both change rendered output mid-line.
+  // CTRLPF's reflect and score modes both change the rendered output mid-line
   myTIA->flushLineCache();
 
   myReflected = reflected;
@@ -132,15 +129,14 @@ void Playfield::toggleEnabled(bool enabled)
 void Playfield::toggleCollisions(bool enabled)
 {
   // Only keep bit 15 active if collisions are disabled.
-  myCollisionMaskEnabled = enabled ? 0xFFFF : (0x8000U | myCollisionMaskDisabled);
+  myCollisionMaskEnabled = enabled ? CollisionMask::ALL : (CollisionMask::VISIBLE | myCollisionMaskDisabled);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Playfield::setColor(uInt8 color)
 {
-  // COLUPF only feeds the playfield in normal mode — in score mode the
-  // halves take colors from COLUP0/COLUP1 instead. The mode check is the
-  // optimization that skips the flush when this color isn't visible.
+  // COLUPF only shows in normal mode (score mode uses COLUP0/COLUP1), so the mode
+  // check skips the flush when it isn't visible
   if (color != myObjectColor && myColorMode == ColorMode::normal) myTIA->flushLineCache();
 
   myObjectColor = color;
@@ -250,10 +246,10 @@ void Playfield::applyColors()
 uInt8 Playfield::getColor() const
 {
   if (!myDebugEnabled)
-    return myX < static_cast<uInt16>(TIAConstants::H_PIXEL / 2 - myScoreHaste) ? myColorLeft : myColorRight;
+    return myX < U16(TIAConstants::H_PIXEL / 2 - myScoreHaste) ? myColorLeft : myColorRight;
   else
   {
-    if (myX < static_cast<uInt16>(TIAConstants::H_PIXEL / 2 - myScoreHaste))
+    if (myX < U16(TIAConstants::H_PIXEL / 2 - myScoreHaste))
     {
       // left side:
       if(myX < 16)
@@ -294,9 +290,9 @@ bool Playfield::save(Serializer& out) const
 {
   try
   {
-    out.putInt(collision);
-    out.putInt(myCollisionMaskDisabled);
-    out.putInt(myCollisionMaskEnabled);
+    out.putShort(Bitmask::to_underlying(collision));
+    out.putShort(Bitmask::to_underlying(myCollisionMaskDisabled));
+    out.putShort(Bitmask::to_underlying(myCollisionMaskEnabled));
 
     out.putBool(myIsSuppressed);
 
@@ -336,9 +332,9 @@ bool Playfield::load(Serializer& in)
 {
   try
   {
-    collision = in.getInt();
-    myCollisionMaskDisabled = in.getInt();
-    myCollisionMaskEnabled = in.getInt();
+    collision = Bitmask::from_underlying<CollisionMask>(in.getShort());
+    myCollisionMaskDisabled = Bitmask::from_underlying<CollisionMask>(in.getShort());
+    myCollisionMaskEnabled = Bitmask::from_underlying<CollisionMask>(in.getShort());
 
     myIsSuppressed = in.getBool();
 

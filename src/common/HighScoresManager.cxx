@@ -368,7 +368,7 @@ Int32 HighScoresManager::score() const
   const uInt32 numBytes = numAddrBytes(properties(jprops));
   const ScoreAddresses scoreAddr = getPropScoreAddr(jprops);
 
-  if(static_cast<uInt32>(scoreAddr.size()) < numBytes)
+  if(U32(scoreAddr.size()) < numBytes)
     return NO_VALUE;
   return score(numBytes, trailingZeroes(jprops), scoreBCD(jprops), scoreAddr);
 }
@@ -416,7 +416,8 @@ string HighScoresManager::md5Props() const
     scoreInvert(jprops), specialAddress(jprops), specialBCD(jprops),
     specialZeroBased(jprops));
 
-  // specialAddress/BCD/zeroBased are duplicated here — but a fix would invalidate existing high scores
+  // specialAddress/BCD/zeroBased are duplicated here, but fixing that would
+  // invalidate existing high scores
   buf += std::format("{}{}{}",
     specialAddress(jprops), specialBCD(jprops), specialZeroBased(jprops));
 
@@ -554,7 +555,7 @@ uInt16 HighScoresManager::fromHexStr(string_view addr)
   if(const auto pos = addr.find("0x"); pos != std::string::npos)
     addr = addr.substr(pos + 2);  // also +2, not +1, to skip "0x"
 
-  return static_cast<uInt16>(BSPF::stoi<16>(addr));
+  return U16(BSPF::stoi<16>(addr));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

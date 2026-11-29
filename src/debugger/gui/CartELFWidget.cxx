@@ -72,7 +72,7 @@ void CartridgeELFWidget::layoutContent(GUI::BoxLayout& col) const
   // always shows and the height of its own text, which keeps the button below it
   // on the tab however short the window gets
   col.add(GUI::widgetItem(myLog, 0, myLog->minHeight()), GUI::SizePolicy::Stretch,
-          1, static_cast<int>(myLog->naturalSize().h), myLog->minHeight());
+          1, I32(myLog->naturalSize().h), myLog->minHeight());
   col.addSpace(_lineHeight / 2);
   col.addAuto(anchoredItem(mySaveImageButton));
 }
@@ -87,11 +87,11 @@ void CartridgeELFWidget::saveArmImage(const FSNode& node)
     const size_t sizeWritten = node.write(buffer);
     if(sizeWritten != buffer.size()) throw std::runtime_error("failed to write arm image");
 
-    instance().frameBuffer().showTextMessage("Successfully exported ARM executable image", MessagePosition::BottomCenter, true);
+    dialog().showTextMessage("Successfully exported ARM executable image", MessagePosition::BottomCenter, true);
   }
   catch(...)
   {
-    instance().frameBuffer().showTextMessage("Failed to export ARM executable image", MessagePosition::BottomCenter, true);
+    dialog().showTextMessage("Failed to export ARM executable image", MessagePosition::BottomCenter, true);
   }
 }
 

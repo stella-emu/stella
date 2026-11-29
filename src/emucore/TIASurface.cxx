@@ -42,7 +42,7 @@ TIASurface::TIASurface(OSystem& system)
   NTSCFilter::loadConfig(myOSystem.settings());
 
   // Create a surface for the TIA image and scanlines; we'll need them eventually
-  myTiaSurface = myFB.allocateSurface(
+  myTiaSurface = FrameBuffer::allocateSurface(myFB.primaryWindow(),
     AtariNTSC::outWidth(TIAConstants::frameBufferWidth),
     TIAConstants::frameBufferHeight,
     !correctAspect()
@@ -51,12 +51,14 @@ TIASurface::TIASurface(OSystem& system)
   );
 
   // Base TIA surface for use in taking snapshots in 1x mode
-  myBaseTiaSurface = myFB.allocateSurface(TIAConstants::frameBufferWidth*2,
-                                          TIAConstants::frameBufferHeight);
+  myBaseTiaSurface = FrameBuffer::allocateSurface(
+      myFB.primaryWindow(), TIAConstants::frameBufferWidth*2,
+      TIAConstants::frameBufferHeight);
 
   // Create shading surface
   static constexpr uInt32 data = 0xff000000;
-  myShadeSurface = myFB.allocateSurface(1, 1, ScalingInterpolation::sharp, &data);
+  myShadeSurface = FrameBuffer::allocateSurface(myFB.primaryWindow(), 1, 1,
+                                                ScalingInterpolation::sharp, &data);
   myShadeSurface->enableBlend(true);
   myShadeSurface->setBlendLevel(35); // darken stopped emulation by 35%
 
@@ -116,8 +118,8 @@ const FBSurface& TIASurface::baseSurface(Common::Rect& rect) const
   rect.setBounds(0, 0, width, height);
 
   // Fill the surface with pixels from the TIA, scaled 2x horizontally
-  uInt32 *buf_ptr{nullptr}, pitch{0};
-  myBaseTiaSurface->basePtr(buf_ptr, pitch);
+  // NOLINTNEXTLINE(misc-const-correctness)
+  auto* buf_ptr = myBaseTiaSurface->basePtr().pixels;
 
   for(auto y = 0UZ; y < height; ++y)
     for(auto x = 0UZ; x < width; ++x)
@@ -146,7 +148,7 @@ void TIASurface::setNTSC(NTSCFilter::Preset preset, bool show)
     const string& mode = myNTSCFilter.setPreset(preset);
     if(show) myFB.showTextMessage(std::format("TV filtering ({} mode)", mode));
   }
-  myOSystem.settings().setValue("tv.filter", static_cast<int>(preset));
+  myOSystem.settings().setValue("tv.filter", I32(preset));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -160,15 +162,15 @@ void TIASurface::changeNTSC(int direction)
 
   if(direction == +1)
   {
-    if(preset == static_cast<int>(NTSCFilter::Preset::CUSTOM))
-      preset = static_cast<int>(NTSCFilter::Preset::OFF);
+    if(preset == I32(NTSCFilter::Preset::CUSTOM))
+      preset = I32(NTSCFilter::Preset::OFF);
     else
       preset++;
   }
   else if(direction == -1)
   {
-    if(preset == static_cast<int>(NTSCFilter::Preset::OFF))
-      preset = static_cast<int>(NTSCFilter::Preset::CUSTOM);
+    if(preset == I32(NTSCFilter::Preset::OFF))
+      preset = I32(NTSCFilter::Preset::CUSTOM);
     else
       preset--;
   }
@@ -228,7 +230,7 @@ void TIASurface::changeScanlineIntensity(int direction)
 TIASurface::ScanlineMask TIASurface::scanlineMaskType(int direction)
 {
   static constexpr
-  std::array<string_view, static_cast<int>(ScanlineMask::NumMasks)> Masks = {
+  std::array<string_view, I32(ScanlineMask::NumMasks)> Masks = {
     SETTING_STANDARD,
     SETTING_THIN,
     SETTING_PIXELS,
@@ -244,7 +246,7 @@ TIASurface::ScanlineMask TIASurface::scanlineMaskType(int direction)
     {
       if(direction)
       {
-        i = BSPF::clampw(i + direction, 0, static_cast<int>(ScanlineMask::NumMasks) - 1);
+        i = BSPF::clampw(i + direction, 0, I32(ScanlineMask::NumMasks) - 1);
         myOSystem.settings().setValue("tv.scanmask", Masks[i]);
       }
       return static_cast<ScanlineMask>(i);
@@ -258,14 +260,14 @@ TIASurface::ScanlineMask TIASurface::scanlineMaskType(int direction)
 void TIASurface::cycleScanlineMask(int direction)
 {
   static constexpr
-  std::array<string_view, static_cast<int>(ScanlineMask::NumMasks)> Names = {
+  std::array<string_view, I32(ScanlineMask::NumMasks)> Names = {
     "Standard",
     "Thin lines",
     "Pixelated",
     "Aperture Grille",
     "MAME"
   };
-  const int i = static_cast<int>(scanlineMaskType(direction));
+  const int i = I32(scanlineMaskType(direction));
 
   if(direction)
     createScanlineSurface();
@@ -281,8 +283,8 @@ void TIASurface::enablePhosphor(bool enable, int blend)
   {
     myPBlend = blend;
     myFilter = static_cast<Filter>(
-        enable ? static_cast<uInt8>(myFilter) | 0x01U
-               : static_cast<uInt8>(myFilter) & 0x10U);
+        enable ? U8(myFilter) | 0x01U
+               : U8(myFilter) & 0x10U);
     myRGBFramebuffer0.fill(0);
     myRGBFramebuffer1.fill(0);
   }
@@ -307,7 +309,7 @@ void TIASurface::createScanlineSurface()
       : vRepeats(c_vRepeats), data(c_data)
     {}
   };
-  static const std::array<Pattern, static_cast<int>(ScanlineMask::NumMasks)> Patterns = {{
+  static const std::array<Pattern, I32(ScanlineMask::NumMasks)> Patterns = {{
     Pattern(1,  // standard
     {
       { 0x00000000 },
@@ -383,9 +385,9 @@ void TIASurface::createScanlineSurface()
       { 0xff000000, 0xff000000, 0xff000000 },
     }),
   }};
-  const auto mask = static_cast<int>(scanlineMaskType());
-  const auto pWidth = static_cast<uInt32>(Patterns[mask].data[0].size());
-  const auto pHeight = static_cast<uInt32>(Patterns[mask].data.size() / Patterns[mask].vRepeats);
+  const auto mask = I32(scanlineMaskType());
+  const auto pWidth = U32(Patterns[mask].data[0].size());
+  const auto pHeight = U32(Patterns[mask].data.size() / Patterns[mask].vRepeats);
   const auto vRepeats = Patterns[mask].vRepeats;
 
   // Single width pattern need no horizontal repeats
@@ -395,13 +397,13 @@ void TIASurface::createScanlineSurface()
   const uInt32 height = myTIA->height()* pHeight; // vRepeats are not used here
 
   // Copy repeated pattern into surface data
-  std::vector<uInt32> data(static_cast<size_t>(width) * height);
+  std::vector<uInt32> data(SZT(width) * height);
 
   for(uInt32 i = 0; i < width * height; ++i)
     data[i] = Patterns[mask].data[(i / width) % (pHeight * vRepeats)][i % pWidth];
 
-  myFB.deallocateSurface(mySLineSurface);
-  mySLineSurface = myFB.allocateSurface(width, height,
+  FrameBuffer::deallocateSurface(myFB.primaryWindow(), mySLineSurface);
+  mySLineSurface = FrameBuffer::allocateSurface(myFB.primaryWindow(), width, height,
     interpolationModeFromSettings(myOSystem.settings()), data.data());
   mySLineSurface->enableBlend(true);
 
@@ -416,8 +418,8 @@ void TIASurface::createScanlineSurface()
 void TIASurface::enableNTSC(bool enable)
 {
   myFilter = static_cast<Filter>(
-      enable ? static_cast<uInt8>(myFilter) | 0x10U
-             : static_cast<uInt8>(myFilter) & 0x01U);
+      enable ? U8(myFilter) | 0x10U
+             : U8(myFilter) & 0x01U);
 
   const uInt32 surfaceWidth = enable ?
     AtariNTSC::outWidth(TIAConstants::frameBufferWidth) : TIAConstants::frameBufferWidth;
@@ -476,8 +478,7 @@ string TIASurface::effectsInfo() const
 void TIASurface::render(bool shade)
 {
   const uInt32 width = myTIA->width(), height = myTIA->height();
-  uInt32 *out{nullptr}, outPitch{0};
-  myTiaSurface->basePtr(out, outPitch);
+  const auto [out, outPitch] = myTiaSurface->basePtr();
 
   switch(myFilter)
   {
@@ -572,8 +573,7 @@ void TIASurface::renderForSnapshot()
 {
   const uInt32 width = myTIA->width(), height = myTIA->height();
   uInt32 pos{0};
-  uInt32 *outPtr{nullptr}, outPitch{0};
-  myTiaSurface->basePtr(outPtr, outPitch);
+  const auto [outPtr, outPitch] = myTiaSurface->basePtr();
 
   mySaveSnapFlag = false;
 

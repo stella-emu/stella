@@ -25,6 +25,7 @@
 #include "Settings.hxx"
 #include "DebuggerDialog.hxx"
 #include "TiaWindow.hxx"
+#include "MemViewWindow.hxx"
 #include "PromptWidget.hxx"
 #include "DebuggerParser.hxx"
 #include "StateManager.hxx"
@@ -122,10 +123,8 @@ void Debugger::initialize()
   mySize = myOSystem.settings().getSize("dbg.res");
   const Common::Size& d = myOSystem.frameBuffer().desktopSize(BufferType::Debugger);
 
-  // Only a laid-out dialog can say how small the window may be -- that is what
-  // its layout tree reports -- so build it at the saved size first, then clamp
-  // to what it asks for.  The dialog reads mySize back the next time it lays out
-  // (from open()), so there is nothing to rebuild here
+  // Only a laid-out dialog knows the window minimum, so build at the saved size, then
+  // clamp; the dialog reads mySize back when it next lays out, so nothing is rebuilt
   mySize.clamp(FBMinimum::Width, d.w, FBMinimum::Height, d.h);
 
   myDialog = std::make_unique<DebuggerDialog>(myOSystem, *this,
@@ -153,18 +152,29 @@ void Debugger::detach()
 
   myConsole = nullptr;
   mySystem  = nullptr;
+
+  // A pending companion-window open would otherwise fire later with no console
+  myTiaWindowPending = false;
+  myMemViewWindowPending = false;
+
+  // An open companion window shows this console's state and its widgets point
+  // into it, so it must not outlive the ROM
+  closeTiaWindow();
+  closeMemViewWindow();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 FBInitStatus Debugger::initializeVideo()
 {
-  const FBInitStatus status = myOSystem.frameBuffer().createDisplay(
+  auto& fb = myOSystem.frameBuffer();
+
+  const FBInitStatus status = fb.createDisplay(
     string{STELLA_FULL_TITLE} + ": Debugger mode",
     BufferType::Debugger, mySize);
 
   // The debugger window may be resized, but not below its usable minimum
   // (which depends on the configured debugger font size)
-  myOSystem.frameBuffer().setWindowMinSize(dialogMinSize());
+  fb.setWindowMinSize(dialogMinSize());
 
   return status;
 }
@@ -172,13 +182,16 @@ FBInitStatus Debugger::initializeVideo()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Debugger::updateSize()
 {
-  const uInt32 scale = myOSystem.frameBuffer().hidpiScaleFactor();
-  const Common::Rect& r = myOSystem.frameBuffer().imageRect();
-  const Common::Size& d = myOSystem.frameBuffer().desktopSize(BufferType::Debugger);
+  const auto& fb = myOSystem.frameBuffer();
+
+  const uInt32 scale = fb.hidpiScaleFactor(window());
+  const Common::Rect& r = FrameBuffer::imageRect(window());
   const Common::Size minSize = dialogMinSize();
 
-  mySize = Common::Size(r.w() / scale, r.h() / scale);
-  mySize.clamp(minSize.w, d.w, minSize.h, d.h);
+  // Follow the window, even past the desktop it opened on (when dragged across
+  // monitors); only the minimum applies
+  mySize = Common::Size(std::max(r.w() / scale, minSize.w),
+                        std::max(r.h() / scale, minSize.h));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -192,7 +205,7 @@ bool Debugger::applyResize()
     return false;
 
   // Nothing to do unless a new size is pending
-  if(!myOSystem.frameBuffer().applyLiveResize())
+  if(!myOSystem.frameBuffer().applyLiveResize(window()))
     return false;
 
   myLastResizeTime = now;
@@ -207,20 +220,24 @@ void Debugger::updateTime(uInt64 time)
 {
   DialogContainer::updateTime(time);
 
-  // The stack that asked to exit the ROM has unwound by now, so the console
-  // can safely be torn down
-  if(myExitRomPending)
+  // The stack that asked to exit has unwound by now, so the console can
+  // safely be torn down
+  if(myPendingExit != PendingExit::None)
   {
-    myExitRomPending = false;
-    myOSystem.eventHandler().handleEvent(Event::ExitGame);
+    if(std::exchange(myPendingExit, PendingExit::None) == PendingExit::ExitRom)
+      myOSystem.eventHandler().handleEvent(Event::ExitGame);
+    else
+    {
+      myOSystem.eventHandler().leaveDebugMode();
+      myOSystem.console().tia().clearPendingFrame();
+    }
     return;
   }
 
-  // Live re-flow is normally applied straight from the event handler
-  // (applyResize(), which also covers the Windows/macOS modal resize loop).
-  // Here we catch any size the handler's throttle skipped — notably the final
-  // one when the drag stops — and, once idle, persist the settled size
-  if(myOSystem.frameBuffer().applyLiveResize())
+  // Catch any size the event handler's throttle skipped (notably the final one), and
+  // persist the settled size once idle
+  auto& fb = myOSystem.frameBuffer();
+  if(fb.applyLiveResize(window()))
   {
     updateSize();
     relayout();
@@ -229,7 +246,7 @@ void Debugger::updateTime(uInt64 time)
   // NOLINTNEXTLINE(bugprone-inc-dec-in-conditions)
   else if(mySettleCountdown > 0 && --mySettleCountdown == 0)
   {
-    myOSystem.frameBuffer().resizeSettled();
+    fb.resizeSettled();
     myOSystem.settings().setValue("dbg.res", mySize);
   }
 }
@@ -278,14 +295,11 @@ void Debugger::quit()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Debugger::exit(bool exitrom)
 {
+  // Deferred; see myPendingExit.  Exiting the ROM takes precedence.
   if(exitrom)
-    // Deferred; see myExitRomPending
-    myExitRomPending = true;
-  else
-  {
-    myOSystem.eventHandler().leaveDebugMode();
-    myOSystem.console().tia().clearPendingFrame();
-  }
+    myPendingExit = PendingExit::ExitRom;
+  else if(myPendingExit == PendingExit::None)
+    myPendingExit = PendingExit::Run;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -440,14 +454,21 @@ int Debugger::step(bool save)
     saveOldState();
 
   const uInt64 startCycle = mySystem->cycles();
+  auto& tia = myOSystem.console().tia();
 
   unlockSystem();
-  myOSystem.console().tia().updateScanlineByStep().flushLineCache();
+  tia.updateScanlineByStep();
+  // A break at the current cycle (breakpoint at PC, or a trap hit by the
+  // previous step) stops the first attempt before anything executes; the
+  // second attempt gets past it
+  if(mySystem->cycles() == startCycle)
+    tia.updateScanlineByStep();
+  tia.flushLineCache();
   lockSystem();
 
   if(save)
     addState("step");
-  return static_cast<int>(mySystem->cycles() - startCycle);
+  return I32(mySystem->cycles() - startCycle);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -460,34 +481,53 @@ int Debugger::step(bool save)
 // to share between stack and variables, I doubt any 2600 games will ever
 // use recursion...
 
-int Debugger::trace()
+int Debugger::trace(uInt32 count)
 {
-  // 32 is the 6502 JSR instruction:
-  if(mySystem->peekOob(myCpuDebug->pc()) == 32)
+  saveOldState();
+
+  const uInt64 startCycle = mySystem->cycles();
+
+  for(uInt32 i = 0; i < count; ++i)
   {
-    saveOldState();
-
-    const uInt64 startCycle = mySystem->cycles();
-    const int targetPC = myCpuDebug->pc() + 3; // return address
-
-    // set temporary breakpoint at target PC (if not existing already)
-    const uInt16 bank = myCartDebug->getBank(targetPC);
-    if(!checkBreakPoint(targetPC, bank))
+    // 32 is the 6502 JSR instruction:
+    if(mySystem->peekOob(myCpuDebug->pc()) == 32)
     {
-      // add temporary breakpoint and remove later
-      setBreakPoint(targetPC, bank, BreakpointMap::ONE_SHOT);
+      const uInt64 jsrCycle = mySystem->cycles();
+      const int targetPC = myCpuDebug->pc() + 3; // return address
+
+      // set temporary breakpoint at target PC (if not existing already)
+      const uInt16 bank = myCartDebug->getBank(targetPC);
+      const bool tempBreak = !checkBreakPoint(targetPC, bank);
+      if(tempBreak)
+      {
+        // add temporary breakpoint and remove later
+        setBreakPoint(targetPC, bank, BreakpointMap::ONE_SHOT);
+      }
+
+      unlockSystem();
+      mySystem->m6502().execute(11900000); // max. ~10 seconds
+      // As in step(), a break at the current cycle blocks the first attempt
+      if(mySystem->cycles() == jsrCycle)
+        mySystem->m6502().execute(11900000);
+      myOSystem.console().tia().flushLineCache();
+      lockSystem();
+
+      // Execution can stop before the temporary breakpoint is hit (even at
+      // the return address, e.g. by a stack read trap); a stale one would
+      // trigger later, outside of trace
+      if(tempBreak)
+        clearBreakPoint(targetPC, bank);
+
+      // A breakpoint, trap or the time limit ended the subroutine early
+      if(myCpuDebug->pc() != targetPC)
+        break;
     }
-
-    unlockSystem();
-    mySystem->m6502().execute(11900000); // max. ~10 seconds
-    myOSystem.console().tia().flushLineCache();
-    lockSystem();
-
-    addState("trace");
-    return static_cast<int>(mySystem->cycles() - startCycle);
+    else
+      step(false);
   }
-  else
-    return step();
+
+  addState("trace");
+  return I32(mySystem->cycles() - startCycle);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -639,7 +679,7 @@ void Debugger::log(string_view triggerMsg)
 
   // First find the lines in the range, and determine the longest string
   const auto& disasm = myCartDebug->disassembly();
-  const uInt16 start = pc & mySystem->addressMask();
+  const uInt16 start = U32(pc) & mySystem->addressMask();
 
   for(const auto& tag: disasm.list)
   {
@@ -659,20 +699,20 @@ void Debugger::log(string_view triggerMsg)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt8 Debugger::peek(uInt16 addr, Device::AccessFlags flags)
+uInt8 Debugger::peek(uInt16 addr, Device::AccessType flags)
 {
   return mySystem->peekOob(addr, flags);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt16 Debugger::dpeek(uInt16 addr, Device::AccessFlags flags)
+uInt16 Debugger::dpeek(uInt16 addr, Device::AccessType flags)
 {
-  return static_cast<uInt16>(mySystem->peekOob(addr, flags) |
-                            (mySystem->peekOob(addr+1, flags) << 8U));
+  return U16(U32(mySystem->peekOob(addr, flags)) |
+            (U32(mySystem->peekOob(addr+1, flags)) << 8U));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void Debugger::poke(uInt16 addr, uInt8 value, Device::AccessFlags flags)
+void Debugger::poke(uInt16 addr, uInt8 value, Device::AccessType flags)
 {
   mySystem->pokeOob(addr, value, flags);
 }
@@ -684,26 +724,26 @@ M6502& Debugger::m6502() const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-int Debugger::peekAsInt(int addr, Device::AccessFlags flags)
+int Debugger::peekAsInt(int addr, Device::AccessType flags)
 {
-  return mySystem->peekOob(static_cast<uInt16>(addr), flags);
+  return mySystem->peekOob(U16(addr), flags);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-int Debugger::dpeekAsInt(int addr, Device::AccessFlags flags)
+int Debugger::dpeekAsInt(int addr, Device::AccessType flags)
 {
-  return mySystem->peekOob(static_cast<uInt16>(addr), flags) |
-      (mySystem->peekOob(static_cast<uInt16>(addr+1), flags) << 8U);
+  return U32(mySystem->peekOob(U16(addr), flags)) |
+            (U32(mySystem->peekOob(U16(addr+1), flags)) << 8U);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-Device::AccessFlags Debugger::getAccessFlags(uInt16 addr) const
+Device::AccessType Debugger::getAccessFlags(uInt16 addr) const
 {
   return mySystem->getAccessFlags(addr);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void Debugger::setAccessFlags(uInt16 addr, Device::AccessFlags flags)
+void Debugger::setAccessFlags(uInt16 addr, Device::AccessType flags)
 {
   mySystem->setAccessFlags(addr, flags);
 }
@@ -894,14 +934,16 @@ void Debugger::addState(string_view rewindMsg)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Debugger::setStartState()
 {
-  // Request the companion TIA window if the user has enabled it.  Actual
-  // creation is deferred to renderTiaWindow() so it happens once the state is
-  // DEBUGGER (see myTiaWindowPending).
+  // Open the TIA and/or memory-view windows if enabled; creation is deferred
+  // to renderSecondaryWindow(), once the state is DEBUGGER
   if(myOSystem.settings().getBool("dbg.tiawindow"))
     myTiaWindowPending = true;
+  if(myOSystem.settings().getBool("dbg.memview"))
+    myMemViewWindowPending = true;
 
   // Lock the bus each time the debugger is entered, so we don't disturb anything
   lockSystem();
+  myPendingExit = PendingExit::None;
 
   // Save initial state and add it to the rewind list (except when in currently rewinding)
   const RewindManager& r = myOSystem.state().rewindManager();
@@ -919,7 +961,8 @@ void Debugger::setStartState()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Debugger::setQuitState()
 {
-  // Hide the companion TIA window (kept alive for a fast re-open)
+  // Hide the TIA window (kept alive for a fast re-open).  The memory-view
+  // window stays open, to show live effects while emulating.
   myTiaWindowPending = false;
   closeTiaWindow();
 
@@ -959,10 +1002,12 @@ void Debugger::applyTiaWindowMode()
   if(myTiaWindow == nullptr)
     myTiaWindow = std::make_unique<TiaWindow>(myOSystem);
 
-  // The (single) FrameBuffer owns the secondary window/backend; palette, fonts
-  // and TIASurface are shared with the main window, so nothing can be clobbered.
+  // The FrameBuffer owns this window's backend; palette, fonts and TIASurface
+  // are shared with the main window
+  string title{STELLA_FULL_TITLE};
+  title += ": TIA";
   const FBInitStatus status = myOSystem.frameBuffer().openSecondaryWindow(
-    *myTiaWindow, string{STELLA_FULL_TITLE} + ": TIA",
+    *myTiaWindow, title,
     BufferType::TiaWindow, myTiaWindow->size(), TiaWindow::minSize());
 
   myTiaWindowOpen = (status == FBInitStatus::Success);
@@ -977,10 +1022,10 @@ void Debugger::resizeTiaWindow(int width, int height)
   // The companion window resizes independently of the debugger's, and re-flows
   // and presents itself here rather than waiting for the next rendered frame
   // (during a modal resize loop there isn't one)
-  if(myOSystem.frameBuffer().resizeSecondaryWindow(*myTiaWindow, width, height))
+  auto& fb = myOSystem.frameBuffer();
+  if(fb.resizeSecondaryWindow(*myTiaWindow, width, height))
   {
-    myOSystem.frameBuffer().renderSecondaryWindow(
-      *myTiaWindow, FrameBuffer::UpdateMode::RERENDER);
+    fb.renderSecondaryWindow(*myTiaWindow, FrameBuffer::UpdateMode::RERENDER);
 
     // Restart the settle: applying the resize suspended vsync on the companion's
     // backend, and only settling puts it back
@@ -994,13 +1039,8 @@ void Debugger::rescaleTiaWindow()
   if(!myTiaWindowOpen)
     return;
 
-  // createDisplay() applies the scale factor to the (logical) size the window
-  // tracks, so the open path is what puts the new one into effect.  Closing
-  // only hides the window, leaving its backend and surfaces in place
-  // Re-run the open path with the window still shown: it tracks its size in
-  // logical units, and createDisplay() applies the current factor to that.
-  // Hiding it first would be wrong -- a resize applied to a hidden window
-  // does not survive being shown again
+  // Re-run the open path with the window still shown, so createDisplay() applies the
+  // new factor; a resize applied to a hidden window does not survive being shown
   applyTiaWindowMode();
 }
 
@@ -1010,7 +1050,7 @@ void Debugger::closeTiaWindow()
   if(!myTiaWindowOpen)
     return;
 
-  myOSystem.frameBuffer().closeSecondaryWindow();
+  myOSystem.frameBuffer().closeSecondaryWindow(*myTiaWindow);
   myTiaWindowOpen = false;
 
   // Nothing left to tick the countdown, and re-opening restores vsync anyway
@@ -1032,6 +1072,8 @@ void Debugger::renderTiaWindow()
   if(!myTiaWindowOpen)
     return;
 
+  auto& fb = myOSystem.frameBuffer();
+
   // Once the countdown reaches zero, run the settle pass.  Driven here rather
   // than from updateTime(): the companion is not the active overlay, so this is
   // its only per-frame tick
@@ -1039,7 +1081,7 @@ void Debugger::renderTiaWindow()
   {
     --myTiaSettleCountdown;
     if(myTiaSettleCountdown == 0)
-      myOSystem.frameBuffer().settleSecondaryWindow(*myTiaWindow);
+      fb.settleSecondaryWindow(*myTiaWindow);
   }
 
   // Render on demand: the companion is presented only when its dialog/widget is
@@ -1047,8 +1089,7 @@ void Debugger::renderTiaWindow()
   // the initial open (Dialog::open() marks it dirty); content changes from
   // stepping the emulation come in via invalidateTiaWindow().  When nothing is
   // dirty this neither redraws nor presents, so an idle companion is free.
-  myOSystem.frameBuffer().renderSecondaryWindow(
-    *myTiaWindow, FrameBuffer::UpdateMode::NONE);
+  fb.renderSecondaryWindow(*myTiaWindow, FrameBuffer::UpdateMode::NONE);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1065,9 +1106,121 @@ void Debugger::invalidateTiaWindow()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-DialogContainer* Debugger::tiaWindowContainer() const
+// The memory-view window methods mirror the TIA window's above; see those
+// for the rationale.
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Debugger::toggleMemViewWindow()
 {
-  return myTiaWindowOpen ? myTiaWindow.get() : nullptr;
+  if(myMemViewWindowOpen)
+    closeMemViewWindow();
+  else
+    openMemViewWindow();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Debugger::openMemViewWindow()
+{
+  if(myMemViewWindowOpen)
+    return;
+
+  applyMemViewWindowMode();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Debugger::applyMemViewWindowMode()
+{
+  if(myMemViewWindow == nullptr)
+    myMemViewWindow = std::make_unique<MemViewWindow>(myOSystem);
+
+  string title{STELLA_FULL_TITLE};
+  title += ": Memory View";
+  const FBInitStatus status = myOSystem.frameBuffer().openSecondaryWindow(
+    *myMemViewWindow, title,
+    BufferType::MemViewWindow, myMemViewWindow->size(), myMemViewWindow->minSize());
+
+  myMemViewWindowOpen = (status == FBInitStatus::Success);
+
+  // The window opened at the minimum from before the saved settings were
+  // applied; re-assert it for the applied settings
+  if(myMemViewWindowOpen)
+    myMemViewWindow->updateMinSize();
+
+  myDialog->rom().updateMemViewButton();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Debugger::resizeMemViewWindow(int width, int height)
+{
+  if(!myMemViewWindowOpen)
+    return;
+
+  if(myOSystem.frameBuffer().resizeSecondaryWindow(*myMemViewWindow, width, height))
+  {
+    myOSystem.frameBuffer().renderSecondaryWindow(
+      *myMemViewWindow, FrameBuffer::UpdateMode::RERENDER);
+
+    myMemViewSettleCountdown = 15;  // ~frames of idle before the resize is settled
+  }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Debugger::rescaleMemViewWindow()
+{
+  if(!myMemViewWindowOpen)
+    return;
+
+  applyMemViewWindowMode();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Debugger::closeMemViewWindow()
+{
+  if(!myMemViewWindowOpen)
+    return;
+
+  myOSystem.frameBuffer().closeSecondaryWindow(*myMemViewWindow);
+  myMemViewWindowOpen = false;
+  myMemViewSettleCountdown = 0;
+
+  myDialog->rom().updateMemViewButton();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Debugger::renderMemViewWindow()
+{
+  // Deferred open (now that the state is DEBUGGER); see myMemViewWindowPending
+  if(myMemViewWindowPending)
+  {
+    myMemViewWindowPending = false;
+    openMemViewWindow();
+  }
+
+  if(!myMemViewWindowOpen)
+    return;
+
+  // NOLINTNEXTLINE(bugprone-inc-dec-in-conditions)
+  if(myMemViewSettleCountdown > 0 && --myMemViewSettleCountdown == 0)
+    myOSystem.frameBuffer().settleSecondaryWindow(*myMemViewWindow);
+
+  // The live RAM/heatmap redraw is in MemViewWindowDialog::tick(), run by the
+  // render below; it pauses while a popup is open on top
+  myOSystem.frameBuffer().renderSecondaryWindow(
+    *myMemViewWindow, FrameBuffer::UpdateMode::NONE);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Debugger::renderSecondaryWindow()
+{
+  // Each render*Window() is a no-op unless its window is open or pending
+  renderTiaWindow();
+  renderMemViewWindow();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Debugger::rescaleSecondaryWindows()
+{
+  rescaleTiaWindow();
+  rescaleMemViewWindow();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1142,9 +1295,9 @@ string Debugger::builtinHelp()
   buf << std::setfill(' ') << "\nBuilt-in functions:\n";
   for(const auto& func: ourBuiltinFunctions)
   {
-    buf << std::setw(static_cast<int>(c_maxlen)) << std::left << func.name
+    buf << std::setw(I32(c_maxlen)) << std::left << func.name
         << std::setw(2) << std::right << "{"
-        << std::setw(static_cast<int>(i_maxlen)) << std::left << func.defn
+        << std::setw(I32(i_maxlen)) << std::left << func.defn
         << std::setw(4) << "}"
         << func.help
         << '\n';
@@ -1158,9 +1311,9 @@ string Debugger::builtinHelp()
   buf << "\nPseudo-registers:\n";
   for(const auto& reg: ourPseudoRegisters)
   {
-    buf << std::setw(static_cast<int>(c_maxlen)) << std::left << reg.name
+    buf << std::setw(I32(c_maxlen)) << std::left << reg.name
         << std::setw(2) << " "
-        << std::setw(static_cast<int>(i_maxlen)) << std::left << reg.help
+        << std::setw(I32(i_maxlen)) << std::left << reg.help
         << '\n';
   }
 
@@ -1191,6 +1344,7 @@ void Debugger::lockSystem()
 {
   mySystem->lockDataBus();
   myConsole->cartridge().lockHotspots();
+  mySystemIsLocked = true;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1198,6 +1352,7 @@ void Debugger::unlockSystem()
 {
   mySystem->unlockDataBus();
   myConsole->cartridge().unlockHotspots();
+  mySystemIsLocked = false;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

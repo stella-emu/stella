@@ -106,7 +106,21 @@ class Cartridge3E : public CartridgeEnhanced
     }
   #endif
 
-    uInt16 hotspot() const override { return 0x013F; } // mirrors outside ZP area
+    /**
+      Get the byte at the specified address
+
+      @return The byte at the specified address
+    */
+    uInt8 peek(uInt16 address) override;
+
+    /**
+      Change the byte at the specified address to the given value
+
+      @param address The address where the value should be stored
+      @param value The value to be stored at the address
+      @return  True if the poke changed the device address space, else false
+    */
+    bool poke(uInt16 address, uInt8 value) override;
 
   private:
     bool checkSwitchBank(uInt16 address, uInt8 value) override;
@@ -119,7 +133,7 @@ class Cartridge3E : public CartridgeEnhanced
     static constexpr uInt16 RAM_BANKS = 32;
 
     // RAM size
-    static constexpr size_t RAM_SIZE = RAM_BANKS << (BANK_SHIFT - 1); // = 32K = 0x8000;
+    static constexpr size_t RAM_SIZE = U32(RAM_BANKS) << U32(BANK_SHIFT - 1); // = 32K = 0x8000;
 
     // Write port for extra RAM is at high address
     static constexpr bool RAM_HIGH_WP = true;

@@ -68,6 +68,7 @@ string DebuggerParser::run(string_view command)
   // restored on return.
   IntArray     outerArgs       = std::move(args);
   StringList   outerArgStrings = std::move(argStrings);
+  BoolArray    outerArgValid   = std::move(argValid);
   const uInt32 outerArgCount   = argCount;
   const int    outerCommand    = myCommand;
   std::ostringstream outerResult;
@@ -76,13 +77,15 @@ string DebuggerParser::run(string_view command)
   const auto restoreCtx = [&] {
     args       = std::move(outerArgs);
     argStrings = std::move(outerArgStrings);
+    argValid   = std::move(outerArgValid);
     argCount   = outerArgCount;
     myCommand  = outerCommand;
     commandResult.swap(outerResult);
   };
 
+  // Leading blanks would otherwise make the verb empty
   string verb;
-  getArgs(command, verb);
+  getArgs(BSPF::trim(command), verb);
 
   // NOLINTNEXTLINE(readability-qualified-auto)
   const auto it = std::ranges::find_if(commands,
@@ -91,10 +94,10 @@ string DebuggerParser::run(string_view command)
   if(it == commands.end())
   {
     restoreCtx();
-    return red("No such command (try \"help\")");
+    return error("No such command (try \"help\")");
   }
 
-  const int i = static_cast<int>(it - commands.begin());
+  const int i = I32(it - commands.begin());
   myCommand = i;
   evalArgs(*it);
   if(validateArgs(i))
@@ -112,71 +115,104 @@ string DebuggerParser::run(string_view command)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-string DebuggerParser::exec(const FSNode& file, StringList* history)
+string DebuggerParser::exec(const FSNode& file, StringList* history,
+                            string_view prefix)
 {
+  if(execDepth >= kMaxExecDepth)
+    return error(std::format("exec nesting too deep (max {})", kMaxExecDepth));
+
   if(!file.exists())
-    return red(std::format("script file '{}' not found",
-                           file.getShortPath()));
+    return error(std::format("script file '{}' not found", file.getShortPath()));
 
   std::stringstream in;
   try        { file.read(in); }
-  catch(...) { return red(std::format("script file '{}' not found",
-                                      file.getShortPath())); }
+  catch(...) { return error(std::format("script file '{}' not found",
+                                        file.getShortPath())); }
+
+  // Restored afterwards, so a nested exec doesn't change the outer prefix
+  string outerPrefix = std::move(execPrefix);
+  execPrefix = prefix.empty()
+    ? std::format("{:08x}", U32(TimerManager::getTicks() / 1000))
+    : string{prefix};
 
   const bool logExec = settings.getBool("dbg.logexec");
-  string buf;     buf.reserve(256);
   string logBuf;  logBuf.reserve(4096);  // log output tends to be large
-  int count = 0;
+  string errors;
+  int count = 0, failed = 0, lineNum = 0;
 
   string command;
   while(getline(in, command))
   {
+    ++lineNum;
+
     // Skip empty/comment lines
     const string_view cmd = BSPF::trim(command);
     if(cmd.empty() || cmd[0] == ';')
       continue;
 
     ++execDepth;
+    const string result = run(cmd);
+    --execDepth;
+
     if(logExec)
     {
       logBuf += "> ";
       logBuf += cmd;
       logBuf += '\n';
-      const string result = run(cmd);
       if(!result.empty() && result != kExitDebugger && result != kNoPrompt)
       {
         logBuf += result;
         logBuf += '\n';
       }
     }
-    else
-      run(cmd);
-    --execDepth;
+
+    // Other output is only seen in the log, so list each error in the
+    // summary (a nested exec's errors are listed in its own summary)
+    if(hasError(result))
+    {
+      ++failed;
+      for(auto pos = result.find(kErrorMark); pos != string::npos;
+          pos = result.find(kErrorMark, pos + 1))
+      {
+        const auto end = std::min(result.find('\n', pos), result.size());
+        const string_view msg = string_view{result}.substr(pos + 1, end - pos - 1);
+        errors += '\n';
+        errors += error(std::format("line {}: {}: {}", lineNum, cmd, msg));
+      }
+    }
 
     if(history != nullptr)
       history->emplace_back(cmd);
     ++count;
   }
+  execPrefix = std::move(outerPrefix);
 
   // Write execution log if enabled
   if(logExec && !logBuf.empty())
   {
     const FSNode logNode(file.getPath() + ".output.txt");
     try        { logNode.write(logBuf); }
-    catch(...) { buf += red(std::format("\nUnable to write exec output to file '{}'\n",
-                                        logNode.getShortPath())); }
+    catch(...)
+    {
+      errors += '\n';
+      errors += error(std::format("Unable to write exec output to file '{}'",
+                                  logNode.getShortPath()));
+    }
   }
 
-  std::format_to(std::back_inserter(buf), "\nExecuted {} {} from \"{}\"",
-                 count, count != 1 ? "commands" : "command", file.getShortPath());
-  return buf;
+  string buf = std::format("\nExecuted {} {} from \"{}\"",
+                           count, count != 1 ? "commands" : "command",
+                           file.getShortPath());
+  if(failed)
+    std::format_to(std::back_inserter(buf), ", {} failed", failed);
+  return buf + errors;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void DebuggerParser::outputCommandError(string_view errorMsg, int command)
 {
   commandResult.str("");
-  commandResult << red(errorMsg);
+  commandResult << error(errorMsg);
   if(!commands[command].example.empty())
     commandResult << "\nExample: " << commands[command].example;
 }
@@ -279,8 +315,8 @@ int DebuggerParser::decipherArg(string_view str)
   }
 
   // Byte-select
-  if     (lobyte) result = result & 0xFF;
-  else if(hibyte) result = (result >> 8) & 0xFF;
+  if     (lobyte) result = U32(result) & 0xFFU;
+  else if(hibyte) result = (U32(result) >> 8U) & 0xFFU;
 
   // Dereference
   if(derefByte) result = debugger.peek(result);
@@ -307,16 +343,21 @@ string DebuggerParser::showWatches()
     if(watch.empty())
       continue;
 
+    // Evaluated the same way 'watch' validated it, and re-parsed each time
+    // since labels can change
+    const auto expr = YaccParser::parse(watch);
+    if(!expr)
+    {
+      std::format_to(std::back_inserter(buf), "BAD WATCH {}: {}\n", i + 1, watch);
+      continue;
+    }
+
     argStrings.clear();
     args.clear();
     argCount = 1;
     argStrings.push_back(watch);
-    args.push_back(decipherArg(watch));
-
-    if(args[0] < 0)
-      std::format_to(std::back_inserter(buf), "BAD WATCH {}: {}\n", i + 1, watch);
-    else
-      std::format_to(std::back_inserter(buf), " watch #{} ({}) -> {}\n", i + 1, watch, eval());
+    args.push_back(expr->evaluate());
+    std::format_to(std::back_inserter(buf), " watch #{} ({}) -> {}\n", i + 1, watch, eval());
   }
 
   args       = std::move(savedArgs);
@@ -335,10 +376,14 @@ void DebuggerParser::getArgs(string_view command, string& verb)
 {
   argStrings.clear();
   args.clear();
+  argValid.clear();
   verb.clear();
 
-  // Extract verb as everything up to the first space
-  const auto verbEnd = command.find(' ');
+  // Tokens are separated by spaces or tabs
+  const auto isBlank = [](char c) { return c == ' ' || c == '\t'; };
+
+  // Extract verb as everything up to the first blank
+  const auto verbEnd = command.find_first_of(" \t");
   if(verbEnd == string_view::npos)
   {
     verb = command;
@@ -348,8 +393,8 @@ void DebuggerParser::getArgs(string_view command, string& verb)
 
   verb = command.substr(0, verbEnd);
 
-  // Walk the remainder parsing space-separated tokens,
-  // with {brace} quoting for tokens containing spaces
+  // Walk the remainder parsing blank-separated tokens,
+  // with {brace} quoting for tokens containing blanks
   const auto rest = command.substr(verbEnd + 1);
   string curArg;
   curArg.reserve(32);
@@ -362,7 +407,7 @@ void DebuggerParser::getArgs(string_view command, string& verb)
       case ParseState::IN_SPACE:
         if(c == '{')
           state = ParseState::IN_BRACE;
-        else if(c != ' ')
+        else if(!isBlank(c))
         {
           state = ParseState::IN_ARG;
           curArg += c;
@@ -381,7 +426,7 @@ void DebuggerParser::getArgs(string_view command, string& verb)
         break;
 
       case ParseState::IN_ARG:
-        if(c == ' ')
+        if(isBlank(c))
         {
           state = ParseState::IN_SPACE;
           argStrings.push_back(std::move(curArg));
@@ -399,8 +444,9 @@ void DebuggerParser::getArgs(string_view command, string& verb)
   if(!curArg.empty())
     argStrings.push_back(std::move(curArg));
 
-  argCount = static_cast<uInt32>(argStrings.size());
+  argCount = U32(argStrings.size());
   args.assign(argCount, -1);
+  argValid.assign(argCount, false);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -411,7 +457,10 @@ void DebuggerParser::evalArgs(const Command& cmd)
 
   for(uInt32 i = 0; i < argCount; ++i)
     if(auto expr = YaccParser::parse(argStrings[i]))
+    {
       args[i] = expr->evaluate();
+      argValid[i] = true;
+    }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -430,12 +479,16 @@ bool DebuggerParser::validateArgs(int cmd)
     return true;
   }
 
-  auto p = std::span{parms}.begin();
-  uInt32 curCount = 0;
+  // Each supplied argument is checked against its parameter entry; a MULTI_*
+  // entry covers all remaining arguments.  Trailing entries may be omitted
+  // (executors needing more than one argument check argCount themselves).
+  size_t parm = 0;
 
-  while(curCount < argCount)
+  for(uInt32 curCount = 0; curCount < argCount; ++curCount)
   {
-    if(*p == Parameters::ARG_END_ARGS)
+    const Parameters type = parm < parms.size() ? parms[parm]
+                                                : Parameters::ARG_END_ARGS;
+    if(type == Parameters::ARG_END_ARGS)
     {
       outputCommandError("too many arguments", cmd);
       return false;
@@ -444,7 +497,20 @@ bool DebuggerParser::validateArgs(int cmd)
     const uInt32  curArgInt = args[curCount];
     const string& curArgStr = argStrings[curCount];
 
-    switch(*p)
+    // Numeric parameters whose argument didn't parse (undefined label,
+    // typo, etc.) have no value to check
+    const bool numeric = type == Parameters::ARG_WORD ||
+                         type == Parameters::ARG_DWORD ||
+                         type == Parameters::ARG_BYTE ||
+                         type == Parameters::ARG_MULTI_BYTE ||
+                         type == Parameters::ARG_BOOL;
+    if(numeric && !argValid[curCount])
+    {
+      outputCommandError(std::format("invalid argument '{}'", curArgStr), cmd);
+      return false;
+    }
+
+    switch(type)
     {
       case Parameters::ARG_WORD:
         if(curArgInt > 0xffff)
@@ -455,6 +521,7 @@ bool DebuggerParser::validateArgs(int cmd)
         break;
 
       case Parameters::ARG_BYTE:
+      case Parameters::ARG_MULTI_BYTE:
         if(curArgInt > 0xff)
         {
           outputCommandError("invalid byte argument (must be 0-$ff)", cmd);
@@ -482,47 +549,34 @@ bool DebuggerParser::validateArgs(int cmd)
 
       case Parameters::ARG_LABEL:
       case Parameters::ARG_FILE:
-        break;
-
       case Parameters::ARG_DWORD:
-        break;
-
-      case Parameters::ARG_MULTI_BYTE:
-        break;
-
+      case Parameters::ARG_MULTI_LABEL:
       case Parameters::ARG_END_ARGS:
-        break;
-
       default:
         break;
     }
 
-    ++curCount;
-    if(*p != Parameters::ARG_MULTI_BYTE)
-      ++p;
-  }
-
-  if(*p != Parameters::ARG_END_ARGS && *p != Parameters::ARG_MULTI_BYTE)
-  {
-    outputCommandError("missing required argument(s)", cmd);
-    return false;
+    if(type != Parameters::ARG_MULTI_BYTE && type != Parameters::ARG_MULTI_LABEL)
+      ++parm;
   }
   return true;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 // Each arg is formatted as:  [label(R/W): ] $hex [%binary] #decimal
-// Values >= 0x10000 suppress the binary and label fields (32-bit result).
+// Values outside 0-$ffff (32-bit results, including negative ones) suppress
+// the binary and label fields.
 string DebuggerParser::eval()
 {
   string buf;
-  buf.reserve(static_cast<size_t>(argCount) * 64);  // rough estimate per arg line
+  buf.reserve(SZT(argCount) * 64);  // rough estimate per arg line
 
   for(uInt32 i = 0; i < argCount; ++i)
   {
     const int arg = args[i];
+    const bool is16Bit = arg >= 0 && arg < 0x10000;
 
-    if(arg < 0x10000)
+    if(is16Bit)
     {
       const string rlabel = debugger.cartDebug().getLabel(arg, true);
       const string wlabel = debugger.cartDebug().getLabel(arg, false);
@@ -542,12 +596,13 @@ string DebuggerParser::eval()
         std::format_to(std::back_inserter(buf), "{}(W): ", wlabel);
     }
 
-    std::format_to(std::back_inserter(buf), "${}", Base::toString(arg, Base::Fmt::_16));
+    std::format_to(std::back_inserter(buf), "${}",
+                   Base::toString(arg, is16Bit ? Base::Fmt::_16 : Base::Fmt::_16_8));
 
-    if(arg < 0x10000)
+    if(is16Bit)
       std::format_to(std::back_inserter(buf), " %{}", Base::toString(arg, Base::Fmt::_2));
 
-    std::format_to(std::back_inserter(buf), " #{}", static_cast<int>(arg));
+    std::format_to(std::back_inserter(buf), " #{}", I32(arg));
 
     if(i != argCount - 1)
       buf += '\n';
@@ -579,7 +634,7 @@ void DebuggerParser::printTimer(uInt32 idx, bool showHeader)
 {
   if(idx >= debugger.m6502().numTimers())
   {
-    commandResult << red("invalid timer");
+    commandResult << error("invalid timer");
     return;
   }
 
@@ -618,7 +673,7 @@ void DebuggerParser::printTimer(uInt32 idx, bool showHeader)
       commandResult << "/ *";
     else
       std::format_to(std::ostreambuf_iterator(commandResult),
-                     "/{:2}", static_cast<uInt16>(timer.from.bank));
+                     "/{:2}", U16(timer.from.bank));
   }
 
   commandResult << '|';
@@ -637,7 +692,7 @@ void DebuggerParser::printTimer(uInt32 idx, bool showHeader)
         commandResult << "/ *";
       else
         std::format_to(std::ostreambuf_iterator(commandResult),
-                       "/{:2}", static_cast<uInt16>(timer.to.bank));
+                       "/{:2}", U16(timer.to.bank));
     }
 
     std::format_to(std::ostreambuf_iterator(commandResult),
@@ -661,7 +716,7 @@ string DebuggerParser::getTimerCmds()
 
   const bool banked = debugger.cartDebug().romBankCount() > 1;
   string out;
-  out.reserve(static_cast<size_t>(numTimers) * 32);
+  out.reserve(SZT(numTimers) * 32);
 
   // Helper to build an address label with optional mirror/bank suffix
   std::ostringstream buf;
@@ -678,7 +733,7 @@ string DebuggerParser::getTimerCmds()
         buf << '*';
       else
         std::format_to(std::ostreambuf_iterator(buf),
-                       "{}", static_cast<uInt16>(bank));
+                       "{}", U16(bank));
     }
     return string{buf.view()};
   };
@@ -819,9 +874,9 @@ string DebuggerParser::saveScriptFile(string file)
 
   for(const auto& w: myWatches)
   {
-    out += "watch ";
+    out += "watch {";
     out += w;
-    out += '\n';
+    out += "}\n";
   }
 
   for(const auto& bp: debugger.breakPoints().getBreakpoints())
@@ -883,7 +938,7 @@ string DebuggerParser::saveScriptFile(string file)
   }
   catch(...)
   {
-    return std::format("Unable to save script to {}", node.getShortPath());
+    return error(std::format("Unable to save script to {}", node.getShortPath()));
   }
   return std::format("saved {} OK", node.getShortPath());
 }
@@ -899,7 +954,7 @@ void DebuggerParser::saveDump(const FSNode& node, const std::ostringstream& out,
   }
   catch(...)
   {
-    result.str(red("Unable to append dump to file " + node.getShortPath()));
+    result.str(error("Unable to append dump to file " + node.getShortPath()));
   }
 }
 
@@ -913,7 +968,7 @@ void DebuggerParser::executeDirective(Device::AccessType type)
   }
   if(args[1] < args[0])
   {
-    commandResult << red("start address must be <= end address");
+    commandResult << error("start address must be <= end address");
     return;
   }
 
@@ -936,7 +991,7 @@ void DebuggerParser::executeDirective(Device::AccessType type)
 // "a"
 void DebuggerParser::executeA()
 {
-  debugger.cpuDebug().setA(static_cast<uInt8>(args[0]));
+  debugger.cpuDebug().setA(U8(args[0]));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -970,10 +1025,10 @@ void DebuggerParser::executeBase()
   commandResult << "default number base set to ";
   switch(Base::format())
   {
-    case Base::Fmt::_2:   commandResult << "#2/bin";        break;
-    case Base::Fmt::_10:  commandResult << "#10/dec";       break;
-    case Base::Fmt::_16:  commandResult << "#16/hex";       break;
-    default:              commandResult << red("UNKNOWN");  break;
+    case Base::Fmt::_2:   commandResult << "#2/bin";          break;
+    case Base::Fmt::_10:  commandResult << "#10/dec";         break;
+    case Base::Fmt::_16:  commandResult << "#16/hex";         break;
+    default:              commandResult << error("UNKNOWN");  break;
   }
 }
 
@@ -1003,7 +1058,7 @@ void DebuggerParser::executeBreak()
     allBanks = (bank == 0xff);
     if(bank >= romBankCount && !allBanks)
     {
-      commandResult << red("invalid bank");
+      commandResult << error("invalid bank");
       return;
     }
   }
@@ -1044,7 +1099,7 @@ void DebuggerParser::executeBreakIf()
   const auto it = std::ranges::find(condNames, condition);
   if(it != condNames.end())
   {
-    args[0] = static_cast<int>(it - condNames.begin());
+    args[0] = I32(it - condNames.begin());
     executeDelBreakIf();
     return;
   }
@@ -1052,7 +1107,7 @@ void DebuggerParser::executeBreakIf()
   auto expr = YaccParser::parse(condition);
   if(!expr)
   {
-    commandResult << red("invalid expression");
+    commandResult << error("invalid expression");
     return;
   }
 
@@ -1069,6 +1124,39 @@ void DebuggerParser::executeBreakLabel()
 
   commandResult << (set ? "set" : "cleared");
   commandResult << " breakpoint at $" << Base::HEX4 << addr << " (no mirrors)";
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+// "busyRate"
+void DebuggerParser::executeBusyRate()
+{
+  const uInt32 frames = debugger.tiaDebug().busyRateFrames();
+  const uInt64 totalCycles = debugger.tiaDebug().busyRateTotalCycles();
+  commandResult << "Busy work statistics across " << frames << " frame"
+    << (frames != 1 ? "s:\n" : ":\n");
+
+  if ((frames == 0) || (totalCycles == 0))
+  {
+    commandResult << "None";
+  }
+  else
+  {
+    const uInt64 wsyncCycles = debugger.tiaDebug().busyRateWsyncCycles();
+    const uInt64 timerReadCycles = debugger.riotDebug().busyRateTimReadCycles();
+    const double busyValue =
+      100.0 - (
+        DBL(wsyncCycles + timerReadCycles) / DBL(totalCycles)
+      ) * 100.0;
+    commandResult << totalCycles << " total cycles\n";
+    commandResult << wsyncCycles << " cycles skipped by WSYNC\n";
+    commandResult << timerReadCycles << " cycles used for timer reads\n";
+    commandResult << "-> Busy load rate: " << std::setprecision(3) << busyValue << " %";
+  }
+
+  /* reset the statistics now that they have been shown */
+  debugger.tiaDebug().resetBusyRate();
+  debugger.riotDebug().resetBusyRate();
+
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1096,10 +1184,10 @@ void DebuggerParser::executeCheat()
     if(debugger.myOSystem.cheat().add("DBG", cheat))
       commandResult << "cheat code " << cheat << " enabled\n";
     else
-      commandResult << red("invalid cheat code ") << cheat << '\n';
+      commandResult << error("invalid cheat code ") << cheat << '\n';
   }
 #else
-  commandResult << red("Cheat support not enabled\n");
+  commandResult << error("Cheat support not enabled\n");
 #endif
 }
 
@@ -1186,7 +1274,7 @@ void DebuggerParser::executeCol()
 void DebuggerParser::executeColorTest()
 {
   commandResult << "test color: "
-                << static_cast<char>((args[0]>>1) | 0x80)
+                << static_cast<char>((U32(args[0]) >> 1U) | 0x80U)
                 << inverse("        ");
 }
 
@@ -1216,10 +1304,15 @@ void DebuggerParser::executeDebugColors()
 // "define"
 void DebuggerParser::executeDefine()
 {
+  if(argCount != 2)
+  {
+    outputCommandError("specify label and address", myCommand);
+    return;
+  }
   if(debugger.cartDebug().getAddress(argStrings[0]) != -1)
     commandResult << "warning: label '" << argStrings[0] << "' already defined\n";
   if(!debugger.cartDebug().addLabel(argStrings[0], args[1]))
-    commandResult << red("invalid address");
+    commandResult << error("invalid address");
   else
     debugger.rom().invalidate();
 }
@@ -1231,7 +1324,7 @@ void DebuggerParser::executeDelBreakIf()
   if(debugger.m6502().delCondBreak(args[0]))
     commandResult << "removed breakIf " << Base::toString(args[0]);
   else
-    commandResult << red("no such breakIf");
+    commandResult << error("no such breakIf");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1241,7 +1334,7 @@ void DebuggerParser::executeDelFunction()
   if(debugger.delFunction(argStrings[0]))
     commandResult << "removed function " << argStrings[0];
   else
-    commandResult << "function " << argStrings[0] << " built-in or not found";
+    commandResult << error(std::format("function {} built-in or not found", argStrings[0]));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1251,7 +1344,7 @@ void DebuggerParser::executeDelSaveStateIf()
   if(debugger.m6502().delCondSaveState(args[0]))
     commandResult << "removed saveStateIf " << Base::toString(args[0]);
   else
-    commandResult << red("no such saveStateIf");
+    commandResult << error("no such saveStateIf");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1262,7 +1355,7 @@ void DebuggerParser::executeDelTimer()
   if(debugger.m6502().delTimer(index))
     commandResult << "removed timer " << Base::toString(index);
   else
-    commandResult << red("no such timer");
+    commandResult << error("no such timer");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1274,7 +1367,7 @@ void DebuggerParser::executeDelTrap()
 
   if(std::cmp_greater_equal(index, traps.size()) || index < 0)
   {
-    commandResult << red("no such trap");
+    commandResult << error("no such trap");
     return;
   }
 
@@ -1282,7 +1375,7 @@ void DebuggerParser::executeDelTrap()
   const bool  r = traps[index].read,  w = traps[index].write;
   const uInt32 b = traps[index].begin, e = traps[index].end;
 
-  debugger.m6502().delCondTrap(static_cast<uInt32>(index));
+  debugger.m6502().delCondTrap(U32(index));
 
   executeTrapRW(b, e, r, w, false);
 
@@ -1296,7 +1389,7 @@ void DebuggerParser::executeDelWatch()
   const int which = args[0] - 1;
   if(which < 0 || std::cmp_greater_equal(which, myWatches.size()))
   {
-    commandResult << red("no such watch");
+    commandResult << error("no such watch");
     return;
   }
 
@@ -1345,7 +1438,7 @@ void DebuggerParser::executeDump()
   }
   if(argCount > 1 && args[1] < args[0])
   {
-    commandResult << red("start address must be <= end address");
+    commandResult << error("start address must be <= end address");
     return;
   }
 
@@ -1360,14 +1453,14 @@ void DebuggerParser::executeDump()
     return;
   }
 
-  if((args[2] & 0x07) == 0)
+  if(args[2] < 1 || args[2] > 7)
   {
-    commandResult << red("dump flags must be 1..7");
+    commandResult << error("dump flags must be 1..7");
     return;
   }
   if(argCount == 4 && argStrings[3] != "?")
   {
-    commandResult << red("browser dialog parameter must be '?'");
+    commandResult << error("browser dialog parameter must be '?'");
     return;
   }
 
@@ -1376,46 +1469,46 @@ void DebuggerParser::executeDump()
     path += execPrefix;
   else
     std::format_to(std::back_inserter(path), "{:08x}",
-                   static_cast<uInt32>(TimerManager::getTicks() / 1000));
+                   U32(TimerManager::getTicks() / 1000));
   path += ".dump";
 
   commandResult << "dumped ";
 
   std::ostringstream out;
-  if((args[2] & 0x01) != 0)
+  if((U32(args[2]) & 0x01U) != 0)
   {
     dump(out, args[0], args[1]);
     std::format_to(std::ostreambuf_iterator(commandResult),
                    "bytes from ${:x} to ${:x}", args[0], args[1]);
-    if((args[2] & 0x06) != 0)
+    if((U32(args[2]) & 0x06U) != 0)
       commandResult << ", ";
   }
-  if((args[2] & 0x02) != 0)
+  if((U32(args[2]) & 0x02U) != 0)
   {
     const CpuDebug& cpu = debugger.cpuDebug();
     out << "   <PC>PC SP  A  X  Y  -  -    N  V  B  D  I  Z  C  -\n"
            "XC: "
-        << Base::toString(cpu.pc() & 0xff) << ' ' // PC lsb
-        << Base::toString(cpu.pc() >> 8)   << ' ' // PC msb
-        << Base::toString(cpu.sp()) << ' '        // SP
-        << Base::toString(cpu.a())  << ' '        // A
-        << Base::toString(cpu.x())  << ' '        // X
-        << Base::toString(cpu.y())  << ' '        // Y
-        << Base::toString(0) << ' '               // unused
-        << Base::toString(0) << " - "             // unused
-        << Base::toString(cpu.n()) << ' '         // N (flag)
-        << Base::toString(cpu.v()) << ' '         // V (flag)
-        << Base::toString(cpu.b()) << ' '         // B (flag)
-        << Base::toString(cpu.d()) << ' '         // D (flag)
-        << Base::toString(cpu.i()) << ' '         // I (flag)
-        << Base::toString(cpu.z()) << ' '         // Z (flag)
-        << Base::toString(cpu.c()) << ' '         // C (flag)
-        << Base::toString(0) << '\n';             // unused
+        << Base::toString(U32(cpu.pc()) & 0xffU) << ' ' // PC lsb
+        << Base::toString(U32(cpu.pc()) >> 8U)   << ' ' // PC msb
+        << Base::toString(cpu.sp()) << ' '              // SP
+        << Base::toString(cpu.a())  << ' '              // A
+        << Base::toString(cpu.x())  << ' '              // X
+        << Base::toString(cpu.y())  << ' '              // Y
+        << Base::toString(0) << ' '                     // unused
+        << Base::toString(0) << " - "                   // unused
+        << Base::toString(cpu.n()) << ' '               // N (flag)
+        << Base::toString(cpu.v()) << ' '               // V (flag)
+        << Base::toString(cpu.b()) << ' '               // B (flag)
+        << Base::toString(cpu.d()) << ' '               // D (flag)
+        << Base::toString(cpu.i()) << ' '               // I (flag)
+        << Base::toString(cpu.z()) << ' '               // Z (flag)
+        << Base::toString(cpu.c()) << ' '               // C (flag)
+        << Base::toString(0) << '\n';                   // unused
     commandResult << "CPU state";
-    if((args[2] & 0x04) != 0)
+    if((U32(args[2]) & 0x04U) != 0)
       commandResult << ", ";
   }
-  if((args[2] & 0x04) != 0)
+  if((U32(args[2]) & 0x04U) != 0)
   {
     out << "   SWA - SWB  - IT  -  -  -   I0 I1 I2 I3 I4 I5 -  -\n"
            "XS: "
@@ -1474,18 +1567,19 @@ void DebuggerParser::executeExec()
   if(file.find_last_of('.') == string::npos)
     file += ".script";
 
+  // Fall back to the user directory, but if that fails too, report the
+  // path as given
   FSNode node(file);
   if(!node.exists())
-    node = FSNode(debugger.myOSystem.userDir().getPath() + file);
-
-  if(argCount == 2)
-    execPrefix = argStrings[1];
-  else
-    execPrefix = std::format("{:08x}",
-                             static_cast<uInt32>(TimerManager::getTicks() / 1000));
+  {
+    FSNode userNode(debugger.myOSystem.userDir().getPath() + file);
+    if(userNode.exists())
+      node = std::move(userNode);
+  }
 
   StringList history;
-  const string execResult = exec(node, &history);
+  const string execResult = exec(node, &history,
+                                 argCount == 2 ? argStrings[1] : string_view{});
   commandResult.str("");
   commandResult << execResult;
 
@@ -1522,7 +1616,7 @@ void DebuggerParser::executeFunction()
   }
   if(args[0] >= 0)
   {
-    commandResult << red("name already in use");
+    commandResult << error("name already in use");
     return;
   }
 
@@ -1530,7 +1624,7 @@ void DebuggerParser::executeFunction()
   auto expr = YaccParser::parse(exprStr);
   if(!expr)
   {
-    commandResult << red("invalid expression");
+    commandResult << error("invalid expression");
     return;
   }
 
@@ -1577,6 +1671,8 @@ void DebuggerParser::executeHelp()
       if(!it->example.empty())
         commandResult << "Example: " << it->example;
     }
+    else
+      commandResult << error("no such command");
   }
 }
 
@@ -1747,7 +1843,7 @@ void DebuggerParser::executeListBreaks()
           buf += ", ";
         buf += debugger.cartDebug().getLabel(bp.addr, true, 4);
         if(bp.bank != BreakpointMap::ANY_BANK)
-          std::format_to(std::back_inserter(buf), " #{}", static_cast<int>(bp.bank));
+          std::format_to(std::back_inserter(buf), " #{}", I32(bp.bank));
         else
           buf += " *";
         if(!(++count % 6)) buf += '\n';
@@ -1859,7 +1955,7 @@ void DebuggerParser::executeLoadState()
   if(args[0] >= 0 && args[0] <= 9)
     debugger.loadState(args[0]);
   else
-    commandResult << red("invalid slot (must be 0-9)");
+    commandResult << error("invalid slot (must be 0-9)");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1996,7 +2092,7 @@ void DebuggerParser::executeRom()
   {
     if(!debugger.patchROM(addr++, args[i]))
     {
-      commandResult << red("patching ROM unsupported for this cart type");
+      commandResult << error("patching ROM unsupported for this cart type");
       return;
     }
   }
@@ -2023,7 +2119,6 @@ void DebuggerParser::executeRow()
 // "run"
 void DebuggerParser::executeRun()
 {
-  debugger.saveOldState();
   debugger.exit(false);
   commandResult << kExitDebugger;
 }
@@ -2045,13 +2140,14 @@ void DebuggerParser::executeRunTo()
   progress.setMessage(std::format(
     "runTo searching through {} disassembled instructions{}",
     max_iterations, progress.ELLIPSIS));
-  progress.setRange(0, static_cast<int>(max_iterations), 5);
+  progress.setRange(0, I32(max_iterations), 5);
   progress.open();
 
   auto count = 0UZ;
   bool done = false;
   do {
     debugger.step(false);
+    ++count;
 
     // Update romlist to point to current PC
     const int pcline = cartdbg.addressToLine(debugger.cpuDebug().pc());
@@ -2060,9 +2156,12 @@ void DebuggerParser::executeRunTo()
 
     // Update the progress bar
     progress.incProgress();
-  } while(!done && ++count < max_iterations && !progress.isCancelled());
+  } while(!done && count < max_iterations && !progress.isCancelled());
 
   progress.close();
+
+  // Emulation advanced either way
+  debugger.addState(std::format("RunTo {}", target));
 
   if(done)
     std::format_to(std::ostreambuf_iterator(commandResult),
@@ -2103,12 +2202,12 @@ void DebuggerParser::executeRunToPc()
 
   progress.close();
 
+  // Emulation advanced either way
+  debugger.addState(std::format("RunTo PC @ {}", Base::hex4(args[0])));
+
   if(done)
-  {
     std::format_to(std::ostreambuf_iterator(commandResult),
                    "Set PC to ${} in {} instructions", Base::hex4(args[0]), count);
-    debugger.addState(std::format("RunTo PC @ {}", Base::hex4(args[0])));
-  }
   else
     std::format_to(std::ostreambuf_iterator(commandResult),
                    "PC ${:04x} not reached or found in {} instructions",
@@ -2119,7 +2218,7 @@ void DebuggerParser::executeRunToPc()
 // "s"
 void DebuggerParser::executeS()
 {
-  debugger.cpuDebug().setSP(static_cast<uInt8>(args[0]));
+  debugger.cpuDebug().setSP(U8(args[0]));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -2280,7 +2379,7 @@ void DebuggerParser::executeSaveState()
   if(args[0] >= 0 && args[0] <= 9)
     debugger.saveState(args[0]);
   else
-    commandResult << red("invalid slot (must be 0-9)");
+    commandResult << error("invalid slot (must be 0-9)");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -2293,7 +2392,7 @@ void DebuggerParser::executeSaveStateIf()
   const auto it = std::ranges::find(condNames, condition);
   if(it != condNames.end())
   {
-    args[0] = static_cast<int>(it - condNames.begin());
+    args[0] = I32(it - condNames.begin());
     executeDelSaveStateIf();
     return;
   }
@@ -2301,7 +2400,7 @@ void DebuggerParser::executeSaveStateIf()
   auto expr = YaccParser::parse(condition);
   if(!expr)
   {
-    commandResult << red("invalid expression");
+    commandResult << error("invalid expression");
     return;
   }
 
@@ -2324,7 +2423,16 @@ void DebuggerParser::executeScanLine()
 // "step"
 void DebuggerParser::executeStep()
 {
-  std::format_to(std::ostreambuf_iterator(commandResult), "executed {} cycles", debugger.step());
+  const uInt32 count = (argCount == 0) ? 1 : U32(args[0]);
+  int cycles = 0;
+
+  // Record the whole run as a single rewind state
+  debugger.saveOldState();
+  for(uInt32 i = 0; i < count; ++i)
+    cycles += debugger.step(false);
+  debugger.addState("step");
+
+  std::format_to(std::ostreambuf_iterator(commandResult), "executed {} cycles", cycles);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -2334,10 +2442,12 @@ void DebuggerParser::executeStepWhile()
   auto expr = YaccParser::parse(buildExprStr());
   if(!expr)
   {
-    commandResult << red("invalid expression");
+    commandResult << error("invalid expression");
     return;
   }
   int ncycles = 0;
+
+  debugger.saveOldState();
 
   // Create a progress dialog box to show the progress searching through the
   // disassembly, since this may be a time-consuming operation
@@ -2354,6 +2464,7 @@ void DebuggerParser::executeStepWhile()
   } while(expr->evaluate() && !progress.isCancelled());
 
   progress.close();
+  debugger.addState("StepWhile");
   std::format_to(std::ostreambuf_iterator(commandResult),
                  "executed {} cycles", ncycles);
 }
@@ -2364,7 +2475,7 @@ void DebuggerParser::executeSwchb()
 {
   debugger.riotDebug().switches(args[0]);
   std::format_to(std::ostreambuf_iterator(commandResult),
-                 "SWCHB set to {:02x}", static_cast<uInt8>(args[0]));
+                 "SWCHB set to {:02x}", U8(args[0]));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -2403,11 +2514,12 @@ void DebuggerParser::executeTimer()
 
   bool mirrors = (argCount >= 1 && argStrings[argCount - 1] == "+") ||
                  (argCount >= 2 && argStrings[argCount - 2] == "+");
-  bool anyBank = banked &&
-     ((argCount >= 1 && argStrings[argCount - 1] == "*") ||
-      (argCount >= 2 && argStrings[argCount - 2] == "*"));
+  // '*' is accepted, but ignored, for carts without banks
+  const bool allBanks = (argCount >= 1 && argStrings[argCount - 1] == "*") ||
+                        (argCount >= 2 && argStrings[argCount - 2] == "*");
+  bool anyBank = banked && allBanks;
 
-  argCount -= ((mirrors ? 1 : 0) + (anyBank ? 1 : 0));
+  argCount -= ((mirrors ? 1 : 0) + (allBanks ? 1 : 0));
 
   if(argCount > 4)
   {
@@ -2425,6 +2537,12 @@ void DebuggerParser::executeTimer()
 
   for(uInt32 i = 0; i < argCount; ++i)
   {
+    // Timer args are labels (for '+' and '*'), so validateArgs() can't check them
+    if(!argValid[i])
+    {
+      outputCommandError(std::format("invalid argument '{}'", argStrings[i]), myCommand);
+      return;
+    }
     if(std::cmp_greater_equal(args[i], std::max(0x80U, romBankCount - 1)))
     {
       if(numAddrs == 2)
@@ -2443,7 +2561,7 @@ void DebuggerParser::executeTimer()
       }
       if(std::cmp_greater_equal(args[i], romBankCount))
       {
-        commandResult << red("invalid bank");
+        commandResult << error("invalid bank");
         return;
       }
       bank[numBanks++] = args[i];
@@ -2490,7 +2608,10 @@ void DebuggerParser::executeTimer()
 // "trace"
 void DebuggerParser::executeTrace()
 {
-  std::format_to(std::ostreambuf_iterator(commandResult), "executed {} cycles", debugger.trace());
+  const uInt32 count = (argCount == 0) ? 1 : U32(args[0]);
+
+  std::format_to(std::ostreambuf_iterator(commandResult), "executed {} cycles",
+                 debugger.trace(count));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -2562,6 +2683,10 @@ void DebuggerParser::executeTraps(bool read, bool write, string_view command,
       if(argCount < n + 1)
         continue;
 
+      // The address tokens must evaluate, else they belong to the condition
+      if(!argValid[argCount - 1] || (n == 2 && !argValid[argCount - 2]))
+        continue;
+
       string candidate = buildExprStr(0, argCount - n);
       if(YaccParser::parse(candidate))
       {
@@ -2575,7 +2700,7 @@ void DebuggerParser::executeTraps(bool read, bool write, string_view command,
 
     if(!found)
     {
-      commandResult << red("invalid expression");
+      commandResult << error("invalid expression");
       return;
     }
   }
@@ -2600,12 +2725,12 @@ void DebuggerParser::executeTraps(bool read, bool write, string_view command,
 
   if(begin > 0xFFFF || end > 0xFFFF)
   {
-    commandResult << red("invalid word argument(s) (must be 0-$ffff)");
+    commandResult << error("invalid word argument(s) (must be 0-$ffff)");
     return;
   }
   if(begin > end)
   {
-    commandResult << red("start address must be <= end address");
+    commandResult << error("start address must be <= end address");
     return;
   }
 
@@ -2656,11 +2781,11 @@ void DebuggerParser::executeTraps(bool read, bool write, string_view command,
   auto expr = YaccParser::parse(condition);
   if(!expr)
   {
-    commandResult << red("invalid expression");
+    commandResult << error("invalid expression");
     return;
   }
 
-  // Check for duplicate — duplicates remove each other
+  // Check for a duplicate, since duplicates remove each other
   const auto& traps = debugger.m6502().getCondTraps();
   const auto it = std::ranges::find_if(traps,
     [&](const M6502::CondTrap& trap)
@@ -2672,10 +2797,10 @@ void DebuggerParser::executeTraps(bool read, bool write, string_view command,
 
   if(it != traps.end())
   {
-    const auto i = static_cast<uInt32>(it - traps.begin());
+    const auto i = U32(it - traps.begin());
     if(!debugger.m6502().delCondTrap(i))
     {
-      commandResult << "Internal error! Duplicate trap removal failed!";
+      commandResult << error("Internal error! Duplicate trap removal failed!");
       return;
     }
     commandResult << "removed trap " << Base::toString(i);
@@ -2712,10 +2837,10 @@ void DebuggerParser::executeTrapRW(uInt32 begin, uInt32 end,
 
   for(uInt32 addr = begin; addr <= end; ++addr)
   {
-    switch(CartDebug::addressType(static_cast<uInt16>(addr)))
+    switch(CartDebug::addressType(U16(addr)))
     {
       case CartDebug::AddrType::TIA:
-        tiaReadKeys  |= static_cast<uInt16>(1U << (addr & 0x000FU));
+        tiaReadKeys  |= U16(1U << (addr & 0x000FU));
         tiaWriteKeys |= 1ULL << (addr & 0x003FU);
         break;
       case CartDebug::AddrType::IO:
@@ -2790,7 +2915,7 @@ void DebuggerParser::executeUndef()
     commandResult << argStrings[0] << " now undefined";
   }
   else
-    commandResult << red("no such label");
+    commandResult << error("no such label");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -2843,14 +2968,14 @@ void DebuggerParser::executeWinds(bool unwind)
 // "x"
 void DebuggerParser::executeX()
 {
-  debugger.cpuDebug().setX(static_cast<uInt8>(args[0]));
+  debugger.cpuDebug().setX(U8(args[0]));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 // "y"
 void DebuggerParser::executeY()
 {
-  debugger.cpuDebug().setY(static_cast<uInt8>(args[0]));
+  debugger.cpuDebug().setY(U8(args[0]));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -2885,7 +3010,7 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     true,
     false,
     false,
-    { Parameters::ARG_WORD, Parameters::ARG_MULTI_BYTE },
+    { Parameters::ARG_WORD, Parameters::ARG_WORD, Parameters::ARG_END_ARGS },
     &DebuggerParser::executeAud
   },
 
@@ -2921,7 +3046,7 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     true,
     false,
     false,
-    { Parameters::ARG_WORD, Parameters::ARG_MULTI_BYTE },
+    { Parameters::ARG_WORD, Parameters::ARG_WORD, Parameters::ARG_END_ARGS },
     &DebuggerParser::executeBCol
   },
 
@@ -2934,7 +3059,7 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     false,
     true,
     false,
-    { Parameters::ARG_WORD, Parameters::ARG_MULTI_BYTE },
+    { Parameters::ARG_WORD, Parameters::ARG_WORD, Parameters::ARG_END_ARGS },
     &DebuggerParser::executeBreak
   },
 
@@ -2946,7 +3071,7 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     true,
     true,
     true,
-    { Parameters::ARG_LABEL, Parameters::ARG_MULTI_BYTE },
+    { Parameters::ARG_LABEL, Parameters::ARG_MULTI_LABEL },
     &DebuggerParser::executeBreakIf
   },
 
@@ -2960,6 +3085,23 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     false,
     { Parameters::ARG_WORD, Parameters::ARG_END_ARGS },
     &DebuggerParser::executeBreakLabel
+  },
+
+  {
+    "busyRate",
+    "Show and reset busy load rate statistics",
+    "The statistics sum the number of cycles skipped by WSYNC and timer\n"
+    "reads across multiple frames since ROM start or last reset to\n"
+    "calculate an approximation of how much total capacity of the console\n"
+    "is actually used.\n"
+    "This shows the last collected values and then starts fresh sampling.\n"
+    "Utilizes but does not effect _fTimReadCycles and _fWsyncCycles.",
+    "",
+    false,
+    false,
+    false,
+    { Parameters::ARG_END_ARGS },
+    &DebuggerParser::executeBusyRate
   },
 
   {
@@ -2982,7 +3124,7 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     false,
     false,
     false,
-    { Parameters::ARG_LABEL, Parameters::ARG_END_ARGS },
+    { Parameters::ARG_LABEL, Parameters::ARG_MULTI_LABEL },
     &DebuggerParser::executeCheat
   },
 
@@ -3006,7 +3148,7 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     false,
     false,
     false,
-    { Parameters::ARG_WORD, Parameters::ARG_MULTI_BYTE },
+    { Parameters::ARG_WORD, Parameters::ARG_END_ARGS },
     &DebuggerParser::executeClearConfig
   },
 
@@ -3090,7 +3232,7 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     true,
     false,
     false,
-    { Parameters::ARG_WORD, Parameters::ARG_MULTI_BYTE },
+    { Parameters::ARG_WORD, Parameters::ARG_WORD, Parameters::ARG_END_ARGS },
     &DebuggerParser::executeCode
   },
 
@@ -3102,7 +3244,7 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     true,
     false,
     false,
-    { Parameters::ARG_WORD, Parameters::ARG_MULTI_BYTE },
+    { Parameters::ARG_WORD, Parameters::ARG_WORD, Parameters::ARG_END_ARGS },
     &DebuggerParser::executeCol
   },
 
@@ -3138,7 +3280,7 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     true,
     false,
     false,
-    { Parameters::ARG_WORD, Parameters::ARG_MULTI_BYTE },
+    { Parameters::ARG_WORD, Parameters::ARG_WORD, Parameters::ARG_END_ARGS },
     &DebuggerParser::executeData
   },
 
@@ -3246,7 +3388,7 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     false,
     false,
     false,
-    { Parameters::ARG_WORD, Parameters::ARG_MULTI_BYTE },
+    { Parameters::ARG_WORD, Parameters::ARG_WORD, Parameters::ARG_END_ARGS },
     &DebuggerParser::executeDisAsm
   },
 
@@ -3262,7 +3404,8 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     true,
     false,
     false,
-    { Parameters::ARG_WORD, Parameters::ARG_WORD, Parameters::ARG_BYTE, Parameters::ARG_LABEL },
+    { Parameters::ARG_WORD, Parameters::ARG_WORD, Parameters::ARG_BYTE,
+      Parameters::ARG_LABEL, Parameters::ARG_END_ARGS },
     &DebuggerParser::executeDump
   },
 
@@ -3274,7 +3417,7 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     true,
     true,
     false,
-    { Parameters::ARG_FILE, Parameters::ARG_LABEL, Parameters::ARG_MULTI_BYTE },
+    { Parameters::ARG_FILE, Parameters::ARG_LABEL, Parameters::ARG_END_ARGS },
     &DebuggerParser::executeExec
   },
 
@@ -3310,7 +3453,7 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     true,
     false,
     false,
-    { Parameters::ARG_LABEL, Parameters::ARG_MULTI_BYTE },
+    { Parameters::ARG_LABEL, Parameters::ARG_MULTI_LABEL },
     &DebuggerParser::executeFunction
   },
 
@@ -3322,7 +3465,7 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     true,
     false,
     false,
-    { Parameters::ARG_WORD, Parameters::ARG_MULTI_BYTE },
+    { Parameters::ARG_WORD, Parameters::ARG_WORD, Parameters::ARG_END_ARGS },
     &DebuggerParser::executeGfx
   },
 
@@ -3490,7 +3633,7 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     false,
     false,
     false,
-    { Parameters::ARG_WORD, Parameters::ARG_MULTI_BYTE },
+    { Parameters::ARG_WORD, Parameters::ARG_END_ARGS },
     &DebuggerParser::executeListConfig
   },
 
@@ -3658,7 +3801,7 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     true,
     false,
     false,
-    { Parameters::ARG_WORD, Parameters::ARG_MULTI_BYTE },
+    { Parameters::ARG_WORD, Parameters::ARG_WORD, Parameters::ARG_END_ARGS },
     &DebuggerParser::executePCol
   },
 
@@ -3670,7 +3813,7 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     true,
     false,
     false,
-    { Parameters::ARG_WORD, Parameters::ARG_MULTI_BYTE },
+    { Parameters::ARG_WORD, Parameters::ARG_WORD, Parameters::ARG_END_ARGS },
     &DebuggerParser::executePGfx
   },
 
@@ -3778,7 +3921,7 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     true,
     false,
     false,
-    { Parameters::ARG_WORD, Parameters::ARG_MULTI_BYTE },
+    { Parameters::ARG_WORD, Parameters::ARG_WORD, Parameters::ARG_END_ARGS },
     &DebuggerParser::executeRow
   },
 
@@ -3946,7 +4089,7 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     true,
     false,
     true,
-    { Parameters::ARG_LABEL, Parameters::ARG_MULTI_BYTE },
+    { Parameters::ARG_LABEL, Parameters::ARG_MULTI_LABEL },
     &DebuggerParser::executeSaveStateIf
   },
 
@@ -3982,7 +4125,7 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     true,
     true,
     true,
-    { Parameters::ARG_LABEL, Parameters::ARG_MULTI_BYTE },
+    { Parameters::ARG_LABEL, Parameters::ARG_MULTI_LABEL },
     &DebuggerParser::executeStepWhile
   },
 
@@ -3994,7 +4137,7 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     true,
     true,
     false,
-    { Parameters::ARG_WORD, Parameters::ARG_END_ARGS },
+    { Parameters::ARG_BYTE, Parameters::ARG_END_ARGS },
     &DebuggerParser::executeSwchb
   },
 
@@ -4019,7 +4162,8 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     true,
     false,
     { Parameters::ARG_LABEL, Parameters::ARG_LABEL, Parameters::ARG_LABEL,
-      Parameters::ARG_LABEL, Parameters::ARG_LABEL, Parameters::ARG_MULTI_BYTE },
+      Parameters::ARG_LABEL, Parameters::ARG_LABEL, Parameters::ARG_LABEL,
+      Parameters::ARG_END_ARGS },
     &DebuggerParser::executeTimer
   },
 
@@ -4043,7 +4187,7 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     true,
     false,
     false,
-    { Parameters::ARG_WORD, Parameters::ARG_MULTI_BYTE },
+    { Parameters::ARG_WORD, Parameters::ARG_WORD, Parameters::ARG_END_ARGS },
     &DebuggerParser::executeTrap
   },
 
@@ -4055,7 +4199,7 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     true,
     false,
     false,
-    { Parameters::ARG_LABEL, Parameters::ARG_MULTI_BYTE },
+    { Parameters::ARG_LABEL, Parameters::ARG_MULTI_LABEL },
     &DebuggerParser::executeTrapIf
   },
 
@@ -4067,7 +4211,7 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     true,
     false,
     false,
-    { Parameters::ARG_WORD, Parameters::ARG_MULTI_BYTE },
+    { Parameters::ARG_WORD, Parameters::ARG_WORD, Parameters::ARG_END_ARGS },
     &DebuggerParser::executeTrapRead
   },
 
@@ -4079,7 +4223,7 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     true,
     false,
     false,
-    { Parameters::ARG_LABEL, Parameters::ARG_MULTI_BYTE },
+    { Parameters::ARG_LABEL, Parameters::ARG_MULTI_LABEL },
     &DebuggerParser::executeTrapReadIf
   },
 
@@ -4091,7 +4235,7 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     true,
     false,
     false,
-    { Parameters::ARG_WORD, Parameters::ARG_MULTI_BYTE },
+    { Parameters::ARG_WORD, Parameters::ARG_WORD, Parameters::ARG_END_ARGS },
     &DebuggerParser::executeTrapWrite
   },
 
@@ -4103,7 +4247,7 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     true,
     false,
     false,
-    { Parameters::ARG_LABEL, Parameters::ARG_MULTI_BYTE },
+    { Parameters::ARG_LABEL, Parameters::ARG_MULTI_LABEL },
     &DebuggerParser::executeTrapWriteIf
   },
 
@@ -4115,7 +4259,7 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     true,
     false,
     false,
-    { Parameters::ARG_WORD, Parameters::ARG_MULTI_BYTE },
+    { Parameters::ARG_WORD, Parameters::ARG_WORD, Parameters::ARG_END_ARGS },
     &DebuggerParser::executeType
   },
 
@@ -4169,9 +4313,9 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
 
   {
     "watch",
-    "Print contents of address xx before every prompt",
+    "Print value of expression xx before every prompt",
     "",
-    "watch ram_80",
+    "watch *ram_80",
     true,
     false,
     false,

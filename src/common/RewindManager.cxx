@@ -131,7 +131,8 @@ bool RewindManager::addState(string_view message, bool timeMachine)
   RewindState& state = myStateList.current();
   Serializer& s = state.data;
 
-  s.rewind();  // rewind Serializer internal buffers
+  // Empty the slot, so that its size is just this state
+  s.clear();
   if(myStateManager.saveState(s) && myOSystem.console().tia().saveDisplay(s))
   {
     state.message = message;
@@ -213,7 +214,7 @@ string RewindManager::saveAllStates()
     for(auto& state : myStateList)
     {
       Serializer& s = state.data;
-      const auto stateSize = static_cast<uInt32>(s.size());
+      const auto stateSize = U32(s.size());
 
       s.rewind();
       buffer.resize(stateSize);
@@ -271,7 +272,7 @@ string RewindManager::loadAllStates()
       RewindState& state = myStateList.current();
       Serializer& s = state.data;
 
-      s.rewind();
+      s.clear();
       buffer.resize(stateSize);
       in.getByteArray(buffer);
       s.putByteArray(buffer);
@@ -279,8 +280,17 @@ string RewindManager::loadAllStates()
       state.cycles = in.getLong();
     }
 
-    // initialize current state (parameters ignored)
-    loadState(0, 0);
+    // saveAllStates() never writes an empty file
+    if(!myStateList.currentIsValid())
+      return "Corrupt all states file";
+
+    // Restore the newest state; reading and writing share one position, so
+    // read it from the start
+    RewindState& state = myStateList.current();
+    state.data.rewind();
+    if(!myStateManager.loadState(state.data) ||
+       !myOSystem.console().tia().loadDisplay(state.data))
+      return "Error loading all states";
 
     return std::format("Loaded {} states", numStates);
   }
@@ -405,7 +415,7 @@ IntArray RewindManager::cyclesList() const
 
   const uInt64 firstCycle = getFirstCycles();
   for(const auto& it: myStateList)
-    arr.push_back(static_cast<uInt32>(it.cycles - firstCycle));
+    arr.push_back(U32(it.cycles - firstCycle));
 
   return arr;
 }

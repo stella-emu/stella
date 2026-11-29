@@ -99,7 +99,7 @@ class Properties
       @return     The value of the property
     */
     string_view get(PropType key) const {
-      const auto pos = static_cast<size_t>(key);
+      const auto pos = SZT(key);
       return pos < NUM_PROPS ? string_view{myProperties[pos]} : string_view{};
     }
 
@@ -180,7 +180,7 @@ class Properties
     // throwing static initialization.  Currently only 'Display.PPBlend'.
     inline static std::array<string, NUM_PROPS> ourDefaultOverrides;
 
-    // Default property values — constexpr string_view, no heap allocation
+    // Default property values, as constexpr string_view (no heap allocation)
     static constexpr std::array<string_view, NUM_PROPS> ourDefaultProperties = {{
       "",       // Cart.MD5
       "",       // Cart.Manufacturer
@@ -214,7 +214,7 @@ class Properties
       ""        // Bezel.Name
     }};
 
-    // Property name strings — constexpr string_view, no heap allocation
+    // Property name strings, as constexpr string_view (no heap allocation)
     static constexpr std::array<string_view, NUM_PROPS> ourPropertyNames = {{
       "Cart.MD5",
       "Cart.Manufacturer",

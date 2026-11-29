@@ -42,11 +42,11 @@ class TIA;
       bit-reverses myPatternNew/myPatternOld up front when not reflected
       so tick() can always shift in the same direction.
     - With VDEL active, myPattern is sourced from myPatternOld (latched
-      from myPatternNew by shufflePatterns() — queued from the OTHER
+      from myPatternNew by shufflePatterns(), which is queued from the OTHER
       player's GRPx write, modelling the real TIA cross-coupling).
 
   The .collision field encodes both pair-collision contribution and
-  visibility (bit 15) — see TIA.cxx's CollisionMask enum and
+  visibility (bit 15); see TIA.cxx's CollisionMask enum and
   TIA::updateCollision for the encoding.
 
   @author  Christian Speckner (DirtyHairy)
@@ -54,7 +54,7 @@ class TIA;
 class Player : public Serializable
 {
   public:
-    explicit Player(uInt32 collisionMask);
+    explicit Player(CollisionMask collisionMask);
     ~Player() override = default;
 
     /**
@@ -164,11 +164,11 @@ class Player : public Serializable
     /**
       Is the player currently visible? Determined from bit 15 of the collision mask.
      */
-    bool isOn() const { return (collision & 0x8000U); }
+    bool isOn() const { return Bitmask::Enum{collision}.any_of(CollisionMask::VISIBLE); }
 
     /**
       True when the player is actively rendering its main copy and the graphics
-      scan counter has just reached pixel 4 — the "FSTOB" condition that triggers
+      scan counter has just reached pixel 4: the "FSTOB" condition that triggers
       RESMP-locked missile repositioning (per Andrew Towers' TIA notes).
      */
     bool isDrawingMainCopyAt4() const {
@@ -235,7 +235,7 @@ class Player : public Serializable
 
   public:
     // 16-bit collision mask; bit 15 encodes current visibility
-    uInt32 collision{0};
+    CollisionMask collision{CollisionMask::NONE};
 
     // True while HMOVE movement clocks are being propagated
     bool isMoving{false};
@@ -264,9 +264,9 @@ class Player : public Serializable
 
   private:
     // Collision mask value when the player is invisible
-    uInt32 myCollisionMaskDisabled{0};
+    CollisionMask myCollisionMaskDisabled{CollisionMask::NONE};
     // Collision mask value when the player is visible
-    uInt32 myCollisionMaskEnabled{0xFFFF};
+    CollisionMask myCollisionMaskEnabled{CollisionMask::ALL};
 
     // Current computed color (output of applyColors())
     uInt8 myColor{0};
@@ -414,8 +414,8 @@ void Player::tick()
     } else {
       // myDivider is always 2 or 4 in this branch (NUSIZ only produces 1, 2, or 4),
       // so replace % with a bitmask to avoid an integer divide on the per-pixel path
-      if (myRenderCounter > 1 && ((static_cast<uInt32>(myRenderCounter - 1) &
-                                   static_cast<uInt32>(myDivider - 1)) == 0))
+      if (myRenderCounter > 1 && ((U32(myRenderCounter - 1) &
+                                   U32(myDivider - 1)) == 0))
         ++mySampleCounter;
 
       // NOLINTNEXTLINE(bugprone-inc-dec-in-conditions)

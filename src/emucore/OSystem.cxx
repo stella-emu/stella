@@ -61,6 +61,7 @@
 #endif
 #include "Version.hxx"
 #include "TIA.hxx"
+#include "RawStream.hxx"
 #include "DispatchResult.hxx"
 #include "EmulationWorker.hxx"
 #include "AudioSettings.hxx"
@@ -185,7 +186,7 @@ bool OSystem::initialize(const Settings::Options& options)
 
   // Create random number generator
   const int seed = mySettings->getInt("seed");
-  myRandom = std::make_unique<Random>(seed ? seed : static_cast<uInt32>(TimerManager::getTicks()));
+  myRandom = std::make_unique<Random>(seed ? seed : U32(TimerManager::getTicks()));
 
 #ifdef CHEATCODE_SUPPORT
   myCheatManager = std::make_unique<CheatManager>(*this);
@@ -517,14 +518,20 @@ string OSystem::createConsole(const FSNode& rom, string_view md5sum, bool newrom
 
   // Create an instance of the 2600 game console
   myEventHandler->handleConsoleStartupEvents();
+
+  // One raw stream for the whole run; it must exist before the framebuffer
+  // is created, since that is when the palette is set
+  if(!myRawStream && !mySettings->getString("rawstream").empty())
+  {
+    myRawStream = std::make_unique<RawStream>(mySettings->getString("rawstream"));
+    if(!myRawStream->isOpen())
+      myRawStream.reset();
+  }
+
   try
   {
-    // Build and validate the replacement console before tearing down
-    // whatever is currently running: openConsole() doesn't touch myConsole
-    // and can fail either by throwing or (e.g. an unreadable ROM file, no
-    // cart created) by returning null, so a bad ROM load -- dropped onto an
-    // active game, say -- leaves the current session untouched either way
-    // instead of destroying it for nothing
+    // Build the replacement console before tearing down the current one, so a ROM that
+    // fails to load (by throwing or returning null) leaves the running session intact
     auto newConsole = openConsole(myRomFile, myRomMD5);
     if(newConsole)
     {
@@ -564,6 +571,12 @@ string OSystem::createConsole(const FSNode& rom, string_view md5sum, bool newrom
       return "ERROR: Couldn't create framebuffer for console";
     }
     myConsole->initializeAudio();
+
+    if(myRawStream)
+    {
+      myRawStream->setRom(myRomFile.getName(), myRomMD5);
+      myConsole->tia().setRawStream(myRawStream.get());
+    }
 
     const string saveOnExit = settings().getString("saveonexit");
     const bool devSettings = settings().getBool("dev.settings");
@@ -1046,8 +1059,7 @@ double OSystem::dispatchEmulation(EmulationWorker& emulationWorker)
     myConsole->fry();
 
   // Return the 6507 time used in seconds
-  return static_cast<double>(totalCycles) /
-      static_cast<double>(timing.cyclesPerSecond());
+  return DBL(totalCycles) / DBL(timing.cyclesPerSecond());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1075,7 +1087,14 @@ void OSystem::mainLoop()
 
     double timesliceSeconds;  // NOLINT(cppcoreguidelines-init-variables)
 
-    if (myEventHandler->state() == EventHandlerState::EMULATION)
+    if (myEventHandler->state() == EventHandlerState::EMULATION &&
+        myRawStream && myRawStream->isBacklogged()) [[unlikely]]
+    {
+      // Hold off emulating until the raw stream's writer catches up, so the
+      // UI stays responsive meanwhile
+      timesliceSeconds = 1. / 60.;
+    }
+    else if (myEventHandler->state() == EventHandlerState::EMULATION)
     {
       // Dispatch emulation and render frame (if applicable)
       timesliceSeconds = dispatchEmulation(emulationWorker);
@@ -1093,8 +1112,8 @@ void OSystem::mainLoop()
     else if(myEventHandler->state() == EventHandlerState::PLAYBACK)
     {
       // Playback at emulation speed
-      timesliceSeconds = static_cast<double>(myConsole->tia().scanlinesLastFrame() * 76) /
-        static_cast<double>(myConsole->emulationTiming().cyclesPerSecond());
+      timesliceSeconds = DBL(myConsole->tia().scanlinesLastFrame() * 76) /
+        DBL(myConsole->emulationTiming().cyclesPerSecond());
       myFrameBuffer->update();
     }
     else
@@ -1102,13 +1121,14 @@ void OSystem::mainLoop()
       // Render the GUI with 60 Hz in all other modes
       timesliceSeconds = 1. / 60.;
       myFrameBuffer->update();
-    #ifdef DEBUGGER_SUPPORT
-      // While in the debugger, also drive its companion TIA window (if open).
-      // It renders into its own window via a scoped active-FrameBuffer swap.
-      if(myEventHandler->state() == EventHandlerState::DEBUGGER && myDebugger)
-        myDebugger->renderTiaWindow();
-    #endif
     }
+
+  #ifdef DEBUGGER_SUPPORT
+    // Render the open companion windows.  Not gated on DEBUGGER state: the
+    // memory-view window stays open while emulating, to show live effects.
+    if(myDebugger)
+      myDebugger->renderSecondaryWindow();
+  #endif
 
     const duration<double> timeslice(timesliceSeconds);
     virtualTime += duration_cast<high_resolution_clock::duration>(timeslice);
@@ -1117,8 +1137,8 @@ void OSystem::mainLoop()
     // We allow 6507 time to lag behind by one frame max
     const double maxLag = myConsole
       ? (
-        static_cast<double>(myConsole->emulationTiming().cyclesPerFrame()) /
-        static_cast<double>(myConsole->emulationTiming().cyclesPerSecond())
+        DBL(myConsole->emulationTiming().cyclesPerFrame()) /
+        DBL(myConsole->emulationTiming().cyclesPerSecond())
       )
       : 0;
 
