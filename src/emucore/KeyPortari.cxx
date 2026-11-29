@@ -78,7 +78,7 @@ uint8_t KeyPortari::getKeyCode(const Event &event) {
 */
 
 KeyPortari::KeyCodeMappingArray KeyPortari::KP24CharKeyCodeMappingArray = {
-  {Event::KeyPortariBackspace,      2},
+  {Event::KeyPortariBackspace,       2},
   {Event::KeyPortariUpArrow,       ' '},
   {Event::KeyPortariDownArrow,     ' '},
   {Event::KeyPortariLeftArrow,     ' '},
@@ -205,12 +205,12 @@ KeyPortari::KeyCodeMappingArray KeyPortari::KP24CharKeyCodeMappingArray = {
 */
 
 KeyPortari::KeyCodeMappingArray KeyPortari::KPAsciiKeyCodeMappingArray = {
-  {Event::KeyPortariEscape,        27},
-  {Event::KeyPortariUpArrow,       11},
-  {Event::KeyPortariDownArrow,     10},
-  {Event::KeyPortariLeftArrow,     4},
-  {Event::KeyPortariRightArrow,    21},
-  {Event::KeyPortariTab,           9},
+  {Event::KeyPortariEscape,         27},
+  {Event::KeyPortariUpArrow,        11},
+  {Event::KeyPortariDownArrow,      10},
+  {Event::KeyPortariLeftArrow,       4},
+  {Event::KeyPortariRightArrow,     21},
+  {Event::KeyPortariTab,             9},
   {Event::KeyPortariExclam,        '!'},
   {Event::KeyPortariDoubleQuote,   '"'},
   {Event::KeyPortariApostrophe,   '\''},
@@ -305,25 +305,25 @@ KeyPortari::KeyCodeMappingArray KeyPortari::KPAsciiKeyCodeMappingArray = {
   {Event::KeyPortariRightBrace,    '}'},
   {Event::KeyPortariTilde,         '~'},
   {Event::KeyPortariComma,         ','},
-  {Event::KeyPortariEnter,         13},
-  {Event::KeyPortariReturn,        13},
+  {Event::KeyPortariEnter,          13},
+  {Event::KeyPortariReturn,         13},
   {Event::KeyPortariSpace,         ' '},
   {Event::KeyPortariQuestion,      '?'},
   {Event::KeyPortariSlash,         '/'},
   {Event::KeyPortariDelete,        127},
-  {Event::KeyPortariBackspace,     8},
-  {Event::KeyPortariEnd,           2},
-  {Event::KeyPortariPageUp,        3},
-  {Event::KeyPortariPageDown,      25},
-  {Event::KeyPortariF1,            26},
-  {Event::KeyPortariF2,            14},
-  {Event::KeyPortariF3,            15},
-  {Event::KeyPortariF3,            16},
-  {Event::KeyPortariF5,            17},
-  {Event::KeyPortariF3,            18},
-  {Event::KeyPortariF6,            19},
-  {Event::KeyPortariF10,           20},
-  {Event::KeyPortariF11,           22}
+  {Event::KeyPortariBackspace,       8},
+  {Event::KeyPortariHome,            2},
+  {Event::KeyPortariEnd,             3},
+  {Event::KeyPortariPageUp,         26},
+  {Event::KeyPortariPageDown,       25},
+  {Event::KeyPortariF1,             14},
+  {Event::KeyPortariF2,             15},
+  {Event::KeyPortariF3,             16},
+  {Event::KeyPortariF4,             17},
+  {Event::KeyPortariF5,             18},
+  {Event::KeyPortariF6,             19},
+  {Event::KeyPortariF10,            20},
+  {Event::KeyPortariF11,            22}
 };
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
