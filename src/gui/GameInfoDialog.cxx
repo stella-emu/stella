@@ -1244,7 +1244,7 @@ void GameInfoDialog::saveProperties()
   // Controller properties
   string controller = myLeftPort->getSelectedTag().toString();
   myGameProperties.set(PropType::Controller_Left, controller);
-  if(controller != "AUTO" && controller != "QUADTARI")
+  if(controller != "AUTO" && controller != "QUADTARI" && controller != "KEYPORTARI")
   {
     myGameProperties.set(PropType::Controller_Left1, "");
     myGameProperties.set(PropType::Controller_Left2, "");
@@ -1252,7 +1252,7 @@ void GameInfoDialog::saveProperties()
 
   controller = myRightPort->getSelectedTag().toString();
   myGameProperties.set(PropType::Controller_Right, controller);
-  if(controller != "AUTO" && controller != "QUADTARI")
+  if(controller != "AUTO" && controller != "QUADTARI" && controller != "KEYPORTARI")
   {
     myGameProperties.set(PropType::Controller_Right1, "");
     myGameProperties.set(PropType::Controller_Right2, "");

@@ -39,8 +39,8 @@ KeyPortariDialog::KeyPortariDialog(GuiObject* boss, const GUI::Font& font, Prope
   const GUI::Font& ifont = instance().frameBuffer().infoFont();
   WidgetArray wid;
   VariantList protocols;
-  VarList::push_back(protocols, "ALPHANUMERIC");
-  VarList::push_back(protocols, "ASCII");
+  VarList::push_back(protocols, "24CHAR", "24CHAR");
+  VarList::push_back(protocols, "ASCII", "ASCII");
 
   VariantList ctrls;
 
@@ -109,7 +109,7 @@ void KeyPortariDialog::layout()
 
   // See the c'tor: the width is the dialog's choice, so it is re-applied here
   // from the live font rather than left at whatever the c'tor computed
-  const int pwidth = _font.getStringWidth("Alphanumeric  ");
+  const int pwidth = _font.getStringWidth("Joystick  ");
   for(auto* p: {myProtocol, myLeft1Port, myRight1Port})
     p->setBoxWidth(pwidth);
 

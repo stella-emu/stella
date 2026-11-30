@@ -59,8 +59,8 @@ class KeyPortari
        KeyPortari protocol setting
      */
     enum Protocol {
-      Alphanumeric, // Alphanumeric characters with port forwarding
-      Ascii         // Full ASCII range, no port forwarding
+      KP24Char, // Alphanumeric characters with port forwarding
+      KPAscii         // Full ASCII range, no port forwarding
     };
 
     struct KeyCodeMapping {

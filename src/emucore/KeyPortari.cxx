@@ -28,15 +28,20 @@
 
 KeyPortari::KeyPortari(const Properties &properties)
 {
-  myProtocol = KeyPortari::Protocol::Ascii;
-  myLeftCType = Controller::Type::Joystick;
-  myRightCType = Controller::Type::Joystick;
+  
+  const string_view protocolString = properties.get(PropType::Controller_KeyPortari);
+  const string_view leftCTypeString = properties.get(PropType::Controller_Left1);
+  const string_view rightCTypeString = properties.get(PropType::Controller_Right1);
+  
+  myProtocol = protocolString == "24CHAR" ? KeyPortari::Protocol::KP24Char : KeyPortari::Protocol::KPAscii;
+  myLeftCType = Controller::getType(leftCTypeString);
+  myRightCType = Controller::getType(rightCTypeString);
 }
 
 unique_ptr<Controller> KeyPortari::getControllerPort(const Controller::Jack jack, const Event& event, const System& system)
 {
   unique_ptr<KPControl> controller = std::make_unique<KPControl>(*this, jack, event, system);
-  if (myProtocol == KeyPortari::Protocol::Alphanumeric) {
+  if (myProtocol == KeyPortari::Protocol::KP24Char) {
     unique_ptr<Controller> passthroughController = getPassthroughControllerPort(jack == Controller::Jack::Left ? myLeftCType : myRightCType, jack, event, system);
     controller->addPassthroughController(passthroughController);
   }
@@ -61,7 +66,7 @@ unique_ptr<Controller> KeyPortari::getPassthroughControllerPort(Controller::Type
 }
 
 uint8_t KeyPortari::getKeyCode(const Event &event) {
-  const KeyCodeMappingArray &keyCodeMappingArray = myProtocol == KeyPortari::Protocol::Alphanumeric ? KP24CharKeyCodeMappingArray : KPAsciiKeyCodeMappingArray;
+  const KeyCodeMappingArray &keyCodeMappingArray = myProtocol == KeyPortari::Protocol::KP24Char ? KP24CharKeyCodeMappingArray : KPAsciiKeyCodeMappingArray;
   // iterate through possible keys
   for (auto &mapping : keyCodeMappingArray) {
     if (event.get(mapping.event)) {
