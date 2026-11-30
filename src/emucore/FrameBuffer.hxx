@@ -704,6 +704,12 @@ class FrameBuffer
       fits with the reference font also fits with a larger one
     */
     void setupTIAMinZoom();
+
+    /**
+      Step the dialog font down while the window is too small for the one in
+      the settings (see FontManager::setDialogSpace()).
+    */
+    void fitDialogFont(const WindowState& win);
   #endif  // GUI_SUPPORT
 
   #ifdef GUI_SUPPORT

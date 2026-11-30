@@ -161,7 +161,7 @@ void Dialog::open()
   // can be bigger than the current window; inform the user instead of silently
   // clipping it (drawing out-of-bounds is safely skipped by FBSurface)
   if(exceedsScreen())
-    showTextMessage("Dialog too large for screen",
+    showTextMessage("Dialog too large; enlarge window or use smaller font",
                     MessagePosition::BottomCenter, true);
 }
 

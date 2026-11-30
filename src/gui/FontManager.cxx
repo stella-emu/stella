@@ -17,6 +17,7 @@
 
 #include "OSystem.hxx"
 #include "Settings.hxx"
+#include "TIAConstants.hxx"
 
 // This is the only place the built-in font data is pulled in.  Each of these
 // headers defines its glyph bitmap with internal linkage, so every additional
@@ -203,6 +204,17 @@ const FontDesc& FontManager::referenceDesc()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Common::Size FontManager::minDialogSpace(const FontDesc& fd)
+{
+  const FontDesc& ref = referenceDesc();
+  const uInt32 zoom_w = (fd.maxwidth * 4 * 2) / ref.maxwidth,
+               zoom_h = (fd.height * 4 * 2) / ref.height;
+
+  return Common::Size(TIAConstants::viewableWidth * zoom_w / 4,
+                      TIAConstants::viewableHeight * zoom_h / 4);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 const FontDesc& FontManager::smallestDesc()
 {
   return GUI::stellaDesc;           //  6x10
@@ -233,7 +245,9 @@ void FontManager::loadConfig(const Settings& settings)
 
   // The dialog font, and the info font that pairs with it unless it names a
   // font of its own
-  const FontDesc& dialog = fontDesc(value(FontRole::Dialog));
+  myConfiguredDialog = &fontDesc(value(FontRole::Dialog));
+  myDialogDesc = &fittingDialogDesc(*myConfiguredDialog);
+  const FontDesc& dialog = *myDialogDesc;
   fontFor(FontRole::Dialog).changeDesc(dialog);
 
   const string_view info = value(FontRole::Info);
@@ -276,4 +290,31 @@ void FontManager::loadConfig(const Settings& settings)
 void FontManager::changeRomInfoFont(const FontDesc& fd)
 {
   fontFor(FontRole::RomInfo).changeDesc(fd);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool FontManager::setDialogSpace(const Common::Size& space)
+{
+  myDialogSpace = space;
+
+  return &fittingDialogDesc(*myConfiguredDialog) != myDialogDesc;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+const FontDesc& FontManager::fittingDialogDesc(const FontDesc& configured) const
+{
+  if(!myDialogSpace.valid())
+    return configured;
+
+  // The largest UI font that fits, never one larger than the settings name
+  for(const FontEntry& entry: UI_FONTS | std::views::reverse)
+  {
+    const FontDesc& fd = fontDesc(entry.name);
+    const Common::Size need = minDialogSpace(fd);
+    if(fd.height <= configured.height &&
+       need.w <= myDialogSpace.w && need.h <= myDialogSpace.h)
+      return fd;
+  }
+
+  return fontDesc(UI_FONTS.front().name);
 }
