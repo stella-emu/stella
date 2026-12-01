@@ -21,6 +21,7 @@
 class Settings;
 
 #include "Font.hxx"
+#include "Rect.hxx"
 #include "bspf.hxx"
 
 /**
@@ -126,6 +127,12 @@ class FontManager
     static const FontDesc& referenceDesc();
 
     /**
+      Get the smallest space dialogs in this font fit, in 25% steps of the TIA
+      zoom: the reference font's fit 2x, and the others scale from it.
+    */
+    static Common::Size minDialogSpace(const FontDesc& fd);
+
+    /**
       Get the smallest built-in font, used where space is very limited.
     */
     static const FontDesc& smallestDesc();
@@ -207,7 +214,26 @@ class FontManager
     */
     void changeRomInfoFont(const FontDesc& fd);
 
+    /**
+      Set the space the dialogs have.  While it is smaller than the dialog
+      font in the settings needs, loadConfig() uses the largest UI font that
+      fits instead; the setting itself is left alone.
+
+      @param space  The space the dialogs have, or an invalid size for no limit
+      @return  Whether the dialog font changes; if so, the caller must apply
+               it with OSystem::refreshFonts()
+    */
+    bool setDialogSpace(const Common::Size& space);
+
+    /**
+      Get the dialog font the settings name, whatever setDialogSpace() allows.
+    */
+    const FontDesc& configuredDialogDesc() const { return *myConfiguredDialog; }
+
   private:
+    // The dialog font to use for the settings' choice, given the dialog space
+    const FontDesc& fittingDialogDesc(const FontDesc& configured) const;
+
     // The mutable side of font(); the change* methods above are the only
     // callers, since a role's Font is swapped in place and never replaced
     GUI::Font& fontFor(FontRole role)
@@ -223,6 +249,12 @@ class FontManager
     // even in a build without it, which costs a descriptor each and keeps the
     // role table the same shape everywhere
     std::array<GUI::Font, SZT(FontRole::numRoles)> myFonts;
+
+    // The space the dialogs have (invalid when unlimited), the dialog font the
+    // settings name, and the one in use
+    Common::Size myDialogSpace;
+    const FontDesc* myConfiguredDialog{nullptr};
+    const FontDesc* myDialogDesc{nullptr};
 
   private:
     // Following constructors and assignment operators not supported

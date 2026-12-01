@@ -922,8 +922,8 @@ Two corollaries:
   `label->setWidth(font.getStringWidth(label->getLabel()))` — this both de-dups
   the string literal and stays font-reactive.
 - A dialog that ends up **larger than the screen** at a big font is detected
-  automatically (`Dialog::exceedsScreen()` shows a "Dialog too large for screen"
-  message on open). You don't need to guard against it.
+  automatically (`Dialog::exceedsScreen()` shows a "Dialog too large; enlarge
+  window or use smaller font" message on open). You don't need to guard against it.
 
 ---
 

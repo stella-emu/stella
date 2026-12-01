@@ -230,13 +230,46 @@ void FrameBuffer::setupTIAMinZoom()
   // Determine minimal zoom level based on the dialog font
   //  So what fits with default font should fit for any font.
   //  However, we have to make sure all Dialogs are sized using the fontsize.
-  const FontDesc& fd = myOSystem.fonts().font().desc();
-  const FontDesc& ref = FontManager::referenceDesc();
-  const int zoom_h = (fd.height * 4 * 2) / ref.height;
-  const int zoom_w = (fd.maxwidth * 4 * 2) / ref.maxwidth;
+  //  The font in the settings counts, not one stepped down by fitDialogFont()
+  const Common::Size space =
+    FontManager::minDialogSpace(myOSystem.fonts().configuredDialogDesc());
 
-  // round to 25% steps, >= 200%
-  myTIAMinZoom = std::max(std::max(zoom_w, zoom_h) / 4., 2.);
+  // 25% steps, >= 200%
+  myTIAMinZoom = std::max({DBL(space.w) / TIAConstants::viewableWidth,
+                           DBL(space.h) / TIAConstants::viewableHeight, 2.});
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void FrameBuffer::fitDialogFont(const WindowState& win)
+{
+  // Only the primary window shows dialogs in the dialog font
+  if(&win != &myPrimaryWindow)
+    return;
+
+  Common::Size space;
+  switch(win.bufferType)
+  {
+    case BufferType::Emulator:
+    {
+      // The menus share the TIA window, which at the smallest zoom can still be
+      // too small for the font (e.g. without aspect correction)
+      const uInt32 scale = hidpiScaleFactor(win);
+      space = Common::Size(win.vidMode.screenS.w / scale, win.vidMode.screenS.h / scale);
+      break;
+    }
+
+    case BufferType::Launcher:
+      // No limit; the launcher uses the font in the settings
+      break;
+
+    default:
+      // The debugger keeps the font emulation had, so moving between the two
+      // does not re-font every dialog each time
+      return;
+  }
+
+  if(myOSystem.fonts().setDialogSpace(space))
+    myOSystem.refreshFonts();
 }
 #endif  // GUI_SUPPORT
 
@@ -1487,6 +1520,10 @@ FBInitStatus FrameBuffer::applyVideoMode(WindowState& win)
 
     resetSurfaces(win);
     setCursorState(win);
+
+  #ifdef GUI_SUPPORT
+    fitDialogFont(win);
+  #endif
 
     win.pendingRender = true;
   }
