@@ -376,6 +376,10 @@ namespace SpeakJetChip {
     uInt8 volume4{0}, volume5{0};
     uInt8 distortion{0};
     bool half{false};
+    // Where the volumes and distortion slide to, a step a tick over 'ticks'
+    // from the sound's start; no ticks, they hold
+    uInt8 volume4End{0}, volume5End{0}, distortionEnd{0};
+    uInt8 ticks{0};
   };
   constexpr std::array<NoiseRegisters, 72> NOISE_REGISTERS = {{
     { },  // 128 IY
@@ -441,11 +445,11 @@ namespace SpeakJetChip {
     { 3600, 3900, 0, 9, 156, false },  // 188 SO
     { 3600, 3900, 6, 6, 243, false },  // 189 SH
     { 2100, 2600, 2, 2, 255, false },  // 190 TH
-    { 3912, 3790, 6, 11, 119, true  },  // 191 TT
+    { 3912, 3790, 20, 3, 85, true , 2, 6, 224, 10 },  // 191 TT
     { 3400, 3390, 12, 3, 125, true  },  // 192 TU
     { 378, 3850, 2, 12, 119, true  },  // 193 TS
     { 2223, 2200, 8, 1, 250, true  },  // 194 KE
-    { 1402, 2000, 6, 7, 255, true  },  // 195 KO
+    { 1402, 2000, 11, 8, 255, true , 6, 5, 255, 7 },  // 195 KO
     { 2010, 2000, 10, 11, 129, true  },  // 196 EK
     { 1945, 2000, 11, 6, 254, true  },  // 197 OK
     { 1009, 2702, 1, 1, 255, true  },  // 198 PE

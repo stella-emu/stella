@@ -151,6 +151,18 @@ namespace {
     return code == 191 ? 9.0 : code == 194 ? 8.0 : code == 195 ? 5.0 : 0.0;
   }
 
+  // Into a voiced sound TT KE KO keep this share of the join and this much
+  // more, at the Reset's Speed; the voiced sound takes the rest
+  constexpr double STOP_JOIN_SHARE = 0.565;
+  constexpr double stopJoinMs(int code)
+  {
+    return code == 191 ? 2.0 : code == 195 ? 8.0 : 0.0;
+  }
+  constexpr bool sharesJoin(int code)
+  {
+    return code == 191 || code == 194 || code == 195;
+  }
+
   // The voiceless stops: TT TU TS KE KO EK OK PE PO
   constexpr bool voicelessStop(int code)
   {
@@ -198,10 +210,11 @@ namespace {
   constexpr double NOISE_RAMP_MS = 1.5;
   constexpr double NOISE_END_MS = 11.0;
 
-  // FF SE SH TH end over their own time
+  // FF SE SH TH end over their own time; TT's burst stops without a fade
   constexpr double noiseEndMs(int code)
   {
-    return code == 186 ? 5.0 : code == 187 ? 17.0 : code == 190 ? 4.0 : NOISE_END_MS;
+    return code == 186 ? 5.0 : code == 187 ? 17.0 : code == 190 ? 4.0
+         : code == 191 ? 0.0 : NOISE_END_MS;
   }
 
   // And ending a run sound this much shorter at the Reset's Speed, JH too
@@ -675,7 +688,18 @@ double SpeakJetMSA::joinedMs(int code, const Next& next, double ms, double& clos
 {
   const double joined = BSPF::clamp(ms + extra(code, next, closureMs),
                                     ms * JOIN_MIN_SCALE, ms * JOIN_MAX_SCALE);
-  if(!pulsed(code) || next.code > SpeakJet::LAST_ALLOPHONE)
+  if(next.code > SpeakJet::LAST_ALLOPHONE)
+    return joined;
+
+  // A voiceless stop keeps part of the join, the voiced sound after it the rest
+  if(sharesJoin(code) && voicedThrough(next.code))
+  {
+    const double joinMs = joined - ms;
+    myHandOverMs = (1.0 - STOP_JOIN_SHARE) * joinMs;
+    return ms + STOP_JOIN_SHARE * joinMs +
+           stopJoinMs(code) * SpeakJetTables::speedFactor(next.speed);
+  }
+  if(!pulsed(code))
     return joined;
 
   // A pulsed effect gives up the same time whatever sound follows, which
@@ -795,7 +819,7 @@ void SpeakJetMSA::handOver(int code, int next, size_t after)
                               last.samples > least ? last.samples - least : 0);
   last.samples -= cut;
   last.handsOver = true;
-  myHandOverMs = DBL(cut) * 1000.0 / SpeakJetSynth::RATE;
+  myHandOverMs += DBL(cut) * 1000.0 / SpeakJetSynth::RATE;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1181,8 +1205,22 @@ double SpeakJetMSA::next()
         myEnds = !noiseRunsOn() && !(voicelessFricative(s.code) && voicingFollows());
         myEndKnown = true;
       }
-      const double out = s.handsOver || (myEndKnown && !myEnds) ? 1.0
+      const double out = s.handsOver || fade <= 0.0 || (myEndKnown && !myEnds) ? 1.0
                        : std::min(1.0, (length - pos) / fade);
+      // Its volumes and distortion slide to their end a step a tick, and hold
+      const NoiseRegisters& noise = NOISE_REGISTERS[SZT(s.code - SpeakJet::FIRST_SOUND)];
+      if(noise.ticks > 0)
+      {
+        const double tickSamples = TICK_MS[std::min(s.speed, SpeakJet::MAX_SPEED)] *
+                                   SpeakJetSynth::RATE / 1000.0;
+        const double p = std::min(std::floor(pos / tickSamples), DBL(noise.ticks)) / DBL(noise.ticks);
+        const auto slide = [p](uInt8 from, uInt8 to) {
+          return std::round(DBL(from) + p * (DBL(to) - DBL(from)));
+        };
+        myRegs.volume[3] = slide(noise.volume4, noise.volume4End);
+        myRegs.volume[4] = slide(noise.volume5, noise.volume5End);
+        myRegs.distortion = slide(noise.distortion, noise.distortionEnd);
+      }
       myRegs.envelopeHz = myF0;
       myRegs.master = s.master * in * out;
       y = synth(myRegs) * SpeakJetTables::SPEECH_GAIN;
