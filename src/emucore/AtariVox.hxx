@@ -109,14 +109,27 @@ class AtariVox : public Controller
 
     /**
       Save/load the controller state: the EEPROM's in-flight I2C transaction,
-      then the SpeakJet shift state, so a state saved mid-byte doesn't drop
-      the partially-shifted speech byte.
+      then the SpeakJet receiver state, so a state saved mid-byte doesn't
+      drop the partially received speech byte.
     */
     bool save(Serializer& out) const override;
     bool load(Serializer& in) override;
 
   private:
-   void clockDataIn(bool value);
+    /**
+      Pass the SpeakJet DATA pin's new level to the serial receiver.
+
+      @param value The level being written to pin 1
+    */
+    void clockDataIn(bool value);
+
+    /**
+      Take every bit sample due by the given cycle, on the level pin 1 has
+      held since its last write.
+
+      @param cycle The current CPU cycle
+    */
+    void runReceiver(uInt64 cycle);
 
   private:
     // The 24LC256 EEPROM, the same part the SaveKey uses
@@ -126,20 +139,19 @@ class AtariVox : public Controller
     // serial port, or a software synthesizer
     unique_ptr<SpeakJetBackend> myBackend;
 
-    // How many bits have been shifted into the shift register?
-    uInt8 myShiftCount{0};
+    // The SpeakJet's 19200 baud receiver, as measured on a real AtariVox:
+    // a falling edge on an idle line starts a byte (no start bit check),
+    // each bit is sampled 25 cycles in, and the stop bit is ignored
+    static constexpr uInt32 BIT_CYCLES = 62, SAMPLE_CYCLES = 25;
 
-    // Shift register. Data comes in serially:
-    // 1 start bit, always 0
-    // 8 data bits, LSB first
-    // 1 stop bit, always 1
-    uInt16 myShiftRegister{0};
+    // The next bit to sample: 1-8 are data, 9 the stop bit; 0 when idle
+    uInt8 myRxBit{0};
 
-    // When did the last data write start, in CPU cycles?
-    // The real SpeakJet chip reads data at 19200 bits/sec. Alex's
-    // driver code sends data at 62 CPU cycles per bit, which is
-    // "close enough".
-    uInt64 myLastDataWriteCycle{0};
+    // Data bits received so far, LSB first
+    uInt16 myRxData{0};
+
+    // CPU cycle of the falling edge that started the current byte
+    uInt64 myRxStartCycle{0};
 
   private:
     // Following constructors and assignment operators not supported

@@ -92,8 +92,9 @@ void AtariVox::write(DigitalPin pin, bool value)
     // Pin 1: SpeakJet DATA
     //        output serial data to the speakjet
     case DigitalPin::One:
-      setPin(pin, value);
+      // Before the pin changes, take the bit samples due while it held its old level
       clockDataIn(value);
+      setPin(pin, value);
       break;
 
     // Pin 3: EEPROM SDA
@@ -118,48 +119,50 @@ void AtariVox::write(DigitalPin pin, bool value)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void AtariVox::clockDataIn(bool value)
 {
-  if(value && (myShiftCount == 0))
-    return;
-
-  // If this is the first write this frame, or if it's been a long time
-  // since the last write, start a new data byte.
   const uInt64 cycle = mySystem.cycles();
-  if((cycle < myLastDataWriteCycle) || (cycle > myLastDataWriteCycle + 1000))
-  {
-    myShiftRegister = 0;
-    myShiftCount = 0;
-  }
+  runReceiver(cycle);
 
-  // If this is the first write this frame, or if it's been 62 cycles
-  // since the last write, shift this bit into the current byte.
-  if((cycle < myLastDataWriteCycle) || (cycle >= myLastDataWriteCycle + 62))
+  // Any falling edge starts a byte, however short the low; the SaveKey
+  // routines' I2C writes pulse this pin low, and the chip sees those too
+  if(myRxBit == 0 && !value && getPin(DigitalPin::One))
   {
-    myShiftRegister >>= 1U;
-    myShiftRegister |= (U32(value) << 15U);
-    if(++myShiftCount == 10)
+    myRxBit = 1;
+    myRxData = 0;
+    myRxStartCycle = cycle;
+  }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void AtariVox::runReceiver(uInt64 cycle)
+{
+  // The cycle count goes back on a reset or a state load
+  if(cycle < myRxStartCycle)
+    myRxBit = 0;
+
+  const bool level = getPin(DigitalPin::One);
+  while(myRxBit != 0 &&
+        myRxStartCycle + SAMPLE_CYCLES + U64(BIT_CYCLES) * myRxBit <= cycle)
+  {
+    if(myRxBit == 9)
     {
-      myShiftCount = 0;
-      myShiftRegister >>= 6U;
-      if(!(myShiftRegister & (1U<<9U)))
-        cerr << "AtariVox: bad start bit\n";
-      else if((myShiftRegister & 1U))
-        cerr << "AtariVox: bad stop bit\n";
-      // Speech sent during autodetection would be heard twice on a real AtariVox
-      else if(!mySystem.autodetectMode())
-      {
-        const uInt8 data = ((U32(myShiftRegister) >> 1U) & 0xffU);
-        myBackend->write(data);
-      }
-      myShiftRegister = 0;
+      myRxBit = 0;
+      break;
     }
-  }
+    myRxData |= U32(level) << (myRxBit - 1U);
 
-  myLastDataWriteCycle = cycle;
+    // The chip acts on a byte whatever its stop bit, so it goes out now;
+    // speech sent during autodetection would be heard twice on a real AtariVox
+    if(myRxBit == 8 && !mySystem.autodetectMode())
+      myBackend->write(U8(myRxData));
+    ++myRxBit;
+  }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void AtariVox::update()
 {
+  // A byte whose last bits needed no write is finished here
+  runReceiver(mySystem.cycles());
   myBackend->update();
 }
 
@@ -167,9 +170,9 @@ void AtariVox::update()
 void AtariVox::reset()
 {
   // Drop any partially received byte, so it can't be completed after the reset
-  myShiftRegister = 0;
-  myShiftCount = 0;
-  myLastDataWriteCycle = 0;
+  myRxBit = 0;
+  myRxData = 0;
+  myRxStartCycle = 0;
   // SpeakJetBackend::reset(), not unique_ptr::reset()
   (*myBackend).reset();
   myEEPROM->systemReset();
@@ -205,9 +208,9 @@ bool AtariVox::save(Serializer& out) const
   if(!(Controller::save(out) && myEEPROM->save(out))) return false;
   try
   {
-    out.putByte(myShiftCount);
-    out.putShort(myShiftRegister);
-    out.putLong(myLastDataWriteCycle);
+    out.putByte(myRxBit);
+    out.putShort(myRxData);
+    out.putLong(myRxStartCycle);
   }
   catch(...)
   {
@@ -223,9 +226,9 @@ bool AtariVox::load(Serializer& in)
   if(!(Controller::load(in) && myEEPROM->load(in))) return false;
   try
   {
-    myShiftCount = in.getByte();
-    myShiftRegister = in.getShort();
-    myLastDataWriteCycle = in.getLong();
+    myRxBit = in.getByte();
+    myRxData = in.getShort();
+    myRxStartCycle = in.getLong();
   }
   catch(...)
   {
