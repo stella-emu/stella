@@ -466,6 +466,7 @@
 		DC6D286F30793918009BF1F9 /* SpeakJetBackend.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC6D285C30793918009BF1F9 /* SpeakJetBackend.hxx */; };
 		DC6D287030793918009BF1F9 /* SpeakJetStream.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC6D286030793918009BF1F9 /* SpeakJetStream.hxx */; };
 		DC6D287130793918009BF1F9 /* SpeakJetMSA.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC6D285E30793918009BF1F9 /* SpeakJetMSA.hxx */; };
+		DC6D287D30793918009BF1F9 /* SpeakJetSCP.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC6D287C30793918009BF1F9 /* SpeakJetSCP.hxx */; };
 		DC6D287230793918009BF1F9 /* SpeakJetChip.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC6D285D30793918009BF1F9 /* SpeakJetChip.hxx */; };
 		DC6D287430793918009BF1F9 /* SpeakJet.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC6D285A30793918009BF1F9 /* SpeakJet.hxx */; };
 		DC6D287530793918009BF1F9 /* SpeakJetStream.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC6D286130793918009BF1F9 /* SpeakJetStream.cxx */; };
@@ -1404,6 +1405,7 @@
 		DC6D285D30793918009BF1F9 /* SpeakJetChip.hxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = SpeakJetChip.hxx; sourceTree = "<group>"; };
 		DC6D285E30793918009BF1F9 /* SpeakJetMSA.hxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = SpeakJetMSA.hxx; sourceTree = "<group>"; };
 		DC6D285F30793918009BF1F9 /* SpeakJetMSA.cxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = SpeakJetMSA.cxx; sourceTree = "<group>"; };
+		DC6D287C30793918009BF1F9 /* SpeakJetSCP.hxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = SpeakJetSCP.hxx; sourceTree = "<group>"; };
 		DC6D286030793918009BF1F9 /* SpeakJetStream.hxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = SpeakJetStream.hxx; sourceTree = "<group>"; };
 		DC6D286130793918009BF1F9 /* SpeakJetStream.cxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = SpeakJetStream.cxx; sourceTree = "<group>"; };
 		DC6D286230793918009BF1F9 /* SpeakJetSerial.hxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = SpeakJetSerial.hxx; sourceTree = "<group>"; };
@@ -2777,6 +2779,7 @@
 				DC6D285D30793918009BF1F9 /* SpeakJetChip.hxx */,
 				DC6D285E30793918009BF1F9 /* SpeakJetMSA.hxx */,
 				DC6D285F30793918009BF1F9 /* SpeakJetMSA.cxx */,
+				DC6D287C30793918009BF1F9 /* SpeakJetSCP.hxx */,
 				DC6D286230793918009BF1F9 /* SpeakJetSerial.hxx */,
 				DC6D286330793918009BF1F9 /* SpeakJetSerial.cxx */,
 				DC6D286030793918009BF1F9 /* SpeakJetStream.hxx */,
@@ -3280,6 +3283,7 @@
 				DC6D286F30793918009BF1F9 /* SpeakJetBackend.hxx in Headers */,
 				DC6D287030793918009BF1F9 /* SpeakJetStream.hxx in Headers */,
 				DC6D287130793918009BF1F9 /* SpeakJetMSA.hxx in Headers */,
+				DC6D287D30793918009BF1F9 /* SpeakJetSCP.hxx in Headers */,
 				DC6D287230793918009BF1F9 /* SpeakJetChip.hxx in Headers */,
 				DC6D287430793918009BF1F9 /* SpeakJet.hxx in Headers */,
 				DC932D440F278A5200FEFEFC /* DefProps.hxx in Headers */,

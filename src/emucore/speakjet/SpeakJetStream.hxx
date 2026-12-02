@@ -26,6 +26,7 @@ class System;
 #include "SpeakJet.hxx"
 #include "SpeakJetBackend.hxx"
 #include "SpeakJetMSA.hxx"
+#include "SpeakJetSCP.hxx"
 
 /**
   Speaks without a real AtariVox attached, by running the chip itself: its
@@ -77,6 +78,11 @@ class SpeakJetStream : public SpeakJetBackend
     };
 
     /**
+      Put one byte into the input buffer, past the SCP.
+    */
+    void buffer(uInt8 code);
+
+    /**
       Drop all speech, queued or being said; the controls stay.
     */
     void silence();
@@ -112,6 +118,7 @@ class SpeakJetStream : public SpeakJetBackend
 
     SpeakJetMSA myMSA;
     SpeakJet myDecoder;
+    SpeakJetSCP mySCP;
 
     // The input buffer: its commands, the bytes held (the one being carried
     // out included) and that one's size, and a two-byte command's first half

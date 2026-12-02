@@ -91,6 +91,7 @@ void SpeakJet::reset()
   myNextScale = 100;
   myRepeat = 1;
 
+  mySink.reset();
   setParam(Param::Volume, INITIAL_VOLUME);
   setParam(Param::Speed, INITIAL_SPEED);
   setParam(Param::Pitch, INITIAL_PITCH);

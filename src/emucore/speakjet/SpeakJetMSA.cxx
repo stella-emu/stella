@@ -206,6 +206,26 @@ namespace {
   // arrives after
   constexpr double END_LEAD_MS = 35.0;
 
+  // SCP R stops a sound at its part's end if it comes 'lead' ticks before
+  // it, or holds the registers within 'lead' of the sound's end (scp4-scp6);
+  // effects count program ticks, speech the Reset's tick; part 0 = one part
+  struct Cut { int code; double part; double lead; };
+  constexpr std::array<Cut, 8> CUTS = {{
+    { 128, 28.0, 14.0 },   // IY
+    { 136, 31.0, 16.0 },   // AW, the lead the middle of its bracket
+    { 156, 26.0, 11.0 },   // OWIY
+    { 213, 138.0, 19.0 },  // A3, the lead the middle of its bracket
+    { 216, 60.0, 26.0 },   // A6
+    { 230, 59.0, 22.0 },   // C0
+    { 243, 0.0, 25.0 },    // D3
+    { 254, 138.0, 9.0 }    // M2
+  }};
+
+  // Held registers stop over this long at a Reset or Volume 0, and over the
+  // second for a pause, a phrase end or a sound (scp5, at the Reset's Speed)
+  constexpr double HOLD_STOP_MS = 9.0;
+  constexpr double HOLD_RELEASE_MS = 43.0;
+
   // A noise sound ramps in over this long, and out over the second
   constexpr double NOISE_RAMP_MS = 1.5;
   constexpr double NOISE_END_MS = 11.0;
@@ -366,6 +386,9 @@ void SpeakJetMSA::silence()
   myHandOverMs = 0.0;
   myJoin = {};
   myJumpWait = false;
+  myHold = false;
+  myHoldFade = 0;
+  mySoundDone = true;
   rest();
 }
 
@@ -390,13 +413,138 @@ void SpeakJetMSA::setParam(SpeakJet::Param param, uInt8 value)
 {
   switch(param)
   {
-    case SpeakJet::Param::Volume:  myVolume = value;  break;
+    case SpeakJet::Param::Volume:
+      myVolume = value;
+      if(value == 0)
+        release(HOLD_STOP_MS);
+      break;
     case SpeakJet::Param::Speed:   mySpeed = value;   break;
     case SpeakJet::Param::Pitch:   myPitch = value;   break;
     case SpeakJet::Param::Bend:
       // Higher would index past every per-Bend table
       myBend = std::min(value, SpeakJet::MAX_BEND);
       break;
+  }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void SpeakJetMSA::endOfPhrase()
+{
+  release(HOLD_RELEASE_MS);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void SpeakJetMSA::reset()
+{
+  release(HOLD_STOP_MS);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void SpeakJetMSA::release(double ms)
+{
+  if(!myHold || myHoldFade > 0)
+    return;
+
+  myHoldFadeLength = std::max(size_t{1}, SZT(ms * SpeakJetSynth::RATE / 1000.0));
+  myHoldFade = myHoldFadeLength;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+double SpeakJetMSA::held()
+{
+  // Whatever comes next waits for the held sound to fade
+  if(!mySegments.empty())
+    release(HOLD_RELEASE_MS);
+  if(myHoldFade == 0)
+    return synth(myRegs) * SpeakJetTables::SPEECH_GAIN;
+
+  Registers regs = myRegs;
+  regs.master *= DBL(myHoldFade) / DBL(myHoldFadeLength);
+  const double y = synth(regs) * SpeakJetTables::SPEECH_GAIN;
+  if(--myHoldFade == 0)
+  {
+    // Faded out, so what comes next starts as after a pause
+    myHold = false;
+    myLive = false;
+    myColdNext = true;
+    myLastCode = -1;
+    myLastKind = Kind::Quiet;
+    myLastSound = -1;
+  }
+  return y;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void SpeakJetMSA::cut()
+{
+  // Nothing the cleared buffer held is left to join or close into
+  myClosureMs = 0.0;
+  myHandOverMs = 0.0;
+  if(myHold || mySegments.empty())
+    return;
+
+  const Segment& s = mySegments.front();
+  const auto rule = std::ranges::find(CUTS, s.code, &Cut::code);
+  if(rule == CUTS.end() || std::cmp_not_equal(s.code, mySoundCode) ||
+     (s.kind != Kind::Effect && s.kind != Kind::Voiced))
+    return;
+
+  // Ticks into the sound as samples: an effect's program ticks, its last
+  // frames on the plain tick, or speech's tick under Speed, Fast and Slow
+  const Effect* fx = s.kind == Kind::Effect
+      ? &EFFECTS[SZT(s.code - SpeakJet::LAST_ALLOPHONE - 1)] : nullptr;
+  const double speechTick = TICK_MS[SpeakJet::INITIAL_SPEED] * s.timing *
+                            SpeakJetSynth::RATE / 1000.0;
+  const auto at = [&](double ticks) {
+    if(fx == nullptr)
+      return ticks * speechTick;
+    const double head = std::min(ticks, DBL(fx->lastFrame));
+    return head * s.tick + std::max(0.0, ticks - DBL(fx->lastFrame)) * s.lastTick;
+  };
+
+  // Where the sound ends, from its start
+  size_t last = 0;
+  while(last + 1 < mySegments.size() && !mySegments[last].last)
+    ++last;
+  const double start = DBL(mySoundPos - myPos);
+  double end = start;
+  for(size_t i = 0; i <= last; ++i)
+    end += DBL(mySegments[i].samples);
+  const double total = fx != nullptr ? DBL(fx->ticks) : (end - start) / speechTick;
+  const double endLead = at(total) - at(std::max(0.0, total - rule->lead));
+  const double now = DBL(mySoundPos);
+
+  if(rule->part > 0.0 && now < at(rule->part - rule->lead))
+  {
+    // It stops at the part's end, as a sound with nothing after it
+    double from = start;
+    for(size_t i = 0; i <= last; ++i)
+    {
+      Segment& seg = mySegments[i];
+      if(i == last || from + DBL(seg.samples) >= at(rule->part))
+      {
+        const double keep = std::max(at(rule->part) - from, i == 0 ? DBL(myPos + 1) : 1.0);
+        seg.samples = std::min(seg.samples, SZT(keep));
+        seg.last = true;
+        seg.ringsOut = seg.kind == Kind::Effect;
+        mySegments.erase(mySegments.begin() + I64(i) + 1, mySegments.end());
+        break;
+      }
+      from += DBL(seg.samples);
+    }
+    myJoin = {};
+  }
+  else if(now >= end - endLead)
+  {
+    // Too late to drop the next part and too late for the end: the
+    // registers stay as they are until something writes them
+    mySegments.clear();
+    myPos = 0;
+    myJoin = {};
+    myHold = true;
+    myHoldFade = 0;
+    myLastCode = -1;
+    myColdNext = true;
   }
 }
 
@@ -1096,6 +1244,9 @@ void SpeakJetMSA::begin()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 double SpeakJetMSA::next()
 {
+  if(myHold)
+    return held();
+
   // A run of voicing ends faded, and silence follows
   if(mySegments.empty())
   {
@@ -1106,8 +1257,19 @@ double SpeakJetMSA::next()
   if(myJoin.open)
     join();
   if(myPos == 0)
+  {
+    // A cut times itself from where the sound began
+    const int code = mySegments.front().code;
+    if(mySoundDone || code != mySoundCode)
+    {
+      mySoundCode = code;
+      mySoundPos = 0;
+    }
+    mySoundDone = false;
     begin();
+  }
   const Segment& s = mySegments.front();
+  ++mySoundPos;
 
   // The pitch moves with the formants over a voiced slide, elsewhere at once;
   // speech counts whole ticks, an effect keeps the table
@@ -1258,7 +1420,10 @@ double SpeakJetMSA::next()
       y = still() * SpeakJetTables::SPEECH_GAIN;
   }
 
-  if(++myPos >= s.samples)
+  // No new period starts past a cut, but the one in progress decays
+  const bool rings = s.ringsOut && myRegs.enveloped && mySounding &&
+                     !mySynth.startsPeriod(myRegs.envelopeHz);
+  if(++myPos >= s.samples && !rings)
   {
     // Past the sound's end, its join can no longer open
     if(mySegments.size() == myJoin.after + 1)
@@ -1270,6 +1435,7 @@ double SpeakJetMSA::next()
     const auto departs = SZT(RELEASE_DEPART_TICKS * TICK_MS[std::min(s.speed, SpeakJet::MAX_SPEED)] *
                              SpeakJetSynth::RATE / 1000.0);
     myPastRelease = s.kind == Kind::Thump && s.samples > departs ? s.samples - departs : 0;
+    mySoundDone = s.last;
     mySegments.pop_front();
     myPos = 0;
   }

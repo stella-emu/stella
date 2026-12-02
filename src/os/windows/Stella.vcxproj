@@ -2644,6 +2644,7 @@
     <ClInclude Include="..\..\emucore\speakjet\SpeakJetBackend.hxx" />
     <ClInclude Include="..\..\emucore\speakjet\SpeakJetChip.hxx" />
     <ClInclude Include="..\..\emucore\speakjet\SpeakJetMSA.hxx" />
+    <ClInclude Include="..\..\emucore\speakjet\SpeakJetSCP.hxx" />
     <ClInclude Include="..\..\emucore\speakjet\SpeakJetSerial.hxx" />
     <ClInclude Include="..\..\emucore\speakjet\SpeakJetStream.hxx" />
     <ClInclude Include="..\..\emucore\speakjet\SpeakJetSynth.hxx" />

@@ -79,11 +79,25 @@ class SpeakJetMSA : public SpeakJet::Sink
     */
     void rest();
 
+    /**
+      The input buffer was cleared (SCP R): the sound being said stops at the
+      end of its part in progress, unless the chip has already committed to
+      the next; at the very end of the sound its registers are held instead.
+    */
+    void cut();
+
+    /**
+      Whether a cut left the registers held, sounding with nothing said.
+    */
+    bool holding() const { return myHold; }
+
   public:
     void play(const SpeakJet::Utterance& utterance) override;
     void pause(uInt32 durationMs) override;
     void delay(uInt32 durationMs) override;
     void setParam(SpeakJet::Param param, uInt8 value) override;
+    void endOfPhrase() override;
+    void reset() override;
 
   private:
     /**
@@ -111,6 +125,9 @@ class SpeakJetMSA : public SpeakJet::Sink
       int code{-1};
       bool last{false};
       bool handsOver{false};
+
+      // Cut short, a pulsed effect's period in progress still plays out
+      bool ringsOut{false};
 
       // The Speed its slides run at, the Pitch it is said at, and the Volume,
       // which is the master register
@@ -257,6 +274,16 @@ class SpeakJetMSA : public SpeakJet::Sink
     */
     void begin();
 
+    /**
+      Let held registers fade out over 'ms', unless they already are.
+    */
+    void release(double ms);
+
+    /**
+      The next sample of held registers, fading once released.
+    */
+    double held();
+
   private:
     Lookahead myLookahead;
     SpeakJetSynth mySynth;
@@ -349,6 +376,18 @@ class SpeakJetMSA : public SpeakJet::Sink
     // The last sound said, for a repeat and a lead into a nasal; -1 once a
     // pause separates it from the next
     int myLastCode{-1};
+
+    // The sound the front segment belongs to, samples since it began, and
+    // whether the segment before was its last
+    int mySoundCode{-1};
+    size_t mySoundPos{0};
+    bool mySoundDone{true};
+
+    // A cut left the registers held, and the samples of their fade (left, of
+    // how many) once something releases them
+    bool myHold{false};
+    size_t myHoldFade{0};
+    size_t myHoldFadeLength{1};
 
   private:
     SpeakJetMSA() = delete;

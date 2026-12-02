@@ -112,6 +112,10 @@ class SpeakJet : public Serializable
         virtual void delay(uInt32 durationMs) = 0;
         virtual void setParam(Param param, uInt8 value) = 0;
         virtual void endOfPhrase() { }
+        /**
+          A Reset, before it restores the parameters.
+        */
+        virtual void reset() { }
 
       private:
         Sink(const Sink&) = delete;

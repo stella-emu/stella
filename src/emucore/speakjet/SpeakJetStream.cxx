@@ -110,6 +110,23 @@ void SpeakJetStream::write(uInt8 code)
     mySampleFraction = 0.0;
   }
 
+  const SpeakJetSCP::Result result = mySCP.receive(code);
+  if(result.clear)
+  {
+    // The SCP acts as the byte arrives, so the chip catches up to now first
+    update();
+    myQueue.clear();
+    myBuffered = myExecuting = 0;
+    myHalfCode = -1;
+    myMSA.cut();
+  }
+  for(uInt8 i = 0; i < result.count; ++i)
+    buffer(result.pass[i]);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void SpeakJetStream::buffer(uInt8 code)
+{
   Command command{code, 0, 1};
   if(myHalfCode >= 0)
   {
@@ -141,6 +158,7 @@ bool SpeakJetStream::ready()
 void SpeakJetStream::reset()
 {
   silence();
+  mySCP.reset();
   myDecoder.reset();
 }
 
@@ -160,7 +178,7 @@ void SpeakJetStream::silence()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool SpeakJetStream::idle() const
 {
-  return !myMSA.busy() && myQueue.empty();
+  return !myMSA.busy() && !myMSA.holding() && myQueue.empty();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -308,6 +326,10 @@ bool SpeakJetStream::save(Serializer& out) const
   if(myHalfCode >= 0)
     bytes.push_back(U8(myHalfCode));
 
+  // Then whatever brings the SCP back to where it was
+  const ByteArray scp = mySCP.replay();
+  bytes.insert(bytes.end(), scp.begin(), scp.end());
+
   try
   {
     // The serial port's flow control state, as it reads with no device attached
@@ -355,6 +377,7 @@ bool SpeakJetStream::load(Serializer& in)
   }
 
   // What the chip had yet to say is said from here
+  mySCP.reset();
   myDecoder.setState(state);
   for(const uInt8 code: bytes)
     write(code);

@@ -139,11 +139,6 @@ class AtariVox : public Controller
     // serial port, or a software synthesizer
     unique_ptr<SpeakJetBackend> myBackend;
 
-    // The SpeakJet's 19200 baud receiver, as measured on a real AtariVox:
-    // a falling edge on an idle line starts a byte (no start bit check),
-    // each bit is sampled 25 cycles in, and the stop bit is ignored
-    static constexpr uInt32 BIT_CYCLES = 62, SAMPLE_CYCLES = 25;
-
     // The next bit to sample: 1-8 are data, 9 the stop bit; 0 when idle
     uInt8 myRxBit{0};
 
@@ -152,6 +147,11 @@ class AtariVox : public Controller
 
     // CPU cycle of the falling edge that started the current byte
     uInt64 myRxStartCycle{0};
+
+    // The SpeakJet's 19200 baud receiver, as measured on a real AtariVox:
+    // a falling edge on an idle line starts a byte (no start bit check),
+    // each bit is sampled 25 cycles in, and the stop bit is ignored
+    static constexpr uInt32 BIT_CYCLES = 62, SAMPLE_CYCLES = 25;
 
   private:
     // Following constructors and assignment operators not supported
