@@ -210,14 +210,15 @@ bool OSystem::initialize(const Settings::Options& options)
   myJPGLib = std::make_unique<JPGLibrary>(*this);
 #endif
 
-  // Detect serial port for AtariVox-USB
-  // If a previously set port is defined, use it;
-  // otherwise use the first one found (if any)
-  const string_view avoxport = mySettings->getString("avoxport");
-  const StringList ports = MediaFactory::createSerialPort()->portNames();
+  // With a real AtariVox chosen and no port set, use the first port found
+  if(mySettings->getString("avoxmode") == "device" &&
+     mySettings->getString("avoxport").empty())
+  {
+    const StringList ports = MediaFactory::createSerialPort()->portNames();
 
-  if(avoxport.empty() && !ports.empty())
-    mySettings->setValue("avoxport", ports[0]);
+    if(!ports.empty())
+      mySettings->setValue("avoxport", ports[0]);
+  }
 
   return true;
 }

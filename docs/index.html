@@ -3082,11 +3082,10 @@
     </tr>
 
     <tr>
-      <td><pre>-avoxmode &lt;hardware|software&gt;</pre></td>
-      <td>Whether AtariVox speech comes from a real device attached to the serial
-          port, or is synthesized in software from recorded samples.  The default,
-          'hardware', falls back to software when no device can be reached, so
-          'software' is only needed to ignore a device that is plugged in.</td>
+      <td><pre>-avoxmode &lt;emulated|device&gt;</pre></td>
+      <td>Whether AtariVox speech is emulated (the default), or comes from a
+          real device attached to the serial port.  'device' falls back to
+          emulated when no device can be reached.</td>
     </tr>
 
     <tr>
@@ -4301,7 +4300,8 @@
           <tr><td>Swap Stelladaptor ports</td><td>Swap the order of the detected Stelladaptors/2600-daptors (see <b>Advanced Configuration - <a href="#Adaptor">Stelladaptor/2600-daptor Support</a></b>)</td><td>-saport</td></tr>
           <tr><td>Controller Database</td><td>Show all controllers that Stella knows about and allow assigning them to a default mapping port and removing them</td><td>&nbsp;</td></tr>
           <tr><td>Erase EEPROM</td><td>Erase the whole AtariVox/SaveKey flash memory</td><td>&nbsp;</td></tr>
-          <tr><td>AtariVox serial port</td><td>Described in further detail in <b>Advanced Configuration - <a href="#AtariVox">AtariVox/SaveKey Support</a></b> </td><td>-avoxport</td></tr>
+          <tr><td>AtariVox speech</td><td>Whether AtariVox speech is emulated, or comes from a real device on the serial port (falling back to emulated when it cannot be reached); takes effect the next time a ROM is loaded</td><td>-avoxmode</td></tr>
+          <tr><td>(AtariVox speech) port</td><td>Described in further detail in <b>Advanced Configuration - <a href="#AtariVox">AtariVox/SaveKey Support</a></b> </td><td>-avoxport</td></tr>
         </table>
       </td>
     </tr>
@@ -4589,8 +4589,10 @@
   <h2><b><a name="AtariVox">AtariVox/SaveKey Support</a></b></h2>
   <blockquote>
 
-  <p>Stella supports a real AtariVox device for the speech/SpeakJet portion
-  of the controller. You will need a real AtariVox device
+  <p>Stella emulates the speech/SpeakJet portion of the AtariVox by
+  default, so no device is needed. A real AtariVox device can be used
+  instead by setting '-avoxmode' to 'device' (or 'AtariVox speech' to
+  'Real device' in the UI); you will then need the device
   as well as some means of connecting it to your computer (some sort of
   serial port/USB adaptor). There should be drivers for your serial convertor,
   which allow your particular operating system to 'see' the device (configuring

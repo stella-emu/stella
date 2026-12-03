@@ -31,19 +31,18 @@ AtariVox::AtariVox(Jack jack, const Event& event, const OSystem& osystem,
   : Controller(jack, event, system, Controller::Type::AtariVox),
     myEEPROM{std::make_unique<MT24LC256>(eepromfile, system, callback)}
 {
-  // Talk to a real AtariVox when one is reachable on the configured port,
-  // unless speech has been forced to software
+  // Talk to a real AtariVox only when it is chosen and the configured port opens
   string deadPort;
 
   if(!portname.empty() &&
-     osystem.settings().getString("avoxmode") != "software")
+     osystem.settings().getString("avoxmode") == "device")
   {
     auto serial = std::make_unique<SpeakJetSerial>(portname);
 
     if(serial->isOpen())
       myBackend = std::move(serial);
     else
-      // Tried and failed, so say which port in about(); choosing software
+      // Tried and failed, so say which port in about(); choosing emulation
       // outright is not a failure and gets no such note
       deadPort = portname;
   }

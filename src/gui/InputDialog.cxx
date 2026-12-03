@@ -39,6 +39,11 @@
 #include "MediaFactory.hxx"
 #include "InputDialog.hxx"
 
+namespace {
+  // Shown in the serial port pop-up when there are no ports to offer
+  constexpr string_view NO_SERIAL_PORTS = "None detected";
+}  // namespace
+
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 InputDialog::InputDialog(OSystem& osystem, DialogContainer& parent,
                          const GUI::Font& font)
@@ -238,9 +243,16 @@ void InputDialog::addDevicePortTab()
                                          "Erase EEPROM", Cmd::EraseEeprom);
   wid.push_back(myEraseEEPROMButton);
 
-  // Add AtariVox serial port
-  myAVoxPortLbl = new LabelWidget(pane, _font, "AtariVox serial port");
-  myAVoxPort = new PopUpWidget(pane, _font, 1, VariantList{}, Cmd::CursorStateChanged);
+  // AtariVox speech: emulated, or a real device on the serial port
+  VariantList modes;
+  VarList::push_back(modes, "Emulated", "emulated");
+  VarList::push_back(modes, "Real device", "device");
+  myAVoxModeLbl = new LabelWidget(pane, _font, "AtariVox speech");
+  myAVoxMode = new PopUpWidget(pane, _font, modes, Cmd::AVoxModeChanged);
+  wid.push_back(myAVoxMode);
+
+  // AtariVox serial port, beside the speech pop-up and used only for a real device
+  myAVoxPort = new PopUpWidget(pane, _font, 1, VariantList{}, GuiCmd::None);
   myAVoxPort->setEditable(true);
   wid.push_back(myAVoxPort);
 
@@ -273,9 +285,8 @@ void InputDialog::addDevicePortTab()
     // than in the slider column above, so it lines up with nothing
     GUI::alignLabels({{myAutoFireRateLbl}});
 
-    // The serial port pop-up keeps its own column (it lines up with nothing),
-    // but it still wants the clearance between a label and the box beside it
-    GUI::alignLabels({{myAVoxPortLbl}});
+    // The AtariVox speech label lines up with nothing, but wants the clearance
+    GUI::alignLabels({{myAVoxModeLbl}});
 
     // Every row is as tall as what it holds (addAuto), so no height is stated and the
     // rows follow the font on their own
@@ -331,10 +342,13 @@ void InputDialog::addDevicePortTab()
     col.addAuto(std::move(portsRow));
 
     col.addSpace(VGAP * 3);
-    // The serial-port pop-up widens with the dialog and keeps its own height (it
-    // asks for no width of its own: the event mapper's list is what sets the
-    // dialog's width, and a port name needs far less than that)
-    col.addAuto(labeledRow(myAVoxPortLbl, myAVoxPort, 0, 0, true));
+    // AtariVox speech and its serial port share one row; the port pop-up fills
+    // what is left (the event mapper's list sets the dialog's width, not it)
+    auto avoxRow = std::make_unique<BoxLayout>(Dir::Horizontal);
+    avoxRow->addAuto(labeledRow(myAVoxModeLbl, myAVoxMode));
+    avoxRow->addSpace(fontWidth());
+    avoxRow->addStretch(alignedItem(myAVoxPort, HAlign::Fill, VAlign::Center));
+    col.addAuto(std::move(avoxRow));
   });
 }
 
@@ -503,10 +517,14 @@ void InputDialog::loadConfig()
   if(!avoxport.empty() && !BSPF::contains(ports, avoxport))
     VarList::push_back(items, avoxport, avoxport);
   if(items.empty())
-    VarList::push_back(items, "None detected");
+    VarList::push_back(items, NO_SERIAL_PORTS);
 
   myAVoxPort->addItems(items);
   myAVoxPort->setSelected(avoxport);
+
+  // AtariVox speech
+  myAVoxMode->setSelected(settings.getString("avoxmode"), "emulated");
+  handleAVoxModeState();
 
   // EEPROM erase (only enable in emulation mode and for valid controllers)
   if(instance().hasConsole())
@@ -589,8 +607,11 @@ void InputDialog::saveConfig()
   // Left & right ports
   instance().eventHandler().mapStelladaptors(mySAPort->getState() ? "rl" : "lr");
 
-  // AtariVox serial port
-  settings.setValue("avoxport", myAVoxPort->getText());
+  // AtariVox speech and serial port
+  settings.setValue("avoxmode", myAVoxMode->getSelectedTag().toString());
+  // The 'none detected' placeholder is not a port name
+  const string& avoxport = myAVoxPort->getText();
+  settings.setValue("avoxport", avoxport == NO_SERIAL_PORTS ? "" : avoxport);
 
   // *** Mouse ***
   // Use mouse as a controller
@@ -670,8 +691,10 @@ void InputDialog::setDefaults()
       // Left & right ports
       mySAPort->setState(false);
 
-      // AtariVox serial port
+      // AtariVox speech and serial port
+      myAVoxMode->setSelected("emulated");
       myAVoxPort->setSelectedIndex(0);
+      handleAVoxModeState();
       break;
 
     case 2:  // Mouse
@@ -863,6 +886,10 @@ void InputDialog::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
         "Erase EEPROM");
       break;
 
+    case Cmd::AVoxModeChanged:
+      handleAVoxModeState();
+      break;
+
     case Cmd::MouseControlChanged:
       handleMouseControlState();
       handleCursorState();
@@ -906,6 +933,18 @@ void InputDialog::updateAutoFireRate()
   myAutoFireRate->setEnabled(enable);
   myAutoFireRate->setValueLabel(rate ? std::to_string(rate) : "Off");
   myAutoFireRate->setValueUnit(rate ? " Hz" : "");
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void InputDialog::handleAVoxModeState()
+{
+  const bool enable = myAVoxMode->getSelectedTag().toString() == "device";
+
+  myAVoxPort->setEnabled(enable);
+
+  // A real device with no port chosen yet starts on the first one detected
+  if(enable && myAVoxPort->getText().empty())
+    myAVoxPort->setSelectedIndex(0);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

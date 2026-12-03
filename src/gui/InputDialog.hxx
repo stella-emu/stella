@@ -81,6 +81,9 @@ class InputDialog : public Dialog
     void updateAutoFireRate();
     // Erases the AtariVox/SaveKey EEPROM on whichever port has one
     void eraseEEPROM();
+    // Enables the serial port pop-up only for a real AtariVox device, then
+    // preselecting the first port detected if none is chosen
+    void handleAVoxModeState();
 
   private:
     // Command ids for the sliders/pop-ups/buttons across both tabs, dispatched
@@ -99,6 +102,7 @@ class InputDialog : public Dialog
         DrivingSpeedChanged       = GuiCmd::of("InputDialog.DrivingSpeedChanged"),
         ControllerDatabase        = GuiCmd::of("InputDialog.ControllerDatabase"),
         EraseEeprom               = GuiCmd::of("InputDialog.EraseEeprom"),
+        AVoxModeChanged           = GuiCmd::of("InputDialog.AVoxModeChanged"),
         MouseControlChanged       = GuiCmd::of("InputDialog.MouseControlChanged"),
         CursorStateChanged        = GuiCmd::of("InputDialog.CursorStateChanged"),
         MousePaddleSpeedChanged   = GuiCmd::of("InputDialog.MousePaddleSpeedChanged");
@@ -112,7 +116,8 @@ class InputDialog : public Dialog
     // Tab 2: Devices & Ports
     CheckboxWidget*   mySAPort{nullptr};
 
-    LabelWidget* myAVoxPortLbl{nullptr};
+    LabelWidget* myAVoxModeLbl{nullptr};
+    PopUpWidget*      myAVoxMode{nullptr};
     PopUpWidget*      myAVoxPort{nullptr};
 
     LabelWidget*    myDigitalDeadzoneLbl{nullptr};

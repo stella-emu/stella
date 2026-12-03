@@ -223,7 +223,7 @@ Settings::Settings()
   setPermanent("loglevel", I32(Logger::Level::INFO));
   setPermanent("logtoconsole", "0");
   setPermanent("avoxport", "");
-  setPermanent("avoxmode", "hardware");
+  setPermanent("avoxmode", "emulated");
   setPermanent("fastscbios", "true");
   setPermanent("threads", "false");
   setTemporary("romloadcount", "0");
@@ -728,11 +728,11 @@ void Settings::usage()
     << "  -basic_settings <0|1>          Display only a basic settings dialog\n"
     << "  -avoxport     <name>           The name of the serial port where an AtariVox is\n"
     << "                                  connected\n"
-    << "  -avoxmode     <hardware|software>\n"
-    << "                                 Whether AtariVox speech comes from a real device\n"
-    << "                                  on the serial port, or is synthesized from\n"
-    << "                                  samples.  Hardware falls back to software when\n"
-    << "                                  the device is not reachable\n"
+    << "  -avoxmode     <emulated|device>\n"
+    << "                                 Whether AtariVox speech is emulated (default), or\n"
+    << "                                  comes from a real device on the serial port.\n"
+    << "                                  Device falls back to emulated when it is not\n"
+    << "                                  reachable\n"
     << "  -holdreset                     Start the emulator with the Game Reset switch\n"
     << "                                  held down\n"
     << "  -holdselect                    Start the emulator with the Game Select switch\n"

@@ -72,7 +72,7 @@ SpeakJetStream::SpeakJetStream(const OSystem& osystem, const System& system,
     myDecoder{myMSA},
     myLastCycle{system.cycles()}
 {
-  myAboutString = " (software SpeakJet)";
+  myAboutString = " (emulated SpeakJet)";
 
   // Say why, when this is a fallback rather than a choice
   if(!deadPort.empty())
