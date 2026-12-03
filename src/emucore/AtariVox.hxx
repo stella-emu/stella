@@ -95,7 +95,7 @@ class AtariVox : public Controller
     void reset() override;
 
     /**
-      Force the EEPROM object to cleanup
+      Save the EEPROM and drop any speech still queued.
     */
     void close() override;
 
@@ -148,9 +148,8 @@ class AtariVox : public Controller
     // CPU cycle of the falling edge that started the current byte
     uInt64 myRxStartCycle{0};
 
-    // The SpeakJet's 19200 baud receiver, as measured on a real AtariVox:
-    // a falling edge on an idle line starts a byte (no start bit check),
-    // each bit is sampled 25 cycles in, and the stop bit is ignored
+    // The 19200 baud receiver as measured: an idle line's falling edge starts a
+    // byte (no start bit check), bits are sampled 25 cycles in, no stop check
     static constexpr uInt32 BIT_CYCLES = 62, SAMPLE_CYCLES = 25;
 
   private:

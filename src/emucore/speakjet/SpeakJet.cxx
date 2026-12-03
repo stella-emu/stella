@@ -21,7 +21,7 @@ namespace {
   // Mnemonic and documented duration for MSA codes 128-254, from Table E
   struct CodeInfo { string_view name; uInt16 ms; };
 
-  constexpr std::array<CodeInfo, 127> ourCodes = {{
+  constexpr std::array<CodeInfo, SpeakJet::LAST_SOUND - SpeakJet::FIRST_SOUND + 1> ourCodes = {{
   { "IY", 70 }, { "IH", 70 }, { "EY", 70 }, { "EH", 70 }, { "AY", 70 }, { "AX", 70 },
   { "UX", 70 }, { "OH", 70 }, { "AW", 70 }, { "OW", 70 }, { "UH", 70 }, { "UW", 70 },
   { "MM", 70 }, { "NE", 70 }, { "NO", 70 }, { "NGE", 70 }, { "NGO", 70 }, { "LE", 70 },
@@ -52,6 +52,10 @@ namespace {
 
   // The last of the continuants; the fricatives and stops follow
   constexpr uInt8 LAST_CONTINUANT = 164;
+
+  // Table E's voiced groups run on from the vowels to the voiced stops; CH and
+  // everything after it is voiceless, and effects are not speech
+  constexpr uInt8 LAST_VOICED = 181;
 }  // namespace
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -72,15 +76,20 @@ string_view SpeakJet::nameOf(uInt8 code)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool SpeakJet::isVoiced(uInt8 code)
 {
-  // Table E's voiced groups run contiguously, from the vowels to the voiced
-  // stops; everything from CH on is voiceless, and effects are not speech
-  return code >= FIRST_SOUND && code <= 181;
+  return code >= FIRST_SOUND && code <= LAST_VOICED;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool SpeakJet::isContinuant(uInt8 code)
 {
   return code >= FIRST_SOUND && code <= LAST_CONTINUANT;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool SpeakJet::takesValue(uInt8 code)
+{
+  // Volume to Repeat, Call, Goto and Delay; code 27 is reserved
+  return code >= 20 && code <= 30 && code != 27;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -92,10 +101,8 @@ void SpeakJet::reset()
   myRepeat = 1;
 
   mySink.reset();
-  setParam(Param::Volume, INITIAL_VOLUME);
-  setParam(Param::Speed, INITIAL_SPEED);
-  setParam(Param::Pitch, INITIAL_PITCH);
-  setParam(Param::Bend, INITIAL_BEND);
+  for(size_t i = 0; i < INITIAL_PARAMS.size(); ++i)
+    setParam(static_cast<Param>(i), INITIAL_PARAMS[i]);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

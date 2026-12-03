@@ -195,9 +195,9 @@ class SoundLIBRETRO : public Sound
           const Int16 wavL = sample(wav, myPos);
           const Int16 wavR = (wav.channels > 1) ? sample(wav, myPos + wav.bits / 8) : wavL;
 
-          stream[i * 2]     = I16(std::clamp(
+          stream[i * 2]     = I16(BSPF::clamp(
               I32(stream[i * 2])     + wavL, -32768, 32767));
-          stream[i * 2 + 1] = I16(std::clamp(
+          stream[i * 2 + 1] = I16(BSPF::clamp(
               I32(stream[i * 2 + 1]) + wavR, -32768, 32767));
 
           myAccumulator += step;
@@ -349,9 +349,9 @@ class SoundLIBRETRO : public Sound
           const Int32 b = myPos + 1 < myPCM.size() ? myPCM[myPos + 1] : a;
           const auto speech = I32(std::lround(a + (b - a) * myFraction));
 
-          stream[i * 2]     = I16(std::clamp(
+          stream[i * 2]     = I16(BSPF::clamp(
               I32(stream[i * 2])     + speech, -32768, 32767));
-          stream[i * 2 + 1] = I16(std::clamp(
+          stream[i * 2 + 1] = I16(BSPF::clamp(
               I32(stream[i * 2 + 1]) + speech, -32768, 32767));
 
           myFraction += step;

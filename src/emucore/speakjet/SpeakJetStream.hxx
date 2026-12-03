@@ -22,6 +22,7 @@ class OSystem;
 class System;
 
 #include <deque>
+#include <optional>
 
 #include "SpeakJet.hxx"
 #include "SpeakJetBackend.hxx"
@@ -54,13 +55,14 @@ class SpeakJetStream : public SpeakJetBackend
     */
     SpeakJetStream(const OSystem& osystem, const System& system,
                    string_view deadPort = "");
-    ~SpeakJetStream() override;
+    ~SpeakJetStream() override = default;
 
   public:
     void write(uInt8 code) override;
     bool ready() override;
     void reset() override;
     void update() override;
+    void close() override;
     string about() const override { return myAboutString; }
 
     bool save(Serializer& out) const override;
@@ -103,11 +105,6 @@ class SpeakJetStream : public SpeakJetBackend
     SpeakJetMSA::Next lookahead() const;
 
     /**
-      How many bytes a command takes, its value included.
-    */
-    static uInt8 sizeOf(uInt8 code);
-
-    /**
       The CPU clock to pace by.
     */
     uInt64 cyclesPerSecond() const;
@@ -125,7 +122,7 @@ class SpeakJetStream : public SpeakJetBackend
     std::deque<Command> myQueue;
     size_t myBuffered{0};
     size_t myExecuting{0};
-    int myHalfCode{-1};
+    std::optional<uInt8> myHalfCode;
 
     // The CPU cycle count at the last update, and the fraction of a sample
     // those cycles were worth that has not been made yet

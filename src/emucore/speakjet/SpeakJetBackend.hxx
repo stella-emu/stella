@@ -64,6 +64,11 @@ class SpeakJetBackend : public Serializable
     virtual void update() { }
 
     /**
+      The controller is going away; stop anything that would outlive it.
+    */
+    virtual void close() { }
+
+    /**
       Describes this backend, for the controller's 'about' text.
 
       @return  Text appended to the AtariVox description

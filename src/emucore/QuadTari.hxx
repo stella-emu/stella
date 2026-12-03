@@ -83,6 +83,11 @@ class QuadTari : public Controller
     string name() const override;
 
     /**
+      Pass the close on to both attached controllers.
+    */
+    void close() override;
+
+    /**
       Returns the first attached controller.
     */
     const Controller& firstController() const { return *myFirstController; }

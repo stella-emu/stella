@@ -32,12 +32,12 @@ SpeakJetSerial::SpeakJetSerial(string_view portname)
   {
     myCTSFlip = !mySerialPort->isCTS();
     if(myCTSFlip)
-      myAboutString = " (serial port \'" + port + "\', inverted CTS)";
+      myAboutString = " (serial port '" + port + "', inverted CTS)";
     else
-      myAboutString = " (serial port \'" + port + "\')";
+      myAboutString = " (serial port '" + port + "')";
   }
   else
-    myAboutString = " (invalid serial port \'" + port + "\')";
+    myAboutString = " (invalid serial port '" + port + "')";
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -53,22 +53,12 @@ void SpeakJetSerial::write(uInt8 code)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool SpeakJetSerial::ready()
 {
-  // Some USB-serial adaptors support only CTS, others support only
-  // software flow control
-  // So we check the state of both then AND the results, on the
-  // assumption that if a mode isn't supported, then it reads as TRUE
-  // and doesn't change the boolean result
-  // Thus the logic is:
-  //   READY_SIGNAL = READY_STATE_CTS && READY_STATE_FLOW
-  // Note that we also have to take inverted CTS into account
-
-  // When using software flow control, only update on a state change
+  // Adaptors support CTS or software flow control and the one they lack reads
+  // as ready, so both are ANDed; a flow byte comes only on a change, XON 0x11
   uInt8 flowCtrl = 0;
   if(mySerialPort->readByte(flowCtrl))
-    // 0x11 is XON
     myReadyStateSoftFlow = flowCtrl == 0x11;
 
-  // Now combine the results of CTS and'ed with flow control
   return (mySerialPort->isCTS() ^ myCTSFlip) && myReadyStateSoftFlow;
 }
 

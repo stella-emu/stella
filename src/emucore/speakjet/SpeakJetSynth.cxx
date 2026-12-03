@@ -44,6 +44,7 @@ namespace {
     return curve[i] + (u - DBL(i)) * (curve[i + 1] - curve[i]);
   }
 
+  // The low-pass state 'x' carried over one step 'e', 'g' of held input 'u'
   void advance(const std::array<double, 4>& e, const std::array<double, 2>& g,
                std::array<double, 2>& x, double u)
   {

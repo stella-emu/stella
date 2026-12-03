@@ -76,27 +76,14 @@ SpeakJetStream::SpeakJetStream(const OSystem& osystem, const System& system,
 
   // Say why, when this is a fallback rather than a choice
   if(!deadPort.empty())
-    myAboutString += " [\'" + string{deadPort} + "\' unavailable]";
+    myAboutString += " ['" + string{deadPort} + "' unavailable]";
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-SpeakJetStream::~SpeakJetStream()
+void SpeakJetStream::close()
 {
   // Queued speech would otherwise play on into whatever runs next
   myOSystem.sound().stopSpeech();
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt8 SpeakJetStream::sizeOf(uInt8 code)
-{
-  switch(code)
-  {
-    case 20: case 21: case 22: case 23: case 24: case 25: case 26:
-    case 28: case 29: case 30:
-      return 2;
-    default:
-      return 1;
-  }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -117,7 +104,7 @@ void SpeakJetStream::write(uInt8 code)
     update();
     myQueue.clear();
     myBuffered = myExecuting = 0;
-    myHalfCode = -1;
+    myHalfCode.reset();
     myMSA.cut();
   }
   for(uInt8 i = 0; i < result.count; ++i)
@@ -128,12 +115,12 @@ void SpeakJetStream::write(uInt8 code)
 void SpeakJetStream::buffer(uInt8 code)
 {
   Command command{code, 0, 1};
-  if(myHalfCode >= 0)
+  if(myHalfCode)
   {
-    command = {U8(myHalfCode), code, 2};
-    myHalfCode = -1;
+    command = {*myHalfCode, code, 2};
+    myHalfCode.reset();
   }
-  else if(sizeOf(code) == 2)
+  else if(SpeakJet::takesValue(code))
   {
     myHalfCode = code;
     return;
@@ -169,7 +156,7 @@ void SpeakJetStream::silence()
   myMSA.silence();
   myQueue.clear();
   myBuffered = myExecuting = 0;
-  myHalfCode = -1;
+  myHalfCode.reset();
   myLastCycle = mySystem.cycles();
   mySampleFraction = 0.0;
   myStarting = true;
@@ -223,6 +210,7 @@ SpeakJetMSA::Next SpeakJetStream::lookahead() const
       return next;
     }
 
+    // Fast and Slow (7, 8), Speed (21) and Reset (31) change how it is said
     switch(code)
     {
       case 7:
@@ -296,12 +284,12 @@ void SpeakJetStream::update()
   }
 
   // Too far ahead of real time, so this is dropped rather than queued
-  if(sound.speechQueued() > MAX_QUEUED_MS)
+  const uInt32 queued = sound.speechQueued();
+  if(queued > MAX_QUEUED_MS)
     return;
 
   // Speech after silence gets its cushion back first; the chip said nothing
   // meanwhile, so this only delays it
-  const uInt32 queued = sound.speechQueued();
   if(myStarting && queued < PRIME_MS)
   {
     const vector<Int16> lead(SpeakJetSynth::RATE * (PRIME_MS - queued) / 1000, 0);
@@ -323,8 +311,8 @@ bool SpeakJetStream::save(Serializer& out) const
     if(command.size == 2)
       bytes.push_back(command.data);
   }
-  if(myHalfCode >= 0)
-    bytes.push_back(U8(myHalfCode));
+  if(myHalfCode)
+    bytes.push_back(*myHalfCode);
 
   // Then whatever brings the SCP back to where it was
   const ByteArray scp = mySCP.replay();

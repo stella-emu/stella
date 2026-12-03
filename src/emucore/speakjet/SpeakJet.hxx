@@ -43,6 +43,11 @@ class SpeakJet : public Serializable
     static constexpr uInt8 INITIAL_PITCH = 88;
     static constexpr uInt8 INITIAL_BEND = 5;
 
+    // The same, by Param
+    static constexpr std::array<uInt8, 4> INITIAL_PARAMS{
+      INITIAL_VOLUME, INITIAL_SPEED, INITIAL_PITCH, INITIAL_BEND
+    };
+
     // The highest Speed and Bend the manual allows
     static constexpr uInt8 MAX_SPEED = 127;
     static constexpr uInt8 MAX_BEND = 15;
@@ -69,9 +74,7 @@ class SpeakJet : public Serializable
       bool stress{false};
       bool relax{false};
       uInt32 nextScale{100};
-      std::array<uInt8, 4> params{
-        INITIAL_VOLUME, INITIAL_SPEED, INITIAL_PITCH, INITIAL_BEND
-      };
+      std::array<uInt8, 4> params{INITIAL_PARAMS};
     };
 
     /**
@@ -177,6 +180,11 @@ class SpeakJet : public Serializable
     */
     static bool isContinuant(uInt8 code);
 
+    /**
+      Whether a control code takes a value byte after it.
+    */
+    static bool takesValue(uInt8 code);
+
   private:
     /**
       Codes 20-30 take a value byte; this is the one we are waiting on.
@@ -194,9 +202,7 @@ class SpeakJet : public Serializable
     Sink& mySink;
 
     // The parameters as last set, by Param, so a state can restore them
-    std::array<uInt8, 4> myParams{
-      INITIAL_VOLUME, INITIAL_SPEED, INITIAL_PITCH, INITIAL_BEND
-    };
+    std::array<uInt8, 4> myParams{INITIAL_PARAMS};
 
     // Which two-byte command is waiting for its value
     Pending myPending{Pending::None};

@@ -98,7 +98,8 @@ class SpeakJetSynth
       The output stage after the hold: the analogue low-pass carried exactly
       to each hold edge, then the high-pass.
     */
-    struct Path {
+    struct Path
+    {
       double dt{0.0};
       double w2{0.0}, wq{0.0};
       std::complex<double> p1, p2;

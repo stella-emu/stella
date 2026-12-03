@@ -869,6 +869,11 @@ void Console::createAudioQueue()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Console::setControllers(string_view romMd5)
 {
+  // Close the outgoing controllers before creating new ones, which may use
+  // the same resources
+  myLeftControl->close();
+  myRightControl->close();
+
   // Check for CompuMate scheme; it is special in that a handler creates both
   // controllers for us, and associates them with the bankswitching class
   if(myCart->detectedType() == "CM")

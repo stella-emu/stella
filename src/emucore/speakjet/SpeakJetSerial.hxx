@@ -66,9 +66,7 @@ class SpeakJetSerial : public SpeakJetBackend, public SpeakJet::Sink
     void setParam(SpeakJet::Param, uInt8) override { }
 
   private:
-    // Instance of a real serial port on the system
-    // Assuming there's a real AtariVox attached, we can send SpeakJet
-    // bytes directly to it
+    // The host serial port the AtariVox is attached to
     unique_ptr<SerialPort> mySerialPort;
 
     // Follows the bytes sent to the chip

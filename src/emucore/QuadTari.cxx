@@ -162,6 +162,13 @@ void QuadTari::update()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void QuadTari::close()
+{
+  myFirstController->close();
+  mySecondController->close();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 string QuadTari::name() const
 {
   return std::format("QT({}/{})", myFirstController->name(),

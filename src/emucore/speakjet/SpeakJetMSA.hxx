@@ -202,7 +202,9 @@ class SpeakJetMSA : public SpeakJet::Sink
     */
     double joinedMs(int code, const Next& next, double ms, double& closureMs);
 
-    // One slide of a sound's way into a stop: its length, the least it may take
+    /**
+      One slide of a sound's way into a stop: its length, the least it may take.
+    */
     struct EntryStep
     {
       SpeakJetSynth::Registers target;
@@ -214,7 +216,7 @@ class SpeakJetMSA : public SpeakJet::Sink
       Running straight into the stop 'into', the slides that end 'code';
       none if 'into' has no entry state.
     */
-    std::vector<EntryStep> entry(int code, int into, double timing) const;
+    vector<EntryStep> entry(int code, int into, double timing) const;
 
     /**
       The open join of the sound being said, once the chip can see what comes
@@ -257,16 +259,25 @@ class SpeakJetMSA : public SpeakJet::Sink
     */
     bool runsOn() const;
 
-    // Whether the front segment's noise runs straight on into more noise
+    /**
+      Whether the front segment's noise runs straight on into more noise.
+    */
     bool noiseRunsOn() const;
 
-    // Whether voicing follows the front segment directly, no closure between
+    /**
+      Whether voicing follows the front segment directly, no closure between.
+    */
     bool voicingFollows() const;
 
-    // The index of the front sound's last segment, the queue's size if not queued
+    /**
+      The index of the front sound's last segment, the queue's size if not
+      queued.
+    */
     size_t lastOfSound() const;
 
-    // Whether the sound after the front segment's is voiced
+    /**
+      Whether the sound after the front segment's is voiced.
+    */
     bool voicedNext() const;
 
     /**

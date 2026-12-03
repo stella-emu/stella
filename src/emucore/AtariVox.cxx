@@ -62,9 +62,8 @@ AtariVox::~AtariVox() = default;
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool AtariVox::read(DigitalPin pin)
 {
-  // We need to override the Controller::read() method, since the timing
-  // of the actual read is important for the EEPROM (we can't just read
-  // 60 times per second in the ::update() method)
+  // The EEPROM needs each read at its actual time, not once a frame in
+  // update(), so Controller::read() is overridden
   switch(pin)
   {
     // Pin 2: SpeakJet READY
@@ -91,7 +90,7 @@ void AtariVox::write(DigitalPin pin, bool value)
     // Pin 1: SpeakJet DATA
     //        output serial data to the speakjet
     case DigitalPin::One:
-      // Before the pin changes, take the bit samples due while it held its old level
+      // Take the bit samples due at the old level before the pin changes
       clockDataIn(value);
       setPin(pin, value);
       break;
@@ -181,6 +180,7 @@ void AtariVox::reset()
 void AtariVox::close()
 {
   myEEPROM.reset();
+  myBackend->close();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
