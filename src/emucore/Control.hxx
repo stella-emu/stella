@@ -343,15 +343,6 @@ class Controller : public Serializable
     }
 
     /**
-      Set auto fire state.
-
-      @param enable The new autofire state
-    */
-    static void setAutoFire(bool enable) {
-      AUTO_FIRE = enable;
-    }
-
-    /**
       Sets the auto fire rate. 0 disables auto fire.
 
       @param rate   Auto fire rate (0..30/25) in Hz
@@ -360,7 +351,14 @@ class Controller : public Serializable
     static void setAutoFireRate(int rate, bool isNTSC = true) {
       rate = BSPF::clamp(rate, 0, isNTSC ? 30 : 25);
       AUTO_FIRE_RATE = 32 * 1024 * rate / (isNTSC ? 60 : 50);
+      if(rate > 0)
+        AUTO_FIRE_LAST_RATE = rate;
     }
+
+    /**
+      The last non-zero auto fire rate set, in Hz, for toggling auto fire back on.
+    */
+    static int lastAutoFireRate() { return AUTO_FIRE_LAST_RATE; }
 
   protected:
     /**
@@ -440,7 +438,7 @@ class Controller : public Serializable
       generates its own timing and is set via setPin() rather than bound to an
       event for replay within the input window.
     */
-    static bool autoFireActive() { return AUTO_FIRE && AUTO_FIRE_RATE; }
+    static bool autoFireActive() { return AUTO_FIRE_RATE != 0; }
 
     /**
       Drive a digital "fire" button from one or more events (the fire event
@@ -498,11 +496,11 @@ class Controller : public Serializable
 
     inline static int MOUSE_SENSITIVITY{-1};
 
-    /// Defines the state of auto fire
-    inline static bool AUTO_FIRE{false};
-
-    /// Defines the speed of auto fire
+    /// Defines the speed of auto fire (0 = off)
     inline static int AUTO_FIRE_RATE{0};
+
+    /// The last non-zero auto fire rate in Hz, restored by toggling auto fire on
+    inline static int AUTO_FIRE_LAST_RATE{1};
 
     /// Delay[frames] until the next fire event
     int myFireDelay{0};
@@ -511,7 +509,7 @@ class Controller : public Serializable
   private:
     static bool autoFireCheck(bool pressed, int& delay)
     {
-      if(AUTO_FIRE && AUTO_FIRE_RATE && pressed)
+      if(AUTO_FIRE_RATE && pressed)
       {
         delay -= AUTO_FIRE_RATE;
         if(delay <= 0)

@@ -84,6 +84,10 @@
     every frame, audio sample and RIOT RAM state to a file for use by
     external tools (issue #1185).
 
+  * Merged the autofire on/off and rate settings, which could disagree
+    in the UI; 'autofire' now takes the rate in Hz (0 = off), and
+    'autofirerate' was removed.
+
   * Converted Perl programs in src/tools to Python, and found/fixed
     some bugs in the process.
 

@@ -1201,17 +1201,18 @@ void Console::changePaddleAxesRange(int direction)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Console::toggleAutoFire(bool toggle)
 {
-  bool enabled = myOSystem.settings().getBool("autofire");
+  int rate = myOSystem.settings().getInt("autofire");
 
   if(toggle)
   {
-    enabled = !enabled;
-    myOSystem.settings().setValue("autofire", enabled);
-    Controller::setAutoFire(enabled);
+    // Off, or back on at the last rate used
+    rate = rate > 0 ? 0 : Controller::lastAutoFireRate();
+    myOSystem.settings().setValue("autofire", rate);
+    Controller::setAutoFireRate(rate);
   }
 
-  myOSystem.frameBuffer().showTextMessage(
-    std::format("Autofire {}", enabled ? "enabled" : "disabled"));
+  myOSystem.frameBuffer().showTextMessage(rate > 0
+    ? std::format("Autofire enabled ({} Hz)", rate) : "Autofire disabled");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1220,18 +1221,12 @@ void Console::changeAutoFireRate(int direction)
   const Int32 scanlines = std::max<Int32>(tia().scanlinesLastFrame(), 240);
   const bool isNTSC = scanlines <= 287;
 
-  int rate = myOSystem.settings().getInt("autofirerate");
+  int rate = myOSystem.settings().getInt("autofire");
 
   rate = BSPF::clamp(rate + direction, 0, isNTSC ? 30 : 25);
 
-  myOSystem.settings().setValue("autofirerate", rate);
+  myOSystem.settings().setValue("autofire", rate);
   Controller::setAutoFireRate(rate);
-
-  if(rate)
-  {
-    myOSystem.settings().setValue("autofire", true);
-    Controller::setAutoFire(true);
-  }
 
   myOSystem.frameBuffer().showGaugeMessage("Autofire rate",
     rate ? std::format("{} Hz", rate) : "Off",
