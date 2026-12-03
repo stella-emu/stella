@@ -103,8 +103,7 @@ void EventHandler::initialize()
   Controller::setMouseSensitivity(myOSystem.settings().getInt("msense"));
   PointingDevice::setSensitivity(myOSystem.settings().getInt("tsense"));
   Driving::setSensitivity(myOSystem.settings().getInt("dcsense"));
-  Controller::setAutoFire(myOSystem.settings().getBool("autofire"));
-  Controller::setAutoFireRate(myOSystem.settings().getInt("autofirerate"));
+  Controller::setAutoFireRate(myOSystem.settings().getInt("autofire"));
 
 #ifdef GUI_SUPPORT
   // Set quick select delay when typing characters in listwidgets

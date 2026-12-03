@@ -132,7 +132,6 @@ Settings::Settings()
   setPermanent("joydeadzone", "13");
   setPermanent("joyallow4", "false");
   setPermanent("autofire", "0");
-  setPermanent("autofirerate", "0");
   setPermanent("usemouse", "analog");
   setPermanent("grabmouse", "true");
   setPermanent("cursor", "2");
@@ -488,6 +487,7 @@ void Settings::validate()
   setValue("dejitter.diff", BSPF::clamp(getInt("dejitter.diff"), Paddles::MIN_DEJITTER,            Paddles::MAX_DEJITTER));
   setValue("dsense",        BSPF::clamp(getInt("dsense"),        Paddles::MIN_DIGITAL_SENSE,       Paddles::MAX_DIGITAL_SENSE));
   setValue("msense",        BSPF::clamp(getInt("msense"),        Controller::MIN_MOUSE_SENSE,       Controller::MAX_MOUSE_SENSE));
+  setValue("autofire",      BSPF::clamp(getInt("autofire"),      0,                                30));
 
   clampSetting("cursor",     0, 3,  2);
   clampSetting("tsense",     1, 20, 10);
@@ -640,8 +640,8 @@ void Settings::usage()
     << "  -tsense         <1-20>         Sensitivity of mouse emulated trackball movement\n"
     << "  -dcsense        <1-20>         Sensitivity of digital emulated driving controller\n"
     << "                                  movement\n"
-    << "  -autofire     <1|0>            Enable fire button autofire\n"
-    << "  -autofirerate <0-30>           Set fire button's autofire rate (0 means off)\n"
+    << "  -autofire     <0-30>           Set fire button's autofire rate in Hz (0 means\n"
+    << "                                  off)\n"
     << "  -saport       <lr|rl>          How to assign virtual ports to multiple\n"
     << "                                  Stelladaptor/2600-daptors\n"
     << "  -modcombo     <1|0>            Enable modifier key combos\n"

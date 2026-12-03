@@ -204,11 +204,8 @@ void InputDialog::addDevicePortTab()
   myDPaddleSpeed->setToolTip(Event::DecDigitalSense, Event::IncDigitalSense);
   wid.push_back(myDPaddleSpeed);
 
-  myAutoFire = new CheckboxWidget(pane, _font, "Autofire", Cmd::AutoFireChanged);
-  myAutoFire->setToolTip(Event::ToggleAutoFire);
-  wid.push_back(myAutoFire);
-
-  myAutoFireRateLbl = new LabelWidget(pane, _font, "Rate");
+  // Autofire rate; 'Off' turns autofire off
+  myAutoFireRateLbl = new LabelWidget(pane, _font, "Autofire rate");
   myAutoFireRate = new SliderWidget(pane, _font, swidth, Cmd::AutoFireRate, 5, "Hz");
   myAutoFireRate->setMinValue(0); myAutoFireRate->setMaxValue(30);
   myAutoFireRate->setTickmarkIntervals(6);
@@ -280,10 +277,7 @@ void InputDialog::addDevicePortTab()
     GUI::alignLabels({{myDigitalDeadzoneLbl}, {myAnalogDeadzoneLbl},
                       {myPaddleSpeedLbl, INDENT}, {myPaddleLinearityLbl, INDENT},
                       {myDejitterBaseLbl, INDENT}, {myDejitterDiffLbl, INDENT},
-                      {myDPaddleSpeedLbl}});
-    // The Autofire rate keeps its own column: it sits beside a checkbox rather
-    // than in the slider column above, so it lines up with nothing
-    GUI::alignLabels({{myAutoFireRateLbl}});
+                      {myDPaddleSpeedLbl}, {myAutoFireRateLbl}});
 
     // The AtariVox speech label lines up with nothing, but wants the clearance
     GUI::alignLabels({{myAVoxModeLbl}});
@@ -305,14 +299,7 @@ void InputDialog::addDevicePortTab()
     col.addSpace(VGAP);
     col.addAuto(labeledRow(myDPaddleSpeedLbl, myDPaddleSpeed));
     col.addSpace(VGAP);
-    // The Autofire rate slider sits beside its checkbox, yet its track still
-    // lines up with the sliders above: the checkbox takes the shared label
-    // column, less the slider's own label
-    auto autofireRow = std::make_unique<BoxLayout>(Dir::Horizontal);
-    autofireRow->addFixed(anchoredItem(myAutoFire),
-                          myDPaddleSpeedLbl->getWidth() - myAutoFireRateLbl->getWidth());
-    autofireRow->addStretch(labeledRow(myAutoFireRateLbl, myAutoFireRate));
-    col.addAuto(std::move(autofireRow));
+    col.addAuto(labeledRow(myAutoFireRateLbl, myAutoFireRate));
     col.addSpace(VGAP);
     col.addAuto(anchoredItem(myAllowAll4));
     col.addSpace(VGAP);
@@ -501,11 +488,9 @@ void InputDialog::loadConfig()
   // Driving controller speed
   myDrivingSpeed->setValue(settings.getInt("dcsense"));
 
-  // Autofire
-  myAutoFire->setState(settings.getBool("autofire"));
-
   // Autofire rate
-  myAutoFireRate->setValue(settings.getInt("autofirerate"));
+  myAutoFireRate->setValue(settings.getInt("autofire"));
+  updateAutoFireRate();
 
   // AtariVox serial port
   const string& avoxport = settings.getString("avoxport");
@@ -588,12 +573,9 @@ void InputDialog::saveConfig()
   Paddles::setDigitalSensitivity(sensitivity);
 
   // Autofire mode & rate
-  const bool enabled = myAutoFire->getState();
-  settings.setValue("autofire", enabled);
-  Controller::setAutoFire(enabled);
-
+  // Autofire rate
   const int rate = myAutoFireRate->getValue();
-  settings.setValue("autofirerate", rate);
+  settings.setValue("autofire", rate);
   Controller::setAutoFireRate(rate);
 
   // Allow all 4 joystick directions
@@ -676,11 +658,9 @@ void InputDialog::setDefaults()
       // Paddle speed (digital)
       myDPaddleSpeed->setValue(10);
 
-      // Autofire
-      myAutoFire->setState(false);
-
       // Autofire rate
       myAutoFireRate->setValue(0);
+      updateAutoFireRate();
 
       // Allow all 4 joystick directions
       myAllowAll4->setState(false);
@@ -863,7 +843,6 @@ void InputDialog::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
       myTrackBallSpeed->setValueLabel(myTrackBallSpeed->getValue() * 10);
       break;
 
-    case Cmd::AutoFireChanged:
     case Cmd::AutoFireRate:
       updateAutoFireRate();
       break;
@@ -927,10 +906,8 @@ void InputDialog::updateDejitterReaction()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void InputDialog::updateAutoFireRate()
 {
-  const bool enable = myAutoFire->getState();
   const int rate = myAutoFireRate->getValue();
 
-  myAutoFireRate->setEnabled(enable);
   myAutoFireRate->setValueLabel(rate ? std::to_string(rate) : "Off");
   myAutoFireRate->setValueUnit(rate ? " Hz" : "");
 }
