@@ -95,10 +95,7 @@ class SoundLIBRETRO : public Sound
         Int16* nextFragment = myAudioQueue->dequeue(myCurrentFragment);
 
         if (!nextFragment)
-        {
-          *samples = outIndex / 2;
-          return;
-        }
+          break;
 
         myCurrentFragment = nextFragment;
 
@@ -120,6 +117,7 @@ class SoundLIBRETRO : public Sound
       }
       *samples = outIndex / 2;
 
+      mySpeech.mix(stream, *samples, myAudioSettings.sampleRate());
       if(myWavHandler.size())
         myWavHandler.mix(stream, *samples, myAudioSettings.sampleRate());
     }
@@ -133,6 +131,12 @@ class SoundLIBRETRO : public Sound
     }
     void stopWav() override { myWavHandler.stop(); }
     uInt32 wavSize() const override { return myWavHandler.size(); }
+
+    void queueSpeech(sShortSpan samples, uInt32 sampleRate) override {
+      mySpeech.queue(samples, sampleRate);
+    }
+    void stopSpeech() override { mySpeech.stop(); }
+    uInt32 speechQueued() const override { return mySpeech.queued(); }
 
     //////////////////////////////////////////////////////////////////////
     // Most methods here aren't used at all.  See Sound class for
@@ -301,6 +305,69 @@ class SoundLIBRETRO : public Sound
       double    myAccumulator{0.0};
     };
 
+    // Continuous mono PCM from the emulated AtariVox, mixed into both channels
+    class SpeechHandler
+    {
+    public:
+      void queue(sShortSpan samples, uInt32 rate)
+      {
+        if(samples.empty() || rate == 0)
+          return;
+        if(rate != myRate)
+        {
+          stop();
+          myRate = rate;
+        }
+        // Only what is still to play is kept
+        myPCM.erase(myPCM.begin(), myPCM.begin() + myPos);
+        myPos = 0;
+        myPCM.insert(myPCM.end(), samples.begin(), samples.end());
+      }
+
+      void stop()
+      {
+        myPCM.clear();
+        myPos = 0;
+        myFraction = 0.0;
+      }
+
+      uInt32 queued() const
+      {
+        return myRate ? U32(myPCM.size() - myPos) * 1000 / myRate : 0;
+      }
+
+      void mix(Int16* stream, uInt32 numSamples, uInt32 outputRate)
+      {
+        if(myPos >= myPCM.size() || outputRate == 0)
+          return;
+
+        const double step = DBL(myRate) / outputRate;
+        for(auto i = 0UZ; i < numSamples && myPos < myPCM.size(); ++i)
+        {
+          // Linear interpolation; the last sample queued is held
+          const Int32 a = myPCM[myPos];
+          const Int32 b = myPos + 1 < myPCM.size() ? myPCM[myPos + 1] : a;
+          const auto speech = I32(std::lround(a + (b - a) * myFraction));
+
+          stream[i * 2]     = I16(std::clamp(
+              I32(stream[i * 2])     + speech, -32768, 32767));
+          stream[i * 2 + 1] = I16(std::clamp(
+              I32(stream[i * 2 + 1]) + speech, -32768, 32767));
+
+          myFraction += step;
+          const auto whole = SZT(myFraction);
+          myPos += whole;
+          myFraction -= DBL(whole);
+        }
+      }
+
+    private:
+      vector<Int16> myPCM;
+      size_t myPos{0};
+      double myFraction{0.0};
+      uInt32 myRate{0};
+    };
+
     // Indicates if the sound device was successfully initialized
     bool myIsInitializedFlag{false};
 
@@ -311,6 +378,7 @@ class SoundLIBRETRO : public Sound
 
     AudioSettings& myAudioSettings;
     WavHandler myWavHandler;
+    SpeechHandler mySpeech;
 
   private:
     // Following constructors and assignment operators not supported
