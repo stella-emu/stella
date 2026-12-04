@@ -25,9 +25,9 @@ class DataGridWidget;
 class PopUpWidget;
 class ToggleBitWidget;
 class ControllerWidget;
-class Controller;
 
 #include "Command.hxx"
+#include "Control.hxx"
 
 class RiotWidget : public Widget, public CommandSender
 {
@@ -59,6 +59,11 @@ class RiotWidget : public Widget, public CommandSender
     static ControllerWidget* addControlWidget(
         GuiObject* boss, const GUI::Font& font, Controller& controller);
 
+    // Point a port's widget at its current controller, disabling it while
+    // that controller is not the type the widget was built for
+    static void refreshControlWidget(ControllerWidget* widget,
+        Controller& controller, Controller::Type builtType);
+
     void handleConsole();
 
   private:
@@ -88,6 +93,8 @@ class RiotWidget : public Widget, public CommandSender
     DataGridWidget* myTimDivider{nullptr};
 
     ControllerWidget *myLeftControl{nullptr}, *myRightControl{nullptr};
+    // The controller types the two port widgets were built for
+    Controller::Type myLeftType{}, myRightType{};
     LabelWidget *myP0DiffLbl{nullptr}, *myP1DiffLbl{nullptr};
     PopUpWidget *myP0Diff{nullptr}, *myP1Diff{nullptr};
     LabelWidget *myTVTypeLbl{nullptr};

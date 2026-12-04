@@ -502,10 +502,17 @@ void PhysicalJoystickHandler::defineControllerMappings(
   {
     const EventMode mode = getMode(type);
 
+    // No QuadTari here, so no second controller mappings either
     if(port == Controller::Jack::Left)
+    {
       myLeftMode = mode;
+      myLeft2ndMode = EventMode::kEmulationMode;
+    }
     else
+    {
       myRightMode = mode;
+      myRight2ndMode = EventMode::kEmulationMode;
+    }
   }
 }
 

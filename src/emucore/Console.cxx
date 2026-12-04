@@ -869,26 +869,25 @@ void Console::createAudioQueue()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Console::setControllers(string_view romMd5)
 {
-  // Close the outgoing controllers before creating new ones, which may use
-  // the same resources
-  myLeftControl->close();
-  myRightControl->close();
-
   // Check for CompuMate scheme; it is special in that a handler creates both
-  // controllers for us, and associates them with the bankswitching class
+  // controllers for us, and associates them with the bankswitching class.
+  // It is built only once, since a rebuild would lose the cassette state
   if(myCart->detectedType() == "CM")
   {
-    myCMHandler = std::make_shared<CompuMate>(myOSystem, *this, myEvent, *mySystem);
+    if(!myCMHandler)
+    {
+      myCMHandler = std::make_shared<CompuMate>(myOSystem, *this, myEvent, *mySystem);
 
-    // A somewhat ugly bit of code that casts to CartridgeCM to
-    // add the CompuMate, and then back again for the actual
-    // Cartridge
-    unique_ptr<CartridgeCM> cartcm(static_cast<CartridgeCM*>(myCart.release()));
-    cartcm->setCompuMate(myCMHandler);
-    myCart = std::move(cartcm);
+      // A somewhat ugly bit of code that casts to CartridgeCM to
+      // add the CompuMate, and then back again for the actual
+      // Cartridge
+      unique_ptr<CartridgeCM> cartcm(static_cast<CartridgeCM*>(myCart.release()));
+      cartcm->setCompuMate(myCMHandler);
+      myCart = std::move(cartcm);
 
-    myLeftControl  = std::move(myCMHandler->leftController());
-    myRightControl = std::move(myCMHandler->rightController());
+      myLeftControl  = std::move(myCMHandler->leftController());
+      myRightControl = std::move(myCMHandler->rightController());
+    }
     myOSystem.eventHandler().defineKeyControllerMappings(
         Controller::Type::CompuMate, Controller::Jack::Left, myProperties);
     myOSystem.eventHandler().defineJoyControllerMappings(
@@ -896,6 +895,11 @@ void Console::setControllers(string_view romMd5)
   }
   else
   {
+    // Close the outgoing controllers before creating new ones, which may use
+    // the same resources
+    myLeftControl->close();
+    myRightControl->close();
+
     // Setup the controllers based on properties
     Controller::Type leftType =
         Controller::getType(myProperties.get(PropType::Controller_Left));
@@ -940,40 +944,58 @@ void Console::setControllers(string_view romMd5)
   myOSystem.eventHandler().enableEmulationJoyMappings();
 
   myOSystem.eventHandler().setMouseControllerMode(myOSystem.settings().getString("usemouse"));
+
+  // A light gun shows the cursor; while constructing, OSystem sets it later
+  if(myOSystem.hasConsole() && &myOSystem.console() == this)
+    myOSystem.frameBuffer().setCursorState();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Console::changeLeftController(int direction)
 {
-  auto type =
-    std::to_underlying(Controller::getType(myProperties.get(PropType::Controller_Left)));
-  if(!type)
-    type = std::to_underlying(Controller::getType(leftController().name()));
-  type = BSPF::clampw(type + direction,
-                      1, std::to_underlying(Controller::Type::LastType) - 1);
-
-  myProperties.set(PropType::Controller_Left, Controller::getPropName(Controller::Type{type}));
-  setControllers(myProperties.get(PropType::Cart_MD5));
-
-  myOSystem.frameBuffer().showTextMessage(
-    std::format("Left controller {}", Controller::getName(Controller::Type{type})));
+  changeController(Controller::Jack::Left, direction);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Console::changeRightController(int direction)
 {
-  auto type =
-    std::to_underlying(Controller::getType(myProperties.get(PropType::Controller_Right)));
-  if(!type)
-    type = std::to_underlying(Controller::getType(rightController().name()));
-  type = BSPF::clampw(type + direction,
-                      1, std::to_underlying(Controller::Type::LastType) - 1);
+  changeController(Controller::Jack::Right, direction);
+}
 
-  myProperties.set(PropType::Controller_Right, Controller::getPropName(Controller::Type{type}));
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Console::changeController(Controller::Jack jack, int direction)
+{
+  const bool left = jack == Controller::Jack::Left;
+  const string_view side = left ? "Left" : "Right";
+
+  // A CompuMate cart always uses its own controllers
+  if(myCart->detectedType() == "CM")
+  {
+    myOSystem.frameBuffer().showTextMessage(
+      std::format("{} controller is fixed for CompuMate", side));
+    return;
+  }
+
+  const PropType prop = left ? PropType::Controller_Left : PropType::Controller_Right;
+  auto type = std::to_underlying(Controller::getType(myProperties.get(prop)));
+  if(!type)
+  {
+    // Start from the detected controller; swapped ports put it in the other jack
+    const bool swapped = myProperties.get(PropType::Console_SwapPorts) == "YES";
+    type = std::to_underlying(
+      (left != swapped ? leftController() : rightController()).type());
+  }
+  // CompuMate is skipped, since only a CompuMate cart can use it
+  do
+    type = BSPF::clampw(type + direction,
+                        1, std::to_underlying(Controller::Type::LastType) - 1);
+  while(Controller::Type{type} == Controller::Type::CompuMate);
+
+  myProperties.set(prop, Controller::getPropName(Controller::Type{type}));
   setControllers(myProperties.get(PropType::Cart_MD5));
 
   myOSystem.frameBuffer().showTextMessage(
-    std::format("Right controller {}", Controller::getName(Controller::Type{type})));
+    std::format("{} controller {}", side, Controller::getName(Controller::Type{type})));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

@@ -72,6 +72,11 @@ class KidVid : public Controller
     void update() override;
 
     /**
+      Stop any tape audio still playing.
+    */
+    void close() override;
+
+    /**
       Saves the current state of this controller to the given Serializer.
 
       @param out The serializer device to save to.

@@ -61,7 +61,7 @@ class ControllerLowLevel
     }
     Controller& controller() const { return *myController; }
 
-    // Re-point at a new same-type instance
+    // Re-point at a rebuilt instance, which may be of another type
     void rebindController(Controller& controller) { myController = &controller; }
 
   protected:

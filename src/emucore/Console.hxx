@@ -462,6 +462,11 @@ class Console : public Serializable, public ConsoleIO
                                              Controller::Jack port,
                                              string_view romMd5);
 
+    /**
+     * Step the controller type for one jack's property, and rebuild both
+     */
+    void changeController(Controller::Jack jack, int direction);
+
     void toggleTIABit(TIABit bit, string_view bitname,
                       bool show = true, bool toggle = true) const;
     void toggleTIACollision(TIABit bit, string_view bitname,

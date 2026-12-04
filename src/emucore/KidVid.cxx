@@ -187,6 +187,13 @@ void KidVid::update()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void KidVid::close()
+{
+  if(myEnabled)
+    myOSystem.sound().stopWav();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool KidVid::save(Serializer& out) const
 {
   // Save WAV player state

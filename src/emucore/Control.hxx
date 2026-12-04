@@ -221,9 +221,9 @@ class Controller : public Serializable
     virtual void reset() { }
 
     /**
-      Notification method invoked by the system indicating that the
-      console is about to be destroyed.  It may be necessary to override
-      this method for controllers that need cleanup before exiting.
+      Notification method invoked by the system indicating that this
+      controller is about to be replaced, or the console destroyed.  It may
+      be necessary to override this method for controllers that need cleanup.
     */
     virtual void close() { }
 
