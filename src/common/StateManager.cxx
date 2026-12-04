@@ -226,7 +226,9 @@ void StateManager::loadState(int slot)
         std::format("Incompatible state {} file", slot));
     else if(myOSystem.console().load(in))
       myOSystem.frameBuffer().showTextMessage(
-        std::format("State {} loaded", slot));
+        myOSystem.console().controllersKept()
+          ? std::format("State {} loaded, current controllers kept", slot)
+          : std::format("State {} loaded", slot));
     else
       myOSystem.frameBuffer().showTextMessage(
         std::format("Invalid data in state {} file", slot));

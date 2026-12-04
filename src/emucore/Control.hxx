@@ -273,6 +273,28 @@ class Controller : public Serializable
     bool load(Serializer& in) override;
 
     /**
+      Saves a controller as a section: its type, the size of its state, then
+      its state, so a load into another controller type can skip it.
+
+      @param out         The serializer device to save to
+      @param controller  The controller to save
+      @return  True on success, false on failure
+    */
+    static bool saveSection(Serializer& out, const Controller& controller);
+
+    /**
+      Loads a section saved by saveSection().  The state is loaded only when
+      the saved type matches the controller's; otherwise it is skipped, and
+      the controller is left as it is.
+
+      @param in          The serializer device to load from
+      @param controller  The controller to load into
+      @param skipped     Set to true when the section was skipped
+      @return  False on corrupt data, otherwise true
+    */
+    static bool loadSection(Serializer& in, Controller& controller, bool& skipped);
+
+    /**
       Inject a callback to be notified on analog pin updates.
     */
     void setOnAnalogPinUpdateCallback(onAnalogPinUpdateCallback callback) {

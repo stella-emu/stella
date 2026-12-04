@@ -76,6 +76,11 @@ class Serializer
     void setPosition(size_t pos);
 
     /**
+      Returns the current read/write location in the stream.
+    */
+    size_t position();
+
+    /**
       Resets the read/write location to the beginning of the stream.
     */
     void rewind();

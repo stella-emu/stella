@@ -228,6 +228,10 @@ bool AtariVox::load(Serializer& in)
     myRxBit = in.getByte();
     myRxData = in.getShort();
     myRxStartCycle = in.getLong();
+
+    // 0 is idle, and 1 to 9 count the bits of a byte being received
+    if(myRxBit > 9)
+      return false;
   }
   catch(...)
   {

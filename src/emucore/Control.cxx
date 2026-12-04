@@ -126,6 +126,44 @@ bool Controller::load(Serializer& in)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool Controller::saveSection(Serializer& out, const Controller& controller)
+{
+  out.putByte(std::to_underlying(controller.type()));
+
+  // The size goes in front of the state, once the state has been written
+  const size_t sizePos = out.position();
+  out.putInt(0);
+  if(!controller.save(out))
+    return false;
+
+  const size_t end = out.position();
+  out.setPosition(sizePos);
+  out.putInt(static_cast<uInt32>(end - sizePos - sizeof(uInt32)));
+  out.setPosition(end);
+
+  return true;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool Controller::loadSection(Serializer& in, Controller& controller, bool& skipped)
+{
+  const auto type = Type{in.getByte()};
+  const size_t size = in.getInt();
+  const size_t start = in.position();
+  if(start + size > in.size())
+    return false;
+
+  if(type != controller.type())
+  {
+    in.setPosition(start + size);
+    skipped = true;
+    return true;
+  }
+
+  return controller.load(in) && in.position() == start + size;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 string_view Controller::getName(const Type type)
 {
   assert(static_cast<std::size_t>(type) < CONTROLLER_INFO.size());

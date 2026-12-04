@@ -88,6 +88,24 @@ class QuadTari : public Controller
     void close() override;
 
     /**
+      Saves the current state of this controller, and of both attached
+      controllers, each as a section, to the given Serializer.
+
+      @param out The serializer device to save to.
+      @return The result of the save.  True on success, false on failure.
+    */
+    bool save(Serializer& out) const override;
+
+    /**
+      Loads the current state of this controller, and of both attached
+      controllers; an attached controller saved as another type is skipped.
+
+      @param in The serializer device to load from.
+      @return The result of the load.  True on success, false on failure.
+    */
+    bool load(Serializer& in) override;
+
+    /**
       Returns the first attached controller.
     */
     const Controller& firstController() const { return *myFirstController; }

@@ -156,6 +156,12 @@ class Console : public Serializable, public ConsoleIO
     bool load(Serializer& in) override;
 
     /**
+      Answers whether the last load() kept a current controller, because the
+      state was saved with another controller type in its place.
+    */
+    bool controllersKept() const { return myControllersKept; }
+
+    /**
       Set the properties to those given
 
       @param props The properties to use for the current game
@@ -518,6 +524,9 @@ class Console : public Serializable, public ConsoleIO
 
     // Pointer to CompuMate handler (only used in CompuMate ROMs)
     shared_ptr<CompuMate> myCMHandler;
+
+    // Whether the last load() skipped a controller saved as another type
+    bool myControllersKept{false};
 
     // The currently defined display format (NTSC/PAL/SECAM)
     string myDisplayFormat;

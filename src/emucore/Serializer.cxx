@@ -73,6 +73,21 @@ void Serializer::setPosition(size_t pos)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+size_t Serializer::position()
+{
+  if(myMemory)
+    return myMemory->pos;
+  else if(myFile)
+  {
+    // A file stream has one position for reading and writing
+    myFile->flushBuffer();
+    return SZT(myFile->stream.tellg());
+  }
+  else
+    throw std::runtime_error("Serializer not initialized");
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Serializer::rewind()
 {
   setPosition(0);
