@@ -431,6 +431,10 @@ ByteArray CartridgeELF::getArmImage() const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 inline uInt8 CartridgeELF::driveBus(uInt16 address, uInt8 value)
 {
+  // The ARM only advances on bus accesses, so after a stretch without any
+  // (e.g. a WSYNC halt) it must catch up before this access is served
+  runArm();
+
   const auto* nextTransaction = myTransactionQueue.getNextTransaction(address,
     mySystem->cycles() * myArmCyclesPer6502Cycle - myArmCyclesOffset);
   if (nextTransaction) {

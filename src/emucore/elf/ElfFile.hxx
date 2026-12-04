@@ -94,6 +94,8 @@ class ElfFile {
     static constexpr uInt32 SHN_ABS = 0xfff1;
     static constexpr uInt32 SHN_UND = 0x00;
 
+    static constexpr uInt8 STB_WEAK = 0x02;
+
     static constexpr uInt32 STT_SECTION = 0x03;
     static constexpr uInt32 STT_NOTYPE = 0x00;
 

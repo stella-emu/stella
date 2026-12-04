@@ -121,6 +121,10 @@
       Palomino), and Omicron's first phrase starting late
     - Fixed a new SaveKey/AtariVox sometimes loading stale EEPROM data
       when controllers were changed
+    - Fixed ELF cartridges losing sync with the 6507 after a WSYNC halt,
+      crashing into the debugger (e.g. Broomball)
+    - ELF cartridges no longer log an error for an unresolved weak
+      symbol, which is valid and resolves to 0
 
   * Debugger improvements:
     - Fixed bug with 2K ROMs sometimes not being disassembled correctly

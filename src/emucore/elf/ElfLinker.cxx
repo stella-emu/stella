@@ -57,6 +57,12 @@ namespace {
 
     return U32(sum);
   }
+
+  // An undefined weak symbol resolving to 0 is normal ELF behaviour, so log it at debug level only
+  void logUndefinedSymbol(const ElfFile::Symbol& symbol, string_view message) {
+    if (symbol.bind == ElfFile::STB_WEAK) Logger::debug(message);
+    else Logger::error(message);
+  }
 }  // namespace
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -449,7 +455,7 @@ void ElfLinker::applyRelocationToSection(const ElfFile::Relocation& relocation, 
     "unable to relocate " + symbol.name + " in " + targetSection.name + ": symbol could not be relocated"
   );
 
-  if (relocatedSymbol->undefined) Logger::error("unable to resolve symbol " + relocation.symbolName);
+  if (relocatedSymbol->undefined) logUndefinedSymbol(symbol, "unable to resolve symbol " + relocation.symbolName);
 
   // 64-bit comparison: relocation.offset is an unvalidated uInt32 straight
   // from the ELF file (ElfParser only range-checks the symbol index, not
@@ -542,7 +548,7 @@ void ElfLinker::applyRelocationsToInitArrays(uInt8 initArrayType, vector<uInt32>
         );
 
       if (relocatedSymbol->undefined)
-        Logger::error("unable to relocate symbol " + relocation.symbolName);
+        logUndefinedSymbol(symbols[relocation.symbol], "unable to relocate symbol " + relocation.symbolName);
 
       // Same unchecked offset and wraparound risk as in applyRelocationToSection()
       if (U64(relocation.offset) + 4 > section.size)
