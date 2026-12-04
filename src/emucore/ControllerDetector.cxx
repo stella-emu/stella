@@ -61,7 +61,9 @@ Controller::Type ControllerDetector::autodetectPort(ByteSpan image,
   // Default type joystick
   Controller::Type type = Controller::Type::Joystick;
 
-  if(isProbablySaveKey(image, port))
+  if(isProbablyAtariVox(image, port))
+    type = Controller::Type::AtariVox;
+  else if(isProbablySaveKey(image, port))
     type = Controller::Type::SaveKey;
   else if(!isQuadTari && isProbablyQuadTari(image, port))
     type = Controller::Type::QuadTari;
@@ -94,7 +96,7 @@ Controller::Type ControllerDetector::autodetectPort(ByteSpan image,
     else if(isQuadTari) // currently most likely assumption
       type = Controller::Type::Paddles;
   }
-  // TODO: BOOSTERGRIP, DRIVING, COMPUMATE, MINDLINK, ATARIVOX
+  // TODO: BOOSTERGRIP, DRIVING, COMPUMATE, MINDLINK
   // not detectable: PADDLES_IAXIS, PADDLES_IAXDR
   return type;
 }
@@ -548,6 +550,25 @@ bool ControllerDetector::isProbablySaveKey(ByteSpan image, Controller::Jack port
     return std::ranges::any_of(signature, [&](const auto& sig) {
       return searchForBytes(image, sig);
     });
+  }
+  return false;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool ControllerDetector::isProbablyAtariVox(ByteSpan image, Controller::Jack port)
+{
+  // Check for the SpeakJet serial output loop, only supports right port
+  if(port == Controller::Jack::Right)
+  {
+    static constexpr std::array<uInt8, 10> signature = {
+      // from SPKOUT (speakjet.inc, A. Herbert)
+      0xad, 0x81, 0x02, // lda SWACNT
+      0x29, 0xfe,       // and #$fe
+      0x69, 0x00,       // adc #$00
+      0x8d, 0x81, 0x02  // sta SWACNT
+    }; // all pattern checked, only AtariVox games match
+
+    return searchForBytes(image, signature);
   }
   return false;
 }

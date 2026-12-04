@@ -49,7 +49,8 @@
 
   * Added AtariVox speech (SpeakJet) emulation, now the default; a real
     device can still be selected with 'avoxmode' or in Devices & Ports.
-    Thanks to Andrew Davie for the register-based idea.
+    AtariVox is now also auto-detected.  Thanks to Andrew Davie for the
+    register-based idea.
 
   * Added 'audio.tia_volume' commandline argument and UI item, relative
     to the (now master) volume, so TIA sound can be set independently

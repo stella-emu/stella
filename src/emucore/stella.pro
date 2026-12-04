@@ -4390,7 +4390,6 @@
 "Cart.Manufacturer" "Alex Herbert"
 "Cart.Name" "AtariVox Test ROM"
 "Cart.Note" "Uses the AtariVox controller"
-"Controller.Right" "ATARIVOX"
 ""
 
 "Cart.MD5" "2cb42cf62b2f25f59f909b5447821b14"
@@ -6377,7 +6376,6 @@
 "Cart.Name" "Man Goes Down (2006) (A. Herbert) (Prototype)"
 "Cart.Note" "Uses AtariVox controller"
 "Cart.Rarity" "Homebrew"
-"Controller.Right" "ATARIVOX"
 ""
 
 "Cart.MD5" "405f8591b6941cff56c9b392c2d5e4e5"
@@ -12856,7 +12854,6 @@
 "Cart.Note" "Uses the AtariVox controller"
 "Cart.Rarity" "Homebrew"
 "Cart.Url" "https://atariage.com/store/index.php?l=product_detail&p=337"
-"Controller.Right" "ATARIVOX"
 ""
 
 "Cart.MD5" "80caf8ffed7a836053db6d484672a2bd"
@@ -14360,7 +14357,6 @@
 "Cart.Note" "AtariVox supported"
 "Cart.Rarity" "Homebrew"
 "Cart.Url" "https://atariage.com/store/index.php?l=product_detail&p=894"
-"Controller.Right" "ATARIVOX"
 "Display.Phosphor" "YES"
 ""
 
@@ -24564,7 +24560,6 @@
 "Cart.Note" "AtariVox supported"
 "Cart.Rarity" "Homebrew"
 "Cart.Url" "https://atariage.com/store/index.php?l=product_detail&p=894"
-"Controller.Right" "ATARIVOX"
 "Display.Format" "PAL60"
 "Display.Phosphor" "YES"
 ""
