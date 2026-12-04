@@ -47,6 +47,14 @@
   * Added full KidVid audio support; simply place KidVidAudio.zip in
     your config directory (see docs).
 
+  * Added AtariVox speech (SpeakJet) emulation, now the default; a real
+    device can still be selected with 'avoxmode' or in Devices & Ports.
+    Thanks to Andrew Davie for the register-based idea.
+
+  * Added 'audio.tia_volume' commandline argument and UI item, relative
+    to the (now master) volume, so TIA sound can be set independently
+    of AtariVox speech and KidVid audio.
+
   * Paddle / Driving Controller; extra buttons added for both left and
     right paddle.
 
@@ -104,6 +112,10 @@
       in ROM (issue #1061)
     - PAL gray colors; aligned gray colors in the standard PAL palette
     - 3E hotspot mirrors; added missing mirrors to 3E hotspot handling
+    - Fixed AtariVox speech bytes lost after EEPROM access (Omicron,
+      Palomino), and Omicron's first phrase starting late
+    - Fixed a new SaveKey/AtariVox sometimes loading stale EEPROM data
+      when controllers were changed
 
   * Debugger improvements:
     - Fixed bug with 2K ROMs sometimes not being disassembled correctly
@@ -218,6 +230,7 @@
       carts (KidVidAudio.zip goes in saves/stella/)
     - Keyboard/Keypad controller handling added; Star Raiders now playable
     - SaveKey/AtariVox support added (NVRAM files go in saves/stella/nvram)
+    - AtariVox speech emulation added (real devices not supported)
     - Expanded controller list in RetroArch UI with documentation
     - Core options v2 categories with legacy fallback
     - FSNodeLIBRETRO rewritten as a proper FSNode implementation; fixes

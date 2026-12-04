@@ -314,7 +314,7 @@ void SoundSDL::adjustVolume(int direction)
   setVolume(percent);
 
   // Now show an onscreen message
-  myOSystem.frameBuffer().showGaugeMessage("Volume",
+  myOSystem.frameBuffer().showGaugeMessage("Master volume",
     percent ? std::format("{}%", percent) : "Off",
     percent);
 }
