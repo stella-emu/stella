@@ -254,6 +254,10 @@
     - SaveKey/AtariVox support added (NVRAM files go in saves/stella/nvram)
     - AtariVox speech emulation added (real devices not supported)
     - Expanded controller list in RetroArch UI with documentation
+    - Choosing a controller for a port now actually plugs it in, at boot or
+      while a game runs; 'Automatic' restores the ROM's own controller
+    - Savestate size is now fixed per ROM, so rewind and run-ahead no
+      longer fail during AtariVox speech or after a controller change
     - Core options v2 categories with legacy fallback
     - FSNodeLIBRETRO rewritten as a proper FSNode implementation; fixes
       file load/save issues

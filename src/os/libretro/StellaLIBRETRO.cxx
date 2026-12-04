@@ -117,7 +117,16 @@ bool StellaLIBRETRO::create(const SettingsLIBRETRO& cfg, bool logging)
   // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
   console_timing = myOSystem->console().timing();
+  const Properties& props = myOSystem->console().properties();
+  rom_controller = {
+    Controller::getType(props.get(PropType::Controller_Left)),
+    Controller::getType(props.get(PropType::Controller_Right))
+  };
   phosphor_default = myOSystem->frameBuffer().tiaSurface().phosphorEnabled();
+
+  Serializer state;
+  state_size = myOSystem->state().saveState(state)
+    ? state.size() + CONTROLLER_STATE_ROOM : 0;
 
   if(cfg.video_phosphor == "never") setVideoPhosphor("never", cfg.video_phosphor_blend);
 
@@ -192,6 +201,19 @@ void StellaLIBRETRO::updateAudio()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Controller::Type StellaLIBRETRO::setController(Controller::Jack jack,
+                                               Controller::Type type)
+{
+  if(type == Controller::Type::Unknown)
+    type = rom_controller[std::to_underlying(jack)];
+  // Rebuilding the type already plugged in would only interrupt it (e.g. speech)
+  else if(type == getControllerType(jack))
+    return type;
+
+  return myOSystem->console().setController(jack, type);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool StellaLIBRETRO::loadState(const void* data, size_t size)
 {
   Serializer state;
@@ -213,20 +235,12 @@ bool StellaLIBRETRO::saveState(void* data, size_t size) const
   if (state.size() > size)
     return false;
 
+  // Zero the unused tail, so equal states give equal buffers
+  const std::span buffer{static_cast<uInt8*>(data), size};
   state.rewind();
-  state.getByteArray(std::span{reinterpret_cast<uInt8*>(data), state.size()});
+  state.getByteArray(buffer.first(state.size()));
+  std::ranges::fill(buffer.subspan(state.size()), 0);
   return true;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-size_t StellaLIBRETRO::getStateSize() const
-{
-  Serializer state;
-
-  if (!myOSystem->state().saveState(state))
-    return 0;
-
-  return state.size();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

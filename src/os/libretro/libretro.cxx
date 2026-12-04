@@ -873,6 +873,18 @@ static void update_variables(bool init = false)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+static void plug_controller(unsigned port)
+{
+  const Controller::Jack jack = port == 0 ? Controller::Jack::Left
+                                          : Controller::Jack::Right;
+  input_type[port] = stella.setController(jack, input_override[port]);
+
+  // A rebuilt Paddles controller takes the core's default analog sensitivity
+  stella.setPaddleJoypadSensitivity(stella_settings.paddle_joypad_sensitivity);
+  stella.setPaddleAnalogSensitivity(stella_settings.paddle_analog_sensitivity);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 static bool reset_system()
 {
   // clean restart
@@ -891,14 +903,9 @@ static bool reset_system()
   const retro_memory_map mem_map = { &mem_desc, 1 };
   environ_cb(RETRO_ENVIRONMENT_SET_MEMORY_MAPS, (void*)&mem_map);
 
-  // get auto-detect controllers, then apply any user override
-  input_type[0] = stella.getLeftControllerType();
-  input_type[1] = stella.getRightControllerType();
-  if(input_override[0] != Controller::Type::Unknown) input_type[0] = input_override[0];
-  if(input_override[1] != Controller::Type::Unknown) input_type[1] = input_override[1];
-
-  stella.setPaddleJoypadSensitivity(stella_settings.paddle_joypad_sensitivity);
-  stella.setPaddleAnalogSensitivity(stella_settings.paddle_analog_sensitivity);
+  // plug in any user override, and read back the controllers in use
+  plug_controller(0);
+  plug_controller(1);
 
   system_reset = false;
 
@@ -976,12 +983,7 @@ void retro_set_controller_port_device(unsigned port, unsigned device)
   input_override[port] = device_to_type(device);
 
   if(stella.isSystemReady())
-  {
-    const auto autoType = (port == 0) ? stella.getLeftControllerType()
-                                      : stella.getRightControllerType();
-    input_type[port] = (input_override[port] != Controller::Type::Unknown)
-                       ? input_override[port] : autoType;
-  }
+    plug_controller(port);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
