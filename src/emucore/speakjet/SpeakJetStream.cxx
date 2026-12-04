@@ -68,12 +68,11 @@ SpeakJetStream::SpeakJetStream(const OSystem& osystem, const System& system,
                                string_view deadPort)
   : myOSystem{osystem},
     mySystem{system},
-    myMSA{[this]() { return lookahead(); }},
+    myMSA{[this] { return lookahead(); }},
     myDecoder{myMSA},
-    myLastCycle{system.cycles()}
+    myLastCycle{system.cycles()},
+    myAboutString{" (emulated SpeakJet)"}
 {
-  myAboutString = " (emulated SpeakJet)";
-
   // Say why, when this is a fallback rather than a choice
   if(!deadPort.empty())
     myAboutString += " ['" + string{deadPort} + "' unavailable]";
@@ -244,8 +243,7 @@ void SpeakJetStream::update()
   const uInt64 cycle = mySystem.cycles();
 
   // The cycle count goes back on a reset or a state load
-  if(cycle < myLastCycle)
-    myLastCycle = cycle;
+  myLastCycle = std::min(myLastCycle, cycle);
 
   Sound& sound = myOSystem.sound();
   if(idle())

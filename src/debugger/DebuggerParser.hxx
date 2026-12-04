@@ -87,7 +87,7 @@ class DebuggerParser
     }
     /** Whether a command result contains an error */
     static bool hasError(string_view result) {
-      return result.find(kErrorMark) != string_view::npos;
+      return result.contains(kErrorMark);
     }
     /** Prefix msg with the PromptWidget inverse-video control byte (ASCII DEL, 0x7f) */
     static string inverse(string_view msg = {}) {

@@ -304,7 +304,7 @@ bool FontManager::setDialogSpace(const Common::Size& space)
 const FontDesc& FontManager::fittingDialogDesc(const FontDesc& configured) const
 {
   if(!myDialogSpace.valid())
-    return configured;
+    return configured;  // NOLINT(bugprone-return-const-ref-from-parameter)
 
   // The largest UI font that fits, never one larger than the settings name
   for(const FontEntry& entry: UI_FONTS | std::views::reverse)

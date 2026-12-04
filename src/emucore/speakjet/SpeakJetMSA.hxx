@@ -194,7 +194,7 @@ class SpeakJetMSA : public SpeakJet::Sink
       What the join from 'code' into 'next' adds to the sound's length, and
       the closure a stop takes of it.
     */
-    double extra(int code, const Next& next, double& closureMs) const;
+    static double extra(int code, const Next& next, double& closureMs);
 
     /**
       A sound's length once joined to 'next'; what a pulsed effect leaves of

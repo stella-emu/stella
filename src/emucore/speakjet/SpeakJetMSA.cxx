@@ -170,7 +170,7 @@ namespace {
   // The effects that keep a voice's pitch pulses
   constexpr bool pulsed(int code)
   {
-    return code > SpeakJet::LAST_ALLOPHONE && effectOf(code).enveloped;
+    return std::cmp_greater(code, SpeakJet::LAST_ALLOPHONE) && effectOf(code).enveloped;
   }
 
   // The voiceless stops: TT TU TS KE KO EK OK PE PO
@@ -194,7 +194,7 @@ namespace {
 
   // Into a voiced sound TT KE KO keep this share of the join and this much
   // more, at the Reset's Speed; the voiced sound takes the rest
-  constexpr double STOP_JOIN_SHARE = 0.565;
+  constexpr double STOP_JOIN_SHARE = 0.565;  // NOLINT(modernize-use-std-numbers)
   constexpr double stopJoinMs(int code)
   {
     return code == TT ? 2.0 : code == KO ? 8.0 : 0.0;
@@ -284,7 +284,8 @@ namespace {
       r.hz[k] = state.hz[k] > 0.0 ? std::round(state.hz[k] + offset) : state.hz[k];
       r.volume[k] = std::min(31.0, std::round(state.level[k] * GRAIN_VOLUME));
     }
-    if(code >= SpeakJet::FIRST_SOUND && code <= SpeakJet::LAST_ALLOPHONE)
+    if(std::cmp_greater_equal(code, SpeakJet::FIRST_SOUND) &&
+       std::cmp_less_equal(code, SpeakJet::LAST_ALLOPHONE))
     {
       const NoiseRegisters& noise = noiseOf(code);
       r.hz = {r.hz[0], r.hz[1], r.hz[2], DBL(noise.hz4), DBL(noise.hz5)};
@@ -360,7 +361,8 @@ SpeakJetMSA::SpeakJetMSA(Lookahead lookahead)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool SpeakJetMSA::voices(int code)
 {
-  return ((code >= SpeakJet::FIRST_SOUND && SpeakJet::isContinuant(U8(code))) ||
+  return ((std::cmp_greater_equal(code, SpeakJet::FIRST_SOUND) &&
+           SpeakJet::isContinuant(U8(code))) ||
           (code >= FIRST_VOICED_FRICATIVE && code <= LAST_VOICED_FRICATIVE)) &&
          soundOf(code).voiced;
 }
@@ -513,7 +515,7 @@ void SpeakJetMSA::cut()
     return;
 
   const Segment& s = mySegments.front();
-  const auto rule = std::ranges::find(CUTS, s.code, &Cut::code);
+  const auto rule = std::ranges::find(CUTS, s.code, &Cut::code);  // NOLINT(readability-qualified-auto)
   if(rule == CUTS.end() || std::cmp_not_equal(s.code, mySoundCode) ||
      (s.kind != Kind::Effect && s.kind != Kind::Voiced))
     return;
@@ -653,7 +655,7 @@ void SpeakJetMSA::play(const SpeakJet::Utterance& utterance)
   const double baseMs = ms;
   double closureMs = 0.0;
   if(initialStop(code) && !again && next.code >= 0 &&
-     next.code != code && voicedThrough(next.code))
+     std::cmp_not_equal(next.code, code) && voicedThrough(next.code))
   {
     // Bar and release keep their own time before a voiced sound, which
     // takes the difference, the pair's time staying what it was
@@ -662,11 +664,12 @@ void SpeakJetMSA::play(const SpeakJet::Utterance& utterance)
     ms = (barMs(code) + releaseMs(code)) * timing;
     myHandOverMs = joined - ms;
   }
-  else if(next.code >= 0 && next.code != code && ms > 0.0)
+  else if(next.code >= 0 && std::cmp_not_equal(next.code, code) && ms > 0.0)
     ms = joinedMs(code, next, ms, closureMs);
 
   // A burst's own time once another sound is seen to follow, and a hiss's
-  const double burstMs = next.code >= 0 && next.code != code ? burstExtraMs(code) * timing : 0.0;
+  const double burstMs = next.code >= 0 && std::cmp_not_equal(next.code, code)
+      ? burstExtraMs(code) * timing : 0.0;
   ms += burstMs;
   if(flowing && next.code >= 0)
     ms = std::max(ms / 2, ms - hissLessMs(code) * timing);
@@ -835,7 +838,7 @@ double SpeakJetMSA::stretch(uInt32 scalePct, uInt8 speed)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-double SpeakJetMSA::extra(int code, const Next& next, double& closureMs) const
+double SpeakJetMSA::extra(int code, const Next& next, double& closureMs)
 {
   const auto to = U8(next.code);
   // EK takes no join either side: it brings its own closure, and a stop
@@ -862,7 +865,7 @@ double SpeakJetMSA::joinedMs(int code, const Next& next, double ms, double& clos
 {
   const double joined = BSPF::clamp(ms + extra(code, next, closureMs),
                                     ms * JOIN_MIN_SCALE, ms * JOIN_MAX_SCALE);
-  if(next.code > SpeakJet::LAST_ALLOPHONE)
+  if(std::cmp_greater(next.code, SpeakJet::LAST_ALLOPHONE))
     return joined;
 
   // A voiceless stop keeps part of the join, the voiced sound after it the rest
@@ -889,7 +892,7 @@ vector<SpeakJetMSA::EntryStep> SpeakJetMSA::entry(int code, int into, double tim
 {
   // The oscillators slide at the ordinary rate to the stop's entry state
   const State end = endState(code);
-  const auto stop = std::ranges::find(ENTRIES, into, &Release::code);
+  const auto stop = std::ranges::find(ENTRIES, into, &Release::code);  // NOLINT(readability-qualified-auto)
   const bool known = stop != ENTRIES.end();
   if(!known && !holdsBar(into))
     return {};
@@ -1022,7 +1025,7 @@ void SpeakJetMSA::unvoiced(int code, double ms, double tickMs, double lastTickMs
     return;
 
   const Registers target = registersFor(State{}, code, myBend);
-  const Kind kind = code > SpeakJet::LAST_ALLOPHONE ? Kind::Effect
+  const Kind kind = std::cmp_greater(code, SpeakJet::LAST_ALLOPHONE) ? Kind::Effect
                   : code == PE || code == PO ? Kind::Thump
                   : target.volume[3] > 0.0 || target.volume[4] > 0.0 ? Kind::Noise : Kind::Quiet;
   mySegments.push_back({
@@ -1100,7 +1103,8 @@ bool SpeakJetMSA::noiseRunsOn() const
 
   // A stop's closure comes first
   const Next next = myLookahead();
-  if(next.code < SpeakJet::FIRST_SOUND || next.code > SpeakJet::LAST_ALLOPHONE ||
+  if(std::cmp_less(next.code, SpeakJet::FIRST_SOUND) ||
+     std::cmp_greater(next.code, SpeakJet::LAST_ALLOPHONE) ||
      voicedThrough(next.code) || next.code == PE || next.code == PO || myClosureMs > 0.0)
     return false;
   const NoiseRegisters& noise = noiseOf(next.code);
@@ -1194,6 +1198,7 @@ void SpeakJetMSA::begin()
     }
     // After a voiceless sound's measured release the formants glide in from it
     // on their own slide, already partway if a stop has run past it unheard
+    // NOLINTNEXTLINE(readability-qualified-auto)
     const auto release = std::ranges::find(RELEASES, myLastSound, &Release::code);
     if(myLastKind != Kind::Voiced && release != RELEASES.end())
     {
@@ -1234,6 +1239,7 @@ void SpeakJetMSA::begin()
 
   // After a final stop's bar the next sound's silent formants start at its
   // release, gliding in on their own slide at that sound's timing
+  // NOLINTNEXTLINE(readability-qualified-auto)
   const auto release = std::ranges::find(RELEASES, myLastSound, &Release::code);
   if(finalStop(myLastSound) && s.code != myLastSound && release != RELEASES.end())
   {
