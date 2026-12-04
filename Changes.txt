@@ -52,6 +52,10 @@
     AtariVox is now also auto-detected.  Thanks to Andrew Davie for the
     register-based idea.
 
+  * AtariVox and SaveKey now share one EEPROM file (savekey_eeprom.dat).
+    An existing atarivox_eeprom.dat is merged into it automatically,
+    and kept as atarivox_eeprom.dat.old.
+
   * Added 'audio.tia_volume' commandline argument and UI item, relative
     to the (now master) volume, so TIA sound can be set independently
     of AtariVox speech and KidVid audio.

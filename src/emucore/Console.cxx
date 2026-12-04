@@ -1037,8 +1037,7 @@ unique_ptr<Controller> Console::getControllerPort(
 
     case Controller::Type::AtariVox:
     {
-      FSNode nvramfile = myOSystem.nvramDir();
-      nvramfile /= "atarivox_eeprom.dat";
+      const FSNode nvramfile = SaveKey::eepromFile(myOSystem.nvramDir());
       const Controller::onMessageCallback callback = [&os = myOSystem]
       (string_view msg)
         {
@@ -1052,8 +1051,7 @@ unique_ptr<Controller> Console::getControllerPort(
     }
     case Controller::Type::SaveKey:
     {
-      FSNode nvramfile = myOSystem.nvramDir();
-      nvramfile /= "savekey_eeprom.dat";
+      const FSNode nvramfile = SaveKey::eepromFile(myOSystem.nvramDir());
       const Controller::onMessageCallback callback = [&os = myOSystem]
       (string_view msg)
         {

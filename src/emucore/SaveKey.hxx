@@ -103,6 +103,14 @@ class SaveKey : public Controller
     bool isPageUsed(uInt32 page) const;
 
     /**
+      Returns the EEPROM file shared by the SaveKey and AtariVox, first
+      merging in the old separate AtariVox file if one exists.
+
+      @param nvramDir  The directory containing the EEPROM file
+    */
+    static FSNode eepromFile(const FSNode& nvramDir);
+
+    /**
       Save/load the controller state, including the EEPROM's in-flight I2C
       transaction state.  The EEPROM data array is persisted separately, to
       its own file.

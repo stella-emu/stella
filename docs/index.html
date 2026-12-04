@@ -4607,35 +4607,34 @@
   This is very useful in the testing stages of creating a new game, since
   writing to a real EEPROM many times will eventually wear it out.</p>
 
-  <p>The location of EEPROM files will depend on the version of Stella, as follows:</p>
+  <p>The AtariVox and SaveKey share one EEPROM file, whose location depends
+  on the version of Stella, as follows:</p>
 
   <p><table cellpadding="4" border="1">
     <tr>
       <td><b>Linux/Unix</b></td>
-      <td><i>$HOME/.config/stella/nvram/atarivox_eeprom.dat<br>
-        $HOME/.config/stella/nvram/savekey_eeprom.dat</i></td>
+      <td><i>$HOME/.config/stella/nvram/savekey_eeprom.dat</i></td>
     </tr>
     <tr>
       <td><b>Macintosh</b></td>
-      <td><i>$HOME/Library/Application Support/Stella/nvram/atarivox_eeprom.dat<br>
-        $HOME/Library/Application Support/Stella/nvram/savekey_eeprom.dat</i></td>
+      <td><i>$HOME/Library/Application Support/Stella/nvram/savekey_eeprom.dat</i></td>
     </tr>
     <tr>
       <td><b>Windows</b></td>
-      <td><i>%APPDATA%\Stella\nvram\atarivox_eeprom.dat<br>
-        %APPDATA%\Stella\nvram\savekey_eeprom.dat</i></td>
+      <td><i>%APPDATA%\Stella\nvram\savekey_eeprom.dat</i></td>
       </td>
     </tr>
     <tr>
       <td><b>If using 'basedir'<br>or 'baseinappdir'</b></td>
-      <td><i>_BASEDIR_/nvram/atarivox_eeprom.dat<br>
-        _BASEDIR_/nvram/savekey_eeprom.dat</i></td>
+      <td><i>_BASEDIR_/nvram/savekey_eeprom.dat</i></td>
     </tr>
   </table>
 
-  <p>Note that these EEPROM files will be created when necessary, and
-  initialized as a real EEPROM would be (containing all $FF). The
-  files can be manually deleted, which is very useful in testing
+  <p>Note that this EEPROM file will be created when necessary, and
+  initialized as a real EEPROM would be (containing all $FF). Any
+  separate AtariVox file from older versions (atarivox_eeprom.dat) is
+  merged into it automatically, and kept as atarivox_eeprom.dat.old. The
+  file can be manually deleted, which is very useful in testing
   cases where a ROM is accessing the EEPROM for the first time. You can also
   reset the EEPROM to a clean state.</p>
   </blockquote></br>

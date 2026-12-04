@@ -100,18 +100,16 @@ unique_ptr<Controller> QuadTari::addController(Controller::Type type, bool secon
 
     case Controller::Type::AtariVox:
     {
-      FSNode nvramfile = myOSystem.nvramDir();
-      nvramfile /= "atarivox_eeprom.dat";
       return std::make_unique<AtariVox>(myJack, myEvent, myOSystem, mySystem,
                                    myOSystem.settings().getString("avoxport"),
-                                   nvramfile, callback); // no alternative mapping here
+                                   SaveKey::eepromFile(myOSystem.nvramDir()),
+                                   callback); // no alternative mapping here
     }
     case Controller::Type::SaveKey:
     {
-      FSNode nvramfile = myOSystem.nvramDir();
-      nvramfile /= "savekey_eeprom.dat";
       return std::make_unique<SaveKey>(myJack, myEvent, mySystem,
-                                  nvramfile, callback); // no alternative mapping here
+                                  SaveKey::eepromFile(myOSystem.nvramDir()),
+                                  callback); // no alternative mapping here
     }
     default:
       // fall back to good old Joystick
