@@ -160,6 +160,13 @@ void QuadTari::update()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void QuadTari::reset()
+{
+  myFirstController->reset();
+  mySecondController->reset();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void QuadTari::close()
 {
   myFirstController->close();

@@ -101,6 +101,16 @@
     in the UI; 'autofire' now takes the rate in Hz (0 = off), and
     'autofirerate' was removed.
 
+  * Changing controllers while a game runs (hotkeys or Game Properties)
+    is now reliable:
+    - state files and rewind survive the change; a controller saved as
+      another type is skipped, keeping the current one
+    - KidVid audio stops, a CompuMate keeps its cassette state, and a
+      light gun shows the cursor
+    - the change-controller hotkeys start from the detected type (and
+      the correct port with swapped ports), and skip CompuMate
+    - QuadTari now saves and resets its two attached controllers
+
   * Converted Perl programs in src/tools to Python, and found/fixed
     some bugs in the process.
 
@@ -149,6 +159,9 @@
     - Fixed location of debugger script not matching documentation
       (issue #1120)
     - Fix controller widget crash in I/O tab in certain cases (issue #954)
+    - Fixed a possible crash in the I/O tab after the controller type was
+      changed; the old controller's widget is disabled until the next
+      ROM load
     - Improve AR/Supercharger debugger area (issue #200)
     - Fixed Step and Trace (buttons and prompt commands) doing nothing
       when stepping from a breakpoint address

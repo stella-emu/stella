@@ -83,6 +83,11 @@ class QuadTari : public Controller
     string name() const override;
 
     /**
+      Pass the reset on to both attached controllers.
+    */
+    void reset() override;
+
+    /**
       Pass the close on to both attached controllers.
     */
     void close() override;

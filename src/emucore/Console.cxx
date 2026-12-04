@@ -959,6 +959,22 @@ void Console::setControllers(string_view romMd5)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Controller::Type Console::setController(Controller::Jack jack,
+                                        Controller::Type type)
+{
+  const PropType prop = jack == Controller::Jack::Left
+    ? PropType::Controller_Left : PropType::Controller_Right;
+
+  // Rebuilding the same controller would only interrupt it (e.g. speech)
+  if(Controller::getType(myProperties.get(prop)) != type)
+  {
+    myProperties.set(prop, Controller::getPropName(type));
+    setControllers(myProperties.get(PropType::Cart_MD5));
+  }
+  return controllerFor(jack).type();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Console::changeLeftController(int direction)
 {
   changeController(Controller::Jack::Left, direction);
@@ -984,23 +1000,19 @@ void Console::changeController(Controller::Jack jack, int direction)
     return;
   }
 
+  // Start from the property, or from the detected controller when automatic
   const PropType prop = left ? PropType::Controller_Left : PropType::Controller_Right;
   auto type = std::to_underlying(Controller::getType(myProperties.get(prop)));
   if(!type)
-  {
-    // Start from the detected controller; swapped ports put it in the other jack
-    const bool swapped = myProperties.get(PropType::Console_SwapPorts) == "YES";
-    type = std::to_underlying(
-      (left != swapped ? leftController() : rightController()).type());
-  }
+    type = std::to_underlying(controllerFor(jack).type());
+
   // CompuMate is skipped, since only a CompuMate cart can use it
   do
     type = BSPF::clampw(type + direction,
                         1, std::to_underlying(Controller::Type::LastType) - 1);
   while(Controller::Type{type} == Controller::Type::CompuMate);
 
-  myProperties.set(prop, Controller::getPropName(Controller::Type{type}));
-  setControllers(myProperties.get(PropType::Cart_MD5));
+  setController(jack, Controller::Type{type});
 
   myOSystem.frameBuffer().showTextMessage(
     std::format("{} controller {}", side, Controller::getName(Controller::Type{type})));

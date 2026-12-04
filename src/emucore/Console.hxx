@@ -92,6 +92,17 @@ class Console : public Serializable, public ConsoleIO
     Controller& rightController() const override { return *myRightControl; }
 
     /**
+      Plug a controller type into one jack, by setting that jack's property
+      and rebuilding the controllers.  With swapped ports, the jack is the one
+      whose inputs the controller reads.
+
+      @param jack  The jack to plug into
+      @param type  The controller type; Unknown means autodetect
+      @return  The type actually plugged in (all paddle types are Paddles)
+    */
+    Controller::Type setController(Controller::Jack jack, Controller::Type type);
+
+    /**
       Change to next or previous controller type
     */
     void changeLeftController(int direction = +1);
@@ -472,6 +483,13 @@ class Console : public Serializable, public ConsoleIO
      * Step the controller type for one jack's property, and rebuild both
      */
     void changeController(Controller::Jack jack, int direction);
+
+    /**
+     * The controller reading the given jack's inputs, wherever it is plugged
+     */
+    const Controller& controllerFor(Controller::Jack jack) const {
+      return myLeftControl->jack() == jack ? *myLeftControl : *myRightControl;
+    }
 
     void toggleTIABit(TIABit bit, string_view bitname,
                       bool show = true, bool toggle = true) const;
