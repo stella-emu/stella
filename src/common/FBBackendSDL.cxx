@@ -336,6 +336,8 @@ bool FBBackendSDL::setVideoMode(const VideoModeHandler::Mode& mode,
                            mode.fullscreen);
     SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_RESIZABLE_BOOLEAN,
                            resizable);
+    SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_HIGH_PIXEL_DENSITY_BOOLEAN, true);
+
     myWindow = SDL_CreateWindowWithProperties(props);
     SDL_DestroyProperties(props);
     if(myWindow == nullptr)
@@ -390,6 +392,7 @@ bool FBBackendSDL::setVideoMode(const VideoModeHandler::Mode& mode,
     // X11 _NET_WM_STATE notifications that incorrectly reset the fullscreen flag.
     myIsFullscreen = SDL_GetWindowFlags(myWindow) & SDL_WINDOW_FULLSCREEN;
     SDL_ShowWindow(myWindow);
+    SDL_RaiseWindow(myWindow);
     SDL_RenderPresent(myRenderer);  // commit initial blank frame for Wayland
   }
 
