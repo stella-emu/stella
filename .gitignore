@@ -48,3 +48,4 @@ a.out
 *.sqlite3
 *.bak
 debian/files
+.cache/*
