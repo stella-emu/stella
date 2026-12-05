@@ -675,6 +675,20 @@ void CortexM0::loadDirtyRegions(Serializer& in)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void CortexM0::holdRecompile()
+{
+  myHoldRecompile++;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void CortexM0::recompile()
+{
+  if (myHoldRecompile > 0) myHoldRecompile--;
+
+  recompileCodeRegions();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CortexM0::MemoryRegion::reset()
 {
   type = MemoryRegionType::unmapped;
@@ -855,6 +869,8 @@ CortexM0::MemoryRegion& CortexM0::setupMapping(uInt32 pageBase, uInt32 pageCount
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CortexM0::recompileCodeRegions()
 {
+  if (myHoldRecompile > 0) return;
+
   for (auto& region: myRegions) {
     if (!std::holds_alternative<MemoryRegionAccessCode>(region.access))
       continue;

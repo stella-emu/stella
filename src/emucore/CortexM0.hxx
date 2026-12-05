@@ -126,6 +126,9 @@ class CortexM0: public Serializable
     void saveDirtyRegions(Serializer& out) const;
     void loadDirtyRegions(Serializer& in);
 
+    void holdRecompile();
+    void recompile();
+
     CortexM0& reset();
     CortexM0& setPc(uInt32 pc);
     CortexM0& setRegister(uInt8 regno, uInt32 value);
@@ -226,6 +229,8 @@ class CortexM0: public Serializable
     BusTransactionDelegate* myDefaultDelegate{nullptr};
 
     uInt64 myCycleCounter{0};
+
+    uInt32 myHoldRecompile{0};
 
     static constexpr uInt32
       CPSR_N = 1U << 31U,

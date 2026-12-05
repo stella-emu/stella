@@ -305,6 +305,8 @@ bool CartridgeELF::save(Serializer& out) const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeELF::load(Serializer& in)
 {
+  myCortexEmu.holdRecompile();
+
   try {
     myConfigStrictMode = in.getBool();
     myConfigMips = in.getInt();
@@ -329,8 +331,12 @@ bool CartridgeELF::load(Serializer& in)
   }
   catch(...) {
     cerr << "ERROR: failed to load ELF\n";
+    myCortexEmu.recompile();
+
     return false;
   }
+
+  myCortexEmu.recompile();
 
   return true;
 }
