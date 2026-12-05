@@ -49,3 +49,4 @@ a.out
 *.bak
 debian/files
 .cache/*
+SDL3.xcframework
