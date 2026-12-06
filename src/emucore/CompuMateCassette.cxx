@@ -15,6 +15,7 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
+#include "Logger.hxx"
 #include "OSystem.hxx"
 #include "FrameBuffer.hxx"
 #include "System.hxx"
@@ -31,15 +32,7 @@ CompuMateCassette::CompuMateCassette(OSystem& osystem, const System& system)
 void CompuMateCassette::load(const FSNode& romFile, ConsoleTiming timing)
 {
   myCasStartCycle = UINT64_MAX;  // stop any current playback
-
-  double cpuFreq{};
-  switch(timing)
-  {
-    case ConsoleTiming::pal:   cpuFreq = 1182298.0; break;
-    case ConsoleTiming::secam: cpuFreq = 1187500.0; break;
-    default:                   cpuFreq = 1193182.0; break;
-  }
-  myCasFreqRatio = SAMPLE_RATE / cpuFreq;
+  setTiming(timing);
 
   if(!romFile.isReadable())
   {
@@ -56,7 +49,7 @@ void CompuMateCassette::load(const FSNode& romFile, ConsoleTiming timing)
   }
   catch(const std::exception& e)
   {
-    cerr << std::format("CompuMate: cassette read error: {}\n", e.what());
+    Logger::error(std::format("CompuMate: cassette read error: {}", e.what()));
   }
   if(!readOk)
   {
@@ -67,7 +60,7 @@ void CompuMateCassette::load(const FSNode& romFile, ConsoleTiming timing)
 
   if(data.size() != CAS_SIZE_NORMAL && data.size() != CAS_SIZE_EXTENDED)
   {
-    cerr << std::format("CompuMate: unexpected cassette size {}\n", data.size());
+    Logger::error(std::format("CompuMate: unexpected cassette size {}", data.size()));
     myOSystem.frameBuffer().showTextMessage("Invalid CompuMate cassette",
       MessagePosition::BottomCenter, true);
     return;
@@ -127,22 +120,28 @@ uInt8 CompuMateCassette::cassetteBit() const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void CompuMateCassette::startRecord()
+void CompuMateCassette::setTiming(ConsoleTiming timing)
 {
-  if(myCasFreqRatio == 0.0)
+  double cpuFreq{};
+  switch(timing)
   {
-    myOSystem.frameBuffer().showTextMessage("Load a cassette before saving",
-      MessagePosition::BottomCenter, true);
-    return;
+    case ConsoleTiming::pal:   cpuFreq = 1182298.0; break;
+    case ConsoleTiming::secam: cpuFreq = 1187500.0; break;
+    default:                   cpuFreq = 1193182.0; break;
   }
+  myCasFreqRatio = SAMPLE_RATE / cpuFreq;
+}
 
-  mySaveExpectedSize = (myCasData.size() == CAS_SIZE_EXTENDED) ? CAS_SIZE_EXTENDED : CAS_SIZE_NORMAL;
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void CompuMateCassette::startRecord(ConsoleTiming timing, bool extended)
+{
+  setTiming(timing);
+  mySaveExpectedSize = extended ? CAS_SIZE_EXTENDED : CAS_SIZE_NORMAL;
 
   // Ensure the canonical buffer is the right size.  Bytes already present
   // from a prior load act as the baseline; bytes the decoder fails to
   // recover keep those loaded values, giving graceful idempotency.
-  if(myCasData.size() < mySaveExpectedSize)
-    myCasData.resize(mySaveExpectedSize, 0);
+  myCasData.resize(mySaveExpectedSize, 0);
 
   mySaveActive     = true;
   mySaveT0         = UINT64_MAX;
@@ -205,7 +204,8 @@ void CompuMateCassette::cassetteD6Toggled(uInt64 cycles)
       myCyclesPerBit   = DBL(cycles - mySaveT0);
       mySaveCalibrated = true;
       mySaveBitTrans[1] = 1;
-      cerr << std::format("CompuMate FSK calibrated: {} cycles/bit\n", myCyclesPerBit);
+      Logger::debug(std::format("CompuMate: FSK calibrated, {} cycles/bit",
+                                myCyclesPerBit));
     }
     return;
   }
@@ -318,8 +318,8 @@ void CompuMateCassette::finalizeSave()
 {
   mySaveActive = false;
   mySaveT0     = UINT64_MAX;
-  cerr << std::format("CompuMate FSK decode: {} bytes ok, {} bytes failed\n",
-                      mySaveOkCount, mySaveFailCount);
+  Logger::info(std::format("CompuMate: FSK decode, {} bytes ok, {} bytes failed",
+                           mySaveOkCount, mySaveFailCount));
   // Decode dropped one or more bytes; the saved file falls back to the
   // previously-loaded values at those positions, so warn the user
   if(mySaveFailCount > 0)
@@ -343,7 +343,7 @@ bool CompuMateCassette::save(const FSNode& destFile)
       MessagePosition::BottomCenter, true);
     return false;
   }
-  cerr << std::format("CompuMate: cassette saved {} bytes to {}\n",
-                      myCasData.size(), destFile.getShortPath());
+  Logger::info(std::format("CompuMate: cassette saved {} bytes to {}",
+                           myCasData.size(), destFile.getShortPath()));
   return true;
 }

@@ -83,15 +83,15 @@ class CompuMate
 
     /**
       Cancel a pending cassette load (e.g. when a file-browser dialog is
-      dismissed).  Resets the Func+J / Enter state machine so the user
-      must press Func+J → Enter again to start a new load.
+      dismissed).  Resets the Func+J state machine so the user must
+      press Func+J again to start a new load.
     */
     void cancelCassetteLoad() { myLoadArm.reset(); }
 
     /**
       Cancel a pending cassette save (e.g. when a file-browser dialog is
-      dismissed).  Resets the Func+H / Enter state machine so the user
-      must press Func+H → Enter again to start a new save.
+      dismissed).  Resets the Func+H state machine so the user must
+      press Func+H again to start a new save.
     */
     void cancelCassetteSave() { mySaveArm.reset(); }
 
@@ -104,6 +104,21 @@ class CompuMate
       This method keeps track of consecutive calls, and only updates once
     */
     void update();
+
+    // Screen the ROM is showing, in the low bits of RIOT RAM $BA; the upper
+    // bits hold graphics pen flags ($40 = draw, $80 = erase)
+    enum class Screen: uInt8 { Text = 0, Music = 1, Graphics = 2 };
+    static constexpr size_t SCREEN_RAM_INDEX = 0xBA - 0x80;
+    static constexpr uInt8  SCREEN_MASK = 0x03;
+    Screen screen() const;
+    void openLoadBrowser();
+    void openSaveBrowser();
+    string browserStartPath(bool directoryOnly) const;
+    void loadBrowserClosed(bool ok);
+    void saveBrowserClosed(bool ok);
+    void injectKeys(Event::Type key, Event::Type modifier, uInt32 holdCycles);
+    void startCassetteLoad();
+    void startCassetteSave();
 
     // The actual CompuMate controller
     // More information about these scheme can be found in CartCM.hxx
@@ -186,6 +201,7 @@ class CompuMate
     // Shared state for the Func+J (LOAD) and Func+H (SAVE) arm sequences
     struct ArmState {
       bool   seen{false};
+      Screen screen{Screen::Text};  // screen when Func+J/H was pressed
       uInt8  bufLen{0};
       bool   waitingForRelease{false};
       bool   prevEnter{false};
@@ -195,18 +211,23 @@ class CompuMate
       void reset() { *this = {}; }
     };
     FSNode myPendingLoadPath;  // set by dialog at Func+J time
+    // Last file chosen in either browser; static so it outlives ROM reloads
+    static inline FSNode ourLastCassette;
     ArmState myLoadArm;
     ArmState mySaveArm;
-    // Cycle at which to release a virtually-injected Backspace keypress
-    // (0 = none pending).  Used on LOAD/SAVE cancel to erase the command from
-    // the ROM screen; the event is held briefly so the ROM scans it at
-    // column 5, then auto-released in update().
-    uInt64   myBackspaceReleaseCycle{0};
+    // Keys pressed virtually by Stella and the cycle at which update()
+    // releases them (0 = none pending).  Used to erase 'LOAD'/'SAVE' with
+    // Backspace on cancel, and to replay Func+J/H after the file browser
+    // closes, since the ROM never sees the original press.
+    std::array<Event::Type, 2> myInjectedKeys{Event::NoType, Event::NoType};
+    uInt64 myInjectedReleaseCycle{0};
 
   #ifdef GUI_SUPPORT
     // Cycles to hold an injected Backspace so the ROM scans it at column 5 and
     // sees a clean press/release (~1 NTSC frame); used by the cancel callbacks
     static constexpr uInt32 BACKSPACE_HOLD_CYCLES = 20000;
+    // Cycles to hold a replayed Func+J/H (~3 NTSC frames)
+    static constexpr uInt32 FUNC_KEY_HOLD_CYCLES = 60000;
   #endif
 
   private:

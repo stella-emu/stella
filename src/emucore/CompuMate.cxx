@@ -19,6 +19,7 @@
 #include "Event.hxx"
 #include "EventHandler.hxx"
 #include "FSNode.hxx"
+#include "M6532.hxx"
 #include "OSystem.hxx"
 #include "System.hxx"
 #include "CompuMate.hxx"
@@ -48,6 +49,16 @@ void CompuMate::update()
   using E  = Event::Type;
   using DP = Controller::DigitalPin;
   using AP = Controller::AnalogPin;
+
+  // Release injected keys before the pins below are set, so the ROM never
+  // sees them held for longer than requested
+  if(myInjectedReleaseCycle && mySystem.cycles() >= myInjectedReleaseCycle)
+  {
+    for(const auto key: myInjectedKeys)
+      if(key != E::NoType)
+        myOSystem.eventHandler().handleEvent(key, false);
+    myInjectedReleaseCycle = 0;
+  }
 
   lp.setPin(AP::Five,  AnalogReadout::connectToGround());
   lp.setPin(AP::Nine,  AnalogReadout::connectToVcc());
@@ -129,11 +140,6 @@ void CompuMate::update()
     lp.setPin(AP::Five, AnalogReadout::connectToVcc());
     rp.setPin(DP::Four, false);
   }
-  if(myBackspaceReleaseCycle && mySystem.cycles() >= myBackspaceReleaseCycle)
-  {
-    myOSystem.eventHandler().handleEvent(Event::CompuMateBackspace, false);
-    myBackspaceReleaseCycle = 0;
-  }
 
   // Returns true if any non-Enter character key is currently pressed
   const auto anyCharPressed = [&] -> bool {
@@ -146,136 +152,230 @@ void CompuMate::update()
     });
   };
 
-  // Detect Func+J (LOAD command) followed by Enter to start cassette playback
-  if(!myLoadArm.seen && myEvent.get(E::CompuMateFunc) && myEvent.get(E::CompuMateJ))
+  // Detect Func+J (LOAD command).  On the text screen BASIC prints 'LOAD'
+  // and waits for Enter, so the browser opens once J is released.  The music
+  // and graphics screens read the tape at once and stop scanning the
+  // keyboard, so update() won't see the release; open the browser now.
+  // A pending injection is our own replayed Func+J, not a new command.
+  if(!myLoadArm.seen && !myInjectedReleaseCycle &&
+     myEvent.get(E::CompuMateFunc) && myEvent.get(E::CompuMateJ))
   {
     myLoadArm.seen = true;
     myLoadArm.bufLen = 1;  // LOAD is a single token
-    myLoadArm.waitingForRelease = true;
+    myLoadArm.screen = screen();
+    myLoadArm.waitingForRelease = myLoadArm.screen == Screen::Text;
+    if(!myLoadArm.waitingForRelease)
+      openLoadBrowser();
   }
 
   if(myLoadArm.seen)
   {
-    // Open the file browser once J is released; by then the ROM has had time
-    // to print 'LOAD' onscreen
     if(myLoadArm.waitingForRelease && !myEvent.get(E::CompuMateJ))
     {
       myLoadArm.waitingForRelease = false;
       myLoadArm.prevAnyChar = false;
-  #ifdef GUI_SUPPORT
-      myOSystem.eventHandler().openBrowserDialog("Load Cassette",
-        "~",
-        BrowserDialog::Mode::FileLoad,
-        [this](bool ok, const FSNode& node) {
-          if(ok)
-            myPendingLoadPath = node;
-          else
-            cancelCassetteLoad();
-          myOSystem.eventHandler().leaveMenuMode();
-          // leaveMenuMode() calls setState(), which clears all pending events;
-          // the injected Backspace (which erases 'LOAD' from the ROM screen on
-          // cancel) must therefore be set *after* the state transition
-          if(!ok)
-          {
-            myOSystem.eventHandler().handleEvent(Event::CompuMateBackspace, true);
-            myBackspaceReleaseCycle = mySystem.cycles() + BACKSPACE_HOLD_CYCLES;
-          }
-        },
-        [](const FSNode& node) {
-          return node.isDirectory() || node.hasExtension(".bin");
-        });
-  #endif
+      openLoadBrowser();
     }
 
-    // Backspace removes the last token; if the buffer empties, load is cancelled
-    const bool backspaceNow = myEvent.get(E::CompuMateBackspace) != 0;
-    if(myLoadArm.seen && backspaceNow && !myLoadArm.prevBackspace && --myLoadArm.bufLen == 0)
-      myLoadArm.seen = false;
-    myLoadArm.prevBackspace = backspaceNow;
-
-    // Track character keypresses to keep buffer length in sync with the ROM
-    if(myLoadArm.seen && !myLoadArm.waitingForRelease)
+    // Only the text screen edits a command line that ends with Enter
+    if(myLoadArm.screen == Screen::Text)
     {
-      const bool anyCharNow = anyCharPressed();
-      if(anyCharNow && !myLoadArm.prevAnyChar)
-        ++myLoadArm.bufLen;
-      myLoadArm.prevAnyChar = anyCharNow;
-    }
+      // Backspace removes the last token; if the buffer empties, load is cancelled
+      const bool backspaceNow = myEvent.get(E::CompuMateBackspace) != 0;
+      if(myLoadArm.seen && backspaceNow && !myLoadArm.prevBackspace && --myLoadArm.bufLen == 0)
+        myLoadArm.seen = false;
+      myLoadArm.prevBackspace = backspaceNow;
 
-    const bool enterNow = myEvent.get(E::CompuMateEnter) != 0;
-    if(enterNow && !myLoadArm.prevEnter && myLoadArm.seen)
-    {
-      myCassette.load(myPendingLoadPath, myConsole.timing());
-      // Only begin playback if the load produced data; otherwise the
-      // synthesised "Loading cassette" gauge would mask load()'s error message.
-      if(myCassette.isLoaded())
-        myCassette.startPlayback(mySystem.cycles());
-      myLoadArm.seen = false;
+      // Track character keypresses to keep buffer length in sync with the ROM
+      if(myLoadArm.seen && !myLoadArm.waitingForRelease)
+      {
+        const bool anyCharNow = anyCharPressed();
+        if(anyCharNow && !myLoadArm.prevAnyChar)
+          ++myLoadArm.bufLen;
+        myLoadArm.prevAnyChar = anyCharNow;
+      }
+
+      const bool enterNow = myEvent.get(E::CompuMateEnter) != 0;
+      if(enterNow && !myLoadArm.prevEnter && myLoadArm.seen)
+        startCassetteLoad();
+      myLoadArm.prevEnter = enterNow;
     }
-    myLoadArm.prevEnter = enterNow;
   }
 
-  // Detect Func+H (SAVE command) followed by Enter to start cassette save
+  // Detect Func+H (SAVE command); the screens behave as with LOAD
   if(!myCassette.isRecording())
   {
-    if(myEvent.get(E::CompuMateFunc) && myEvent.get(E::CompuMateH) && !mySaveArm.seen)
+    if(!mySaveArm.seen && !myInjectedReleaseCycle &&
+       myEvent.get(E::CompuMateFunc) && myEvent.get(E::CompuMateH))
     {
       mySaveArm.seen = true;
       mySaveArm.bufLen = 1;  // SAVE is a single token
-      mySaveArm.waitingForRelease = true;
+      mySaveArm.screen = screen();
+      mySaveArm.waitingForRelease = mySaveArm.screen == Screen::Text;
+      if(!mySaveArm.waitingForRelease)
+        openSaveBrowser();
     }
 
-    // Open the file browser once H is released; by then the ROM has had time
-    // to print 'SAVE' onscreen
     if(mySaveArm.seen && mySaveArm.waitingForRelease && !myEvent.get(E::CompuMateH))
     {
       mySaveArm.waitingForRelease = false;
       mySaveArm.prevAnyChar = false;
-  #ifdef GUI_SUPPORT
-      myOSystem.eventHandler().openBrowserDialog("Save Cassette",
-        myPendingLoadPath.getParent().getPath(),
-        BrowserDialog::Mode::FileSave,
-        [this](bool ok, const FSNode& node) {
-          if(ok)
-            myCassette.setSavePath(node);
-          else
-            cancelCassetteSave();
-          myOSystem.eventHandler().leaveMenuMode();
-          // As with LOAD: inject a Backspace after the state change to erase
-          // 'SAVE' from the ROM screen on cancel
-          if(!ok)
-          {
-            myOSystem.eventHandler().handleEvent(Event::CompuMateBackspace, true);
-            myBackspaceReleaseCycle = mySystem.cycles() + BACKSPACE_HOLD_CYCLES;
-          }
-        },
-        [](const FSNode& node) {
-          return node.isDirectory() || node.hasExtension(".bin");
-        });
-  #endif
+      openSaveBrowser();
     }
 
-    const bool backspaceNow = myEvent.get(E::CompuMateBackspace) != 0;
-    if(mySaveArm.seen && backspaceNow && !mySaveArm.prevBackspace && --mySaveArm.bufLen == 0)
-      mySaveArm.seen = false;
-    mySaveArm.prevBackspace = backspaceNow;
-
-    if(mySaveArm.seen && !mySaveArm.waitingForRelease)
+    if(mySaveArm.screen == Screen::Text)
     {
-      const bool anyCharNow = anyCharPressed();
-      if(anyCharNow && !mySaveArm.prevAnyChar)
-        ++mySaveArm.bufLen;
-      mySaveArm.prevAnyChar = anyCharNow;
-    }
+      const bool backspaceNow = myEvent.get(E::CompuMateBackspace) != 0;
+      if(mySaveArm.seen && backspaceNow && !mySaveArm.prevBackspace && --mySaveArm.bufLen == 0)
+        mySaveArm.seen = false;
+      mySaveArm.prevBackspace = backspaceNow;
 
-    const bool enterNow = myEvent.get(E::CompuMateEnter) != 0;
-    if(enterNow && !mySaveArm.prevEnter && mySaveArm.seen)
-    {
-      myCassette.startRecord();
-      mySaveArm.seen = false;
+      if(mySaveArm.seen && !mySaveArm.waitingForRelease)
+      {
+        const bool anyCharNow = anyCharPressed();
+        if(anyCharNow && !mySaveArm.prevAnyChar)
+          ++mySaveArm.bufLen;
+        mySaveArm.prevAnyChar = anyCharNow;
+      }
+
+      const bool enterNow = myEvent.get(E::CompuMateEnter) != 0;
+      if(enterNow && !mySaveArm.prevEnter && mySaveArm.seen)
+        startCassetteSave();
+      mySaveArm.prevEnter = enterNow;
     }
-    mySaveArm.prevEnter = enterNow;
   }
   else
     myCassette.checkTimeout(mySystem.cycles());
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void CompuMate::openLoadBrowser()
+{
+#ifdef GUI_SUPPORT
+  myOSystem.eventHandler().openBrowserDialog("Load Cassette",
+    browserStartPath(false),
+    BrowserDialog::Mode::FileLoad,
+    [this](bool ok, const FSNode& node) {
+      if(ok)
+        myPendingLoadPath = ourLastCassette = node;
+      // leaveMenuMode() calls setState(), which clears all pending events;
+      // any injected keys must therefore be set *after* the state transition
+      myOSystem.eventHandler().leaveMenuMode();
+      loadBrowserClosed(ok);
+    },
+    [](const FSNode& node) {
+      return node.isDirectory() || node.hasExtension(".bin");
+    });
+#endif
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void CompuMate::loadBrowserClosed(bool ok)
+{
+#ifdef GUI_SUPPORT
+  const bool textScreen = myLoadArm.screen == Screen::Text;
+  if(!ok)
+  {
+    cancelCassetteLoad();
+    // Erase 'LOAD' from the ROM screen
+    if(textScreen)
+      injectKeys(Event::CompuMateBackspace, Event::NoType, BACKSPACE_HOLD_CYCLES);
+  }
+  else if(!textScreen)
+  {
+    // The browser opened before the ROM saw Func+J, so press it again
+    injectKeys(Event::CompuMateJ, Event::CompuMateFunc, FUNC_KEY_HOLD_CYCLES);
+    startCassetteLoad();
+  }
+#endif
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void CompuMate::openSaveBrowser()
+{
+#ifdef GUI_SUPPORT
+  myOSystem.eventHandler().openBrowserDialog("Save Cassette",
+    browserStartPath(true),
+    BrowserDialog::Mode::FileSave,
+    [this](bool ok, const FSNode& node) {
+      if(ok)
+      {
+        myCassette.setSavePath(node);
+        ourLastCassette = node;
+      }
+      // As with LOAD: inject keys only after the state change
+      myOSystem.eventHandler().leaveMenuMode();
+      saveBrowserClosed(ok);
+    },
+    [](const FSNode& node) {
+      return node.isDirectory() || node.hasExtension(".bin");
+    });
+#endif
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void CompuMate::saveBrowserClosed(bool ok)
+{
+#ifdef GUI_SUPPORT
+  const bool textScreen = mySaveArm.screen == Screen::Text;
+  if(!ok)
+  {
+    cancelCassetteSave();
+    // Erase 'SAVE' from the ROM screen
+    if(textScreen)
+      injectKeys(Event::CompuMateBackspace, Event::NoType, BACKSPACE_HOLD_CYCLES);
+  }
+  else if(!textScreen)
+  {
+    // The browser opened before the ROM saw Func+H, so press it again
+    injectKeys(Event::CompuMateH, Event::CompuMateFunc, FUNC_KEY_HOLD_CYCLES);
+    startCassetteSave();
+  }
+#endif
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void CompuMate::injectKeys(Event::Type key, Event::Type modifier, uInt32 holdCycles)
+{
+  myInjectedKeys = {key, modifier};
+  for(const auto k: myInjectedKeys)
+    if(k != Event::NoType)
+      myOSystem.eventHandler().handleEvent(k, true);
+  myInjectedReleaseCycle = mySystem.cycles() + holdCycles;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+string CompuMate::browserStartPath(bool directoryOnly) const
+{
+  // Reopen where a cassette was last chosen during this run
+  if(ourLastCassette.exists())
+    return directoryOnly ? ourLastCassette.getParent().getPath()
+                         : ourLastCassette.getPath();
+  if(const FSNode dir = ourLastCassette.getParent(); directoryOnly && dir.exists())
+    return dir.getPath();
+  return myOSystem.userDir().getPath();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+CompuMate::Screen CompuMate::screen() const
+{
+  return static_cast<Screen>(myConsole.riot().getRAM()[SCREEN_RAM_INDEX] & SCREEN_MASK);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void CompuMate::startCassetteLoad()
+{
+  myCassette.load(myPendingLoadPath, myConsole.timing());
+  // Only begin playback if the load produced data; otherwise the
+  // synthesised "Loading cassette" gauge would mask load()'s error message.
+  if(myCassette.isLoaded())
+    myCassette.startPlayback(mySystem.cycles());
+  myLoadArm.reset();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void CompuMate::startCassetteSave()
+{
+  myCassette.startRecord(myConsole.timing(), mySaveArm.screen == Screen::Graphics);
+  mySaveArm.reset();
 }
