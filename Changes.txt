@@ -139,6 +139,8 @@
   * Debugger improvements:
     - Fixed bug with 2K ROMs sometimes not being disassembled correctly
       (issue #907)
+    - Fixed possible crash when debugging E7 ROMs (issue #1017); the fix
+      was included in 7.0 but not listed there
     - Several improvements to the disassembler, including ability to save
       multi-bank ROM disassembly files; currently doesn't support all
       bankswitch schemes, and needs further testing (issue #604)
