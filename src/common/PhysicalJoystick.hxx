@@ -68,6 +68,12 @@ class PhysicalJoystick
     void initialize(int index, string_view desc,
                     int axes, int buttons, int hats, int balls);
 
+    /**
+      Resting position of the given axis; triggers and some sticks don't
+      rest at 0.
+    */
+    virtual int axisRestValue(int axis) const { return 0; }
+
   private:
     enum class Type: uInt8 {
       REGULAR,

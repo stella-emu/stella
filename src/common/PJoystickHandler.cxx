@@ -973,6 +973,8 @@ void PhysicalJoystickHandler::handleRegularAxisEvent(const PhysicalJoystickPtr& 
   {
     // Fixed floor, not digitalDeadZone(), so incremental encoders (spinners) aren't silently blocked.
     constexpr int OVERLAY_AXIS_THRESHOLD = 200;
+    // Measure deflection from rest, so off-centre axes don't block remapping
+    value -= j->axisRestValue(axis);
     if((abs(j->axisLastValue[axis] - value) > OVERLAY_AXIS_THRESHOLD))
     {
       // Clamp to simulate digital input (the only thing the underlying code understands)

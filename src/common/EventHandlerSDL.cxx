@@ -333,4 +333,11 @@ EventHandlerSDL::JoystickSDL::~JoystickSDL()
   if(SDL_WasInit(SDL_INIT_JOYSTICK) && myStick)
     SDL_CloseJoystick(myStick);
 }
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+int EventHandlerSDL::JoystickSDL::axisRestValue(int axis) const
+{
+  Sint16 state{0};
+  return SDL_GetJoystickAxisInitialState(myStick, axis, &state) ? state : 0;
+}
 #endif

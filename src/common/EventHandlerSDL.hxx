@@ -70,6 +70,9 @@ class EventHandlerSDL : public EventHandler
         explicit JoystickSDL(int idx);
         ~JoystickSDL() override;
 
+      protected:
+        int axisRestValue(int axis) const override;
+
       private:
         SDL_Joystick* myStick{nullptr};
 

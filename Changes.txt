@@ -111,6 +111,11 @@
       the correct port with swapped ports), and skip CompuMate
     - QuadTari now saves and resets its two attached controllers
 
+  * Fixed analog sticks being impossible to map in Input settings when
+    the controller has an axis that rests off-centre, such as an analog
+    trigger (issue #797).  This requires more testing, since the actual
+    report is for a PS3 controller, which I don't have.
+
   * Converted Perl programs in src/tools to Python, and found/fixed
     some bugs in the process.
 
