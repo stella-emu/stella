@@ -146,8 +146,6 @@
       bankswitch schemes, and needs further testing (issue #604)
     - dbg.logexec; new option to log debugger script execution output
       to a file, also adds dbg.script command-line parameter (issue #1121)
-    - Debugger timer serialization; timer state now saved/restored with
-      savestates (issue #1116)
     - CPU register address tracking improved; better display of addresses
       in CPU registers
     - Duplicate label warning; debugger now warns when a label is defined
@@ -186,6 +184,10 @@
     - Fixed crash when continuing emulation after a 'trace' that stopped
       before the subroutine returned (e.g. at a breakpoint inside it)
     - 'runTo' and 'stepWhile' can now be rewound/unwound
+    - 'timer' serialization; timer state now saved/restored with
+      savestates (issue #1116)
+    - Fixed timers saved with 'save' not loading back correctly when they
+      used mirrors ('+'), any bank ('*') or specific banks (issue #932)
     - 'timer' now reports invalid arguments, instead of silently using
       an invalid bank
     - 'runTo' now reports the correct instruction count, and 'runTo' /

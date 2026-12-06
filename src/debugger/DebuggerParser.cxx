@@ -718,40 +718,41 @@ string DebuggerParser::getTimerCmds()
   string out;
   out.reserve(SZT(numTimers) * 32);
 
-  // Helper to build an address label with optional mirror/bank suffix
   std::ostringstream buf;
-  const auto makeAddrStr = [&](uInt16 addr, uInt8 bank, bool mirrors, bool anyBank) -> string
+  const auto appendAddr = [&](uInt16 addr)
   {
     buf.str("");
-    if(!debugger.cartDebug().getLabel(buf, addr, true))
-      buf << Base::HEX4 << addr;
-    if(mirrors)
-      buf << '+';
-    if(banked)
-    {
-      if(anyBank)
-        buf << '*';
-      else
-        std::format_to(std::ostreambuf_iterator(buf),
-                       "{}", U16(bank));
-    }
-    return string{buf.view()};
+    out += ' ';
+    if(debugger.cartDebug().getLabel(buf, addr, true))
+      out += buf.view();
+    else
+      out += Base::toString(addr);
   };
 
+  // Separate tokens, ordered as executeTimer() parses them
   for(uInt32 idx = 0; idx < numTimers; ++idx)
   {
     const auto& timer = debugger.m6502().getTimer(idx);
 
-    out += "timer ";
-    out += makeAddrStr(timer.from.addr, timer.from.bank,
-                       timer.mirrors, timer.anyBank);
-
+    out += "timer";
+    appendAddr(timer.from.addr);
     if(!timer.isPartial)
+      appendAddr(timer.to.addr);
+
+    if(banked && !timer.anyBank)
     {
       out += ' ';
-      out += makeAddrStr(timer.to.addr, timer.to.bank,
-                         timer.mirrors, timer.anyBank);
+      out += Base::toString(timer.from.bank);
+      if(!timer.isPartial)
+      {
+        out += ' ';
+        out += Base::toString(timer.to.bank);
+      }
     }
+    if(timer.mirrors)
+      out += " +";
+    if(banked && timer.anyBank)
+      out += " *";
     out += '\n';
   }
   return out;
