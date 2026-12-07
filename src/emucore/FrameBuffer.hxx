@@ -315,6 +315,15 @@ class FrameBuffer
     void saveWindowPosition(uInt32 windowId) const;
 
     /**
+      A window's size in pixels has changed.  If its pixel density changed
+      (e.g. it moved to a display with a different scale), reload its surfaces
+      for the new scale and redraw it.  Ignored for a window we do not own.
+
+      @param windowId  The platform window ID reported by the event
+    */
+    void handlePixelSizeChanged(uInt32 windowId);
+
+    /**
       There is a dedicated update method for emulation mode.
     */
     void updateInEmulationMode(float framesPerSecond);

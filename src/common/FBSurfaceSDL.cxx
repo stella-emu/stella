@@ -279,8 +279,15 @@ void FBSurfaceSDL::reinitializeBlitter(bool force)
     myBlitter.reset();
 
   if(!myBlitter && myBackend.isInitialized())
-    myBlitter = BlitterFactory::createBlitter(
-        myBackend, scalingAlgorithm(myInterpolationMode));
+  {
+    // Nearest-neighbour at a fractional scale draws one-pixel lines one or
+    // two pixels wide; QIS keeps them even
+    const ScalingInterpolation inter =
+      myInterpolationMode == ScalingInterpolation::none &&
+      myBackend.hasFractionalScale()
+        ? ScalingInterpolation::sharp : myInterpolationMode;
+    myBlitter = BlitterFactory::createBlitter(myBackend, scalingAlgorithm(inter));
+  }
 
   if(myBlitter)
     myBlitter->reinitialize(mySrcR, myDstR, myEnableBlend, myBlendLevel,

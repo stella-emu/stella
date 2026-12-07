@@ -249,6 +249,15 @@ class FBBackend
     virtual void refreshDimensions() { }
 
     /**
+      Refresh cached window/renderer dimensions if the window's pixel density
+      has changed (e.g. it moved to a display with a different scale), which
+      changes its size in pixels but not its window size.
+
+      @return  True if the density changed, so surfaces must be reloaded
+    */
+    virtual bool refreshPixelDensity() { return false; }
+
+    /**
       An interactive resize of this window has started / has settled.  A
       backend may trade away whatever it must to keep up for the duration,
       since a re-flow and a present happen per dragged frame.

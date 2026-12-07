@@ -449,6 +449,13 @@ void EventHandler::handleSystemEvent(SystemEvent e, int data1, int data2,
       break;
     }
 
+    case SystemEvent::WINDOW_PIXEL_SIZE_CHANGED:
+      // A pixel density change (e.g. moving to a display with a different
+      // scale) needs the window redrawn at the new scale (data1 carries the
+      // window ID); a resize also sends this, but is handled above
+      myOSystem.frameBuffer().handlePixelSizeChanged(U32(data1));
+      break;
+
     case SystemEvent::WINDOW_MOVED:
       // Remember where the user put this window (data3 carries the window ID);
       // the position is read back from the window itself, so a fullscreen or

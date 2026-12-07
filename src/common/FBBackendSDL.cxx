@@ -577,6 +577,29 @@ void FBBackendSDL::refreshDimensions()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool FBBackendSDL::refreshPixelDensity()
+{
+  ASSERT_MAIN_THREAD;
+
+  if(myWindow == nullptr)
+    return false;
+
+  int windowW = 0, windowH = 0, pixelW = 0, pixelH = 0;
+  SDL_GetWindowSize(myWindow, &windowW, &windowH);
+  SDL_GetWindowSizeInPixels(myWindow, &pixelW, &pixelH);
+
+  // A resize changes the pixel size too, but the resize path refreshes for
+  // it (deferred while a live resize re-flows); only a pixel size change at
+  // the same window size is a density change
+  if(windowW != myWindowW || windowH != myWindowH ||
+     (pixelW == myRenderW && pixelH == myRenderH))
+    return false;
+
+  determineDimensions();
+  return true;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 string_view FBBackendSDL::autoRenderer()
 {
 #ifdef BSPF_WINDOWS

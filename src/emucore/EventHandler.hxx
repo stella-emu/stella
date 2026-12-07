@@ -500,6 +500,7 @@ class EventHandler
       WINDOW_EXPOSED,
       WINDOW_MOVED,
       WINDOW_RESIZED,
+      WINDOW_PIXEL_SIZE_CHANGED,
       WINDOW_MINIMIZED,
       WINDOW_MAXIMIZED,
       WINDOW_RESTORED,
@@ -514,8 +515,8 @@ class EventHandler
     /**
       Handle an event reported by the platform (window, theme, files).  The data
       arguments are event-specific: WINDOW_RESIZED carries the new width, height
-      and window ID; WINDOW_MOVED the new x, y and window ID; WINDOW_EXPOSED the
-      window ID alone (in data1).
+      and window ID; WINDOW_MOVED the new x, y and window ID; WINDOW_EXPOSED and
+      WINDOW_PIXEL_SIZE_CHANGED the window ID alone (in data1).
     */
     void handleSystemEvent(SystemEvent e, int data1 = 0, int data2 = 0,
                            int data3 = 0);

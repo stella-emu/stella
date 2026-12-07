@@ -1188,6 +1188,36 @@ void FrameBuffer::saveWindowPosition(uInt32 windowId) const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void FrameBuffer::handlePixelSizeChanged(uInt32 windowId)
+{
+  for(WindowState& win: myWindows)
+  {
+    if(!win.backend || win.backend->windowId() != windowId)
+      continue;
+
+    if(!win.backend->refreshPixelDensity())
+      return;
+
+    // Reloading rebuilds each surface's blitter at the new scale
+    if(&win == &myPrimaryWindow)
+    {
+      resetSurfaces(win);
+      return;
+    }
+
+    // update() only draws the primary window; a secondary window draws its
+    // own container (skipped while it is hidden)
+    for(const auto& surface: win.surfaceList)
+      surface->reload();
+  #ifdef GUI_SUPPORT
+    if(win.container)
+      renderSecondaryWindow(*win.container, UpdateMode::REDRAW);
+  #endif
+    return;
+  }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void FrameBuffer::saveConfig(Settings& settings) const
 {
   // Save the last windowed position and display of every window on shutdown
