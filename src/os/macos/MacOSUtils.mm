@@ -52,4 +52,17 @@ std::string desktopPath()
   return {};
 }
 
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void disableNativeFullscreen(void* nsWindow)
+{
+  if(nsWindow == nullptr)
+    return;
+
+  NSWindow* window = (__bridge NSWindow*)nsWindow;
+  NSWindowCollectionBehavior behavior = window.collectionBehavior;
+  behavior &= ~(NSWindowCollectionBehaviorFullScreenPrimary |
+                NSWindowCollectionBehaviorFullScreenAuxiliary);
+  window.collectionBehavior = behavior | NSWindowCollectionBehaviorFullScreenNone;
+}
+
 }  // namespace MacOSUtils

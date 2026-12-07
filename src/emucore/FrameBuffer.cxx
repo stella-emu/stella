@@ -458,9 +458,10 @@ void FrameBuffer::handleResize(int width, int height)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void FrameBuffer::handleResize(WindowState& win, int width, int height)
 {
-  // Only the launcher and debugger windows are user-resizable
-  if(win.bufferType != BufferType::Launcher &&
-     win.bufferType != BufferType::Debugger)
+  // Only the launcher and debugger windows are user-resizable, and never in
+  // fullscreen (see liveResize())
+  if((win.bufferType != BufferType::Launcher &&
+      win.bufferType != BufferType::Debugger) || win.backend->fullScreen())
     return;
 
   // The new window size becomes the new UI image/screen size
@@ -488,6 +489,11 @@ bool FrameBuffer::liveResize(WindowState& win, int width, int height)
   // user-resizable windows, and all re-flow live; everything else resizes
   // immediately via handleResize()
   if(!isResizable(win.bufferType))
+    return false;
+
+  // Ignore resizes in fullscreen: they come from the window manager fitting the
+  // window to the display (late, on macOS), and would maximize the UI
+  if(win.backend->fullScreen())
     return false;
 
   win.pendingResize = Common::Size(width, height);

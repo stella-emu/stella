@@ -30,7 +30,9 @@
 #include "FBSurfaceSDL.hxx"
 #include "FBBackendSDL.hxx"
 
-#ifndef BSPF_MACOS
+#ifdef BSPF_MACOS
+  #include "MacOSUtils.hxx"
+#else
   #include "stella_icon.hxx"
 #endif
 
@@ -351,6 +353,16 @@ bool FBBackendSDL::setVideoMode(const VideoModeHandler::Mode& mode,
     enableTextEvents(myTextEventsEnabled);
     setWindowIcon();
   }
+
+#ifdef BSPF_MACOS
+  // SDL lets macOS take a resizable window fullscreen behind our back (green
+  // button, Ctrl-Cmd-F), leaving our fullscreen state wrong; only allow ours.
+  // SDL resets this on create and SDL_SetWindowResizable(), both just above.
+  if(!mode.fullscreen)
+    MacOSUtils::disableNativeFullscreen(SDL_GetPointerProperty(
+        SDL_GetWindowProperties(myWindow),
+        SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, nullptr));
+#endif
 
 #ifdef ADAPTABLE_REFRESH_SUPPORT
   if(adaptRefresh)
