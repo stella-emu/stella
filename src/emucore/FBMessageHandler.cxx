@@ -91,6 +91,10 @@ void FBMessageHandler::create(string_view message, MessagePosition position,
   myMsg.enabled   = true;
   myMsg.dirty     = true;
 
+  // Drawing the message presents a frame, so what's under it must be rendered
+  // too (as hide() does), or it shows over an undefined (black) background
+  FrameBuffer::setPendingRender(myWin);
+
   // The surface was allocated once (in init) for the font in use at that time.
   // A later (live) dialog-font change mutates that font in place, so the
   // message can now be bigger than the surface.  Grow it to fit before defining
