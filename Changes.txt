@@ -245,6 +245,8 @@
       future releases will likely be ARM-only
     - AboutBox removed; going forward, all UI's will be in Stella directly
     - ROM drag-and-drop onto the Stella app icon now supported
+    - Bundles a patched SDL 3.4.22, which keeps window contents in step with
+      the window during live resizing, and fixes a Metal error when exiting
     - Xcode 26.0 now required for C++23
 
   * For the Linux/UNIX port:

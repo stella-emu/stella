@@ -24,8 +24,15 @@ covers part 1 only; it is not in 3.4.22.
 Measured on Stella (github.com/stella-emu/stella): each half was removed in turn
 from the working build and the artifacts returned.
 
+Also carries an unrelated shutdown fix: METAL_DestroyRenderer ended an open
+render pass but never committed its command buffer, which is enqueued as soon as
+the pass starts. Releasing an enqueued, uncommitted buffer trips Metal API
+Validation ("MTLCommandBuffer is in an invalid status when being destroyed") and
+aborts on exit when a pass is open at teardown. Now committed and waited on, as
+upstream main does (5cf16e4); not in 3.4.22.
+
 diff --git a/src/render/metal/SDL_render_metal.m b/src/render/metal/SDL_render_metal.m
-index 71f33c3..f285424 100644
+index 71f33c3..78db7fc 100644
 --- a/src/render/metal/SDL_render_metal.m
 +++ b/src/render/metal/SDL_render_metal.m
 @@ -2012,6 +2012,19 @@ static bool METAL_RenderPresent(SDL_Renderer *renderer)
@@ -70,6 +77,18 @@ index 71f33c3..f285424 100644
          data.mtlcmdencoder = nil;
          data.mtlcmdbuffer = nil;
          data.mtlbackbuffer = nil;
+@@ -2065,6 +2087,11 @@ static void METAL_DestroyRenderer(SDL_Renderer *renderer)
+                 [data.mtlcmdencoder endEncoding];
+             }
+ 
++            if (data.mtlcmdbuffer != nil) {
++                [data.mtlcmdbuffer commit];
++                [data.mtlcmdbuffer waitUntilCompleted];
++            }
++
+             DestroyAllPipelines(data.allpipelines, data.pipelinescount);
+ 
+             /* Release the metal view instead of destroying it,
 diff --git a/src/video/cocoa/SDL_cocoawindow.h b/src/video/cocoa/SDL_cocoawindow.h
 index 7da1c77..8bfe13b 100644
 --- a/src/video/cocoa/SDL_cocoawindow.h
