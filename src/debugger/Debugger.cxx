@@ -934,10 +934,11 @@ void Debugger::addState(string_view rewindMsg)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Debugger::setStartState()
 {
-  // Open the TIA and/or memory-view windows if enabled; creation is deferred
-  // to renderSecondaryWindow(), once the state is DEBUGGER
-  if(myOSystem.settings().getBool("dbg.tiawindow"))
-    myTiaWindowPending = true;
+  // Open the memory-view window if enabled; creation is deferred to
+  // renderSecondaryWindow(), once the state is DEBUGGER
+  // TODO: re-enable the TIA window once it is complete
+  // if(myOSystem.settings().getBool("dbg.tiawindow"))
+  //   myTiaWindowPending = true;
   if(myOSystem.settings().getBool("dbg.memview"))
     myMemViewWindowPending = true;
 

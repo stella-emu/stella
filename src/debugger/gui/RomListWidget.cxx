@@ -59,8 +59,9 @@ RomListWidget::RomListWidget(GuiObject* boss, const GUI::Font& lfont,
   // Add settings menu
   myMenu = std::make_unique<RomListSettings>(this, lfont);
 
-  // Disassembly colour dialog and initial colour map
-  myDisasmColorsDialog = std::make_unique<DisasmColorsDialog>(this, lfont);
+  // Initial disassembly colour map
+  // TODO: re-enable the disassembly colour dialog once it is complete
+  // myDisasmColorsDialog = std::make_unique<DisasmColorsDialog>(this, lfont);
   loadDisasmColorMap();
 
   // rowheight is determined by largest item on a line, so the row count that
@@ -502,7 +503,8 @@ void RomListWidget::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
       break;
 
     case Cmd::DisasmColors:
-      myDisasmColorsDialog->open();
+      if(myDisasmColorsDialog)
+        myDisasmColorsDialog->open();
       break;
 
     case Cmd::DisasmColorsChanged:
