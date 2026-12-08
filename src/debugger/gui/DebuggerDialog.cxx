@@ -413,8 +413,8 @@ void DebuggerDialog::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
       break;
 
     case RomWidget::Cmd::MemViewButton:
-      // Open Memory View
-      instance().debugger().openMemViewWindow();
+      // Show or hide Memory View
+      instance().debugger().toggleMemViewWindow();
       break;
 
     default:

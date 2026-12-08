@@ -109,5 +109,6 @@ void TiaWindow::handleWindowResized(int width, int height)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void TiaWindow::handleWindowClose()
 {
-  myOSystem.debugger().closeTiaWindow();
+  // Only reached while open, so this closes it and remembers the choice
+  myOSystem.debugger().toggleTiaWindow();
 }

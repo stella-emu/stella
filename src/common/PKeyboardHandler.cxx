@@ -670,7 +670,7 @@ PhysicalKeyboardHandler::DefaultCommonMapping = [] noexcept {
     { Event::ToggleBezel,              StellaKey::B, StellaMod::CTRL },
     { Event::TimeMachineMode,          StellaKey::T, StellaMod::SHIFT },
     { Event::DebuggerMode,             StellaKey::GRAVE },
-    { Event::OpenMemView,              StellaKey::M, MOD3 },
+    { Event::ToggleMemView,            StellaKey::M, MOD3 },
     { Event::PlusRomsSetupMode,        StellaKey::P, StellaMod::SHIFT | StellaMod::CTRL | MOD3 },
     { Event::ExitMode,                 StellaKey::ESCAPE },
   #ifdef BSPF_MACOS

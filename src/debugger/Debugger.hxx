@@ -128,7 +128,6 @@ class Debugger : public DialogContainer
     void toggleTiaWindow();
     void openTiaWindow();
     void closeTiaWindow();
-    bool tiaWindowOpen() const { return myTiaWindowOpen; }
     void renderTiaWindow();
 
     /**
@@ -166,7 +165,6 @@ class Debugger : public DialogContainer
     void toggleMemViewWindow();
     void openMemViewWindow();
     void closeMemViewWindow();
-    bool memViewWindowOpen() const { return myMemViewWindowOpen; }
     void renderMemViewWindow();
     void resizeMemViewWindow(int width, int height);
     void rescaleMemViewWindow();

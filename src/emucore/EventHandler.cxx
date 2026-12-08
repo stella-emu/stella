@@ -2054,10 +2054,10 @@ bool EventHandler::changeStateByEvent(Event::Type type)
   #endif
       break;
 
-    case Event::OpenMemView:
+    case Event::ToggleMemView:
   #ifdef DEBUGGER_SUPPORT
       if(myOSystem.hasConsole() && myOSystem.hasDebugger())
-        myOSystem.debugger().openMemViewWindow();
+        myOSystem.debugger().toggleMemViewWindow();
       else
         handled = false;
   #endif
@@ -2982,7 +2982,7 @@ EventHandler::EmulActionList EventHandler::ourEmulActionList = { {
   { Event::IncreaseSpeed,           "Increase emulation speed"              },
   { Event::ToggleTurbo,             "Toggle 'Turbo' mode"                   },
   { Event::DebuggerMode,            "Toggle Debugger mode"                  },
-  { Event::OpenMemView,             "Open memory view"                      },
+  { Event::ToggleMemView,           "Toggle memory view"                    },
 
   { Event::ConsoleSelect,           "Select"                                },
   { Event::ConsoleReset,            "Reset"                                 },
@@ -3453,7 +3453,7 @@ const Event::EventSet EventHandler::ComboEvents = {
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 // NOLINTNEXTLINE(bugprone-throwing-static-initialization)
 const Event::EventSet EventHandler::DebugEvents = {
-  Event::DebuggerMode, Event::OpenMemView, Event::ToggleDeveloperSet,
+  Event::DebuggerMode, Event::ToggleMemView, Event::ToggleDeveloperSet,
   Event::ToggleFrameStats,
   Event::ToggleP0Collision, Event::ToggleP0Bit, Event::ToggleP1Collision, Event::ToggleP1Bit,
   Event::ToggleM0Collision, Event::ToggleM0Bit, Event::ToggleM1Collision, Event::ToggleM1Bit,

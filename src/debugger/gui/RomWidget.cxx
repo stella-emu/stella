@@ -306,9 +306,3 @@ void RomWidget::scrollTo(int line)
 {
   myRomList->setSelected(line);
 }
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void RomWidget::updateMemViewButton()
-{
-  myMvButton->setEnabled(!instance().debugger().memViewWindowOpen());
-}

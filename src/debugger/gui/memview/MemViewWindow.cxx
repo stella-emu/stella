@@ -105,5 +105,6 @@ void MemViewWindow::handleWindowResized(int width, int height)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void MemViewWindow::handleWindowClose()
 {
-  myOSystem.debugger().closeMemViewWindow();
+  // Only reached while open, so this closes it and remembers the choice
+  myOSystem.debugger().toggleMemViewWindow();
 }

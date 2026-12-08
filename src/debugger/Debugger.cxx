@@ -986,6 +986,9 @@ void Debugger::toggleTiaWindow()
     closeTiaWindow();
   else
     openTiaWindow();
+
+  // Reopen it with the debugger only if the user left it open
+  myOSystem.settings().setValue("dbg.tiawindow", myTiaWindowOpen);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1116,6 +1119,9 @@ void Debugger::toggleMemViewWindow()
     closeMemViewWindow();
   else
     openMemViewWindow();
+
+  // Reopen it with the debugger only if the user left it open
+  myOSystem.settings().setValue("dbg.memview", myMemViewWindowOpen);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1145,8 +1151,6 @@ void Debugger::applyMemViewWindowMode()
   // applied; re-assert it for the applied settings
   if(myMemViewWindowOpen)
     myMemViewWindow->updateMinSize();
-
-  myDialog->rom().updateMemViewButton();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1182,8 +1186,6 @@ void Debugger::closeMemViewWindow()
   myOSystem.frameBuffer().closeSecondaryWindow(*myMemViewWindow);
   myMemViewWindowOpen = false;
   myMemViewSettleCountdown = 0;
-
-  myDialog->rom().updateMemViewButton();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

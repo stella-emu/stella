@@ -48,9 +48,6 @@ class RomWidget : public Widget, public CommandSender
 
     void scrollTo(int line);
 
-    // The memory view button is disabled while its window is open
-    void updateMemViewButton();
-
     void setArea(int x, int y, int w, int h) override;
 
     // I fill whatever area I am given, so I have no height of my own to
