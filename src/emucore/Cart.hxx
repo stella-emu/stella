@@ -131,6 +131,12 @@ class Cartridge : public Device
     virtual bool supportsSaveDisassembly() const { return false; }
 
     /**
+      Whether running the first frames after reset reveals the ROM's display
+      format.  Carts whose early frames show something else return false.
+    */
+    virtual bool canAutodetectFormat() const { return true; }
+
+    /**
       Get the default startup bank for a cart.  This is the bank where
       the system will look at address 0xFFFC to determine where to
       start running code.

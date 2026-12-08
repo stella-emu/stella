@@ -91,11 +91,14 @@ class CartridgeAR : public Cartridge
 
     /**
       Create a new cartridge for sound-load mode.  The caller supplies the
-      real Supercharger BIOS ROM (exactly 2K) and pre-conditioned mono PCM
-      samples decoded from a WAV or MP3 file.  The BIOS receives tape bits
-      via the $1FF9 register, timed to the emulated CPU clock.
+      real NTSC and PAL Supercharger BIOS ROMs (exactly 2K each) and
+      pre-conditioned mono PCM samples decoded from a WAV or MP3 file.  The
+      BIOS matching the console's display format is installed on each reset.
+      The BIOS receives tape bits via the $1FF9 register, timed to the
+      emulated CPU clock.
 
-      @param biosImage  Span of the 2K Supercharger BIOS ROM
+      @param ntscBios   Span of the 2K NTSC Supercharger BIOS ROM
+      @param palBios    Span of the 2K PAL Supercharger BIOS ROM
       @param pcmData    Conditioned mono PCM samples (threshold 0.0)
       @param sampleRate Audio sample rate of pcmData (Hz)
       @param tapeStarts Sample offset in pcmData where each tape begins (the
@@ -105,9 +108,9 @@ class CartridgeAR : public Cartridge
       @param md5        The md5sum of the source audio file
       @param settings   A reference to the various settings (read-only)
     */
-    CartridgeAR(ByteSpan biosImage, vector<float> pcmData, uInt32 sampleRate,
-                vector<size_t> tapeStarts, string loadLog, string_view md5,
-                const Settings& settings);
+    CartridgeAR(ByteSpan ntscBios, ByteSpan palBios, vector<float> pcmData,
+                uInt32 sampleRate, vector<size_t> tapeStarts, string loadLog,
+                string_view md5, const Settings& settings);
     ~CartridgeAR() override = default;
 
   public:
@@ -192,6 +195,12 @@ class CartridgeAR : public Cartridge
       @return The name of the object
     */
     string name() const override { return "CartridgeAR"; }
+
+    /**
+      A sound-load tape shows only the BIOS screen until the game is loaded,
+      so its early frames say nothing about the game's format.
+    */
+    bool canAutodetectFormat() const override { return !myIsSoundLoad; }
 
   #ifdef DEBUGGER_SUPPORT
     /**
@@ -324,6 +333,8 @@ class CartridgeAR : public Cartridge
     // Precomputed ratio: sampleRate / cpuFreq; avoids repeated division in peek()
     double myPCMSamplesPerCycle{0.0};
     bool myIsSoundLoad{false};
+    // Sound-load mode: real NTSC and PAL BIOS ROMs, one installed per reset
+    std::array<std::array<uInt8, BANK_SIZE>, 2> myBIOS{};
     // Sound-load mode: tape(s) located/concatenated (CartCreator) plus
     // playback start/exhaustion events (peek()/finalizeSoundLoad()), appended
     // as they occur; shown verbatim by the debugger widget

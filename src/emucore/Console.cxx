@@ -261,6 +261,14 @@ void Console::setConsoleTiming()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Console::autodetectFrameLayout(bool reset)
 {
+  // Without anything to measure, an unknown format defaults to NTSC
+  if(!myCart->canAutodetectFormat())
+  {
+    if(myDisplayFormat == "AUTO")
+      myDisplayFormat = "NTSC";
+    return;
+  }
+
   // Run the TIA, looking for PAL scanline patterns
   // We turn off the SuperCharger progress bars, otherwise the SC BIOS
   // will take over 250 frames!

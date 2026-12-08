@@ -369,8 +369,9 @@ namespace  // anonymous namespace, to keep these functions private
 
   /**
     Create a CartridgeAR in sound-load mode from a WAV or MP3 tape file.
-    Locates the Supercharger BIOS ROM in baseDir, loads and concatenates all
-    companion tapes, and returns the ready-to-run cartridge.  Returns nullptr
+    Reads the NTSC and PAL Supercharger BIOS ROMs from SCBIOS.zip (beside the
+    tape, else in baseDir), loads and concatenates all companion tapes, and
+    returns the ready-to-run cartridge.  Returns nullptr
     if the file is not a WAV/MP3, the BIOS is missing, or PCM loading fails.
   */
   unique_ptr<Cartridge>
@@ -380,34 +381,46 @@ namespace  // anonymous namespace, to keep these functions private
     if(!file.hasExtension({".mp3", ".wav"}))
       return nullptr;
 
+    // Both BIOS images come from one ZIP, beside the tape or in the base dir
+    static constexpr string_view biosZip = "SCBIOS.zip";
     static constexpr std::array<string_view, 2> biosNames{
       "SUPERCHARGER_BIOS_NTSC.BIN", "SUPERCHARGER_BIOS_PAL.BIN"
     };
 
-    ByteArray biosData;
+    std::array<ByteArray, 2> bios;
+    string zipPath;
+  #ifdef ZIP_SUPPORT
     for(const FSNode& searchDir : { file.getParent(), baseDir })
     {
-      for(const auto& name : biosNames)
+      for(size_t i = 0; i < biosNames.size(); ++i)
       {
-        FSNode biosFile{searchDir};
-        biosFile /= name;
-        ByteArray tmp;
-        if(biosFile.isFile() && biosFile.read(tmp) == 2048)
-        {
-          biosData = std::move(tmp);
-          break;
-        }
+        FSNode biosFile{searchDir.getPath(), FSNode::ZipMode::Data};
+        biosFile /= biosZip;
+        biosFile /= biosNames[i];
+        if(ByteArray tmp; biosFile.isFile() && biosFile.read(tmp) == 2_KB)
+          bios[i] = std::move(tmp);
       }
-      if(!biosData.empty())
+      if(!bios[0].empty() || !bios[1].empty())
+      {
+        FSNode zipFile{searchDir};
+        zipFile /= biosZip;
+        zipPath = zipFile.getPath();
         break;
+      }
     }
+  #else
+    // Without ZIP support the path above would match loose files
+    Logger::error("CartCreator: Supercharger tapes need ZIP support\n");
+    throw std::runtime_error("Supercharger BIOS needs ZIP support");
+  #endif
 
-    if(biosData.empty())
+    if(bios[0].empty() && bios[1].empty())
     {
       Logger::error(std::format(
         "CartCreator: Supercharger BIOS not found in '{}' or '{}'\n"
-        " (searched for SUPERCHARGER_BIOS_NTSC.BIN, SUPERCHARGER_BIOS_PAL.BIN)\n",
-        file.getParent().getPath(), baseDir.getPath()));
+        " (searched {} for {}, {})\n",
+        file.getParent().getPath(), baseDir.getPath(), biosZip,
+        biosNames[0], biosNames[1]));
       throw std::runtime_error("Supercharger BIOS not found");
     }
 
@@ -427,6 +440,18 @@ namespace  // anonymous namespace, to keep these functions private
       log += msg;
       log += '\n';
     };
+
+    record(std::format("BIOS: '{}'", zipPath));
+    // With only one image in the ZIP, it serves both formats
+    for(size_t i = 0; i < bios.size(); ++i)
+    {
+      if(bios[i].empty())
+      {
+        record(std::format("{} missing; using {} for both formats",
+                           biosNames[i], biosNames[1 - i]));
+        bios[i] = bios[1 - i];
+      }
+    }
 
     record(std::format("tape 1: '{}' ({} samples @ {} Hz)",
                        file.getName(), pcmData.size(), sampleRate));
@@ -463,8 +488,8 @@ namespace  // anonymous namespace, to keep these functions private
                        pcmData.size(), DBL(pcmData.size()) / sampleRate));
 
     auto cart = std::make_unique<CartridgeAR>(
-      ByteSpan{biosData}, std::move(pcmData), sampleRate, std::move(tapeStarts),
-      std::move(log), md5, settings);
+      ByteSpan{bios[0]}, ByteSpan{bios[1]}, std::move(pcmData), sampleRate,
+      std::move(tapeStarts), std::move(log), md5, settings);
     // One 8448-byte load per tape, so the size matches the equivalent BIN
     cart->setAbout(std::format("AR ({}K) ", cart->getImage().size() / 1_KB),
                    "AR", "");

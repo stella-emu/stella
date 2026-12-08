@@ -62,10 +62,10 @@ CartridgeAR::CartridgeAR(ByteSpan image, string_view md5,
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-CartridgeAR::CartridgeAR(ByteSpan biosImage, vector<float> pcmData,
-                         uInt32 sampleRate, vector<size_t> tapeStarts,
-                         string loadLog, string_view md5,
-                         const Settings& settings)
+CartridgeAR::CartridgeAR(ByteSpan ntscBios, ByteSpan palBios,
+                         vector<float> pcmData, uInt32 sampleRate,
+                         vector<size_t> tapeStarts, string loadLog,
+                         string_view md5, const Settings& settings)
   : Cartridge(settings, md5),
     myNumberOfLoadImages{U8(tapeStarts.size())},
     myTapeStartSamples{std::move(tapeStarts)},
@@ -88,8 +88,9 @@ CartridgeAR::CartridgeAR(ByteSpan biosImage, vector<float> pcmData,
   // Access arrays need to cover the full 8K image (6K RAM + 2K ROM)
   createRomAccessArrays(myImage.size());
 
-  // Install the real BIOS into the ROM area
-  std::ranges::copy(biosImage, myImage.begin() + RAM_SIZE);
+  // The BIOS matching the display format goes into the ROM area on reset
+  std::ranges::copy(ntscBios.first(BANK_SIZE), myBIOS[0].begin());
+  std::ranges::copy(palBios.first(BANK_SIZE), myBIOS[1].begin());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -97,11 +98,17 @@ void CartridgeAR::reset()
 {
   Cartridge::reset();
 
-  // Zero the RAM banks; preserve the ROM area (real BIOS in sound-load mode,
-  // or rewritten by initializeROM() in fast-load mode)
+  // Zero the RAM banks; the ROM area is rewritten below
   std::fill(myImage.begin(), myImage.begin() + RAM_SIZE, 0);
 
-  if(!myIsSoundLoad)
+  if(myIsSoundLoad)
+  {
+    // PAL and SECAM consoles are 50 Hz, as is the PAL BIOS
+    const string format = myDisplayFormatFunc();
+    const bool pal = format.starts_with("PAL") || format.starts_with("SECAM");
+    std::ranges::copy(myBIOS[pal ? 1 : 0], myImage.begin() + RAM_SIZE);
+  }
+  else
     initializeROM();
 
   myWriteEnabled = false;
