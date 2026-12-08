@@ -153,6 +153,7 @@ class CartridgeELF: public Cartridge {
 
     uInt8 driveBus(uInt16 address, uInt8 value);
     void syncArmTime(uInt64 armCycles);
+    uInt32 armCyclesPer6502Cycle() const;
 
     void parseAndLinkElf();
     void allocationSections();

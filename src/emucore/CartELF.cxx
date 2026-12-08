@@ -23,7 +23,6 @@
 #include "ElfLinker.hxx"
 #include "ElfEnvironment.hxx"
 #include "Logger.hxx"
-#include "Props.hxx"
 #include "Settings.hxx"
 #include "exception/FatalEmulationError.hxx"
 
@@ -178,12 +177,8 @@ namespace {
     cout << "wrote executable image to " << IMAGE_FILE_NAME << '\n';
   }
 
-  SystemType determineSystemType(const Properties* props)
+  SystemType determineSystemType(string_view displayFormat)
   {
-    if (!props) return SystemType::ntsc;
-
-    string_view displayFormat = props->get(PropType::Display_Format);
-
     if(displayFormat == "PAL" || displayFormat == "SECAM") return SystemType::pal;
     if(displayFormat == "PAL60") return SystemType::pal60;
 
@@ -320,6 +315,7 @@ bool CartridgeELF::load(Serializer& in)
     myExecutionStage = static_cast<ExecutionStage>(in.getByte());
     myInitFunctionIndex = in.getInt();
     myConsoleTiming = static_cast<ConsoleTiming>(in.getByte());
+    myArmCyclesPer6502Cycle = armCyclesPer6502Cycle();
 
     in.getByteArray(ByteMSpan{myLastPeekResult});
 
@@ -364,6 +360,18 @@ bool CartridgeELF::poke(uInt16 address, uInt8 value)
 void CartridgeELF::consoleChanged(ConsoleTiming timing)
 {
   myConsoleTiming = timing;
+
+  // The ARM clock is fixed but the 6502 clock follows the console timing;
+  // rebase the offset so the current time in ARM cycles stays continuous
+  const uInt64 armCycles = getVcsCyclesArm() - myArmCyclesOffset;
+  myArmCyclesPer6502Cycle = armCyclesPer6502Cycle();
+  syncArmTime(armCycles);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt32 CartridgeELF::armCyclesPer6502Cycle() const
+{
+  return (myConfigMips * 1000000) / get6502SpeedHz(myConsoleTiming);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -720,7 +728,7 @@ void CartridgeELF::setupConfig()
 
   myConfigStrictMode = devMode && mySettings.getBool("dev.thumb.trapfatal");
   myConfigMips = devMode ? mySettings.getInt("dev.arm.mips") : MIPS_MAX;
-  myConfigSystemType = determineSystemType(myProperties);
+  myConfigSystemType = determineSystemType(myDisplayFormatFunc());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -730,7 +738,7 @@ void CartridgeELF::resetWithConfig()
   myIsBusDriven = false;
   myDriveBusValue = 0;
   myArmCyclesOffset = 0;
-  myArmCyclesPer6502Cycle = (myConfigMips * 1000000) / get6502SpeedHz(myConsoleTiming);
+  myArmCyclesPer6502Cycle = armCyclesPer6502Cycle();
 
   myLinker->relink(externalSymbols(myConfigSystemType));
 

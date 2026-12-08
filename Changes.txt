@@ -117,6 +117,14 @@
     trigger (issue #797).  This requires more testing, since the actual
     report is for a PS3 controller, which I don't have.
 
+  * Several fixes for ELF cartridges:
+    - Fixed losing sync with the 6507 after a WSYNC halt, crashing into
+      the debugger (e.g. Broomball)
+    - An unresolved weak symbol is no longer logged as an error; it is
+      valid and resolves to 0
+    - Fixed the TV format chosen by filename pattern or autodetection
+      being ignored, always starting as NTSC (issue #1096)
+
   * Converted Perl programs in src/tools to Python, and found/fixed
     some bugs in the process.
 
@@ -137,10 +145,6 @@
       Palomino), and Omicron's first phrase starting late
     - Fixed a new SaveKey/AtariVox sometimes loading stale EEPROM data
       when controllers were changed
-    - Fixed ELF cartridges losing sync with the 6507 after a WSYNC halt,
-      crashing into the debugger (e.g. Broomball)
-    - ELF cartridges no longer log an error for an unresolved weak
-      symbol, which is valid and resolves to 0
 
   * Debugger improvements:
     - Fixed bug with 2K ROMs sometimes not being disassembled correctly

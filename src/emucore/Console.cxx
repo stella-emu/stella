@@ -116,7 +116,6 @@ Console::Console(OSystem& osystem, unique_ptr<Cartridge>& cart,
     myDisplayFormat{myProperties.get(PropType::Display_Format)}
 {
   myEmulationTiming = std::make_shared<EmulationTiming>();
-  myCart->setProperties(&myProperties);
 
   // Create subsystems for the console
   my6502 = std::make_unique<M6502>(myOSystem.settings());
@@ -156,6 +155,10 @@ Console::Console(OSystem& osystem, unique_ptr<Cartridge>& cart,
     return (startbank.empty() || BSPF::equalsIgnoreCase(startbank, "AUTO"))
         ? -1 : BSPF::stoi(startbank);
   });
+
+  // Let the cart know the display format actually in use; the property
+  // stays 'AUTO' when the filename, signature or autodetection decides it
+  myCart->setDisplayFormatFunc([this] { return myDisplayFormat; });
 
   // We can only initialize after all the devices/components have been created
   mySystem->initialize();

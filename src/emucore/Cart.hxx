@@ -18,7 +18,6 @@
 #ifndef CARTRIDGE_HXX
 #define CARTRIDGE_HXX
 
-class Properties;
 class FSNode;
 class CartDebugWidget;
 class CartRamWidget;
@@ -60,6 +59,7 @@ class Cartridge : public Device
 {
   public:
     using StartBankFromPropsFunc = std::function<int()>;
+    using DisplayFormatFunc = std::function<string()>;
 
     /**
       Callback type for general cart messages
@@ -89,13 +89,6 @@ class Cartridge : public Device
     */
     Cartridge(const Settings& settings, string_view md5);
     ~Cartridge() override = default;
-
-    /**
-     * @brief Set the game properties container
-     *
-     * @param props   game properties container
-     */
-    void setProperties(const Properties* props);
 
     /**
       Set/query some information about this cartridge.
@@ -152,6 +145,15 @@ class Cartridge : public Device
     */
     void setStartBankFromPropsFunc(const StartBankFromPropsFunc& func) {
       myStartBankFromPropsFunc = func;
+    }
+
+    /**
+      Set the function to use when we want to query the display format the
+      console is running in (filename, signature and autodetection already
+      applied, so never 'AUTO' once the console is fully created).
+    */
+    void setDisplayFormatFunc(const DisplayFormatFunc& func) {
+      myDisplayFormatFunc = func;
     }
 
     /**
@@ -651,8 +653,8 @@ class Cartridge : public Device
     // If myRandomHotspots is true, peeks to hotspots return semi-random values.
     bool myRandomHotspots{false};
 
-    // Game properties. Set after construction when Console is created
-    const Properties* myProperties{nullptr};
+    // Used when we want the display format the console is running in
+    DisplayFormatFunc myDisplayFormatFunc{[] { return string{"NTSC"}; }};
 
   private:
     // The startup bank to use (where to look for the reset vector address)

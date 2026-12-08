@@ -44,12 +44,6 @@ void Cartridge::reset()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void Cartridge::setProperties(const Properties* props)
-{
-  myProperties = props;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Cartridge::setAbout(string_view about, string_view type, string_view id)
 {
   myAbout = about;
