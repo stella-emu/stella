@@ -263,17 +263,16 @@ string KidVid::getFileName() const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 string KidVid::sampleDir() const
 {
-  const auto found = [this](const string& dir) {
-    return FSNode(dir + getFileName(), FSNode::ZipMode::Data).exists() &&
-           FSNode(dir + "KVSHARED.WAV", FSNode::ZipMode::Data).exists();
-  };
-
+  // Loose files are not accepted; without ZIP support a plain path would
+  // match a folder named like the ZIP, so the games play silently
 #ifdef ZIP_SUPPORT
-  if(const string zip = myBasePath + "KidVidAudio.zip" + FSNode::PATH_SEPARATOR; found(zip))
+  const string zip = myBasePath + "KidVidAudio.zip" + FSNode::PATH_SEPARATOR;
+  if(FSNode(zip + getFileName(), FSNode::ZipMode::Data).exists() &&
+     FSNode(zip + "KVSHARED.WAV", FSNode::ZipMode::Data).exists())
     return zip;
 #endif
 
-  return found(myBasePath) ? myBasePath : string{};
+  return {};
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
