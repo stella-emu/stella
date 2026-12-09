@@ -44,6 +44,7 @@ string GuiObject::manualURL(string_view anchor)
     { "CommandMenu",             "getting-started" },
     { "Hotkeys",                 "hotkeys"         },
     { "Options",                 "options"         },
+    { "BasicSettings",           "options"         },
     { "VideoAudio",              "options"         },
     { "VideoAudioDisplay",       "options"         },
     { "VideoAudioPalettes",      "options"         },
@@ -66,6 +67,7 @@ string GuiObject::manualURL(string_view anchor)
     { "DeveloperVideo",          "options"         },
     { "DeveloperTimeMachine",    "options"         },
     { "DeveloperDebugger",       "options"         },
+    { "TimeMachine",             "features"        },
     { "HighScores",              "features"        },
     { "Cheats",                  "features"        },
     { "Logs",                    "features"        },
@@ -90,8 +92,10 @@ string GuiObject::manualURL(string_view anchor)
     { "M6532",                   "debugger"        },
     { "M6532Search",             "debugger"        },
     { "Disassembly",             "debugger"        },
+    { "DisassemblySettings",     "debugger"        },
     { "BankswitchInformation",   "debugger"        },
     { "CartridgeRAMInformation", "debugger"        },
+    { "MemoryView",              "debugger"        },
   });
 
   const auto it = std::ranges::find(PAGES, anchor, &decltype(PAGES)::value_type::first);

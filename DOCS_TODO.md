@@ -176,17 +176,27 @@ under 4K (from the support table in MemViewWindowDialog.cxx).
 
 ## Code issues found along the way (not docs)
 
-- [ ] `usage()` still lists `-audio.device` and `-audio.fragment_size`, which
-      no longer exist
-- [ ] StellaSettingsDialog could use help anchor `BasicSettings` (now exists)
+`usage()` done (2026-12-09): now matches commandline.html (also `-video`
+renderer list, `-dev.tia.type` lightsixer/juniorbug, `-plusroms.fixedid`,
+`-<plr.|dev.>timemachine`); `-dis.color`, `-lastrom`, `-romloadcount` removed
+from `-help` as not user-facing.  Then cut down to the common options plus
+a pointer to commandline.html (the full list lives only in the docs now).
 
-- [ ] `Settings::usage()` lacks `-aq`, `-lq1`, `-lq2`, `-rq1`, `-rq2`, `-ma`
+- [x] `usage()` still lists `-audio.device` and `-audio.fragment_size`, which
+      no longer exist
+- [x] StellaSettingsDialog could use help anchor `BasicSettings` (now exists)
+
+- [x] `Settings::usage()` lacks `-aq`, `-lq1`, `-lq2`, `-rq1`, `-rq2`, `-ma`
       (QuadTari props handled in OSystem), `-<plr.|dev.>tm.*`,
       `-plr.cpurandom`, `-audio.dpc_pitch`
-- [ ] `usage()`: `-tv.phosphor <byrom|always|>` is truncated (also autoon,
+- [x] `usage()`: `-tv.phosphor <byrom|always|>` is truncated (also autoon,
       auto); `-dev.cpurandom <1|0>` actually takes a register list `SAXYP`
-- [ ] No help anchor: MemViewWindowDialog, TimeMachineDialog (anchor
-      `TimeMachine` exists), StellaSettingsDialog, JoystickDialog,
-      RomListSettings (`DisassemblySettings` exists)
-- [ ] TiaOutputWidget / TiaInfoWidget / RiotRamWidget help anchors are
-      commented out ("does not work due to missing focus")
+- [x] No help anchor: MemViewWindowDialog (`MemoryView`), TimeMachineDialog
+      (`TimeMachine`), StellaSettingsDialog (`BasicSettings`), JoystickDialog
+      (`DevicesPorts`), RomListSettings (`DisassemblySettings`)
+- [x] RiotRamWidget: stale commented-out anchor removed (RamWidget already
+      gives the grid "M6532")
+- [ ] TiaOutputWidget / TiaInfoWidget help anchors are commented out: neither
+      takes focus, so F1 never reaches them.  Fix needs a lookup change (e.g.
+      fall back to the widget under the mouse).  DEFERRED (Stephen,
+      2026-12-09): leave alone for now

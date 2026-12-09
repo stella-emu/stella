@@ -191,6 +191,7 @@ MemViewWindowDialog::MemViewWindowDialog(OSystem& osystem, DialogContainer& pare
 
   // Setup rest
   addToFocusList(wid);
+  setHelpAnchor("MemoryView");
 
   // Add a callback for rendering our extra surfaces at the correct time
   // (after the base GUI surface has been rendered and before any overlaying
