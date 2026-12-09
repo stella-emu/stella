@@ -1,0 +1,1939 @@
+<html>
+<head>
+<title>Stella User's Guide: Keyboard, Hotkeys and Controllers</title>
+<style>
+  table, th, td {
+    border: 1px solid;
+    padding: 4px;
+    padding-left: 8px;
+    padding-right: 8px;
+    border-collapse: collapse;
+  }
+  p.nav {
+    text-align: center;
+  }
+</style>
+</head>
+
+<body bgcolor="#FFFFFF">
+
+  <p class="nav"><a href="index.html">Contents</a> |
+    <a href="getting-started.html">Getting Started</a> |
+    <b>Hotkeys</b> |
+    <a href="options.html">Options</a> |
+    <a href="commandline.html">Command Line</a> |
+    <a href="features.html">Features</a> |
+    <a href="properties.html">Properties</a> |
+    <a href="debugger.html">Debugger</a></p>
+
+  <br>
+  <p><h1>Keyboard, Hotkeys and Controllers</h1>
+  <hr>
+
+  <h2><b><a name="Keyboard">Keyboard Layout</a></b></h2>
+  <blockquote>
+
+  <p>The Atari 2600 console controls and controllers are mapped to the computer's
+  keyboard as shown in the following tables. However, most of these events can be
+  remapped to other keys on your keyboard or buttons on your joystick (see
+  <b><a href="options.html#Remapping">Event Remapping</a></b>).
+  The tables below show the default settings.<br/><br/>
+
+  Note: All key names are based on the US QWERTY <a href="https://en.wikipedia.org/wiki/Keyboard_layout">
+  keyboard layout</a>. If you use a different layout some keys may differ. You can use the
+  following layout image as reference where to find the US keys on your keyboard.
+  </p>
+  <p><img src="graphics/qwertz.png"></p>
+  </blockquote></br>
+
+  <h2><b><a name="Hotkeys">Hotkeys</a></b></h2>
+  <blockquote>
+  <p><b>Console Controls (can be remapped)</b></p>
+
+  <table BORDER=2 cellpadding=4>
+    <tr>
+      <th>Function</th>
+      <th>Key (Standard)</th>
+      <th>Key (macOS)</th>
+    </tr>
+
+    <tr>
+      <td>Exit Stella</td>
+      <td>Control + Q</td>
+      <td>Cmd + Q</td>
+    </tr>
+
+    <tr>
+      <td>Exit game, enter <b><a href="options.html#ROMInfo">ROM Launcher</a></b></td>
+      <td>Escape</td>
+      <td>Escape</td>
+    </tr>
+
+    <tr>
+      <td>Enter/exit <a href="options.html#Options"><b>Options Menu</b></a></td>
+      <td>Tab/Escape</td>
+      <td>Tab/Escape</td>
+    </tr>
+
+    <tr>
+      <td>Enter/exit <a href="getting-started.html#CommandMenu"><b>Command Menu</b></a> </td>
+      <td>Backslash (\)/Escape</td>
+      <td>Backslash (\)/Escape</td>
+    </tr>
+
+    <tr>
+      <td>Enter/exit <a href="debugger.html"><b>Debugger</b></a></td>
+      <td>Backquote (`)/Escape</td>
+      <td>Backquote (`)/Escape</td>
+    </tr>
+
+    <tr>
+      <td>Open/close the <a href="debugger.html#MemoryView"><b>Memory View</b></a> window</td>
+      <td>Alt + M</td>
+      <td>Cmd + M</td>
+    </tr>
+
+    <tr>
+      <td>Select Game</td>
+      <td>F1</td>
+      <td>F1</td>
+    </tr>
+
+    <tr>
+      <td>Reset Game</td>
+      <td>F2</td>
+      <td>F2</td>
+    </tr>
+
+    <tr>
+      <td>Color TV</td>
+      <td>F3</td>
+      <td>F3</td>
+    </tr>
+
+    <tr>
+      <td>Black/White TV</td>
+      <td>F4</td>
+      <td>F4</td>
+    </tr>
+
+    <tr>
+      <td>Toggle Black/White TV</td>
+      <td>-</td>
+      <td>-</td>
+    </tr>
+
+    <tr>
+      <td>Toggle 7800 pause &#185;</td>
+      <td>Alt + F3</td>
+      <td>Cmd + F3</td>
+    </tr>
+
+    <tr>
+      <td>Left Player Difficulty A</td>
+      <td>F5</td>
+      <td>F5</td>
+    </tr>
+
+    <tr>
+      <td>Left Player Difficulty B</td>
+      <td>F6</td>
+      <td>F6</td>
+    </tr>
+
+    <tr>
+      <td>Right Player Difficulty A</td>
+      <td>F7</td>
+      <td>F7</td>
+    </tr>
+
+    <tr>
+      <td>Right Player Difficulty B</td>
+      <td>F8</td>
+      <td>F8</td>
+    </tr>
+
+    <tr>
+      <td>Save state to current slot</td>
+      <td>F9</td>
+      <td>F9</td>
+    </tr>
+
+    <tr>
+      <td>Save all Time Machine states</td>
+      <td>Alt + F9</td>
+      <td>Cmd + F9</td>
+    </tr>
+
+    <tr>
+      <td>Change to previous state slot</td>
+      <td>Shift + F10</td>
+      <td>Shift + F10</td>
+    </tr>
+
+    <tr>
+      <td>Change to next state slot</td>
+      <td>F10</td>
+      <td>F10</td>
+    </tr>
+
+    <tr>
+      <td>Automatically change state slot</td>
+      <td>Alt + F10</td>
+      <td>Cmd + F10</td>
+    </tr>
+
+    <tr>
+      <td>Load state from current slot</td>
+      <td>F11</td>
+      <td>F11</td>
+    </tr>
+
+    <tr>
+      <td>Load all states into Time Machine</td>
+      <td>Alt + F11</td>
+      <td>Cmd + F11</td>
+    </tr>
+
+    <tr>
+      <td>Save PNG snapshot</td>
+      <td>F12</td>
+      <td>F12</td>
+    </tr>
+
+    <tr>
+      <td>Pause/resume emulation</td>
+      <td>Pause</td>
+      <td>Shift-Cmd + P</td>
+    </tr>
+
+    <tr>
+      <td colspan="3"><center><font size="-1">
+      &#185; only if "Console" is set to "Atari 7800" in <b><a href="options.html#Debugger">Developer Settings</a></b>.
+      </font></center></td>
+    </tr>
+  </table>
+
+  </br>
+  <p><b>Joystick, Booster Grip (&#185;), Sega Genesis (&#178;) & Joy 2B+ (&#179;) Controller (can be remapped)</b></p>
+
+  <table style="border: hidden">
+    <tr>
+      <td style="padding: 0px">
+        <table>
+          <tr>
+            <th>Function</th>
+            <th>Left Controller Key</th>
+            <th>Right Controller Key</th>
+          </tr>
+
+          <tr>
+            <td>Up</td>
+            <td>Up arrow, Keypad 8</td>
+            <td>Y</td>
+          </tr>
+
+          <tr>
+            <td>Down</td>
+            <td>Down arrow, Keypad 2</td>
+            <td>H</td>
+          </tr>
+
+          <tr>
+            <td>Left</td>
+            <td>Left arrow, Keypad 4</td>
+            <td>G</td>
+          </tr>
+
+          <tr>
+            <td>Right</td>
+            <td>Right arrow, Keypad 6</td>
+            <td>J</td>
+          </tr>
+
+          <tr>
+            <td>Fire, Button 'B'</td>
+            <td>Left Control, Space, Keypad 5</td>
+            <td>F</td>
+          </tr>
+
+          <tr>
+            <td>Top Booster Button &#185;, Button 'C' &#178; &#179;</td>
+            <td>Right Shift, 4, Keypad 9</td>
+            <td>6</td>
+          </tr>
+
+          <tr>
+            <td>Handle Grip Trigger &#185;, Button '3' &#179;</td>
+            <td>Right Control, 5, Keypad 3</td>
+            <td>7</td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+
+  </br>
+  <p><b>Paddle Controller (digital emulation) (can be remapped)</b></p>
+
+  <table style="border: hidden">
+    <tr>
+      <td style="padding: 0px">
+        <table>
+          <tr>
+            <th>Function</th>
+            <th>Left Paddles Key</th>
+            <th>Right Paddles Key</th>
+          </tr>
+
+          <tr>
+            <td>Paddle A Turn Left</td>
+            <td>Left arrow</td>
+            <td>G</td>
+          </tr>
+
+          <tr>
+            <td>Paddle A Turn Right</td>
+            <td>Right arrow</td>
+            <td>J</td>
+          </tr>
+
+          <tr>
+            <td>Paddle A Fire</td>
+            <td>Left Control, Space, Keypad 5</td>
+            <td>F</td>
+          </tr>
+
+          <tr>
+            <td>Paddle A Button 1</td>
+            <td>Shift + Up arrow</td>
+            <td>Shift + Y</td>
+          </tr>
+
+          <tr>
+            <td>Paddle A Button 2</td>
+            <td>Shift + Down arrow</td>
+            <td>Shift + H</td>
+          </tr>
+
+          <tr>
+            <td>Paddle B Turn Left</td>
+            <td>Up arrow</td>
+            <td>Y</td>
+          </tr>
+
+          <tr>
+            <td>Paddle B Turn Right</td>
+            <td>Down arrow</td>
+            <td>H</td>
+          </tr>
+
+          <tr>
+            <td>Paddle B Fire</td>
+            <td>Right Control, 4</td>
+            <td>6</td>
+          </tr>
+
+          <tr>
+            <td>QuadTari Paddle A Fire (paddles 3/4)</td>
+            <td>Shift + Space</td>
+            <td>Shift + F</td>
+          </tr>
+
+          <tr>
+            <td>QuadTari Paddle B Fire (paddles 3/4)</td>
+            <td>Shift + 4</td>
+            <td>Shift + 6</td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+
+  </br>
+  <p><b>Driving Controller (can be remapped)</b></p>
+
+  <table style="border: hidden">
+    <tr>
+      <td style="padding: 0px">
+        <table>
+          <tr>
+            <th>Function</th>
+            <th>Left Driving Key</th>
+            <th>Right Driving Key</th>
+          </tr>
+
+          <tr>
+            <td>Turn Left</td>
+            <td>Left arrow, Keypad 4</td>
+            <td>G</td>
+          </tr>
+
+          <tr>
+            <td>Turn Right</td>
+            <td>Right arrow, Keypad 6</td>
+            <td>J</td>
+          </tr>
+
+          <tr>
+            <td>Fire Button</td>
+            <td>Left Control, Space, Keypad 5</td>
+            <td>F</td>
+          </tr>
+
+          <tr>
+            <td>Button 1</td>
+            <td>Up arrow, Keypad 8</td>
+            <td>Y</td>
+          </tr>
+
+          <tr>
+            <td>Button 2</td>
+            <td>Down arrow, Keypad 2</td>
+            <td>H</td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+
+  </br>
+  <p><b>Trackball & Light Gun Controller (uses mouse, left port only)</b></p>
+
+  <table>
+    <tr>
+      <th>Function</th>
+      <th>Left Trackball Key</th>
+    </tr>
+    <tr>
+      <td>Fire</td>
+      <td>Same as Left Joystick 'Fire'</td>
+    </tr>
+  </table>
+
+  </br>
+  <p><b>Keyboard Controller (can be remapped)</b></p>
+
+  <table style="border: hidden">
+    <tr>
+      <td style="padding: 0px">
+        <table>
+          <tr>
+            <th>Pad Button</th>
+            <th>Left Keyboard Key</th>
+            <th>Right Keyboard Key</th>
+          </tr>
+
+          <tr>
+            <td>1</td>
+            <td>1</td>
+            <td>8</td>
+          </tr>
+
+          <tr>
+            <td>2</td>
+            <td>2</td>
+            <td>9</td>
+          </tr>
+
+          <tr>
+            <td>3</td>
+            <td>3</td>
+            <td>0</td>
+          </tr>
+
+          <tr>
+            <td>4</td>
+            <td>Q</td>
+            <td>I</td>
+          </tr>
+
+          <tr>
+            <td>5</td>
+            <td>W</td>
+            <td>O</td>
+          </tr>
+
+          <tr>
+            <td>6</td>
+            <td>E</td>
+            <td>P</td>
+          </tr>
+
+          <tr>
+            <td>7</td>
+            <td>A</td>
+            <td>K</td>
+          </tr>
+
+          <tr>
+            <td>8</td>
+            <td>S</td>
+            <td>L</td>
+          </tr>
+
+          <tr>
+            <td>9</td>
+            <td>D</td>
+            <td>;</td>
+          </tr>
+
+          <tr>
+            <td>.</td>
+            <td>Z</td>
+            <td>,</td>
+          </tr>
+
+          <tr>
+            <td>0</td>
+            <td>X</td>
+            <td>.</td>
+          </tr>
+
+          <tr>
+            <td>#</td>
+            <td>C</td>
+            <td>/</td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+
+  </br>
+  <p><b>Kid Vid Voice Module (can be remapped via Keyboard Controller and Console Controls)</b></p>
+
+  <table BORDER=2>
+    <tr><th>Function</th> <th>Key</th> <th>Difficulty Switches &#185;</th></tr>
+    <tr>
+      <td>Start game #1</td>
+      <td>8 (Right Pad Button '1')</td>
+      <td>F6 (Left = A), F8 (Right = B)</td>
+    </tr>
+    <tr>
+      <td>Start game #2</td>
+      <td>9 (Right Pad Button '2')</td>
+      <td>F5 (Left = B), F8 (Right = A)</td>
+    </tr>
+    <tr>
+      <td>Start game #3</td>
+      <td>0 (Right Pad Button '3')</td>
+      <td>F6 (Left = B), F7 (Right = B)</td>
+    </tr>
+    <tr>
+      <td>Skip current song (except initial songs of</br>
+        Berenstain Bears and Harmony Smurf) &#178;</td>
+      <td>P (Right Pad Button '6'),</br>
+        F1 ('Select Game')</td>
+      <td>-</td>
+    </tr>
+    <tr>
+      <td colspan="3">&#185; Press F1 ('Select Game') to start the selected game.
+      &#178; F4 ('Black/White TV') skip to all allowed songs.</td>
+    </tr>
+  </table>
+
+  </br>
+  <p><b>CompuMate Controller (cannot be remapped)</b></p>
+
+  <table BORDER=2>
+    <tr><th>CompuMate</th> <th>Key</th></tr>
+    <tr><td>0 - 9 </td><td>0 - 9 </td></tr>
+    <tr><td>A - Z </td><td>A - Z </td></tr>
+    <tr><td>Comma </td><td>Comma </td></tr>
+    <tr><td>Period </td><td>Period </td></tr>
+    <tr><td>Func </td><td>Control (left or right) </td></tr>
+    <tr><td>Shift </td><td>Shift (left or right) </td></tr>
+    <tr><td>Enter </td><td>Return/Enter </td></tr>
+    <tr><td>Space </td><td>Space </td></tr>
+    <tr><td>Func-Space </td><td>Backspace </td></tr>
+    <tr><td>+ </td><td>+ or Shift + 1 </td></tr>
+    <tr><td>- </td><td>- or Shift + 2</td></tr>
+    <tr><td>* </td><td>Shift + 3 </td></tr>
+    <tr><td>/ </td><td>/ or Shift + 4 </td></tr>
+    <tr><td>= </td><td>= or Shift + 5 </td></tr>
+    <tr><td>? </td><td>? (Shift + /) or Shift + 6 </td></tr>
+    <tr><td>$ </td><td>Shift + 7 </td></tr>
+    <tr><td>[ </td><td>[ or Shift + 8 </td></tr>
+    <tr><td>] </td><td>] or Shift + 9 </td></tr>
+    <tr><td>&quot; </td><td>" (Shift + ') or Shift + 0 </td></tr>
+  </table>
+
+  </br>
+  <p><b>Audio & Video Keys (can be remapped)</b></p>
+  <table BORDER=2 cellpadding=4>
+    <tr>
+      <th>Function</th>
+      <th>Key (Standard)</th>
+      <th>Key (macOS)</th>
+    </tr>
+    <tr>
+      <td>Toggle sound</td>
+      <td>Control + ]</td>
+      <td>Control + ]</td>
+    </tr>
+    <tr>
+      <td><i>Decrease</i> volume</td>
+      <td>Alt + [</td>
+      <td>Cmd + [</td>
+    </tr>
+
+    <tr>
+      <td><i>Increase</i> volume</td>
+      <td>Alt + ]</td>
+      <td>Cmd + ]</td>
+    </tr>
+    <tr>
+      <td>Switch to next <i>larger</i> zoom level in windowed mode,
+      </br>toggle stretching in fullscreen mode</td>
+      <td>Alt + =</td>
+      <td>Cmd + =</td>
+    </tr>
+
+    <tr>
+      <td>Switch to next <i>smaller</i> zoom level in windowed mode,
+      </br>toggle stretching in fullscreen mode</td>
+      <td>Alt + -</td>
+      <td>Cmd + -</td>
+    </tr>
+    <tr>
+      <td>Toggle windowed/fullscreen mode</td>
+      <td>Alt + Return</td>
+      <td>Cmd + Return</td>
+    </tr>
+    <tr>
+      <td>Toggle adapting display refresh rate to game frame rate
+      </br>Note: Not available for macOS, also some renderers may not support this</td>
+      <td>Alt + R</td>
+      <td>-</td>
+    </tr>
+    <tr>
+      <td><i>Decrease</i> overscan in fullscreen mode</td>
+      <td>Shift + PageDown</td>
+      <td>Shift-Fn + Down arrow</td>
+    </tr>
+    <tr>
+      <td><i>Increase</i> overscan in fullscreen mode</td>
+      <td>Shift + PageUp</td>
+      <td>Shift-Fn + Up arrow</td>
+    </tr>
+    <tr>
+      <td>Move display <i>down</i> (uses "Display.VCenter")</td>
+      <td>Alt + PageDown</td>
+      <td>Cmd-Fn + Down arrow</td>
+    </tr>
+    <tr>
+      <td>Move display <i>up</i> (uses "Display.VCenter")</td>
+      <td>Alt + PageUp</td>
+      <td>Cmd-Fn + Up arrow</td>
+    </tr>
+    <tr>
+      <td>Toggle aspect ratio correct scaling</td>
+      <td>Shift-Control + C</td>
+      <td>Shift-Control + C</td>
+    </tr>
+    <tr>
+      <td><i>Decrease</i> vertical display size</td>
+      <td>Shift-Alt + PageUp</td>
+      <td>Shift-Cmd-Fn + Up arrow</td>
+    </tr>
+    <tr>
+      <td><i>Increase</i> vertical display size</td>
+      <td>Shift-Alt + PageDown</td>
+      <td>Shift-Cmd-Fn + Down arrow</td>
+    </tr>
+    <tr>
+      <td>Switch to <i>previous</i> display format (NTSC/PAL/SECAM etc.)</td>
+      <td>Shift-Control + F</td>
+      <td>Shift-Control + F</td>
+    </tr>
+    <tr>
+      <td>Switch to <i>next</i> display format (NTSC/PAL/SECAM etc.)</td>
+      <td>Control + F</td>
+      <td>Control + F</td>
+    </tr>
+    <tr>
+      <td>Toggle display interpolation (not available for Software renderer)</td>
+      <td>Control + I</td>
+      <td>Control + I</td>
+    </tr>
+    <tr>
+      <td>Toggle bezel display</td>
+      <td>Control + B</td>
+      <td>Control + B</td>
+    </tr>
+    <tr>
+      <td colspan="3"><center><font size="-1">
+      These settings can also be changed using <a href="#GlobalKeys"><b>Global Keys</a></font></center>
+      </td>
+    </tr>
+  </table>
+
+  </br>
+  <p><b>Palettes Keys (can be remapped)</b></p>
+  <table BORDER=2 cellpadding=4>
+    <tr>
+      <th>Function</th>
+      <th>Key (Standard)</th>
+      <th>Key (macOS)</th>
+    </tr>
+
+    <tr>
+      <td>Select <i>previous</i> palette (Standard/z26/User/Custom)</td>
+      <td>Shift-Control + P</td>
+      <td>Shift-Control + P</td>
+    </tr>
+
+    <tr>
+      <td>Select <i>next</i> palette (Standard/z26/User/Custom)</td>
+      <td>Control + P</td>
+      <td>Control + P</td>
+    </tr>
+
+    <tr>
+      <td>Select <i>previous</i> palette attribute</td>
+      <td>Shift-Alt + 9</td>
+      <td>Shift-Cmd + 9</td>
+    </tr>
+
+    <tr>
+      <td>Select <i>next</i> palette attribute</td>
+      <td>Alt + 9</td>
+      <td>Cmd + 9</td>
+    </tr>
+
+    <tr>
+      <td><i>Decrease</i> selected palette attribute</td>
+      <td>Shift-Alt + 0</td>
+      <td>Shift-Cmd + 0</td>
+    </tr>
+
+    <tr>
+      <td><i>Increase</i> selected palette attribute</td>
+      <td>Alt + 0</td>
+      <td>Cmd + 0</td>
+    </tr>
+    <tr>
+      <td colspan="3"><center><font size="-1">
+        These settings can also be changed using <a href="#GlobalKeys"><b>Global Keys</a></font></center>
+      </td>
+    </tr>
+  </table>
+
+  </br>
+  <p><b>TV Effects Keys (can be remapped)</b></p>
+
+  <table BORDER=2 cellpadding=4>
+    <tr>
+      <th>Function</th>
+      <th>Key (Standard)</th>
+      <th>Key (macOS)</th>
+    </tr>
+    <tr>
+      <td>Select <i>previous</i> TV effects preset</td>
+      <td>Shift-Alt + 1</td>
+      <td>Shift-Cmd + 1</td>
+    </tr>
+    <tr>
+      <td>Select <i>next</i> TV effects preset</td>
+      <td>Alt + 1</td>
+      <td>Cmd + 1</td>
+    </tr>
+    <tr>
+      <td>Select <i>previous</i> 'Custom' mode attribute (*)</td>
+      <td>Shift-Alt + 2</td>
+      <td>Shift-Cmd + 2</td>
+    </tr>
+    <tr>
+      <td>Select <i>next</i> 'Custom' mode attribute (*)</td>
+      <td>Alt + 2</td>
+      <td>Cmd + 2</td>
+    </tr>
+    <tr>
+      <td><i>Decrease</i> 'Custom' selected attribute value (*)</td>
+      <td>Shift-Alt + 3</td>
+      <td>Shift-Cmd + 3</td>
+    </tr>
+    <tr>
+      <td><i>Increase</i> 'Custom' selected attribute value (*)</td>
+      <td>Alt + 3</td>
+      <td>Cmd + 3</td>
+    </tr>
+    <tr>
+      <td>Select <i>previous</i> 'phosphor' enabling mode</td>
+      <td>-</td>
+      <td>-</td>
+    </tr>
+    <tr>
+      <td>Select <i>next</i> 'phosphor' enabling mode</td>
+      <td>Ctrl-Alt + P</td>
+      <td>Ctrl-Cmd + P</td>
+    </tr>
+    <tr>
+      <td>Toggle 'phosphor' mode</td>
+      <td>Alt + P</td>
+      <td>Cmd + P</td>
+    </tr>
+    <tr>
+      <td><i>Decrease</i> 'phosphor' blend</td>
+      <td>Shift-Alt + 4</td>
+      <td>Shift-Cmd + 4</td>
+    </tr>
+    <tr>
+      <td><i>Increase</i> 'phosphor' blend</td>
+      <td>Alt + 4</td>
+      <td>Cmd + 4</td>
+    </tr>
+    <tr>
+      <td><i>Decrease</i> scanlines intensity</td>
+      <td>Shift-Alt + 5</td>
+      <td>Shift-Cmd + 5</td>
+    </tr>
+    <tr>
+      <td><i>Increase</i> scanlines intensity</td>
+      <td>Alt + 5</td>
+      <td>Cmd + 5</td>
+    </tr>
+    <tr>
+      <td>Switch to <i>previous</i> scanlines mask</td>
+      <td>Shift-Alt + 6</td>
+      <td>Shift-Cmd + 6</td>
+    </tr>
+    <tr>
+      <td>Switch to <i>next</i> scanlines mask</td>
+      <td>Alt + 6</td>
+      <td>Cmd + 6</td>
+    </tr>
+    <tr>
+      <td colspan="3"><center><font size="-1">
+        These settings can also be changed using <a href="#GlobalKeys"><b>Global Keys</a></font></center>
+      </td>
+    </tr>
+    <tr>
+      <td colspan="3"><center><font size="-1">
+      Items marked as (*) will also switch to 'Custom' TV effects mode</font></center></td>
+    </tr>
+  </table>
+
+  </br>
+  <p><b>Input Devices & Ports Keys (can be remapped)</b></p>
+
+  <table BORDER=2 cellpadding=4>
+    <tr>
+      <th>Function</th>
+      <th>Key (Standard)</th>
+      <th>Key (macOS)</th>
+    </tr>
+
+    <tr>
+      <td><i>Decrease</i> analog joystick dead zone for digital controllers</td>
+      <td>Shift-Control + F1</td>
+      <td>Shift-Control + F1</td>
+    </tr>
+    <tr>
+      <td><i>Increase</i> analog joystick dead zone for digital controllers</td>
+      <td>Control + F1</td>
+      <td>Control + F1</td>
+    </tr>
+
+    <tr>
+      <td><i>Decrease</i> analog joystick dead zone for analog controllers</td>
+      <td>Shift-Control-Alt + F1</td>
+      <td>Shift-Control-Cmd + F1</td>
+    </tr>
+    <tr>
+      <td><i>Increase</i> analog joystick dead zone for analog controllers</td>
+      <td>Control-Alt + F1</td>
+      <td>Control-Cmd + F1</td>
+    </tr>
+
+    <tr>
+      <td><i>Decrease</i> analog paddle sensitivity</td>
+      <td>Shift-Control + F2</td>
+      <td>Shift-Control + F2</td>
+    </tr>
+    <tr>
+      <td><i>Increase</i> analog paddle sensitivity</td>
+      <td>Control + F2</td>
+      <td>Control + F2</td>
+    </tr>
+
+    <tr>
+      <td><i>Decrease</i> analog paddle linearity</td>
+      <td>Shift-Control-Alt + F2</td>
+      <td>Shift-Control-Cmd + F2</td>
+    </tr>
+    <tr>
+      <td><i>Increase</i> analog paddle linearity</td>
+      <td>Control-Alt + F2</td>
+      <td>Control-Cmd + F2</td>
+    </tr>
+
+    <tr>
+      <td><i>Decrease</i> analog paddle dejitter averaging</td>
+      <td>Shift-Control + F3</td>
+      <td>Shift-Control + F3</td>
+    </tr>
+    <tr>
+      <td><i>Increase</i> analog paddle dejitter averaging</td>
+      <td>Control + F3</td>
+      <td>Control + F3</td>
+    </tr>
+
+    <tr>
+      <td><i>Decrease</i> analog paddle dejitter reaction</td>
+      <td>Shift-Control + F4</td>
+      <td>Shift-Control + F4</td>
+    </tr>
+    <tr>
+      <td><i>Increase</i> analog paddle dejitter reaction</td>
+      <td>Control + F4</td>
+      <td>Control + F4</td>
+    </tr>
+
+    <tr>
+      <td><i>Decrease</i> digital paddle sensitivity</td>
+      <td>Shift-Control + F5</td>
+      <td>Shift-Control + F5</td>
+    </tr>
+    <tr>
+      <td><i>Increase</i> digital paddle sensitivity</td>
+      <td>Control + F5</td>
+      <td>Control + F5</td>
+    </tr>
+
+    <tr>
+      <td>Toggle autofire</td>
+      <td>Alt + A</td>
+      <td>Cmd + A</td>
+    </tr>
+    <tr>
+      <td><i>Decrease</i> autofire rate</td>
+      <td>Shift-Control + A</td>
+      <td>Shift-Control + A</td>
+    </tr>
+    <tr>
+      <td><i>Increase</i> autofire rate</td>
+      <td>Control + A</td>
+      <td>Control + A</td>
+    </tr>
+
+    <tr>
+      <td>Toggle allowing all four directions on joystick</br>
+        to be pressed simultaneously</td>
+      <td>Control + F6</td>
+      <td>Control + F6</td>
+    </tr>
+
+    <tr>
+      <td>Toggle use of modifier key combos</td>
+      <td>Control + F7</td>
+      <td>Control + F7</td>
+    </tr>
+
+    <tr>
+      <td>Swap Stelladaptor/2600-daptor port ordering</td>
+      <td>Control + 1</td>
+      <td>Control + 1</td>
+    </tr>
+
+    <tr>
+      <td>Select <i>previous</i> controllers emulated by the mouse
+        </br>(all, analog, none)</td>
+      <td>Shift-Control + F8</td>
+      <td>Shift-Control + F8</td>
+    </tr>
+    <tr>
+      <td>Select <i>next</i> controllers emulated by the mouse
+        </br>(all, analog, none)</td>
+      <td>Control + F8</td>
+      <td>Control + F8</td>
+    </tr>
+
+    <tr>
+      <td><i>Decrease</i> mouse paddle sensitivity</td>
+      <td>Shift-Control + F9</td>
+      <td>Shift-Control + F9</td>
+    </tr>
+    <tr>
+      <td><i>Increase</i> mouse paddle sensitivity</td>
+      <td>Control + F9</td>
+      <td>Control + F9</td>
+    </tr>
+
+    <tr>
+      <td><i>Decrease</i> mouse trackball sensitivity</td>
+      <td>Shift-Control + F10</td>
+      <td>Shift-Control + F10</td>
+    </tr>
+    <tr>
+      <td><i>Increase</i> mouse trackball sensitivity</td>
+      <td>Control + F10</td>
+      <td>Control + F10</td>
+    </tr>
+
+    <tr>
+      <td><i>Decrease</i> digital and mouse driving controller sensitivity</td>
+      <td>Shift-Control + F11</td>
+      <td>Shift-Control + F11</td>
+    </tr>
+    <tr>
+      <td><i>Increase</i> digital and mouse driving controller sensitivity</td>
+      <td>Control + F11</td>
+      <td>Control + F11</td>
+    </tr>
+
+    <tr>
+      <td>Select <i>previous</i> mouse cursor visiblity option
+        (-UI, -Emulation/</br>-UI, +Emulation/+UI, -Emulation/+UI, +Emulation)</td>
+      <td>Shift-Control + F12</td>
+      <td>Shift-Control + F12</td>
+    </tr>
+    <tr>
+      <td>Select <i>next</i> mouse cursor visiblity option
+        (-UI, -Emulation/</br>-UI, +Emulation/+UI, -Emulation/+UI, +Emulation)</td>
+      <td>Control + F12</td>
+      <td>Control + F12</td>
+    </tr>
+
+    <tr>
+      <td>Toggle grab mouse</td>
+      <td>Control + G</td>
+      <td>Control + G</td>
+    </tr>
+
+    <tr>
+      <td>Select <i>previous</i> left port controller type</td>
+      <td>Shift-Control + 2</td>
+      <td>Shift-Control + 2</td>
+    </tr>
+    <tr>
+      <td>Select <i>next</i> left port controller type</td>
+      <td>Control + 2</td>
+      <td>Control + 2</td>
+    </tr>
+
+    <tr>
+      <td>Select <i>previous</i> right port controller type</td>
+      <td>Shift-Control + 3</td>
+      <td>Shift-Control + 3</td>
+    </tr>
+    <tr>
+      <td>Select <i>next</i> right port controller type</td>
+      <td>Control + 3</td>
+      <td>Control + 3</td>
+    </tr>
+
+    <tr>
+      <td>Toggle swap left and right controller ports</td>
+      <td>Control + 4</td>
+      <td>Control + 4</td>
+    </tr>
+
+    <tr>
+      <td>Toggle swap paddles</td>
+      <td>Control + 5</td>
+      <td>Control + 5</td>
+    </tr>
+
+    <tr>
+      <td><i>Decrease</i> horizontal center of paddles </td>
+      <td>Shift-Control + 6</td>
+      <td>Shift-Control + 6</td>
+    </tr>
+    <tr>
+      <td><i>Increase</i> horizontal center of paddles </td>
+      <td>Control + 6</td>
+      <td>Control + 6</td>
+    </tr>
+
+    <tr>
+      <td><i>Decrease</i> vertical center of paddles </td>
+      <td>Shift-Control + 7</td>
+      <td>Shift-Control + 7</td>
+    </tr>
+    <tr>
+      <td><i>Increase</i> vertical center of paddles </td>
+      <td>Control + 7</td>
+      <td>Control + 7</td>
+    </tr>
+
+    <tr>
+      <td>Switch mouse to <i>previous</i> controller emulation mode</br>(see <b><a href="properties.html#ControllerProps">Controller Properties</a></b>)</td>
+      <td>Shift-Control + 0</td>
+      <td>Shift-Control + 0</td>
+    </tr>
+    <tr>
+      <td>Switch mouse to <i>next</i> controller emulation modes</br>(see <b><a href="properties.html#ControllerProps">Controller Properties</a></b>)</td>
+      <td>Control + 0</td>
+      <td>Control + 0</td>
+    </tr>
+
+    <tr>
+      <td><i>Decrease</i> mouse paddle axes range</td>
+      <td>Shift-Control + 8</td>
+      <td>Shift-Control + 8</td>
+    </tr>
+    <tr>
+      <td><i>Increase</i> mouse paddle axes range</td>
+      <td>Control + 8</td>
+      <td>Control + 8</td>
+    </tr>
+
+    <tr>
+      <td colspan="3"><center><font size="-1">
+        These settings can also be changed using <a href="#GlobalKeys"><b>Global Keys</a></font></center>
+      </td>
+    </tr>
+  </table>
+
+  </br>
+  <a name="DeveloperKeys"></a>
+  <p><b>Developer Keys (can be remapped)</b></p>
+
+  <table BORDER=2 cellpadding=4>
+    <tr>
+      <th>Function</th>
+      <th>Key (Standard)</th>
+      <th>Key (macOS)</th>
+    </tr>
+
+    <tr>
+      <td>Toggle <b><a href="options.html#Debugger">Developer Settings</a></b> sets (player/developer)</td>
+      <td>Alt + D</td>
+      <td>Cmd + D</td>
+    </tr>
+
+    <tr>
+      <td>Toggle frame stats</br>(scanline count/FPS/BS type etc.)</td>
+      <td>Alt + L</td>
+      <td>Cmd + L</td>
+    </tr>
+
+    <tr>
+      <td>Toggle TIA Player0 object</td>
+      <td>Alt + Z</td>
+      <td>Cmd + Z</td>
+    </tr>
+
+    <tr>
+      <td>Toggle TIA Player1 object</td>
+      <td>Alt + X</td>
+      <td>Cmd + X</td>
+    </tr>
+
+    <tr>
+      <td>Toggle TIA Missile0 object</td>
+      <td>Alt + C</td>
+      <td>Cmd + C</td>
+    </tr>
+
+    <tr>
+      <td>Toggle TIA Missile1 object</td>
+      <td>Alt + V</td>
+      <td>Cmd + V</td>
+    </tr>
+
+    <tr>
+      <td>Toggle TIA Ball object</td>
+      <td>Alt + B</td>
+      <td>Cmd + B</td>
+    </tr>
+
+    <tr>
+      <td>Toggle TIA Playfield object</td>
+      <td>Alt + N</td>
+      <td>Cmd + N</td>
+    </tr>
+
+    <tr>
+      <td>Toggle all TIA objects</td>
+      <td>Alt + Comma</td>
+      <td>Cmd + Comma</td>
+    </tr>
+
+    <tr>
+      <td>Toggle TIA Player0 collisions</td>
+      <td>Shift-Alt + Z</td>
+      <td>Shift-Cmd + Z</td>
+    </tr>
+
+    <tr>
+      <td>Toggle TIA Player1 collisions</td>
+      <td>Shift-Alt + X</td>
+      <td>Shift-Cmd + X</td>
+    </tr>
+
+    <tr>
+      <td>Toggle TIA Missile0 collisions</td>
+      <td>Shift-Alt + C</td>
+      <td>Shift-Cmd + C</td>
+    </tr>
+
+    <tr>
+      <td>Toggle TIA Missile1 collisions</td>
+      <td>Shift-Alt + V</td>
+      <td>Shift-Cmd + V</td>
+    </tr>
+
+    <tr>
+      <td>Toggle TIA Ball collisions</td>
+      <td>Shift-Alt + B</td>
+      <td>Shift-Cmd + B</td>
+    </tr>
+
+    <tr>
+      <td>Toggle TIA Playfield collisions</td>
+      <td>Shift-Alt + N</td>
+      <td>Shift-Cmd + N</td>
+    </tr>
+
+    <tr>
+      <td>Toggle all TIA collisions</td>
+      <td>Shift-Alt + Comma</td>
+      <td>Shift-Cmd + Comma</td>
+    </tr>
+
+    <tr>
+      <td>Toggle TIA 'Fixed Debug Colors' mode</td>
+      <td>Alt + .</td>
+      <td>Cmd + .</td>
+    </tr>
+
+    <tr>
+      <td>Toggle PAL color-loss effect</td>
+      <td>Control + L</td>
+      <td>Control + L</td>
+    </tr>
+
+    <tr>
+      <td>Toggle TV 'Jitter' effect</td>
+      <td>Alt + J</td>
+      <td>Cmd + J</td>
+    </tr>
+
+    <tr>
+      <td><i>Decrease</i> TV jitter sensitivity</td>
+      <td>Shift-Control-Alt + J</td>
+      <td>Shift-Control-Cmd + J</td>
+    </tr>
+
+    <tr>
+      <td><i>Increase</i> TV jitter sensitivity</td>
+      <td>Control-Alt + J</td>
+      <td>Control-Cmd + J</td>
+    </tr>
+
+    <tr>
+      <td><i>Decrease</i> TV jitter roll time</td>
+      <td>Shift-Control + J</td>
+      <td>Shift-Control + J</td>
+    </tr>
+
+    <tr>
+      <td><i>Increase</i> TV jitter roll time</td>
+      <td>Control + J</td>
+      <td>Control + J</td>
+    </tr>
+
+    <tr>
+      <td colspan="3"><center><font size="-1">
+        These settings can also be changed using <a href="#GlobalKeys"><b>Global Keys</a></font></center>
+      </td>
+    </tr>
+  </table>
+
+  </br>
+  <p><b><a name="GlobalKeys">Global Keys</a> (can be remapped)</b></p>
+  <p>These keys allow selecting and changing settings without having to remember
+    the dedicated hotkeys. The global keys are grouped by 'Audio & Video',
+    'Input Devices & Ports' and 'Debug' settings.</p>
+  <table BORDER=2 cellpadding=4>
+    <tr>
+      <th>Function</th>
+      <th>Key (Standard)</th>
+      <th>Key (macOS)</th>
+    </tr>
+    <tr>
+      <td>Select <i>previous</i> setting group</td>
+      <td>Control + End, Control + Keypad 1</td>
+      <td>Control-Fn + Left arrow, Control + Keypad 1</td>
+    </tr>
+    <tr>
+      <td>Select <i>next</i> setting group</td>
+      <td>Control + Home, Control + Keypad 7</td>
+      <td>Control-Fn + Right arrow, Control + Keypad 7</td>
+    </tr>
+    <tr>
+      <td>Select <i>previous</i> setting</td>
+      <td>End, Keypad 1</td>
+      <td>Fn + Left arrow, Keypad 1</td>
+    </tr>
+    <tr>
+      <td>Select <i>next</i> setting</td>
+      <td>Home, Keypad 7</td>
+      <td>Fn + Right arrow, Keypad 7</td>
+    </tr>
+    <tr>
+      <td><i>Decrease</i> current setting</td>
+      <td>PageDown, Control + Keypad 3</td>
+      <td>Fn + Down arrow, Control + Keypad 3</td>
+    </tr>
+    <tr>
+      <td><i>Increase</i> current setting</td>
+      <td>PageUp, Control + Keypad 9</td>
+      <td>Fn + Up arrow, Control + Keypad 9</td>
+    </tr>
+  </table>
+  <p>Notes:
+    <ul>
+      <li>Only available if UI messages are enabled.</li>
+      <li>Currently not available settings are automatically skipped.</li>
+      <li>If a setting was previously selected via a dedicated hotkey, its
+        value can also be directly changed with the global keys.</li>
+    </ul>
+  </p>
+
+  </br>
+  <p><b>Other Emulation Keys (can be remapped)</b></p>
+
+  <table BORDER=2 cellpadding=4>
+    <tr>
+      <th>Function</th>
+      <th>Key (Standard)</th>
+      <th>Key (macOS)</th>
+    </tr>
+    <tr>
+      <td>Load <i>previous</i> game in ROM (multicart ROM)</td>
+      <td>Shift-Control + R</td>
+      <td>Shift-Control + R</td>
+    </tr>
+    <tr>
+      <td>Reload current ROM (singlecart ROM)<br>
+        Load <i>next</i> game in ROM (multicart ROM)</td>
+      <td>Control + R</td>
+      <td>Control + R</td>
+    </tr>
+    <tr>
+      <td>Emulate 'frying' effect</td>
+      <td>Shift + Backspace</td>
+      <td>Shift + Backspace</td>
+    </tr>
+    <tr>
+      <td><i>Decrease</i> emulation speed (disables 'Turbo' mode)</td>
+      <td>Shift-Control + S</td>
+      <td>Shift-Control + S</td>
+    </tr>
+    <tr>
+      <td><i>Increase</i> emulation speed (disables 'Turbo' mode)</td>
+      <td>Control + S</td>
+      <td>Control + S</td>
+    </tr>
+    <tr>
+      <td>Toggle 'Turbo' mode (maximum emulation speed)</td>
+      <td>Control + T</td>
+      <td>Control + T</td>
+    </tr>
+
+    <tr>
+      <td>Save continuous PNG snapshots</br>(per interval defined in <a href="options.html#Snapshots"><b>Snapshot Settings</b></a>)</td>
+      <td>Control-Alt + S</td>
+      <td>Control-Cmd + S</td>
+    </tr>
+    <tr>
+      <td>Save continuous PNG snapshots (every frame)</td>
+      <td>Shift-Control-Alt + S</td>
+      <td>Shift-Control-Cmd + S</td>
+    </tr>
+    <tr>
+      <td>Open the <a href="features.html#HighScores"><b>High Scores</b></a> dialog.</td>
+      <td>Insert</td>
+      <td>Insert</td>
+    </tr>
+    <tr>
+      <td>Toggle 'Time Machine' mode</td>
+      <td>Alt + T</td>
+      <td>Cmd + T</td>
+    </tr>
+    <tr>
+      <td>Enter/Exit the <a href="features.html#TimeMachine"><b>Time Machine</b></a> dialog</td>
+      <td>Shift + T to enter, Shift + T/Escape to exit and continue with emulation</td>
+      <td>Shift + T to enter, Shift + T/Escape to exit and continue with emulation</td>
+    </tr>
+    <tr>
+      <td>Playback the <a href="features.html#TimeMachine"><b>Time Machine</b></a> from current state (from the TM dialog only)</td>
+      <td>Space</td>
+      <td>Space</td>
+    </tr>
+    <tr>
+      <td>Start/Stop playback (exist/enters the <a href="features.html#TimeMachine"><b>Time Machine</b></a> dialog)</td>
+      <td>Shift + Space</td>
+      <td>Shift + Space</td>
+    </tr>
+    <tr>
+      <td>Rewind by one state (enters the <a href="features.html#TimeMachine"><b>Time Machine</b></a> dialog)</td>
+      <td>Alt + Left arrow</td>
+      <td>Cmd + Left arrow</td>
+    </tr>
+    <tr>
+      <td>Rewind by 10 states (enters the <a href="features.html#TimeMachine"><b>Time Machine</b></a> dialog)</td>
+      <td>Shift-Alt + Left arrow</td>
+      <td>Shift-Cmd + Left arrow</td>
+    </tr>
+    <tr>
+      <td>Rewind all states (enters the <a href="features.html#TimeMachine"><b>Time Machine</b></a> dialog)</td>
+      <td>Alt + Down arrow</td>
+      <td>Cmd + Down arrow</td>
+    </tr>
+    <tr>
+      <td>Unwind by one state (enters the <a href="features.html#TimeMachine"><b>Time Machine</b></a> dialog)</td>
+      <td>Alt + Right arrow</td>
+      <td>Cmd + Right arrow</td>
+    </tr>
+    <tr>
+      <td>Unwind by 10 states (enters the <a href="features.html#TimeMachine"><b>Time Machine</b></a> dialog)</td>
+      <td>Shift-Alt + Right arrow</td>
+      <td>Shift-Cmd + Right arrow</td>
+    </tr>
+    <tr>
+      <td>Unwind all states (enters the <a href="features.html#TimeMachine"><b>Time Machine</b></a> dialog)</td>
+      <td>Alt + Up arrow</td>
+      <td>Cmd + Up arrow</td>
+    </tr>
+    <tr>
+      <td>Rewind by one state and pause emulation</td>
+      <td>Control-Alt + Left arrow</td>
+      <td>Control-Cmd + Left arrow</td>
+    </tr>
+    <tr>
+      <td>Unwind by one state and pause emulation</td>
+      <td>Control-Alt + Right arrow</td>
+      <td>Control-Cmd + Right arrow</td>
+    </tr>
+    <tr>
+      <td>Enter/Exit the PlusROM backends setup dialog</td>
+      <td>Shift-Control-Alt + P to enter, Shift-Control-Alt + P/Escape to exit and continue with emulation</td>
+      <td>Shift-Control-Cmd + P to enter, Shift-Control-Cmd + P/Escape to exit and continue with emulation</td>
+    </tr>
+  </table>
+
+  </br>
+  <p><b>UI Keys (can be remapped)</b></p>
+
+  <table BORDER=2 cellpadding=4>
+    <tr>
+      <th>Function</th>
+      <th>Key (Standard)</th>
+      <th>Key (macOS)</th>
+	  <th>Controller</th>
+    </tr>
+    <tr>
+      <td>Open context-sensitive help</td>
+      <td>F1</td>
+      <td>Shift-Cmd + ?</td>
+	  <td>-</td>
+    </tr>
+    <tr>
+      <td>Move Up</td>
+      <td>Up arrow, Keypad 8</td>
+      <td>Up arrow, Keypad 8</td>
+	  <td>Up</td>
+    </tr>
+    <tr>
+      <td>Move Down</td>
+      <td>Down arrow, Keypad 2</td>
+      <td>Down arrow, Keypad 2</td>
+	  <td>Down</td>
+    </tr>
+    <tr>
+      <td>Move Left</td>
+      <td>Left arrow, Keypad 4</td>
+      <td>Left arrow, Keypad 4</td>
+	  <td>-</td>
+    </tr>
+    <tr>
+      <td>Move Right</td>
+      <td>Right arrow, Keypad 6</td>
+      <td>Right arrow, Keypad 6</td>
+	  <td>-</td>
+    </tr>
+    <tr>
+      <td>Move Home</td>
+      <td>Home, Keypad 7</td>
+      <td>Home, Keypad 7</td>
+	  <td>-</td>
+    </tr>
+    <tr>
+      <td>Move End</td>
+      <td>End, Keypad 1</td>
+      <td>End, Keypad 1</td>
+	  <td>-</td>
+    </tr>
+    <tr>
+      <td>Move Page Up</td>
+      <td>Page Up, Keypad 9</td>
+      <td>Page Up, Keypad 9</td>
+	  <td>-</td>
+    </tr>
+    <tr>
+      <td>Move Page Down</td>
+      <td>Page Down, Keypad 3</td>
+      <td>Page Down, Keypad 3</td>
+	  <td>-</td>
+    </tr>
+    <tr>
+      <td>OK</td>
+      <td>-</td>
+      <td>-</td>
+	  <td>Button 1/X + Up, Button 2/A</td>
+    </tr>
+    <tr>
+      <td>Cancel</td>
+      <td>Escape</td>
+      <td>Escape</td>
+	  <td>-</td>
+    </tr>
+    <tr>
+      <td>Select item</td>
+      <td>Return/Enter/Space</td>
+      <td>Return/Enter/Space</td>
+	  <td>Button 1/X</td>
+    </tr>
+    <tr>
+      <td>Move to previous object</td>
+      <td>Shift + Tab</td>
+      <td>Shift + Tab</td>
+	  <td>Left</td>
+    </tr>
+    <tr>
+      <td>Move to next object</td>
+      <td>Tab</td>
+      <td>Tab</td>
+	  <td>Right</td>
+    </tr>
+    <tr>
+      <td>Move to previous tab</td>
+      <td>Shift-Control + Tab</td>
+      <td>Shift-Control + Tab</td>
+	  <td>Button 1/X + Left, Button 4/Y</td>
+    </tr>
+    <tr>
+      <td>Move to next tab</td>
+      <td>Control + Tab</td>
+      <td>Control + Tab</td>
+	  <td>Button 1/X + Right, Button 3/B</td>
+    </tr>
+    <tr>
+      <td>Toggle windowed/fullscreen mode</td>
+      <td>Alt + Return</td>
+      <td>Cmd + Return</td>
+	  <td>-</td>
+    </tr>
+    <tr>
+      <td>Toggle UI theme</td>
+      <td>Alt + T</td>
+      <td>Cmd + T</td>
+	  <td>-</td>
+    </tr>
+    <tr>
+      <td>Exit Stella</td>
+      <td>Control + Q</td>
+      <td>Cmd + Q</td>
+	  <td>-</td>
+    </tr>
+  </table>
+
+  </br>
+  <p><b>Additional Launcher Keys (most cannot be remapped)</b></p>
+  <table BORDER=2 cellpadding=4>
+    <tr>
+      <th>Function</th>
+      <th>Key (Standard)</th>
+      <th>Key (macOS)</th>
+	  <th>Controller</th>
+    </tr>
+    <tr>
+      <td>Go to initial directory (also in other file dialogs)</td>
+      <td>Alt + Home</td>
+      <td>Cmd + Home</td>
+	  <td>-</td>
+    </tr>
+    <tr>
+      <td>Go to previous directory in history (also in other file dialogs)</td>
+      <td>Alt + Left arrow</td>
+      <td>Cmd + Left arrow</td>
+	  <td>-</td>
+    </tr>
+    <tr>
+      <td>Go to next directory in history (also in other file dialogs)</td>
+      <td>Alt + Right arrow</td>
+      <td>Cmd + Right arrow</td>
+	  <td>-</td>
+    </tr>
+    <tr>
+      <td>Go to parent directory (also in other file dialogs)</td>
+      <td>Backspace, Alt + Up arrow</td>
+      <td>Backspace, Cmd + Up arrow</td>
+	  <td>-</td>
+    </tr>
+    <tr>
+      <td>Move Page Up</td>
+      <td>Page Up</td>
+      <td>Page Up</td>
+	  <td>Button 1/X + Left</td>
+    </tr>
+    <tr>
+      <td>Move Page Down</td>
+      <td>Page Down</td>
+      <td>Page Down</td>
+	  <td>Button 1/X + Right</td>
+    </tr>
+    <tr>
+      <td>Remove from 'Recently Played' or 'Most Popular' folder</td>
+      <td>Control + X</td>
+      <td>Control + X</td>
+	  <td>-</td>
+    </tr>
+    <tr>
+      <td>Toggle favorite</td>
+      <td>Control + F</td>
+      <td>Control + F</td>
+	  <td>-</td>
+    </tr>
+    <tr>
+      <td>Open Game properties dialog</td>
+      <td>Control + G</td>
+      <td>Control + G</td>
+	  <td>-</td>
+    </tr>
+    <tr>
+      <td>Open Power-On options dialog</td>
+      <td>Control + P</td>
+      <td>Control + P</td>
+	  <td>Button 2/A</td>
+    </tr>
+    <tr>
+      <td>Open High Scores dialog (if available for selected ROM)</td>
+      <td>Control + H</td>
+      <td>Control + H</td>
+	  <td>-</td>
+    </tr>
+    <tr>
+      <td>Toggle file extensions display</td>
+      <td>Control + E</td>
+      <td>Control + E</td>
+	  <td>-</td>
+    </tr>
+    <tr>
+      <td>Toggle search ROMs in subdirectories too</td>
+      <td>Control + D</td>
+      <td>Control + D</td>
+	  <td>-</td>
+    </tr>
+    <tr>
+      <td>Toggle favorites sorting (normal or alternative)</td>
+      <td>Control + S</td>
+      <td>Control + S</td>
+	  <td>-</td>
+    </tr>
+    <tr>
+      <td>Reload ROM listing</td>
+      <td>Control + R</td>
+      <td>Control + R</td>
+	  <td>-</td>
+    </tr>
+    <tr>
+      <td>Load random ROM</td>
+      <td>Alt + R</td>
+      <td>Cmd + R</td>
+	  <td>-</td>
+    </tr>
+    <tr>
+      <td>Open Options dialog</td>
+      <td>Control + O</td>
+      <td>Control + O</td>
+	  <td>Button 4/Y</td>
+    </tr>
+    <tr>
+      <td>Open context menu</td>
+      <td>-</td>
+      <td>-</td>
+	  <td>Hold any Button</td>
+    </tr>
+  </table>
+
+  </br>
+  <p><b><a name="TextEditKeys">UI Keys in Text Editing areas</a> (cannot be remapped)</b></p>
+
+  <table BORDER=2 cellpadding=4>
+    <tr>
+      <th>Function</th>
+      <th>Key (Standard)</th>
+      <th>Key (macOS)</th>
+    </tr>
+    <tr>
+      <td>Move cursor to previous character</td>
+      <td>Left arrow</td>
+      <td>Left arrow</td>
+    </tr>
+    <tr>
+      <td>Move cursor to next character</td>
+      <td>Right arrow</td>
+      <td>Right arrow</td>
+    </tr>
+    <tr>
+      <td>Move cursor to beginning of current word</td>
+      <td>Control + Left arrow</td>
+      <td>Option + Left arrow</td>
+    </tr>
+    <tr>
+      <td>Move cursor to beginning of next word</td>
+      <td>Control + Right arrow</td>
+      <td>Option + Right arrow</td>
+    </tr>
+    <tr>
+      <td>Move cursor to beginning of line</td>
+      <td>Home</td>
+      <td>Home, Control + A, Cmd + Left arrow</td>
+    </tr>
+    <tr>
+      <td>Move cursor to end of line</td>
+      <td>End</td>
+      <td>End, Control + E, Cmd + Right arrow</td>
+    </tr>
+    <tr>
+      <td>Delete character to left of cursor</td>
+      <td>Backspace</td>
+      <td>Backspace</td>
+    </tr>
+    <tr>
+      <td>Delete character to right of cursor</td>
+      <td>Delete, Control + D</td>
+      <td>Delete, Control + D</td>
+    </tr>
+    <tr>
+      <td>Delete word to left of cursor</td>
+      <td>Control + Backspace, Control + W</td>
+      <td>Option + Backspace, Control + W</td>
+    </tr>
+    <tr>
+      <td>Delete word to right of cursor</td>
+      <td>Control + Delete, Alt + D</td>
+      <td>Option + Delete</td>
+    </tr>
+    <tr>
+      <td>Delete all text to beginning of line</td>
+      <td>Control + Home, Control + U</td>
+      <td>Cmd + Backspace, Control + U</td>
+    </tr>
+    <tr>
+      <td>Delete all text to end of line</td>
+      <td>Control + End, Control + K</td>
+      <td>Control + K</td>
+    </tr>
+    <tr>
+      <td>Select character to left of cursor</td>
+      <td>Shift + Left arrow</td>
+      <td>Shift + Left arrow</td>
+    </tr>
+    <tr>
+      <td>Select character to right of cursor</td>
+      <td>Shift + Right arrow</td>
+      <td>Shift + Right arrow</td>
+    </tr>
+    <tr>
+      <td>Select all text to beginning of current word</td>
+      <td>Shift-Control + Left arrow</td>
+      <td>Shift-Option + Left arrow</td>
+    </tr>
+    <tr>
+      <td>Select all text to beginning of next word</td>
+      <td>Shift-Control + Right arrow</td>
+      <td>Shift-Option + Right arrow</td>
+    </tr>
+    <tr>
+      <td>Select all text to beginning of line</td>
+      <td>Shift + Home</td>
+      <td>Shift + Home, Shift-Control + A, Shift-Cmd + Left arrow</td>
+    </tr>
+    <tr>
+      <td>Select all text to end of line</td>
+      <td>Shift + End</td>
+      <td>Shift + End, Shift-Control + E, Shift-Cmd + Right arrow</td>
+    </tr>
+    <tr>
+      <td>Select all text</td>
+      <td>Control + A</td>
+      <td>Cmd + A</td>
+    </tr>
+    <tr>
+      <td>Cut selected text</td>
+      <td>Control + X, Shift + Delete</td>
+      <td>Cmd + X</td>
+    </tr>
+    <tr>
+      <td>Copy selected text</td>
+      <td>Control + C, Control + Insert</td>
+      <td>Cmd + C</td>
+    </tr>
+    <tr>
+      <td>Paste at cursor and replace selection</td>
+      <td>Control + V, Shift + Insert</td>
+      <td>Cmd + V</td>
+    </tr>
+    <tr>
+      <td>Undo last operation</td>
+      <td>Control + Z, Alt + Backspace</td>
+      <td>Cmd + Z</td>
+    </tr>
+    <tr>
+      <td>Redo last operation</td>
+      <td>Control + Y, Shift-Control + Z, Shift-Alt + Backspace</td>
+      <td>Cmd + Y, Shift-Cmd + Z</td>
+    </tr>
+  </table>
+  </br>
+
+  </blockquote></br>
+
+  <h2><b><a name="ControlMap">Controller Map</a></b></h2>
+  <blockquote>
+
+  <p>Some Atari (virtual) controllers are simulated with more than one computer controller, and
+  there are several special cases where controllers are active in certain modes only, as the table
+  below shows. Items marked as <b>(+ extra)</b> indicate that the computer controller may not have
+  enough buttons/axes etc. to fully emulate the device, so extra functionality must be mapped to other
+  controllers.</p>
+
+  <table BORDER=2 cellpadding=4>
+    <tr>
+      <th></th>
+      <th colspan="5">Computer</th>
+    </tr>
+    <tr>
+      <th>Virtual<br>Controller</th>
+      <th>Keyboard</th>
+      <th>Joystick</th>
+      <th>Mouse<br>(auto mode)</th>
+      <th>Mouse<br>(specific axis)</th>
+      <th>Stelladaptor/<br>2600-daptor</th>
+    </tr>
+    <tr>
+      <th> Joystick</th>
+      <td> &#x2713;</td>
+      <td> &#x2713;</td>
+      <td> &#x2713;</td>
+      <td> &#x2715;</td>
+      <td> &#x2713;</td>
+    </tr>
+    <tr>
+      <th> Paddles</th>
+      <td> &#x2713;</td>
+      <td> &#x2713;</td>
+      <td> &#x2713;</td>
+      <td> &#x2713;</td>
+      <td> &#x2713;</td>
+    </tr>
+    <tr>
+      <th> Booster Grip</th>
+      <td> &#x2713;</td>
+      <td> &#x2713; (+ extra)</td>
+      <td> &#x2713; (+ extra)</td>
+      <td> &#x2715;</td>
+      <td> &#x2713; (+ extra)</td>
+    </tr>
+    <tr>
+      <th> Sega Genesis</th>
+      <td> &#x2713;</td>
+      <td> &#x2713; (+ extra)</td>
+      <td> &#x2713;</td>
+      <td> &#x2715;</td>
+      <td> &#x2715;</td>
+    </tr>
+    <tr>
+      <th> Joy 2B+</th>
+      <td> &#x2713;</td>
+      <td> &#x2713; (+ extra)</td>
+      <td> &#x2713; (+ extra)</td>
+      <td> &#x2715;</td>
+      <td> &#x2715; (+ extra)</td>
+    </tr>
+    <tr>
+      <th> Keyboard</th>
+      <td> &#x2713;</td>
+      <td> &#x2713; (+ extra)</td>
+      <td> &#x2715;</td>
+      <td> &#x2715;</td>
+      <td> &#x2713; (2600-daptor II)</td>
+    </tr>
+    <tr>
+      <th> Driving</th>
+      <td> &#x2713;</td>
+      <td> &#x2713;</td>
+      <td> &#x2713;</td>
+      <td> &#x2715;</td>
+      <td> &#x2713;</td>
+    </tr>
+    <tr>
+      <th> Trak-Ball/Mouse</th>
+      <td> &#x2715;</td>
+      <td> &#x2715;</td>
+      <td> &#x2713;</td>
+      <td> &#x2713; (axis ignored)</td>
+      <td> &#x2713;</td>
+    </tr>
+    <tr>
+      <th> CompuMate</th>
+      <td> &#x2713;</td>
+      <td> &#x2715;</td>
+      <td> &#x2715;</td>
+      <td> &#x2715;</td>
+      <td> &#x2715;</td>
+    </tr>
+    <tr>
+      <th> Light Gun</th>
+      <td> &#x2715;</td>
+      <td> &#x2715;</td>
+      <td> &#x2713;</td>
+      <td> &#x2713; (axis ignored)</td>
+      <td> &#x2715;</td>
+    </tr>
+    <tr>
+      <th> MindLink</th>
+      <td> &#x2715;</td>
+      <td> &#x2715;</td>
+      <td> &#x2713;</td>
+      <td> &#x2713; (axis ignored)</td>
+      <td> &#x2715;</td>
+    </tr>
+    <tr>
+      <th> AtariVox</th>
+      <td> N/A</td>
+      <td> N/A</td>
+      <td> N/A</td>
+      <td> N/A</td>
+      <td> voice (2600-daptor II)</td>
+    </tr>
+    <tr>
+      <th> SaveKey</th>
+      <td> N/A</td>
+      <td> N/A</td>
+      <td> N/A</td>
+      <td> N/A</td>
+      <td> N/A</td>
+    </tr>
+  </table>
+  </blockquote></br>
+
+  <br><br>
+  <p class="nav"><a href="index.html">Contents</a> |
+    <a href="getting-started.html">Getting Started</a> |
+    <b>Hotkeys</b> |
+    <a href="options.html">Options</a> |
+    <a href="commandline.html">Command Line</a> |
+    <a href="features.html">Features</a> |
+    <a href="properties.html">Properties</a> |
+    <a href="debugger.html">Debugger</a></p>
+
+</body>
+</html>

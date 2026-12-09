@@ -50,7 +50,7 @@ TiaOutputWidget::TiaOutputWidget(GuiObject* boss, const GUI::Font& font)
 #endif
   myMenu = std::make_unique<ContextMenu>(this, font, l);
 
-  //setHelpAnchor("TIADisplay", true); // TODO: does not work due to missing focus
+  //setHelpAnchor("TIADisplay"); // TODO: does not work due to missing focus
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

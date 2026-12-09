@@ -49,7 +49,7 @@ RamWidget::RamWidget(GuiObject* boss, const GUI::Font& lfont, const GUI::Font& n
   const bool useScrollbar = ramsize / numrows > 16;
   myRamGrid = new DataGridRamWidget(_boss, *this, _nfont,
                                     16, myNumRows, 2, 8, Common::Base::Fmt::_16, useScrollbar);
-  myRamGrid->setHelpAnchor(helpAnchor, true);
+  myRamGrid->setHelpAnchor(helpAnchor);
   myRamGrid->setTarget(this);
   myRamGrid->setID(kRamGridID);
   addFocusWidget(myRamGrid);
@@ -57,31 +57,31 @@ RamWidget::RamWidget(GuiObject* boss, const GUI::Font& lfont, const GUI::Font& n
   // Action buttons to the right of the RAM grid; each sizes itself to its own
   // label, and reflow() gives the group one width
   myUndoButton = new ButtonWidget(boss, lfont, "Undo", Cmd::Undo);
-  myUndoButton->setHelpAnchor("M6532Search", true);
+  myUndoButton->setHelpAnchor("M6532Search");
   wid.push_back(myUndoButton);
   myUndoButton->setTarget(this);
 
   myRevertButton = new ButtonWidget(boss, lfont, "Revert", Cmd::Revert);
-  myRevertButton->setHelpAnchor("M6532Search", true);
+  myRevertButton->setHelpAnchor("M6532Search");
   wid.push_back(myRevertButton);
   myRevertButton->setTarget(this);
 
   mySearchButton = new ButtonWidget(boss, lfont,
                                     "Search" + ELLIPSIS, Cmd::Search);
-  mySearchButton->setHelpAnchor("M6532Search", true);
+  mySearchButton->setHelpAnchor("M6532Search");
   mySearchButton->setToolTip("Search and highlight found values.");
   wid.push_back(mySearchButton);
   mySearchButton->setTarget(this);
 
   myCompareButton = new ButtonWidget(boss, lfont,
                                      "Compare" + ELLIPSIS, Cmd::Compare);
-  myCompareButton->setHelpAnchor("M6532Search", true);
+  myCompareButton->setHelpAnchor("M6532Search");
   myCompareButton->setToolTip("Compare highlighted values.");
   wid.push_back(myCompareButton);
   myCompareButton->setTarget(this);
 
   myRestartButton = new ButtonWidget(boss, lfont, "Reset", Cmd::Restart);
-  myRestartButton->setHelpAnchor("M6532Search", true);
+  myRestartButton->setHelpAnchor("M6532Search");
   myRestartButton->setToolTip("Reset search/compare mode.");
   wid.push_back(myRestartButton);
   myRestartButton->setTarget(this);
@@ -103,18 +103,18 @@ RamWidget::RamWidget(GuiObject* boss, const GUI::Font& lfont, const GUI::Font& n
   // but here just created; reflow() right-aligns the hex/dec/bin cluster)
   myBinPrefix = new LabelWidget(boss, lfont, "%");
   myBinValue = new DataGridWidget(boss, nfont, 1, 1, 8, 8, Common::Base::Fmt::_2);
-  myBinValue->setHelpAnchor(helpAnchor, true);
+  myBinValue->setHelpAnchor(helpAnchor);
   myBinValue->setTarget(this);
   myBinValue->setID(kRamBinID);
 
   myDecPrefix = new LabelWidget(boss, lfont, "#");
   myDecValue = new DataGridWidget(boss, nfont, 1, 1, 3, 8, Common::Base::Fmt::_10);
-  myDecValue->setHelpAnchor(helpAnchor, true);
+  myDecValue->setHelpAnchor(helpAnchor);
   myDecValue->setTarget(this);
   myDecValue->setID(kRamDecID);
 
   myHexValue = new DataGridWidget(boss, nfont, 1, 1, 2, 8, Common::Base::Fmt::_16);
-  myHexValue->setHelpAnchor(helpAnchor, true);
+  myHexValue->setHelpAnchor(helpAnchor);
   myHexValue->setTarget(this);
   myHexValue->setID(kRamHexID);
 

@@ -195,7 +195,7 @@ HighScoresDialog::HighScoresDialog(OSystem& osystem, DialogContainer& parent,
 
   _focusedWidget = _okWidget; // start with focus on 'Save' button
 
-  setHelpAnchor("Highscores");
+  setHelpAnchor("HighScores");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

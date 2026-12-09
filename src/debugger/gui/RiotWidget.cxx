@@ -218,7 +218,7 @@ RiotWidget::RiotWidget(GuiObject* boss, const GUI::Font& lfont,
   myPause->setToolTip("Atari 7800 pause switch.");
   // NOLINTEND(cppcoreguidelines-prefer-member-initializer)
 
-  setHelpAnchor("IOTab", true);
+  setHelpAnchor("IOTab");
 
   reflow();
 }

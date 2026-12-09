@@ -35,3 +35,74 @@ GuiObject::GuiObject(OSystem& osystem, DialogContainer& parent, Dialog& dialog,
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 GuiObject::~GuiObject() = default;
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+string GuiObject::manualURL(string_view anchor)
+{
+  // Manual page holding each context-help anchor; any other is in index.html
+  static constexpr auto PAGES = std::to_array<std::pair<string_view, string_view>>({
+    { "CommandMenu",             "getting-started" },
+    { "Hotkeys",                 "hotkeys"         },
+    { "Options",                 "options"         },
+    { "VideoAudio",              "options"         },
+    { "VideoAudioDisplay",       "options"         },
+    { "VideoAudioPalettes",      "options"         },
+    { "VideoAudioEffects",       "options"         },
+    { "VideoAudioBezels",        "options"         },
+    { "VideoAudioAudio",         "options"         },
+    { "Emulation",               "options"         },
+    { "UserInterface",           "options"         },
+    { "Snapshots",               "options"         },
+    { "Remapping",               "options"         },
+    { "Combo",                   "options"         },
+    { "DevicesPorts",            "options"         },
+    { "Mouse",                   "options"         },
+    { "ROMInfo",                 "options"         },
+    { "PowerOn",                 "options"         },
+    { "ROMAudit",                "options"         },
+    { "Debugger",                "options"         },
+    { "DeveloperEmulator",       "options"         },
+    { "DeveloperTIA",            "options"         },
+    { "DeveloperVideo",          "options"         },
+    { "DeveloperTimeMachine",    "options"         },
+    { "DeveloperDebugger",       "options"         },
+    { "HighScores",              "features"        },
+    { "Cheats",                  "features"        },
+    { "Logs",                    "features"        },
+    { "Properties",              "properties"      },
+    { "EmulationProps",          "properties"      },
+    { "ConsoleProps",            "properties"      },
+    { "ControllerProps",         "properties"      },
+    { "Quadtari",                "properties"      },
+    { "CartridgeProps",          "properties"      },
+    { "HighScoreProps",          "properties"      },
+    { "HowToDebugger",           "debugger"        },
+    { "GlobalButtons",           "debugger"        },
+    { "PromptTab",               "debugger"        },
+    { "TIATab",                  "debugger"        },
+    { "IOTab",                   "debugger"        },
+    { "AudioTab",                "debugger"        },
+    { "TIADisplay",              "debugger"        },
+    { "TIAInfo",                 "debugger"        },
+    { "TIAZoom",                 "debugger"        },
+    { "CPURegisters",            "debugger"        },
+    { "DataOpButtons",           "debugger"        },
+    { "M6532",                   "debugger"        },
+    { "M6532Search",             "debugger"        },
+    { "Disassembly",             "debugger"        },
+    { "BankswitchInformation",   "debugger"        },
+    { "CartridgeRAMInformation", "debugger"        },
+  });
+
+  const auto it = std::ranges::find(PAGES, anchor, &decltype(PAGES)::value_type::first);
+  const string_view page = it != PAGES.end() ? it->second : "index";
+
+  // The build's local docs/ folder when it names one, else the online manual
+#ifdef STELLA_DOCS_DIR
+  static constexpr string_view BASE = "file://" STELLA_DOCS_DIR "/";
+#else
+  static constexpr string_view BASE = "https://stella-emu.github.io/docs/";
+#endif
+
+  return std::format("{}{}.html#{}", BASE, page, anchor);
+}

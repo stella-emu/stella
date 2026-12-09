@@ -1,0 +1,637 @@
+<html>
+<head>
+<title>Stella User's Guide: Stella's Features in Detail</title>
+<style>
+  table, th, td {
+    border: 1px solid;
+    padding: 4px;
+    padding-left: 8px;
+    padding-right: 8px;
+    border-collapse: collapse;
+  }
+  p.nav {
+    text-align: center;
+  }
+</style>
+</head>
+
+<body bgcolor="#FFFFFF">
+
+  <p class="nav"><a href="index.html">Contents</a> |
+    <a href="getting-started.html">Getting Started</a> |
+    <a href="hotkeys.html">Hotkeys</a> |
+    <a href="options.html">Options</a> |
+    <a href="commandline.html">Command Line</a> |
+    <b>Features</b> |
+    <a href="properties.html">Properties</a> |
+    <a href="debugger.html">Debugger</a></p>
+
+  <br>
+  <p><h1>Stella's Features in Detail</h1>
+  <hr>
+
+  <br><br>
+  <p><h2>
+  <a name="TimeMachine">Stella's 'Time Machine'</a></h2>
+  <blockquote>
+
+  <p>A special feature of Stella is the 'Time Machine' mode. In this mode, Stella
+  automatically creates savestates in regular, user-defined intervals. At any time,
+  the user can interrupt the current emulation and navigate back and forth
+  within the saved timeline.
+  This can be done either by using the Time Machine hotkeys described in
+  <a href="hotkeys.html#Hotkeys"><b>Hotkeys</b> - Other Keys</a> or by using the Time Machine
+  dialog. This dialog is automatically entered when using one of the Time Machine
+  hotkeys. The hotkeys continue to function within the dialog.</p>
+
+  <p><b>Time Machine</b> dialog:</p>
+  <td><img src="graphics/timemachine.png"></td>
+
+  <p>The dialog items are explained in the following two tables.</p>
+
+  <p><b>Top row (left to right)</b></p>
+  <table border="1" cellpadding="4">
+    <tr><th>Item</th><th>Description</th></tr>
+    <tr><td>Current state</td><td>Shows the currently loaded state's number</td></tr>
+    <tr><td>'Timeline' slider</td><td>Shows the position of the current state in the
+      recorded timeline. A state can be selected by dragging the slider with the mouse.
+      To visualize state compression, small marks split the timeline into five, equally
+      sized state number intervals.</td></tr>
+    <tr><td>Total states</td><td>Shows the total number of save states in the
+      Time Machine</td></tr>
+  </table>
+  <p><b>Bottom row (left to right)</b></p>
+  <table border="1" cellpadding="4">
+    <tr><th>Item</th><th>Description</th></tr>
+    <tr><td>Current time</td><td>Shows the time of the currently selected state,
+      relative to the first one</td></tr>
+    <tr><td>'Start/Stop' button</td><td>Starts or stops the Time Machine</td></tr>
+    <tr><td>'Exit' button</td><td>Exits the dialog and continues emulation from the current state</td></tr>
+    <tr><td>'Rewind All' button</td><td>Navigates back to the begin of the timeline</td></tr>
+    <tr><td>'Rewind One' button</td><td>Navigates back by one state</td></tr>
+    <tr><td>'Playback' button</td><td>Starts playback from the current state</td></tr>
+    <tr><td>'Unwind One' button</td><td>Navigates forward by one state</td></tr>
+    <tr><td>'Unwind All' button</td><td>Navigates forward to the end of the timeline</td></tr>
+    <tr><td>'Save All' button</td><td>Saves all Time Machine states to disk</td></tr>
+    <tr><td>'Load All' button</td><td>Loades all states from disk into Time Machine</td></tr>
+    <tr><td>Navigation info</td><td>Informs about the interval of the user's last
+      Time Machine navigation. The interval can vary if the timeline is compressed.</td></tr>
+    <tr><td>Total time</td><td>Shows the total time covered by the save states
+      (aka 'Horizon')</td></tr>
+  </table>
+  <br>
+  Instead of using a mouse to click the buttons, you can also use the defined
+  <a href="hotkeys.html#Hotkeys">Hotkeys</a>. Plus a few extra hotkeys for handling single
+  states and saving snapshots.
+
+  <p>The 'Time Machine' mode can be configured by the user. For details see
+  <a href="options.html#Debugger"><b>Developer Options</b> - Time Machine</a></h2> tab.</p>
+  </blockquote></br>
+
+  <br>
+  <p><h2>
+  <a name="HighScores">High Scores Saving</a></h2>
+  <blockquote>
+
+  <p>Stella allows the user to save high scores when the required definitions
+  for a ROM exist. For a number of popular classic and homebrew games (see <b>
+  <a href="#HighScoreGames">High Scores - supported games</a></b>) this has
+  been done already.</p>
+
+  <p>To save a score, the High Score dialog can be opened by pressing 'Insert'
+  any time while a game is played. It will provide the current variation and
+  score and allow the user to add this as a new high score. Of course this
+  makes most sense when a game is over. Note: In multiplayer games, only the
+  score of the first player can be saved.</p>
+
+  <p><b>High Scores</b> dialog:</p>
+  <table style="border:hidden">
+    <tr>
+      <td><img src="graphics/highscores.png"></td>
+      <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
+      <td valign="top">
+      <table border="1" cellpadding="4">
+        <tr><th>Item</th><th>Description</th></tr>
+        <tr><td>Top row</td><td>Displays the current game's name.</td></tr>
+        <tr><td>Variation</td><td>By default the current game's variation is
+                selected. By changing the variation, the high scores of other
+                variations can be reviewed.</td></tr>
+        <tr><td>High scores table</td><td>This table displays up to ten high scores
+                for the current game variation.
+            <ul>
+              <li>Besides 'Rank' and 'Score' an optional special value (e.g.
+              'Level', 'Wave' or 'Round') is displayed.</li>
+              <li>In the 'Name' column, the player's initials are displayed.
+              These can be entered when a new high score is added to the list.</li>
+              <li>'Date' and 'Time' record when the high score was added.</li>
+              <li>The buttons at the right allow deleting individual high
+              scores from the list.</li>
+            </ul>
+        </td></tr>
+        <tr><td>MD5/Props</td><td>Display the checksums of the current ROM and the
+                high score properties defined for it. This can be useful for
+                comparing and verifying high scores.</td></tr>
+        <tr><td>Reset</td><td>Resets all high scores of the currently selected
+                variation.</td></tr>
+        <tr><td>Save</td><td>Saves the updated high scores and closes the dialog.
+        </td></tr>
+        <tr><td>Cancel</td><td>Closes the dialog without saving.</td></tr>
+      </table>
+
+      </td>
+    </tr>
+  </table>
+
+  <p>For details how to configure high scores definitions for a game see
+  <a href="properties.html#HighScoreProps"><b>High Scores Properties</b></a></h2>.</p>
+  </blockquote></br>
+
+  <h2><b><a name="Adaptor">Stelladaptor/2600-daptor Support</a></b></h2>
+
+  <blockquote>
+  <p>Stella supports real Atari 2600 joysticks, paddles, driving controllers
+  and trackballs (CX22/CX80 'Trak-Ball', Atari and Amiga mouse) using the
+  <a href="http://www.grandideastudio.com/stelladaptor-2600">Stelladaptor</a> and
+  <a href="http://2600-daptor.com">2600-daptor</a> devices.</p>
+
+  <p>Stella can use up to <b>two</b> adaptors; any extra ones are ignored.
+  Stelladaptor devices will be automatically detected and configured. The
+  actual controllers can be plugged/unplugged while the emulator is running,
+  although you will need to restart the game currently being emulated.</p>
+
+  <p>The detection and configuration is as follows:
+
+  <ul>
+    <li>The first device found will act as the <b>left game port</b>
+    on a real Atari. Depending on the device, Stella will detect it as
+    either the left joystick, left paddles A & B, the left driving controller,
+    left keyboard, etc.</li>
+
+    <li>The second device found will act as the <b>right game port</b>
+    on a real Atari. Depending on the device, Stella will detect it as
+    either the right joystick, right paddles A & B, the right driving controller,
+    right keyboard, etc.</li>
+
+    <li>Any other devices will be ignored.</li>
+
+    <li>The assignment ordering of Stelladaptor/2600-daptor to port can be redefined with
+    'saport' (see description in <a href="commandline.html#CommandLine"><b>Using the Command Line</b></a>) and dynamically with the 'Control + 1' key
+    combo.</li>
+  </ul>
+  </blockquote></br>
+
+  <h2><b><a name="AtariVox">AtariVox/SaveKey Support</a></b></h2>
+  <blockquote>
+
+  <p>Stella emulates the speech/SpeakJet portion of the AtariVox by
+  default, so no device is needed. A real AtariVox device can be used
+  instead by setting '-avoxmode' to 'device' (or 'AtariVox speech' to
+  'Real device' in the UI); you will then need the device
+  as well as some means of connecting it to your computer (some sort of
+  serial port/USB adaptor). There should be drivers for your serial convertor,
+  which allow your particular operating system to 'see' the device (configuring
+  this is outside the scope of this document). Once your operating system
+  properly detects the AtariVox, you will need to tell Stella which serial
+  port it is connected to. This is done by using the '-avoxport' command line
+  argument, or by setting it in the UI under the 'Devices & Ports' tab in
+  <b><a href="options.html#Remapping">Input Devices</a></b>.</p>
+
+  <p>Note that you must use the entire name of the port as specified by
+  your operating system. For example, in Windows this would be COM1,
+  COM2, etc.; Linux and macOS tend to use names similar to '/dev/xxxxxx'.
+  For now, only Linux/UNIX, macOS, and Windows are supported.</p>
+
+  <p>Support for the EEPROM portion of the AtariVox and SaveKey is currently
+  emulated. That is, a file will be created on your computer simulating the
+  EEPROM; the actual EEPROM hardware itself will not be accessed or modified.
+  This is very useful in the testing stages of creating a new game, since
+  writing to a real EEPROM many times will eventually wear it out.</p>
+
+  <p>The AtariVox and SaveKey share one EEPROM file, whose location depends
+  on the version of Stella, as follows:</p>
+
+  <p><table cellpadding="4" border="1">
+    <tr>
+      <td><b>Linux/Unix</b></td>
+      <td><i>$HOME/.config/stella/nvram/savekey_eeprom.dat</i></td>
+    </tr>
+    <tr>
+      <td><b>Macintosh</b></td>
+      <td><i>$HOME/Library/Application Support/Stella/nvram/savekey_eeprom.dat</i></td>
+    </tr>
+    <tr>
+      <td><b>Windows</b></td>
+      <td><i>%APPDATA%\Stella\nvram\savekey_eeprom.dat</i></td>
+      </td>
+    </tr>
+    <tr>
+      <td><b>If using 'basedir'<br>or 'baseinappdir'</b></td>
+      <td><i>_BASEDIR_/nvram/savekey_eeprom.dat</i></td>
+    </tr>
+  </table>
+
+  <p>Note that this EEPROM file will be created when necessary, and
+  initialized as a real EEPROM would be (containing all $FF). Any
+  separate AtariVox file from older versions (atarivox_eeprom.dat) is
+  merged into it automatically, and kept as atarivox_eeprom.dat.old. The
+  file can be manually deleted, which is very useful in testing
+  cases where a ROM is accessing the EEPROM for the first time. You can also
+  reset the EEPROM to a clean state.</p>
+  </blockquote></br>
+
+  <h2><b><a name="CompuMate">CompuMate Cassettes</a></b></h2>
+  <blockquote>
+
+  <p>The Spectravideo CompuMate saved and loaded its programs (Basic,
+  PictureMate drawings, SoundMate music) on audio cassette.  Stella emulates
+  this with cassette images in BIN format:</p>
+  <ul>
+    <li><b>Loading</b>: use the LOAD command (Func + J) as on the real
+      CompuMate.  A 'Load Cassette' file dialog opens; select a .bin file and
+      Stella plays the tape into the CompuMate.</li>
+    <li><b>Saving</b>: use the SAVE command (Func + H).  A 'Save Cassette' file
+      dialog opens; choose the file name, and the recording is written to it.</li>
+  </ul>
+  <p>Cancelling the dialog cancels the command.  On the Basic text screen, the
+  dialog opens once the command key is released; in PictureMate and SoundMate
+  it opens immediately.  The CompuMate keyboard layout is described in
+  <b><a href="hotkeys.html#Keyboard">Keyboard Layout</a></b>.</p>
+  </blockquote></br>
+
+  <h2><b><a name="KidVid">Kid Vid Voice Module</a></b></h2>
+  <blockquote>
+
+  <p>The Kid Vid Voice Module played the audio cassettes for the Berenstain
+  Bears and Smurfs Save the Day games.  Stella plays these songs and stories
+  from <i>KidVidAudio.zip</i>, which can be downloaded from
+  <a href="https://www.atariage.com/2600/archives/KidVidAudio/">AtariAge</a>.
+  Put the ZIP file into Stella's base directory (see
+  <b><a href="#UserData">User Data</a></b> for its location); the ZIP file must be
+  used, individual .WAV files are not searched for.  The games can also be
+  played without the audio files.  The Kid Vid keys are described in
+  <b><a href="hotkeys.html#Keyboard">Keyboard Layout</a></b>.</p>
+  </blockquote></br>
+
+  <h2><b><a name="UserData">User Data</a></b></h2>
+  <blockquote>
+
+  <p>Stella will remember when you change a setting or game property or save a
+  new high score. It will use saved data the next time you start the emulator.
+  The data is stored in an SQLite database which can be edited outside of
+  Stella (e.g. with
+  <a href="https://sqlitebrowser.org">DB Browser for SQLite</a>).</p>
+
+  <p>Settings can be changed either at the command line or while the emulation
+  is running. The database can contain your default options and eliminates the
+  need to specify them on the command line. Any options specified on the
+  command line will override those in the user database.</p>
+
+  <p>To manually edit the settings, browse the data in the table of the same
+  name. The table has two columns. The first column contains the <i>setting</i>
+  command, which is the same as the one specified on the
+  <a href="commandline.html#CommandLine"><b>Command Line</b></a> (without the '-' character).
+  The second column holds the <i>value</i>, which is dependent on the command.</p>
+
+  <p>For example, the following table illustrates how command line and settings
+  entries are similar:</p>
+
+  <table BORDER=2>
+    <tr>
+      <th>Command Line</th>
+      <th>Column <i>setting</i></th>
+      <th>Column <i>value</i></th>
+    </tr>
+
+    <tr>
+      <td>-video opengl</td>
+      <td>video</td>
+      <td>opengl</td>
+    </tr>
+
+    <tr>
+      <td>-volume 75</td>
+      <td>volume</td>
+      <td>75</td>
+    </tr>
+
+    <tr>
+      <td>-center 1</td>
+      <td>center</td>
+      <td>1 (or true)</td>
+    </tr>
+  </table>
+
+  <p>The database file is named <i>'stella.sqlite3'</i> and has a special,
+  non-configurable location depending on which version of Stella you use:</p>
+
+  <p><table cellpadding="4" border="1">
+    <tr>
+      <td><b>Linux/Unix</b></td>
+      <td><i>$HOME/.config/stella/</i></td>
+    </tr>
+    <tr>
+      <td><b>Macintosh</b></td>
+      <td><i>$HOME/Library/Application Support/Stella/</i></td>
+    </tr>
+    <tr>
+      <td><b>Windows</b></td>
+      <td><i>%APPDATA%\Stella\</i></td>
+    </tr>
+    <tr>
+      <td><b>If using 'basedir'<br>or 'baseinappdir'</b></td>
+      <td><i>_BASEDIR_/</i></td>
+    </tr>
+  </table>
+
+  <p>On Linux/Unix, <i>$HOME/.config</i> is replaced by <i>$XDG_CONFIG_HOME</i>
+  when that variable is set; this applies to all Linux/Unix paths in this
+  manual.</p>
+
+  <p>
+    In addition to the <i>stella.sqlite3</i> file, there may also be a file
+    <i>stella.sqlite3-wal</i>. This file is part of the database and must not be deleted!
+  </p>
+  </blockquote></br>
+
+  <h2><b><a name="Cheats">Cheatcode Manager</a></b></h2>
+  <blockquote>
+
+  <p>Stella contains support for Bob Colbert's Cheetah cheat codes, as
+  well as an extended Stella-specific type of cheat code that works on
+  bankswitched ROMs.</p>
+
+  <p>To add/remove/edit a cheat code, enter the 'Cheat Code' dialog:<br><br>
+  <img src="graphics/cheat.png">
+
+  <p>Currently, there are three types of cheatcodes available, all of which
+  must be entered in hexadecimal format:
+  <ul>
+    <li><p>Per-frame RAM cheats:<br>
+      Evaluated each frame, and apply to RAM only. Format as follows:
+  <pre>
+   4-digit code: c041
+   c0 = address
+   41 = data
+  </pre>
+    </li>
+
+    <li>Cheetah codes, which are explained in detail on
+      <a href="https://web.archive.org/web/20071231164738/http://members.cox.net/rcolbert/">Bob Colbert's web page</a>,
+      along with a list of codes for various games. Cheetah codes
+      don't support bankswitched ROMs, so they only work for 2K or 4K ROMs.
+      Format as follows:
+  <pre>
+   6-digit (cheetah) code: aaaddc
+   aaa = address - $f000
+   dd = data
+   c = count - 1
+  </pre>
+    </li>
+
+    <li>Stella extended cheats are similar to Cheetah codes, except that
+      they can be 7 or 8 digits long, with the extra digits used for the
+      bank number:
+  <pre>
+   7-digit (stella) code: baaaddc
+   b = bank (0 to $f)
+   aaa = address - $f000
+   dd = data
+   c = count - 1
+
+   8-digit (stella) code: bbaaaddc
+   bb = bank (0 to $ff)
+   aaa = address - $f000
+   dd = data
+   c = count - 1
+  </pre>
+    </li>
+  </ul>
+
+  <p>There's also the concept of <i>one shot</i> codes. These codes work
+  exactly the same as above, except they aren't saved. They are evaluated
+  once and immediately discarded.
+
+  <p>Here are a few cheat codes we've found:</p>
+  <pre>
+Pitfall (standard Cheetah codes):
+   5b0ea1 - infinite lives
+   723ea1 - infinite time
+   aa5??0 - set starting level, ?? = 01 to ff (d0 is kinda neat)
+
+Battlezone (Stella extended codes):
+   1236ea1 - infinite lives
+
+Ms Pac-Man (Stella extended codes):
+   108fea1 - infinite lives
+  </pre>
+
+  <p>The name of the cheat database file will depend on the version of Stella, as follows:</p>
+
+  <p><table cellpadding="4" border="1">
+    <tr>
+      <td><b>Linux/Unix</b></td>
+      <td><i>$HOME/.config/stella/stella.cht</i></td>
+    </tr>
+    <tr>
+      <td><b>Macintosh</b></td>
+      <td><i>$HOME/Library/Application Support/Stella/stella.cht</i></td>
+    </tr>
+    <tr>
+      <td><b>Windows</b></td>
+      <td><i>%APPDATA%\Stella\stella.cht</i></td>
+    </tr>
+    <tr>
+      <td><b>If using 'basedir'<br>or 'baseinappdir'</b></td>
+      <td><i>_BASEDIR_/stella.cht</i></td>
+    </tr>
+  </table>
+  <p>Stella will require a restart for changes to this file to take effect.</p>
+  </blockquote></br>
+
+  <h2><b><a name="Logs">Viewing the System Log</a></b></h2>
+  <blockquote>
+
+  <p>Stella maintains a log of its operations when the program first starts up, and
+  while it is running. In older releases, this information was only viewable from the
+  command line. However, the current release allows
+  you to see this information from within the UI. This can be selected from the main
+  Options menu, where it is labelled "System Logs". Clicking on the button will show
+  a window similar to the following:</p>
+  <table style="border:hidden">
+    <tr>
+      <td><img src="graphics/logs.png"></td>
+      <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
+      <td valign="top">
+        <table border="1" cellpadding="4">
+          <tr><th>Item</th><th>For more information,<br>see <a href="commandline.html#CommandLine">Commandline</a></th></tr>
+          <tr><td>Log level</td><td>-loglevel</td></tr>
+          <tr><td>Print to console</td><td>-logtoconsole</td></tr>
+        </table>
+        <p></p>
+      </td>
+    </tr>
+  </table>
+
+  <p>The log levels are self-explanatory (None, Basic, Verbose). The "Print to console"
+  option emulates the behaviour of older versions of Stella, whereby the logged output
+  is also shown on the command line from which Stella was launched (if it was launched
+  in that fashion). Finally, the current contents of the system log can be saved to your
+  home directory by clicking the "Save log to disk" button.</p>
+  </blockquote></br>
+
+  <h2><b><a name="Palette">Palette Support</a></b></h2>
+  <blockquote>
+
+  <p>An Atari 2600 palette consists of 128 colours, which are different
+  for the three major television standards (NTSC, PAL, SECAM).
+  Stella supports two built-in palettes and one user-defined palette for each format.
+  These are set using the '-palette' option, and are described as follows:</p>
+  <p><table cellpadding="4" border="1">
+    <tr>
+      <td><b>standard</b></td>
+      <td>The default palette from Stella 1.4 onwards.</td>
+    </tr>
+    <tr>
+      <td><b>z26</b></td>
+      <td>The palette from the z26 emulator.</td>
+    </tr>
+    <tr>
+      <td><b>user</b></td>
+      <td>An external palette file, supplied by the user.</td>
+    </tr>
+    <tr>
+      <td><b>custom</b></td>
+      <td>A palette generate from user-defined phase shift.</td>
+    </tr>
+  </table>
+
+  <p>A user-defined palette has certain restrictions, further described as follows:
+  <ul>
+    <li>The palette file must be at least 792 bytes long. Colours are stored
+      in 24-bit RGB, with the first byte for red, the second for green, the
+      third for blue, for a total of 3 bytes per colour.</li>
+    <li>The first 384 bytes of the file (128 * 3) will be used for the NTSC
+      palette. The next 384 bytes (128 * 3) will be for the PAL palette.
+      The next 24 bytes (8 * 3) will be for the SECAM palette, which
+      consists of eight distinct colours. Any extra data in the file
+      will be ignored.</li>
+    <li>The PAL colour-loss effect is calculated within Stella. You do not
+      need to specify those colours in the palette file.
+  </ul>
+
+  <p>The name of the palette file will depend on the version of Stella, as follows:</p>
+
+  <p><table cellpadding="4" border="1">
+    <tr>
+      <td><b>Linux/Unix</b></td>
+      <td><i>$HOME/.config/stella/stella.pal</i></td>
+    </tr>
+    <tr>
+      <td><b>Macintosh</b></td>
+      <td><i>%HOME/Library/Application Support/Stella/stella.pal</i></td>
+    </tr>
+    <tr>
+      <td><b>Windows</b></td>
+      <td><i>%APPDATA%\Stella\stella.pal</i></td>
+    </tr>
+    <tr>
+      <td><b>If using 'basedir'<br>or 'baseinappdir'</b></td>
+      <td><i>_BASEDIR_/stella.pal</i></td>
+    </tr>
+  </table>
+  <p>Note that to actually use the external palette, the palette file must
+  exist and be valid, <b>and</b> the palette option should be set to <i>user</i>
+  (in <b>Video Settings</b> dialog). The current ROM will have to be reloaded
+  for changes to this file to take effect.</p>
+  </blockquote>
+
+  </br><h2><b><a name="HighScoreGames">High Scores - supported games</a></b></h2>
+  <blockquote>
+  The following games (incl. TV system variations and many hacks, excluding
+  prototypes) are currently configured to save high scores.
+
+  <h3>Classic games</h3>
+  <ul>
+    <li>Asteroids (Atari)</li>
+    <li>Atlantis (Imagic)</li>
+    <li>Barnstorming (Activision)</li>
+    <li>Beamrider (Activision)</li>
+    <li>Berzerk (Atari)</li>
+    <li>Breakout (Atari)</li>
+    <li>Centipede (Atari)</li>
+    <li>Chopper Comand (Activision)</li>
+    <li>Circus Atari (Atari)</li>
+    <li>Cosmic Ark (Imagic)</li>
+    <li>Decathlon (Activision)</li>
+    <li>Defender 2/Stargate (Atari)</li>
+    <li>Demon Attack (Imagic)</li>
+    <li>Dig Dug (Atari)</li>
+    <li>Donkey Kong (Coleco)</li>
+    <li>Dragster (Activision)</li>
+    <li>Elk Attack (Atari)</li>
+    <li>Enduro (Activision)</li>
+    <li>Frogger (Parker Bros)</li>
+    <li>Frostbite (Activision)</li>
+    <li>Galaxian (Atari)</li>
+    <li>Gigolo/Cathouse Blues (Mystique)</li>
+    <li>Grand Prix (Activision)</li>
+    <li>Gremlins (Atari)</li>
+    <li>H.E.R.O. (Activision)</li>
+    <li>Halloween (Wizard Video Games)</li>
+    <li>Jr. Pac-Man (Atari)</li>
+    <li>Jungle Hunt (Atari)</li>
+    <li>Kaboom! (Activision)</li>
+    <li>Keystone Kapers (Activision)</li>
+    <li>Mario Bros. (Atari)</li>
+    <li>MegaMania (Activision)</li>
+    <li>Millipede (Atari)</li>
+    <li>Missile Command (Atari)</li>
+    <li>Moon Patrol (Atari)</li>
+    <li>Ms. Pac-Man (Atari)</li>
+    <li>Phoenix (Atari)</li>
+    <li>Pitfall! (Activision)</li>
+    <li>Pitfall II (Activision)</li>
+    <li>Q-Bert (Atari)</li>
+    <li>Seaquest (Activision)</li>
+    <li>Sky Jinks (Activision)</li>
+    <li>Solaris (Atari)</li>
+    <li>Space Invaders (Atari)</li>
+    <li>Spider-Man (Parker Bros)</li>
+    <li>Stampede (Activision)</li>
+    <li>Star Wars - The Arcade Game (Parker Bros)</li>
+    <li>Star Wars - The Empire Strikes Back (Parker Bros)</li>
+    <li>StarMaster (Activision)</li>
+    <li>Super Breakout (Atari)</li>
+    <li>Superman (Atari)</li>
+    <li>Vanguard (Atari)</li>
+    <li>Yars' Revenge (Atari)</li>
+  </ul>
+  <h3>Homebrews</h3>
+  <ul>
+    <li>Conquest of Mars (ChampGames, John W. Champeau)</li>
+    <li>Draconian (SpiceWare, Darrell Spice Jr.)</li>
+    <li>Lady Bug (ChampGames, John W. Champeau)</li>
+    <li>Oystron (Piero Cavina)</li>
+    <li>Qb (Andrew Davie)</li>
+    <li>Seawolf (Manuel Rotschkar)</li>
+    <li>Star Fire (Manuel Rotschkar)</li>
+    <li>Stay Frosty 2 (SpiceWare, Darrell Spice Jr.)</li>
+    <li>SWOOPS! (Thomas Jentzsch)</li>
+    <li>Ultra SCSIcide (Joe Grand)</li>
+  </ul>
+  <p>Everyone is more than welcome to help us to fill the gaps by defining more
+  games.</p>
+  </blockquote>
+
+  <br><br>
+  <p class="nav"><a href="index.html">Contents</a> |
+    <a href="getting-started.html">Getting Started</a> |
+    <a href="hotkeys.html">Hotkeys</a> |
+    <a href="options.html">Options</a> |
+    <a href="commandline.html">Command Line</a> |
+    <b>Features</b> |
+    <a href="properties.html">Properties</a> |
+    <a href="debugger.html">Debugger</a></p>
+
+</body>
+</html>

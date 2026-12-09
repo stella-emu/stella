@@ -3,21 +3,32 @@
   <title>Stella Debugger</title>
   <style>
     table, th, td {
-    border: 1px solid;
-    padding: 4px;
-    padding-left: 8px;
-    padding-right: 8px;
-    border-collapse: collapse;
-  }
+      border: 1px solid;
+      padding: 4px;
+      padding-left: 8px;
+      padding-right: 8px;
+      border-collapse: collapse;
+    }
+    p.nav {
+      text-align: center;
+    }
   </style>
 </head>
 
 <body>
 
+  <p class="nav"><a href="index.html">Contents</a> |
+    <a href="getting-started.html">Getting Started</a> |
+    <a href="hotkeys.html">Hotkeys</a> |
+    <a href="options.html">Options</a> |
+    <a href="commandline.html">Command Line</a> |
+    <a href="features.html">Features</a> |
+    <a href="properties.html">Properties</a> |
+    <b>Debugger</b></p>
+
   <center><b><font size="7">Stella</font></b></center>
-  <center><h4><b>Release 7.0</b></h4></center>
+  <center><h4><b>Release 8.0</b></h4></center>
   <center><h1><b>Integrated Debugger</b></h1></center>
-  <center><h4><b>(a work in progress)</b></h4></center>
   <br>
 
   <h2>Contents</h2>
@@ -52,6 +63,7 @@
             <li><a href="#PromptCommands">Prompt Commands</a></li>
           </ul>
         </li>
+        <li><a href="#TIATab">TIA Tab</a></li>
         <li><a href="#IOTab">I/O Tab</a></li>
         <li><a href="#AudioTab">Audio Tab</a></li>
         <li><a href="#TIADisplay">TIA Display</a></li>
@@ -73,10 +85,11 @@
         </li>
         <li><a href="#BankswitchInformation">Detailed Bankswitch Information</a></li>
         <li><a href="#CartridgeRAMInformation">Detailed Cartridge Extended RAM Information</a></li>
+        <li><a href="#MemoryView">Memory View</a></li>
       </ul>
     </li>
     <li><a href="#DistellaConfiguration">DiStella Configuration Files</a></li>
-    <li><a href="#Howtohack">Tutorial: How to hack a ROM</a></li>
+    <li><a href="#HowToHack">Tutorial: How to hack a ROM</a></li>
     </li>
   </ul>
   <br>
@@ -133,7 +146,9 @@ feature that no other 2600 debugger has; it's <b>completely</b> cross-platform.<
     and data (addresses used as an operand of a command). Code sections are also
     differentiated between actual code, and 'tentative' code (ie, areas that may
     represent code sections, but haven't actually been executed yet). Such
-    tentative code is marked with a '*' symbol.</li>
+    tentative code is marked with a '*' symbol, and self-modifying code (both
+    executed and written) with a '~' symbol.  Code in zero-page RAM is
+    disassembled too.</li>
 
   <li>Supports visual representation of the bitmap data of graphics areas,
     as well as the ability to directly edit these areas in either hex or binary.</li>
@@ -152,8 +167,12 @@ feature that no other 2600 debugger has; it's <b>completely</b> cross-platform.<
 
   <li>Symbolic names accepted as input.</li>
 
-  <li>Ability to generate DASM-compatible disassembly files (currently single-bank
-    only) with all the features mentioned above.</li>
+  <li>Ability to generate DASM-compatible disassembly files, also for multi-bank
+    ROMs, with all the features mentioned above.</li>
+
+  <li><a href="#MemoryView">Memory View</a>, a separate window showing RAM and ROM
+    as a live map of reads, writes and executed code, with breakpoints and traps
+    settable directly from the map.</li>
 
   <li>Tab completion for commands, symbol names and functions.</li>
   <li>Graphical editor for RIOT and extended RAM. Acts a lot like a spreadsheet.
@@ -181,11 +200,14 @@ feature that no other 2600 debugger has; it's <b>completely</b> cross-platform.<
     various bits (e.g. click ENAM0 to turn it on).</li>
   <li>GUI Disassembly window, scrollable, with checkboxes for breakpoints.</li>
   <li>Script (batch) file support, including auto-running a script file
-    named after the ROM image.</li>
+    named after the ROM image, and optionally logging the script output to a
+    file ("logExec", -dbg.logexec).</li>
   <li>Saving the current debugger state to a script file (including
     breakpoints, traps, etc).</li>
   <li>Built-in functions for use with "breakIf", to support common conditions
     (such as breaking when the user presses Game Select...)</li>
+  <li>Cycle counting timers, which are saved with the state files.</li>
+  <li>Busy load statistics ("busyRate").</li>
   <li>Patching ROM in-place.</li>
   <li>Save patched ROM</li>
 </ul>
@@ -193,7 +215,6 @@ feature that no other 2600 debugger has; it's <b>completely</b> cross-platform.<
 <h3>Future planned features:</h3>
 
 <ul>
-  <li>GUI for cheat codes (Cheetah and normal codes).</li>
   <li>Perhaps 2 panes in the disassembly window (so you can see 2 parts of the
     code at once).</li>
   <li>Add bookmark support to disassembly window.</li>
@@ -323,6 +344,12 @@ more convenient.
     assembly. Stella uses the file content to display the correct labels.
   </li>
 </ul>
+<p>The ".cfg", ".lst" and ".sym" files are loaded before the scripts run, so
+scripts can use their labels.  Files created by "dump" and "saveSnap" from a
+startup script are named with a timestamp.  A "run" command in a script takes
+effect once the whole script has finished.  Errors in a script are listed,
+with their line numbers, in the summary printed after it runs.</p>
+
 <p>Note that all files are only accessed if you enter
 the debugger at least once during a program run. This means you can create
 these files, and not worry about slowing down emulation unless you're
@@ -346,7 +373,7 @@ which will undo the previous Step/Trace/Scan/Frame... advance, the smaller butto
 the left bottom (labeled '&gt;') performs the unwind operation, which will undo the
 previous rewind operation. The rewind buffer is 100 levels deep by default, the
 size can be configured e.g. in the
-<b><a href="index.html#Debugger">Developer Settings</a> - Time Machine</b> dialog.<p>
+<b><a href="options.html#Debugger">Developer Settings</a> - Time Machine</b> dialog.<p>
 
 <p>The other operations are Step, Trace, Scan +1, Frame +1 and Run.</p>
 
@@ -409,7 +436,7 @@ For MacOS use 'Cmd' instead of &nbsp;'Alt' key.
 <ul>
   <p><img src="graphics/debugger_options.png"></p>
 </ul>
-<p>This opens the <a href="index.html#Options">Options Menu</a> which is described
+<p>This opens the <a href="options.html#Options">Options Menu</a> which is described
 in detail in the <a href="index.html">User's Guide</a>.</p>
 
 <!-- /////////////////////////////////////////////////////////////////////////  -->
@@ -434,32 +461,24 @@ may change in a future version of Stella.</p>
 <p>This is a command-line interface, similar to the DOS DEBUG command
 or Supermon for the C=64.</p>
 
-<p>Editing keys work about like you'd expect them to in Windows, but many
-Bash-style commands are also supported:</p>
+<p>The command line is edited with the same keys as all other text fields,
+including selecting text, cut/copy/paste and undo/redo; see
+<b><a href="hotkeys.html#TextEditKeys">UI Keys in Text Editing areas</a></b>.  In
+addition, the prompt uses the following keys:</p>
 
 <table border="1" cellpadding=4>
   <tr><th>Function</th><th>Key</th></tr>
-  <tr><td>Move cursor to beginning of line</td><td>Home</td></tr>
-  <tr><td>Move cursor to end of line</td><td>End</td></tr>
-  <tr><td>Remove character to right of cursor</td><td>Delete</td></tr>
-  <tr><td>Remove character to left of cursor</td><td>Backspace</td></tr>
-  <tr><td>Same function as 'Home'</td><td>Control + A</td></tr>
-  <tr><td>Same function as 'End'</td><td>Control + E</td></tr>
-  <tr><td>Same function as 'Delete'</td><td>Control + D</td></tr>
-  <tr><td>Remove all characters from cursor to end of line</td><td>Control + K</td></tr>
-  <tr><td>Remove all characters from cursor to beginning of line</td><td>Control + U</td></tr>
-  <tr><td>Remove entire word to left of cursor</td><td>Control + W</td></tr>
-  <tr><td>Copy current line</td><td>Control + C</td></tr>
-  <tr><td>Cut current line</td><td>Control + X</td></tr>
-  <tr><td>Paste over current line</td><td>Control + V</td></tr>
-  <tr><td>Scroll up through previous commands one screen/page</td><td>Shift + PgUp</td></tr>
-  <tr><td>Scroll down through previous commands one screen/page</td><td>Shift + PgDown</td></tr>
-  <tr><td>Scroll up through previous commands one line</td><td>Shift + Up</td></tr>
-  <tr><td>Scroll down through previous commands one line</td><td>Shift + Down</td></tr>
-  <tr><td>Scroll to beginning of commands</td><td>Shift + Home</td></tr>
-  <tr><td>Scroll to end of commands</td><td>Shift + End</td></tr>
+  <tr><td>Execute the command</td><td>Return/Enter</td></tr>
+  <tr><td>Previous/next command in the history</td><td>Up arrow/Down arrow</td></tr>
+  <tr><td>Auto-complete commands, labels and functions (forward/backward)</td><td>Tab/Shift + Tab</td></tr>
+  <tr><td>Scroll through previous output one line</td><td>Shift + Up arrow/Shift + Down arrow</td></tr>
+  <tr><td>Scroll through previous output one screen/page</td><td>Page Up/Page Down</td></tr>
 </table>
-<p>You can also scroll with the mouse. Copy and paste is currently only supported for a complete line.</p>
+
+<p>The mouse can be used to scroll (wheel), to place the cursor and select
+text by dragging, also in the previous output, and to select a word by
+double-clicking.  The right mouse button opens a context menu with Cut, Copy
+and Paste.</p>
 
 <p>To see the available commands, enter "help". For extended help, type "help cmd",
 where 'cmd' is the command you wish to know about. The available commands are listed
@@ -680,9 +699,12 @@ we want to apply the ! to the result of the &amp;, not just the first term
 <p>"breakIf !(*SWCHB&amp;1)" will do the job for us. However, it's an ugly mess
 of letters, numbers, and punctuation. We can do a little better:</p>
 
-<p>"breakIf { !(*SWCHB &amp; 1 ) }" is a lot more readable, isn't it? If
-you're going to use readable expressions with spaces in them,
-enclose the entire expression in curly braces.</p>
+<p>"breakIf !(*SWCHB &amp; 1 )" is a lot more readable, isn't it?  Conditions
+and expressions may contain spaces in "breakIf", "trapIf" (and its read/write
+variants), "saveStateIf", "stepWhile" and "function".  Enclosing the expression
+in curly braces, as in "breakIf { !(*SWCHB &amp; 1 ) }", is still accepted.  Other
+commands, such as "watch", still need the curly braces for an expression with
+spaces in it.</p>
 
 <p>Remember that Stella only checks for input once per frame, so a break
 condition that depends on input (like SWCHB) will always happen at the
@@ -818,7 +840,9 @@ memory location while stepping through code that modifies it.</p>
 <p>There is no limit on the number of watches.
 Since the expression isn't evaluated until it's used, you can include
 registers: "watch *y" will show you the contents of the location
-pointed to by the Y register, even if the Y register changes.</p>
+pointed to by the Y register, even if the Y register changes.  Any
+expression can be watched, e.g. "watch {*$80 + *$81}"; enclose it in curly
+braces when it contains spaces.</p>
 
 <p>The watches are numbered. The numbers are printed along with the
 watches, so you can tell which is which. To delete a watch use the
@@ -922,8 +946,8 @@ later re-use.</p>
     a static analysis of the ROM and therefore create a better disassembly
     than DiStella alone. "saveDis" allows you to save that disassembly as the
     result of this combined analysis.
-    <p>Note that this currently only works for single banked ROMs. For larger
-    ROMs, the created disassembly is incomplete.</p>
+    <p>Multi-bank ROMs are supported too, with each bank in its own section;
+    however, not every bankswitching scheme is handled correctly yet.</p>
   </li>
   <li>
     <p><b>saveRom</b>:
@@ -958,16 +982,17 @@ Type "help 'cmd'" to see extended information about the given command.</p>
 <pre>
                 a - Set Accumulator to &lt;value&gt;
               aud - Mark 'AUD' range in disassembly
-         autoSave - Automatically execute "save" when exiting the debugger
-             base - Set default number base to &lt;base&gt; (bin, dec, hex)
-             bCol - Mark 'BCOL' range in disassembly
-            break - Set/clear breakpoint at &lt;address&gt; and &lt;bank&gt;
+         autoSave - Toggle automatic saving of commands (see 'save')
+             base - Set default number base to &lt;base&gt;
+             bCol - Mark 'bCol' range in disassembly
+            break - Break at &lt;address&gt; and &lt;bank&gt;
           breakIf - Set/clear breakpoint on &lt;condition&gt;
        breakLabel - Set/clear breakpoint on &lt;address&gt; (no mirrors, all banks)
+         busyRate - Show and reset busy load rate statistics
                 c - Carry Flag: set (0 or 1), or toggle (no arg)
             cheat - Use a cheat code (see manual for cheat types)
       clearBreaks - Clear all breakpoints
-      clearConfig - Clear DiStella config directives [bank xx]
+      clearConfig - Clear Distella config directives [bank xx]
      clearHistory - Clear the prompt history
 clearSaveStateIfs - Clear all saveState points
       clearTimers - Clear all timers
@@ -977,15 +1002,15 @@ clearSaveStateIfs - Clear all saveState points
              code - Mark 'CODE' range in disassembly
               col - Mark 'COL' range in disassembly
         colorTest - Show value xx as TIA color
-                d - Decimal Mode Flag: set (0 or 1), or toggle (no arg)
+                d - Decimal Flag: set (0 or 1), or toggle (no arg)
              data - Mark 'DATA' range in disassembly
       debugColors - Show Fixed Debug Colors information
            define - Define label xx for address yy
        delBreakIf - Delete conditional breakIf &lt;xx&gt;
       delFunction - Delete function with label xx
    delSaveStateIf - Delete conditional saveState point &lt;xx&gt;
-          delTrap - Delete trap &lt;xx&gt;
          delTimer - Delete timer &lt;xx&gt;
+          delTrap - Delete trap &lt;xx&gt;
          delWatch - Delete watch &lt;xx&gt;
            disAsm - Disassemble address xx [yy lines] (default=PC)
              dump - Dump data at address &lt;xx&gt; [to yy] [1: memory; 2: CPU state; 4: input regs] [?]
@@ -998,7 +1023,7 @@ clearSaveStateIfs - Clear all saveState points
            joy0Up - Set joystick 0 up direction to value &lt;x&gt; (0 or 1), or toggle (no arg)
          joy0Down - Set joystick 0 down direction to value &lt;x&gt; (0 or 1), or toggle (no arg)
          joy0Left - Set joystick 0 left direction to value &lt;x&gt; (0 or 1), or toggle (no arg)
-        joy0Right - Set joystick 0 right direction to value <x> (0 or 1), or toggle (no arg)
+        joy0Right - Set joystick 0 right direction to value &lt;x&gt; (0 or 1), or toggle (no arg)
          joy0Fire - Set joystick 0 fire button to value &lt;x&gt; (0 or 1), or toggle (no arg)
            joy1Up - Set joystick 1 up direction to value &lt;x&gt; (0 or 1), or toggle (no arg)
          joy1Down - Set joystick 1 down direction to value &lt;x&gt; (0 or 1), or toggle (no arg)
@@ -1007,23 +1032,24 @@ clearSaveStateIfs - Clear all saveState points
          joy1Fire - Set joystick 1 fire button to value &lt;x&gt; (0 or 1), or toggle (no arg)
              jump - Scroll disassembly to address xx
        listBreaks - List breakpoints
-       listConfig - List DiStella config directives [bank xx]
+       listConfig - List Distella config directives [bank xx]
     listFunctions - List user-defined functions
  listSaveStateIfs - List saveState points
+       listTimers - List timers
         listTraps - List traps
-       loadConfig - Load DiStella config file
+       loadConfig - Load Distella config file
     loadAllStates - Load all emulator states
         loadState - Load emulator state xx (0-9)
-        logBreaks - Logs breaks and traps and continues emulation
-          logExec - Logs script execution output to file when enabled
-         logTrace - Logs emulation (note: emulation may slow down and the log becomes huge soon)
+        logBreaks - Toggle logging of breaks/traps and continue emulation
+          logExec - Toggle script execution logging to file
+         logTrace - Toggle emulation logging
                 n - Negative Flag: set (0 or 1), or toggle (no arg)
           palette - Show current TIA palette
                pc - Set Program Counter to address xx
-             pCol - Mark 'PCOL' range in disassembly
-             pGfx - Mark 'PGFX' range in disassembly
+             pCol - Mark 'pCol' range in disassembly
+             pGfx - Mark 'pGfx' range in disassembly
             print - Evaluate/print expression xx in hex/dec/binary
-       printTimer - Print details of timer xx
+       printTimer - Print statistics for timer &lt;xx&gt;
               ram - Show ZP RAM, or set address xx to yy1 [yy2 ...]
             reset - Reset system to power-on state
       resetTimers - Reset all timers' statistics
@@ -1036,9 +1062,9 @@ clearSaveStateIfs - Clear all saveState points
           runToPc - Run until PC is set to value xx
                 s - Set Stack Pointer to value xx
              save - Save breaks, watches, traps and functions to file [xx or ?]
-       saveAccess - Save access counters to CSV file [?]
-       saveConfig - Save DiStella config file (with default name)
-          saveDis - Save DiStella disassembly to file [?]
+       saveAccess - Save the access counters to CSV file [?]
+       saveConfig - Save Distella config file (with default name)
+          saveDis - Save Distella disassembly to file [?]
           saveRom - Save (possibly patched) ROM to file [?]
           saveSes - Save console session to file [?]
          saveSnap - Save current TIA image to PNG file
@@ -1048,9 +1074,9 @@ clearSaveStateIfs - Clear all saveState points
          scanLine - Advance emulation by &lt;xx&gt; scanlines (default=1)
              step - Single step CPU [with count xx]
         stepWhile - Single step CPU while &lt;condition&gt; is true
-            swchb - Set SWCHB to value xx
+            swchb - Set SWCHB to xx
               tia - Show TIA state
-            timer - Set a timer point
+            timer - Set a cycle counting timer from addresses xx to yy [banks aa bb]
             trace - Single step CPU over subroutines [with count xx]
              trap - Trap read/write access to address(es) xx [yy]
            trapIf - On &lt;condition&gt; trap R/W access to address(es) xx [yy]
@@ -1058,10 +1084,10 @@ clearSaveStateIfs - Clear all saveState points
        trapReadIf - On &lt;condition&gt; trap read access to address(es) xx [yy]
         trapWrite - Trap write access to address(es) xx [yy]
       trapWriteIf - On &lt;condition&gt; trap write access to address(es) xx [yy]
-             type - Show disassembly type for address xx [yy]
+             type - Show access type for address xx [yy]
              uHex - Toggle upper/lowercase HEX display
             undef - Undefine label xx (if defined)
-           unwind - Unwind state state by one or [xx] steps/traces/scanlines/frames...
+           unwind - Unwind state by one or [xx] steps/traces/scanlines/frames...
                 v - Overflow Flag: set (0 or 1), or toggle (no arg)
             watch - Print value of expression xx before every prompt
                 x - Set X Register to value xx
@@ -1369,6 +1395,7 @@ shortcut keys.</p>
     <td>Shift + Page Up</td><td>Scroll one page up.</td>
   </tr><tr>
     <td>Shift + Page Down</td><td>Scroll one page down.</td>
+  </tr>
 </table>
 <p><img src="graphics/debugger_ram.png"></p>
 <p>The 'Undo' button in the upper right should be self-explanatory; it will
@@ -1433,7 +1460,8 @@ Such 'tentative' code is marked with the '*' symbol, indicating that it has the 
 to be accessed as code sometime during the program run. This gives very useful information,
 since it can indicate areas toggled by an option in the game (ie, when a player dies,
 when difficulty level changes, etc). It can also indicate whether blocks of code after
-a relative jump are in fact code, or simply data.</p>
+a relative jump are in fact code, or simply data.  Code that has been both
+executed and written (self-modifying code) is marked with the '~' symbol.</p>
 
 
 <p><img src="graphics/debugger_rom.png"></p>
@@ -1679,6 +1707,62 @@ or not viewable by the 6507 at all, the RAM addresses are labeled as the cart se
 In the examples above, F8SC RAM is labeled starting at its read port, or $F080. However,
 the RAM in the DPC scheme is not viewable by the 6507, so its addresses start from $0.
 
+<h2><a name="MemoryView">Memory View</a></h2>
+
+<p>The Memory View is a separate window which shows the RIOT RAM, the cartridge
+RAM (if any) and the ROM of the current game as a live picture: every bit of
+every byte is one pixel, and the reads, writes and executed code (program counter)
+light up as they happen and then fade away, like a heat map.  This makes it easy
+to see which parts of a ROM are code, which are data, and what is currently being
+used.</p>
+
+<p>The window is opened and closed with 'Alt + M' ('Cmd + M' on macOS), both in the
+debugger and during emulation, and it is reopened together with the debugger
+when it was left open (see <b>-dbg.memview</b>).  It can be resized and moved
+independently of the other windows; its size and position are remembered.</p>
+
+<p>The RAM areas are always shown at a fixed size.  The ROM area shows all banks
+of the cartridge; use the mouse wheel to zoom in and out (towards the mouse
+pointer) and drag it with the left mouse button to scroll.</p>
+
+<p>Hovering the mouse over a byte shows a tooltip with its value (hex, decimal and
+binary), its address (and bank), how often it was executed, read and written in
+total and since the last 'Clear', and its label, if any.</p>
+
+<p>The context menu (right mouse button) offers the following:</p>
+<ul>
+  <li><b>Toggle breakpoint</b>: toggles a breakpoint at the address (and bank)
+    under the mouse.</li>
+  <li><b>Toggle R/W trap</b>, <b>Toggle read trap</b>, <b>Toggle write trap</b>:
+    toggle the corresponding trap at that address.</li>
+  <li><b>Show totals</b>: shows the accumulated access counts instead of the
+    fading ones.  During emulation, this also pauses the emulation.</li>
+  <li><b>Save data picture</b>: saves the data as a PNG image in the snapshot
+    directory, named after the game.</li>
+  <li><b>Bank height</b> (ROM area only): 'auto', or a fixed bank height of
+    64, 128, 256 or 512 bytes, saved per bank size (see <b>-memview.bh1k</b> etc.).</li>
+</ul>
+
+<p>The settings in the RAM column control the display:</p>
+<ul>
+  <li><b>Single row</b>: show all ROM banks in a single row.</li>
+  <li><b>Separators</b>: draw lines between the banks.</li>
+  <li><b>Inverted</b>: invert the data bits for display.</li>
+  <li><b>Byte fade</b>: fade the bits of each byte out to the right, which makes the
+    byte boundaries visible.</li>
+  <li><b>Show data</b>, <b>Show PC</b>, <b>Show reads</b>, <b>Show writes</b>: select
+    the layers to display; the colors next to them show which color each
+    layer uses.</li>
+  <li><b>Decay rate</b>: how quickly the highlights fade out.</li>
+  <li><b>Clear</b>: clears all highlights and the 'since last clear' counts.</li>
+</ul>
+<p>All settings are saved, see the <b>-memview.*</b>
+<a href="commandline.html#DeveloperCommandLine">command line options</a>.</p>
+
+<p>Most bankswitching schemes are supported (MVC is not).  For some schemes with
+banks smaller than 4K, the addresses shown in the tooltip, and therefore the
+breakpoints and traps set from the context menu, may not be correct.</p>
+
 <!-- /////////////////////////////////////////////////////////////////////////  -->
 <br>
 <h1><a name="DistellaConfiguration">DiStella Configuration Files</a></h1>
@@ -1697,8 +1781,6 @@ load a list of directives when a ROM is loaded. These files can be generated wit
 'listConfig' and 'clearConfig' commands to show and erase (respectively) the current
 directive listing. Upon opening the debugger for the first time, Stella attempts
 to load a configuration file from the folder containing the ROM.  Assuming a ROM named "rr.a26" exists, the config file must be named <i>rr.cfg</i>.
-</ul>
-</table>
 </li>
 </ol>
 
@@ -1839,3 +1921,16 @@ That's outside the scope of this tutorial :)</p>
 hacking ROMs. Remember, with great power comes great responsibility,
 so you have no excuse to avoid writing that game you've been thinking
 about for so long now :)</p>
+
+  <br><br>
+  <p class="nav"><a href="index.html">Contents</a> |
+    <a href="getting-started.html">Getting Started</a> |
+    <a href="hotkeys.html">Hotkeys</a> |
+    <a href="options.html">Options</a> |
+    <a href="commandline.html">Command Line</a> |
+    <a href="features.html">Features</a> |
+    <a href="properties.html">Properties</a> |
+    <b>Debugger</b></p>
+
+</body>
+</html>

@@ -361,10 +361,9 @@ bool Widget::hasToolTip() const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void Widget::setHelpAnchor(string_view helpAnchor, bool debugger)
+void Widget::setHelpAnchor(string_view helpAnchor)
 {
   _helpAnchor = helpAnchor;
-  _debuggerHelp = debugger;
 
   dialog().initHelp();
 }
@@ -384,12 +383,7 @@ string Widget::getHelpURL() const
     return _helpURL;
 
   if(!_helpAnchor.empty())
-  {
-    if(_debuggerHelp)
-      return "https://stella-emu.github.io/docs/debugger.html#" + _helpAnchor;
-    else
-      return "https://stella-emu.github.io/docs/index.html#" + _helpAnchor;
-  }
+    return manualURL(_helpAnchor);
   return {};
 }
 

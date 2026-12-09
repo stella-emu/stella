@@ -1,0 +1,1041 @@
+<html>
+<head>
+<title>Stella User's Guide: Options and Settings</title>
+<style>
+  table, th, td {
+    border: 1px solid;
+    padding: 4px;
+    padding-left: 8px;
+    padding-right: 8px;
+    border-collapse: collapse;
+  }
+  p.nav {
+    text-align: center;
+  }
+</style>
+</head>
+
+<body bgcolor="#FFFFFF">
+
+  <p class="nav"><a href="index.html">Contents</a> |
+    <a href="getting-started.html">Getting Started</a> |
+    <a href="hotkeys.html">Hotkeys</a> |
+    <b>Options</b> |
+    <a href="commandline.html">Command Line</a> |
+    <a href="features.html">Features</a> |
+    <a href="properties.html">Properties</a> |
+    <a href="debugger.html">Debugger</a></p>
+
+  <br>
+  <p><h1>Options and Settings</h1>
+  <hr>
+
+  <h2><b><a name="Options">Changing Options</a></b></h2>
+  <blockquote>
+
+  <p>All settings can be changed within the integrated Options UI while Stella is
+  running (unless otherwise noted; some settings require an application restart).
+  The Options menu can be accessed from the ROM launcher by clicking the
+  <b>Options...</b> button, or in-game by pressing the 'Tab' key.  Dialogs
+  with tabs reopen at the tab last used (during the current session).</p>
+
+  <p><b>Options Menu</b> dialog:<br><br>
+  <img src="graphics/options.png">
+  <br><br>
+  <p><b><a name="BasicSettings">Basic Settings</a></b> dialog:</p>
+  <p>When <b>-basic_settings</b> is enabled, the Options menu is replaced by a
+  simpler dialog containing only the most common settings.  Clicking 'Use
+  Advanced Settings...' (after a confirmation) switches back to the full
+  Options menu described below, and 'Help...' shows the hotkey overview.</p>
+  <table style="border:hidden">
+    <tr>
+      <td valign="top"><img src="graphics/basic_settings.png"></td>
+      <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
+      <td valign="top">
+        <table border="1" cellpadding="4">
+          <tr><th>Item</th><th>Brief description</th><th>For more information,<br>see <a href="commandline.html#CommandLine">Command Line</a></th></tr>
+          <tr><td>UI theme</td><td>Theme used for UI elements</td><td>-uipalette</td></tr>
+          <tr><td>Dialogs position</td><td>Position of dialogs with Stella window</td><td>-dialogpos</td></tr>
+          <tr><td>TV mode</td><td>Disable TV effects, or select TV preset</td><td>-tv.filter</td></tr>
+          <tr><td>Scanline intensity</td><td>Scanlines black-level intensity</td><td>-tv.scanlines</td></tr>
+          <tr><td>Phosphor blend</td><td>Phosphor blend level for all ROMs; any value above
+                  zero enables phosphor mode for all ROMs, zero uses the ROM properties</td><td>-tv.phosblend<br/>-tv.phosphor</td></tr>
+          <tr><td>Overscan</td><td>In fullscreen mode, add overscan to the TIA image</td><td>-tia.fs_overscan</td></tr>
+          <tr><td>Left/Right port</td><td>Controller used by the current game (stored in its properties)</td><td>-lc<br/>-rc</td></tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+  <br>
+  <p><b><a name="VideoAudio">Video & Audio Settings</a></b> dialog <a name="VideoAudioDisplay">(Display):</a></p>
+  <table style="border:hidden">
+    <tr>
+      <td valign="top"><img src="graphics/options_video.png"></td>
+      <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
+      <td valign="top">
+        <table border="1" cellpadding="4">
+          <tr><th>Item</th><th>Brief description</th><th>For more information,<br>see <a href="commandline.html#CommandLine">Command Line</a></th></tr>
+          <tr><td>Renderer</td><td>Use specified rendering mode.  'Auto' picks the best renderer for
+                  the platform, and the renderer it picked is shown beside the selection.</td><td>-video</td></tr>
+          <tr><td>Interpolation</td><td>Enable interpolation of the TIA image (not available for Software renderer).</td><td>-tia.inter</td></tr>
+          <tr><td>Zoom</td><td>Adjust the zoom level of the TIA image</td><td>-tia.zoom</td></tr>
+          <tr><td>Fullscreen</td><td>Self-explanatory - Note that colors may slightly change.
+                  This depends on the OS and renderer used.</td><td>-fullscreen</td></tr>
+          <tr><td>Stretch</td><td>In fullscreen mode, completely fill screen with the TIA image.</td><td>-tia.fs_stretch</td></tr>
+          <tr><td>Adapt display...</td><td>In fullscreen mode, adapt the display's refresh rate to the game's frame rate to minimize judder.
+                  </br>Note: Not available for macOS, also some renderers may not support this</td><td>-tia.fs_refresh</td></tr>
+          <tr><td>Overscan</td><td>In fullscreen mode, add overscan to the TIA image.</td><td>-tia.fs_overscan</td></tr>
+          <tr><td>Correct aspect ratio</td><td>Enable aspect ratio correct scaling.
+                  </br>Note: Creates a cleaner looking TIA image when disabled (like z26 and old versions of Stella) vs. a correctly emulated aspect ratio when enabled.</td><td>-tia.correct_aspect</td></tr>
+          <tr><td>V-Size adjust</td><td>Adjust the height of the TIA image.</td><td>-tia.vsizeadjust</td></tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+  <br>
+
+  <p><b>Video & Audio Settings</b> dialog <a name="VideoAudioPalettes">(Palettes):</a></p>
+  <table style="border:hidden">
+    <tr>
+      <td valign="top"><img src="graphics/options_video_palettes.png"></td>
+      <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
+      <td valign="top">
+        <table border="1" cellpadding="4">
+          <tr><th>Item</th><th>Brief description</th><th>For more information,<br>see <a href="commandline.html#CommandLine">Command Line</a></th></tr>
+          <tr><td>Palette</td><td>Palette used for emulation mode</td><td>-palette</td></tr>
+          <tr><td>NTSC/PAL phase</td><td>Adjust phase shift of 'Custom' NTSC or PAL (depends on game) palette.</td><td>-pal.phase_ntsc<br/>-pal.phase_pal</td></tr>
+          <tr><td>R</td><td>Adjust red scale and shift of 'Custom' palette</td><td>-pal.red_scale<br/>-pal.red_shift</td></tr>
+          <tr><td>G</td><td>Adjust green scale and shift of 'Custom' palette</td><td>-pal.green_scale<br/>-pal.green_shift</td></tr>
+          <tr><td>B</td><td>Adjust blue scale and shift of 'Custom' palette</td><td>-pal.blue_scale<br/>-pal.blue_shift</td></tr>
+          <tr><td>Hue</td><td>Adjust hue of currently selected palette</td><td>-pal.hue</td></tr>
+          <tr><td>Saturation</td><td>Adjust saturation of currently selected palette</td><td>-pal.saturation</td></tr>
+          <tr><td>Contrast</td><td>Adjust contrast of currently selected palette</td><td>-pal.contrast</td></tr>
+          <tr><td>Brightness</td><td>Adjust brightness of currently selected palette</td><td>-pal.brightness</td></tr>
+          <tr><td>Gamma</td><td>Adjust gamma of currently selected palette</td><td>-pal.gamma</td></tr>
+          <tr><td>Autodetection</td><td>Enable autodetection of PAL-60/NTSC-50 based on colors used.</br>
+          Note: The detection is not very reliable and therefore uses very conservative parameters to avoid false positives.</td><td>-detectpal60<br/>-detectntsc50</td></tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+  <br>
+
+  <p><b>Video & Audio Settings</b> dialog <a name="VideoAudioEffects">(TV Effects)</a>:</p>
+  <table style="border:hidden">
+    <tr>
+      <td valign="top"><img src="graphics/options_video_tv.png"></td>
+      <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
+      <td valign="top">
+        <table border="1" cellpadding="4">
+          <tr><th>Item</th><th>Brief description</th><th>For more information,<br>see <a href="commandline.html#CommandLine">Command Line</a></th></tr>
+          <tr><td>TV mode</td><td>Disable TV effects, or select TV preset</td><td>-tv.filter</td></tr>
+          <tr><td>Adjustable sliders</td><td>Set specific attribute in 'Custom' TV mode</td><td>-tv.sharpness<br/>-tv.resolution, etc.</td></tr>
+          <tr><td>Phosphor</td><td>Select mode for enabling phosphor</td><td>-tv.phosphor</td></tr>
+          <tr><td>Blend (phosphor)</td><td>Blend level to use in phosphor modes for all ROMs and automatic ones
+                (level needs to be manually adjusted for your particular hardware)</td><td>-tv.phosblend</td></tr>
+          <tr><td>(Scanlines) Intensity</td><td>Sets scanlines black-level intensity.</br>
+                  Note: No scanlines in 1x mode snapshots</td><td>-tv.scanlines</td></tr>
+          <tr><td>(Scanlines) Mask</td><td>Sets the scanlines mask.</br>
+                  Note: All masks (except 'standard') work better at higher zoom levels</td><td>-tv.scanmask</td></tr>
+          <tr><td>Clone RGB</td><td>Copy 'RGB' attributes to 'Custom' TV mode sliders</td><td>&nbsp;</td></tr>
+          <tr><td>Clone S-Video</td><td>Copy 'S-Video' attributes to 'Custom' TV mode sliders</td><td>&nbsp;</td></tr>
+          <tr><td>Clone Composite</td><td>Copy 'Composite' attributes to 'Custom' TV mode sliders</td><td>&nbsp;</td></tr>
+          <tr><td>Clone Bad adjust</td><td>Copy 'Bad Adjust' attributes to 'Custom' TV mode sliders</td><td>&nbsp;</td></tr>
+          <tr><td>Revert</td><td>Revert attribute sliders to previously saved 'Custom' TV mode settings</td><td>&nbsp;</td></tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+  <br>
+
+  <p><b>Video & Audio Settings</b> dialog <a name="VideoAudioBezels">(Bezels)</a>:</p>
+  <table style="border:hidden">
+    <tr>
+	  <td valign="top"><img src="graphics/options_bezels.png"></td>
+      <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
+      <td valign="top">
+        <table border="1" cellpadding="4">
+	  	  <tr><th>Item</th><th>Brief description</th><th>For more information,<br>see <a href="commandline.html#CommandLine">Command Line</a></th></tr>
+          <tr><td>Enable bezels</td><td>Enables the bezel display, if a matching bezel image or a
+          	default image (named 'default.png') can be found in the bezel path.</td><td>-bezel.show</td></tr>
+          <tr><td>Bezel path</td><td>Specifies the path from where bezel images are loaded.</td><td>-bezel.dir</td></tr>
+		  <tr><td>Windowed modes</td><td>Enable bezels in windowed modes as well.</td><td>-bezel.windowed</td></tr>
+		  <tr><td>Manual emulation window</td><td>Enable manually set bezel's emulation window position.</td><td>-bezel.win.auto</td></tr>
+		  <tr><td>Left</td><td>Set left position of bezel's emulation window.</td><td>-bezel.win.left</td></tr>
+		  <tr><td>Right</td><td>Set right position of bezel's emulation window.</td><td>-bezel.win.right</td></tr>
+		  <tr><td>Top</td><td>Set top position of bezel's emulation window.</td><td>-bezel.win.top</td></tr>
+		  <tr><td>Bottom</td><td>Set bottom position of bezel's emulation window.</td><td>-bezel.win.bottom</td></tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+  <br>
+
+  <p><b>Video & Audio Settings</b> dialog <a name="VideoAudioAudio">(Audio)</a>:</p>
+  <table style="border:hidden">
+    <tr>
+      <td valign="top"><img src="graphics/options_audio.png"></td>
+      <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
+      <td valign="top">
+        <table border="1" cellpadding="4">
+          <tr><th>Item</th><th>Brief description</th><th>For more information,<br>see <a href="commandline.html#CommandLine">Command Line</a></th></tr>
+          <tr><td>Enable sound</td><td>Self-explanatory</td><td>-audio.enabled</td></tr>
+          <tr><td>Master volume</td><td>Volume of all sound</td><td>-audio.volume</td></tr>
+          <tr><td>TIA volume</td><td>Volume of the console's own sound, relative to the master volume; AtariVox speech and KidVid audio follow the master volume only</td><td>-audio.tia_volume</td></tr>
+          <tr><td>Mode</td><td>Select an audio preset or choose 'Custom' for manual configuration.</td><td>-audio.preset</td></tr>
+          <tr><td>Sample rate</td><td>
+            Output samples per second. Higher values reduce artifacts from resampling and decrease latency,
+            but may lead to dropouts (depending on OS and hardware).
+          </td><td>-audio.sample_rate</td></tr>
+          <tr><td>Resampling quality</td><td>
+            Chooses the algorithm used for resampling (= converting TIA output to the target sample rate).
+            'High' and 'ultra' use a high-quality Lanczos filter
+            but require slightly more CPU, while 'low' may lead to audible screeching artifacts in
+            some games (notably Quadrun).
+          </td><td>-audio.resampling_quality</td></tr>
+          <tr><td>Headroom</td><td>Number of frames to buffer before playback starts. Higher values increase latency, but reduce the potential for dropouts.</td><td>-audio.headroom</td></tr>
+          <tr><td>Buffer size</td><td>Maximum size of the audio buffer. Higher values increase maximum latency, but reduce the potential for dropouts.</td><td>-audio.buffer_size</td></tr>
+      <tr><td>Stereo for all ROMs</td><td>Enable stereo mode for all ROMs.</td><td>-audio.stereo</td></tr>
+          <tr><td>Pitfall II music pitch</td><td>Defines the pitch of Pitfall II music (which may vary between carts).</td><td>-audio.dpc_pitch</td></tr>
+       </table>
+        <p>
+          <strong>IMPORTANT:</strong> In order to maintain a stable stream of audio data, emulation speed must be
+          synchronized with the audio hardware. Buffering (Stella's headroom and buffer size) improves the tolerance to speed fluctuations, but introduces latency which
+          manifests as a lag between audio and video.
+        </p><p>
+          Too aggressive settings for your combination of hardware and software (high sample rate,
+          low headroom, low buffer size) may lead to audio dropouts whose effect may range from
+          isolated popping artifacts to garbled audio. You can check the system log for related messages. If you
+          get recurring messages about audio overruns and underruns (isolates underruns / overruns are normal
+          and a consequence of host system activity), you might have to adjust your settings.
+        </p>
+      </td>
+    </tr>
+  </table>
+  <br>
+
+  <p><b><a name="Emulation">Emulation</a></b> dialog:</p>
+  <table style="border:hidden">
+    <tr>
+      <td valign="top"><img src="graphics/options_emulation.png"></td>
+      <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
+      <td valign="top">
+        <table border="1" cellpadding="4">
+          <tr><th>Item</th><th>Brief description</th><th>For more information,<br>see <a href="commandline.html#CommandLine">Command Line</a></th></tr>
+          <tr><td>Emulation speed</td><td>Emulation speed</td><td>-speed</td></tr>
+          <tr><td>VSync</td><td>Enable vertical synced updates</td><td>-vsync</td></tr>
+          <tr><td>Turbo mode</td><td>Enable 'Turbo' mode for maximum emulation speed. This overwrites 'Emulation speed' setting and disables 'VSync'.</td><td>-turbo</td></tr>
+          <tr><td>Multi-threading</td><td>Enable multi-threaded rendering</td><td>-threads</td></tr>
+          <tr><td>Fast SuperCharger load</td><td>Skip progress loading bars for SuperCharger ROMs</td><td>-fastscbios</td></tr>
+          <tr><td>Show UI messages</td><td>Overlay UI messages onscreen</td><td>-uimessages</td></tr>
+          <tr><td>
+            Automatic pause</td><td>Enable or disable automatic pause/continue of emulation
+            when Stella loses/gains focus.</td><td>-autopause
+          </td></tr>
+          <tr><td>Confirm exiting...</td><td>Ask for confirmation before emulation is exited, however that happens (Escape, Control + Q, closing the window, etc.)</td><td>-confirmexit</td></tr>
+          <tr>
+            <td>When entering/exiting emulation:</td>
+            <td>
+              Automatically save no, current or all Time Machine states when exiting emulation.<br/>
+              The latter also loads all states when entering emulation. When this is enabled, you
+              can always continue your game session from where you exited it. Even including the
+              Time Machine buffer!
+            </td>
+            <td>-saveonexit</td>
+          </tr><tr>
+            <td>Automatically change...</td>
+            <td>
+              Automatically change to the next available save state slot after saving a ROM state file.
+            </td>
+            <td>-autoslot</td>
+          </tr><tr>
+            <td>State path</td>
+            <td>
+              The directory to load/save state files from/to.
+            </td>
+            <td>-statedir</td>
+          </tr><tr>
+            <td>Load/save states in ROM directory</td>
+            <td>
+              Load/save state files in the current ROM's directory. This overrides the 'State path' setting.
+            </td>
+            <td>-statewithrom</td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+  <br>
+
+  <p><b><a name="Input">Input Settings</a></b> dialog:</p>
+  <table style="border:hidden">
+    <tr>
+      <td valign="top"><img src="graphics/eventmapping.png"></td>
+      <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
+      <td valign="top"><br>This dialog is described in further detail in
+      <b><a href="#Remapping">Event Remapping</a></b>.</td>
+    </tr>
+  </table>
+  <br>
+
+  <p><b><a name="UserInterface">User Interface Settings</b></a> dialog (2 tabs):</p>
+  <table style="border:hidden">
+    <tr>
+      <td valign="top"><img src="graphics/options_misc.png"></td>
+      <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
+      <td valign="top">
+        <table border="1" cellpadding="4">
+          <tr><th>Item</th><th>Brief description</th><th>For more information,<br>see <a href="commandline.html#CommandLine">Command Line</a></th></tr>
+          <tr><td>Light theme</td><td>Default theme to use for UI elements (see examples)</td><td>-uipalette</td></tr>
+          <tr><td>Dark theme</td><td>Alternative theme to use for UI elements (see examples)</td><td>-uipalette2</td></tr>
+		  <tr><td>Auto theme</td><td>Enable for automatic switching between light and dark themes in sync with OS.</td><td>-autouipalette</td></tr>
+          <tr><td>Dialogs font</td><td>The font used in the dialogs.  If the emulation window is too
+                  small for a dialog in this font, a smaller font is used for it (the setting is unchanged).</td><td>-ui.font.dialog</td></tr>
+          <tr><td>HiDPI mode</td><td>Scale the UI by a factor of two when enabled; 'Auto' enables it on very high resolution screens where the UI would otherwise be too small.  Changes take effect immediately.</td><td>-hidpi</td></tr>
+          <tr><td>Dialogs position</td><td>Position of dialogs with Stella window</td><td>-dialogpos</td></tr>
+          <tr><td>Center windows</td><td>Attempt to center application windows, else position at last position</td><td>-center</td></tr>
+          <tr><td>List input delay</td><td>Maximum delay between keypresses in filelist-widgets before a search string resets. </td><td>-listdelay</td></tr>
+          <tr><td>Mouse wheel scroll</td><td>Number of lines a mouse scroll will move in list-widgets</td><td>-mwheel</td></tr>
+          <tr><td>Double-click speed</td><td>Speed of mouse double-clicks</td><td>-mdouble</td></tr>
+          <tr><td>Controller repeat delay</td><td>Delay before controller input repeats</td><td>-ctrldelay</td></tr>
+          <tr><td>Controller repeat rate</td><td>Rate of controller input repeats</td><td>-ctrlrate</td></tr>
+        </table>
+      </td>
+    </tr>
+    <tr style="border:hidden">
+      <td><img src="graphics/options_misc_dark.png"></td>
+      <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
+      <td><img src="graphics/options_misc_classic.png"></td>
+    </tr>
+    <tr>
+      <td colspan="3"><center><img src="graphics/options_misc_light.png"></center></td>
+    </tr>
+  </table>
+  <br>
+  <table style="border:hidden">
+    <tr>
+      <td><img src="graphics/options_ui.png"></td>
+      <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
+      <td valign="top"><br>This tab is described in further detail in
+        <b><a href="#ROMInfo">ROM Launcher</a></b>.</td>
+    </tr>
+  </table>
+  <br>
+  <a name="Snapshots"></a>
+  <p><b>Snapshot Settings</b> dialog:</p>
+  <table style="border:hidden">
+    <tr>
+      <td valign="top">
+        <img src="graphics/launcher_options_snapshots.png">
+        <br><br>
+        A snapshot archive can be downloaded <a href="https://stella-emu.github.io/stella-snapshots.zip">here</a>.
+      </td>
+      <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
+      <td valign="top">
+        <table border="1" cellpadding="4">
+          <tr><th>Item</th><th>Brief description</th><th>For more information,<br>see <a href="commandline.html#CommandLine">Command Line</a></th></tr>
+          <tr><td>Save path</td><td>Specifies where to save snapshots</td><td>-snapsavedir</td></tr>
+        <!--<tr><td>Load path</td><td>Specifies where to load snapshots</td><td>-snaploaddir</td></tr>  -->
+          <tr><td>Continuous snapshot interval</td><td>Interval (in seconds) between snapshots</td><td>-ssinterval</td></tr>
+          <tr><td>Use actual ROM name</td><td>Use the actual ROM filename instead of the internal ROM database name</td><td>-snapname</td></tr>
+          <tr><td>Overwrite existing files</td><td>Whether to overwrite old snapshots</td><td>-sssingle</td></tr>
+          <tr><td>Create pixel-exact image (no zoom/post-processing)</td><td>Save snapshot using the exact pixels from the TIA image, without zoom or any post-processing effects</td><td>-ss1x</td></tr>
+          <tr><td>Crop black borders</td><td>Remove the black borders around the picture from saved snapshots</td><td>-sscrop</td></tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+  <br>
+  <p><b><a name="Developer">Developer Settings</a></b> dialog:</p>
+  <table style="border:hidden">
+    <tr>
+      <td><img src="graphics/options_developer.png"></td>
+      <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
+      <td valign="top"><br>This tab is described in further detail in
+        <b><a href="#Debugger">Developer Options/Integrated Debugger</a></b>.</td>
+      </td>
+    </tr>
+  </table>
+  <br>
+  <p><b><a name="GameProperties">Game Properties</a></b> dialog:</p>
+  <table style="border:hidden">
+    <tr>
+      <td><img src="graphics/options_gameinfo_emulation.png"></td>
+      <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
+      <td valign="top"><br>This dialog allows you to change all ROM properties
+        as described in <b><a href="properties.html#Properties">Game Properties</a></b>.
+      </td>
+    </tr>
+  </table>
+  <br>
+  <p><b><a name="Audit">Audit ROMs</a></b> dialog:</p>
+  <table style="border:hidden">
+    <tr>
+      <td><img src="graphics/romaudit.png"></td>
+      <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
+      <td valign="top"><br>This dialog is described in further detail in
+        <b><a href="#ROMAudit">ROM Audit Mode</a></b>.</td>
+    </tr>
+  </table>
+  <br>
+  </blockquote></br>
+
+  <h2><b><a name="Remapping">Event Remapping/Input Devices</a></b></h2>
+  <blockquote>
+
+  <p>Almost every event in Stella can be remapped to another key on the keyboard or
+  to buttons on up to eight joysticks/gamepads (see <b><a href="hotkeys.html#Keyboard">Keyboard Layout</a></b> for those events which can/cannot be
+  remapped).</p>
+
+  <p>Note that there are currently two separate event modes in Stella; emulation
+  mode and user-interface (UI) mode. Each mode has separate mappings, so (for example)
+  while in emulation mode, the left arrow could mean 'joystick 0 left', while in UI
+  mode it could mean 'move cursor left'. Emulation mode occurs whenever you're
+  actually playing a game. UI mode occurs whenever a user interface is present
+  (ROM launcher, debugger, settings menu, etc.).
+
+  <p>To remap an event:
+  <ol>
+    <li>Enter <b>Options Menu</b> and click the <b>Input Settings</b> button.</li>
+    <li>Click the 'Event Mappings' tab. Here you can also filter the list of events by type.
+    <li>Select the event you want to remap and click the 'Map' button.</li>
+    <li>Now define the input:
+    <ul>
+      <li>Either press a key, a modifier key (Control, Shift...) or a modifier+key combination.</li>
+      <li>Or use a controller direction, a button or a button+controller direction combination.</li>
+    </ul>Then that key (combination) or controller action will be bound to the selected event.</br>
+    Notes:<ul>
+      <li>If nothing seems to happen, either Stella can't see the input device, or the
+      selected event doesn't support being remapped to the input device.</li>
+      <li>The same input can be used for multiple controller types (e.g. 'Right' for 'Left Joystick Right' and 'Left Paddle A Turn Right').</li>
+      <li>If the same input is used again for the same controller type, the old mapping will be removed.</li>
+      <li>Events which are available in both event modes can be remapped individually.</li>
+      <li>Left and right modifiers are mapped separately when used alone.</li>
+    </ul></li>
+  </ol>
+  You can also:
+  <ul>
+    <li>Cancel a remap in progress by clicking 'Cancel'. <br/>Note: Pressing 'ESC' will map that key,
+        <b>not</b> abort the mapping.</li>
+    <li>Erase all event's mappings by clicking 'Erase'.</li>
+    <li>Reset the event to its default mapping by clicking 'Reset'.</li>
+    <li>Reset <b>all</b> emulation or UI event mappings to default by clicking 'Defaults'.
+    	<br/>Note: Controllers are by default automatically mapped to left or right controller
+    	port events, depending on their ID (even/odd). But you can assign each controller to a
+        fixed port in the 'Controller Database' dialog in the 'Devices & Ports' tab. </li>
+  </ul>
+
+  <p>The following screenshots illustrate the event remapping process:<br><br>
+  <img src="graphics/eventmapping.png">
+  &nbsp;&nbsp;
+  <img src="graphics/eventmapping_remap.png">
+
+  <p>Finally there is a <a name="Combo">'Combo'</a> button in the 'Event Mappings' tab, accessible
+  only when a Combo event has been selected from the list of events on the left.
+  Clicking 'Combo' will show a dialog similar to the following:</p>
+  <img src="graphics/eventmapping_combo.png">
+  <p>In this dialog, you can assign various events to the selected combo event.
+  Note that this only assigns multiple events to the combo; you still need
+  to map the combo event itself to some action, as described in the 'remap an
+  event' section above.</p>
+
+  </p></br>
+
+  <p><b><a name="DevicesPorts">Device and port</a></b> settings can be configured under the 'Devices & Ports' tab, shown below:</p>
+  <table style="border:hidden">
+    <tr>
+      <td valign="top"><img src="graphics/eventmapping_devsports.png"></td>
+      <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
+      <td valign="top">
+        <table border="1" cellpadding="4">
+          <tr><th>Item</th><th>Brief description</th><th>For more information,<br>see <a href="commandline.html#CommandLine">Command Line</a></th></tr>
+          <tr><td>Digital dead zone size</td><td>Dead zone area for axes on joysticks/gamepads emulating
+                  digital controllers
+          </td><td>-joydeadzone</td></tr>
+          <tr><td>Analog dead zone size</td><td>Dead zone area for axes on joysticks/gamepads emulating
+                  analog controllers
+          </td><td>-adeadzone</td></tr>
+          <tr><td>(Analog paddle) Sensitivity</td><td>Sensitivity of analog paddles</td><td>-psense</td></tr>
+          <tr><td>(Analog paddle) Linearity</td><td>Linearity of analog paddles</td><td>-plinear</td></tr>
+          <tr><td>(Analog paddle) Dejitter averaging</td><td>Strength of paddle input averaging, suppresses paddle jitter<br>
+                  Note: The 2600-daptor has built-in dejitter, so there should be no need to use Stella's dejitter.
+                  </td><td>-dejitter.base</td></tr>
+          <tr><td>(Analog paddle) Dejitter reaction</td><td>Strength of paddle reaction to fast paddle movements, suppresses paddle jitter</td><td>-dejitter.diff</td></tr>
+          <tr><td>Digital paddle sensitivity</td><td>Sensitivity used when emulating a paddle using a digital device</td><td>-dsense</td></tr>
+          <tr><td>Autofire rate</td><td>Automatic trigger rate of the fire buttons in Hz; 'Off' turns autofire off</td><td>-autofire</td></tr>
+          <tr><td>Allow all 4 directions ...</td><td>Allow all 4 joystick directions to be pressed simultaneously</td><td>-joyallow4</td></tr>
+          <tr><td>Use modifier key combos</td><td>Enable using modifier keys in keyboard actions</td><td>-modcombo</td></tr>
+          <tr><td>Swap Stelladaptor ports</td><td>Swap the order of the detected Stelladaptors/2600-daptors (see <b><a href="features.html#Adaptor">Stelladaptor/2600-daptor Support</a></b>)</td><td>-saport</td></tr>
+          <tr><td>Controller Database</td><td>Show all controllers that Stella knows about and allow assigning them to a default mapping port and removing them</td><td>&nbsp;</td></tr>
+          <tr><td>Erase EEPROM</td><td>Erase the whole AtariVox/SaveKey flash memory</td><td>&nbsp;</td></tr>
+          <tr><td>AtariVox speech</td><td>Whether AtariVox speech is emulated, or comes from a real device on the serial port (falling back to emulated when it cannot be reached); takes effect the next time a ROM is loaded</td><td>-avoxmode</td></tr>
+          <tr><td>(AtariVox speech) port</td><td>Described in further detail in <b><a href="features.html#AtariVox">AtariVox/SaveKey Support</a></b> </td><td>-avoxport</td></tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+
+  <p><b><a name="Mouse">Mouse</a></b> settings can be configured under the 'Mouse' tab, shown below:</p>
+  <table style="border:hidden">
+    <tr>
+      <td><img src="graphics/eventmapping_mouse.png"></td>
+      <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
+      <td valign="top">
+        <table border="1" cellpadding="4">
+          <tr><th>Item</th><th>Brief description</th><th>For more information,<br>see <a href="commandline.html#CommandLine">Command Line</a></th></tr>
+          <tr><td>Use mouse as ...</td><td>Allow the mouse to emulate various controllers</td><td>-usemouse</td></tr>
+          <tr><td>(Sensitivity) Paddle</td><td>Sensitivity used when emulating a paddle using a mouse</td><td>-msense</td></tr>
+          <tr><td>(Sensitivity) Trackball</td><td>Sensitivity used when emulating a trackball device using a mouse</td><td>-tsense</td></tr>
+          <tr><td>(Sensitivity) Driving controller</td><td>Sensitivity used when emulating a driving controller device using a mouse or a digital device</td><td>-dcsense</td></tr>
+          <tr><td>Mouse cursor visibility</td><td>Show/hide cursor depending on current state</td><td>-cursor</td></tr>
+          <tr><td>Grab mouse ...</td><td>Keep mouse in window in emulation mode<br/>(only when used as controller)<br/>
+                  Note: The sensitivity may greatly vary when the mouse is not grabbed.</td><td>-grabmouse</td></tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+
+  </blockquote></br>
+
+  <h2><b><a name="ROMInfo">ROM Launcher</a></b></h2>
+  <blockquote>
+
+  <p>Several options are configurable in the ROM launcher. The size of the
+  launcher and fonts, as well as the 'ROM Info Viewer' can be changed in
+  the <b>UI Settings - Launcher</b> dialog, as shown below:</p>
+  <table style="border:hidden">
+    <tr>
+      <td valign="top"><img src="graphics/options_ui.png"></td>
+      <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
+      <td valign="top">
+        <table border="1" cellpadding="4">
+          <tr><th>Item</th><th>Brief description</th><th>For more information,<br>see <a href="commandline.html#CommandLine">Command Line</a></th></tr>
+          <tr><td>ROM path</td><td>The path where the ROM launcher starts</td><td>-romdir</td></tr>
+          <tr><td>Follow Launcher path</td><td>Make the ROM path follow the launcher's navigation</td><td>-followlauncher</td></tr>
+          <tr><td>Launcher font</td><td>The font used in the ROM launcher</td><td>-ui.font.launcher</td></tr>
+          <tr><td>Launcher width/height</td><td>Size of the ROM launcher window</td><td>-launcherres</td></tr>
+          <tr><td>Track favorites</td><td>Enable favorites tracking and the virtual favorites directories</td><td>-favorites</td></tr>
+          <tr><td>Display file extensions</td><td>Show file extensions in the ROM list</td><td>-launcherextensions</td></tr>
+          <tr><td>Display bottom buttons</td><td>Show the 'Select', 'Go Up', 'Options' and 'Quit' buttons below the ROM list</td><td>-launcherbuttons</td></tr>
+          <tr><td>ROM info width</td><td>Width of the ROM Info Viewer (see below)</td><td>-romviewer</td></tr>
+          <tr><td>Image path</td><td>Where the ROM Info Viewer loads its images from (see below)</td><td>-snaploaddir</td></tr>
+          <tr><td>Always exit to Launcher</td><td>Always return to the ROM launcher when exiting a ROM, even when it
+                  was started from the command line</td><td>-exitlauncher</td></tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+  <p>Changes take effect immediately, without restarting Stella.</p>
+
+  <p>The launcher window can also be resized by dragging its edges; the
+  size is remembered for the next session.  Supercharger tapes
+  (MP3/WAV files) are shown with a cassette icon in the file list.</p>
+
+  <h3><b><a name="ROMInfoViewer">ROM Info Viewer</a></b></h3>
+
+  <p>Stella supports viewing images and ROM properties of the currently
+  selected ROM in the ROM launcher. Image support is automatic, as long as your
+  image directory contains any images in the appropriate format. The label (if
+  existing) and the number of matching images are displayed under the
+  current image. The mouse, the ROM Launcher hotkeys or the controller can be
+  used to browse multiple images of a ROM.</p>
+
+  Notes:
+  <li>The images can have PNG or JPG format.</li>
+  <li>The image names must be identical to either Stella's ROM properties cart
+  name or the ROM's filename.</li>
+  <li>For displaying additional images per ROM, the image names must be
+  extended with '_#', where '#' is a number.</li>
+  <li>The image label is read from the image's metadata. For PNGs, the 'iTxt'
+  chunk, keyword 'Title', for JPGs, the EXIF field 'ImageDescription' is used.
+  </li>
+
+  <p>An <a href="https://stella-emu.github.io/stella-snapshots.zip">archive</a> of
+  updated snapshots is available on the Stella webpage.	For links to even more
+  launcher images and bezels, look <a href="https://stella-emu.github.io/downloads.html">here</a>.
+  This archive may be updated periodically as new ROMs are found, and also
+  for each new release of Stella. In case no snapshot is found, you can
+  provide a default image named 'default_snapshot.png' or 'default_snapshot.jpg'.
+  Note that the snapshots can be any size (e.g. generated by Stella); they
+  will be resized accordingly.</p>
+
+  The ROM Info Viewer's width can be defined between 0% (off) and 100%. The
+  value is relative to the launcher width. For too small or too large values,
+  Stella will automatically correct the width at runtime so that the ROM names
+  and the current ROM's information always have enough space.
+
+  <p>The following snapshots illustrate the various font sizes and rom info
+  widths:</p>
+
+  <p>ROM Info Viewer width at 40%, UI sized 800x480, small launcher font, bottom buttons enabled:</p>
+  <img src="graphics/rominfo_1x_small.png">
+
+  <p>ROM Info Viewer width at 32%, UI sized 900x720, medium launcher font, bottom buttons disabled:</p>
+  <img src="graphics/rominfo_1x_large.png">
+
+  <p>ROM Info Viewer width at 50% , UI sized 1280x900, large launcher font, bottom buttons disabled:</p>
+  <img src="graphics/rominfo_2x_small.png">
+
+  <p>The dialog items at the top can be used to navigate your folders and to define the listed files:</p>
+
+  <ul>
+    <li>
+    <img src="graphics/navigation_buttons.png" style="vertical-align: middle; margin-top: 4px; margin-bottom: 4px; margin-right: 4px">
+      Quick folder navigation buttons; the path display allows direct navigation by clicking an element.
+    </li><li>
+    <img src="graphics/open_help.png" style="vertical-align: middle; margin-top: 4px; margin-bottom: 4px; margin-right: 4px">
+      Open this help for the launcher.
+	</li><li>
+	<img src="graphics/reload_list.png" style="vertical-align: middle; margin-top: 4px; margin-bottom: 4px; margin-right: 4px">
+	  Reload the file list.
+    </li><li>
+      The 'Filter' text box can be used to narrow down the results in the
+      ROM listing. When this box is empty, all files are shown. Typing
+      characters here will show only those files that match that
+      pattern. For example, typing 'Activision' will show only files that
+      contain the word 'Activision' in their name. This is very useful for
+      quickly finding a group of related ROMs.</br>
+      Note that the search is not case sensitive, so you don't need to worry
+      about capital or lower-case letters. You also can use '*' and '?' as
+      wildcards. E.g. for '(198?)*atari' only ROMs from the 1980s made by
+      Atari will be listed.
+    </li><li>
+    <img src="graphics/show_current_dir.png" style="vertical-align: middle; margin-top: 4px; margin-bottom: 4px">
+    <img src="graphics/show_sub_dirs.png" style="vertical-align: middle; margin-top: 4px; margin-bottom: 4px; margin-right: 4px">
+      Display either files from current directory only, or all subdirectories too.
+    </li><li>
+    <img src="graphics/select_random_rom.png" style="vertical-align: middle; margin-top: 4px; margin-bottom: 4px; margin-right: 4px">
+      Load a random ROM from the current file list.
+    </li>
+  </ul>
+  </br>
+
+  <h3><b><a name="FavoriteROMs">Favorite ROMs and Directories</a></b></h3>
+  Stella allows to manually favor ROMs and directories and also automatially
+  tracks all played ROMs. These ROMs are presented in three virtual directories:
+  <ul>
+    <li>
+      <p><b>Favorites</b>: Lists all ROMs and directories manually favored by
+      the user (see
+      <b><a href="#ROMLauncherContextMenu">ROM Launcher Context Menu</a></b>).
+      </p>
+    </li>
+    <li>
+      <p><b>Recently Played</b>: Contains the recently played ROMs. By default
+      the latest 20 ROMs are tracked (the <b><a href="commandline.html#CommandLine">Command Line</a></b>
+      parameter '-maxrecentroms' allows changing the number of tracked ROMs).</p>
+    </li>
+    <li>
+      <p><b>Most Popular</b>: Stella automatically creates a list of most
+      frequently and lately played ROMs. This list is presented here.</p>
+    </li>
+  </ul>
+  <p>The directories are only displayed when they are not empty (e.g. no
+  favored ROMs) and are only present in the current ROM path. Their default ROM
+  sort order can be changed (see
+  <b><a href="#ROMLauncherContextMenu">ROM Launcher Context Menu</a></b>).</p>
+  </br>
+
+  <h3><b><a name="ROMLauncherContextMenu">ROM Launcher Context Menu</a></b></h3>
+
+  <p>The ROM launcher also contains a context menu, opened by clicking the
+  right mouse button in the ROM list or by a long controller button press.
+  This context menu can contain the following items:</p>
+
+  <p><ul>
+    <li>
+      <p><b>Remove all from favorites/recently played/most popular</b>: Shown
+        when one of these virtual folders is selected; clears that whole list.</p>
+    </li>
+    <li>
+      <p><b>Remove from recently played/most popular</b> (or 'Control + X'):
+        Removes the selected ROM from the current virtual folder.</p>
+    </li>
+    <li>
+      <p><b>Add to/remove from favorites</b> (or 'Control + F'): Toggles the
+        favorite state of the selected ROM or directory.</p>
+    </li>
+    <li>
+      <p><b>Game properties</b> (or 'Control + G'): Opens the
+        <b><a href="properties.html#Properties">Game properties</a></b> dialog.</p>
+    </li>
+    <li><p><b><a name="PowerOn">Power-on options</a></b> (or 'Control + P'):
+      Opens a dialog whereby ROM properties can be temporarily overridden, and
+      joystick/console buttons can be temporarily held down. Selecting options
+      from this dialog will cause all ROMs launched after that to use those
+      properties you specify. Clicking <b>Defaults</b> will disable its
+      functionality, and use ROM properties as defined by the ROM itself. The dialog is as
+      follows (see <b><a href="properties.html#Properties">Game Properties</a></b>
+      for more information concerning ROM properties):</p>
+      <table style="border:hidden">
+        <tr>
+          <td><img src="graphics/launcher_override.png"></td>
+          <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
+          <td valign="top">
+            <table border="1" cellpadding="4">
+              <tr><th>Item</th><th>For more information,<br>see <a href="commandline.html#CommandLine">Commandline</a></th></tr>
+              <tr><td>Bankswitch type</td><td>-bs</td></tr>
+              <tr><td>TV type</td><td>-tv</td></tr>
+              <tr><td>Left difficulty</td><td>-ld</td></tr>
+              <tr><td>Right difficulty</td><td>-rd</td></tr>
+              <tr><td>Left joy items</td><td>-holdjoy0</td></tr>
+              <tr><td>Right joy items</td><td>-holdjoy1</td></tr>
+              <tr><td>Console: Select</td><td>-holdselect</td></tr>
+              <tr><td>Console: Reset</td><td>-holdreset</td></tr>
+              <tr><td>Start in Debugger mode</td><td>-debug</td></tr>
+            </table>
+            <p></p>
+          </td>
+        </tr>
+      </table>
+    </li>
+    <li>
+      <p><b>High scores</b> (or 'Control + H'): Opens the
+      <b><a href="features.html#HighScores"></b>High Scores</a> dialog for the selected ROM.
+      Only available if high score properties have been setup for the ROM.</p>
+    </li>
+    <li>
+      <p><b>Enable/disable file extensions</b> (or 'Control + E'): Toggles the
+      display of the file extensions.</p>
+    </li>
+    <li>
+      <p><b>Alternative/normal sorting</b> (or 'Control + S'): Toggles
+      alternative sorting in the virtual directories.</p>
+    </li>
+  </ul></p>
+
+  <p>The buttons at the top of the launcher also have keyboard shortcuts:
+  'Control + D' includes/excludes subdirectories, 'Control + R' reloads the
+  listing, 'Alt + R' ('Cmd + R' on macOS) loads a random ROM, and 'Control + O'
+  opens the Options dialog.</p>
+  </blockquote></br>
+
+
+
+  <h2><b><a name="ROMAudit">ROM Audit Mode</a></b></h2>
+  <blockquote>
+
+  <p>Stella has the ability to rename all your ROMs according to the name
+  specified in the ROM properties database. This is useful if you've downloaded
+  ROMs in DOS 8.3 naming format, and wish the filenames to be more descriptive,
+  or the current filenames are too large to see in the launcher.</p>
+
+  <p>This feature is accessible from <b>Options =&gt; Audit ROMs</b>, and is only
+  available while in ROM launcher mode. The dialog box for this feature
+  is as follows:</p>
+  <img src="graphics/romaudit.png">
+
+  <p>Simply select the ROM path with the 'Audit path' button, and click the
+  'Audit' button. The ROMs will then be renamed according to their internal
+  properties. When the operation is complete, the number of ROMs that were
+  renamed (as well as ones that weren't) will be shown.</p>
+
+  <p>There are several items to take note of:</p>
+  <ul>
+    <li><b>THIS OPERATION CANNOT BE UNDONE</b>. I cannot stress this
+      enough; if you aren't completely sure you want to rename your ROMs,
+      don't use this function. There is no undo feature, and one won't be
+      added.</li>
+    <li>Only filenames that Stella considers to be valid ROMs will be
+      considered. Currently, this means files with extensions described in
+      "Supported File formats". Files which don't have these extensions will
+      be ignored.</li>
+    <li>If a valid ROM doesn't have a properties entry, it will be
+      ignored.</li>
+  </ul>
+  </blockquote></br>
+
+  <h2><b><a name="Debugger">Developer Options/Integrated Debugger</a></b></h2>
+  <blockquote>
+
+  <p>Several developer related options can be configured in the 'Developer Settings' dialog.
+  Two sets ('Player settings', 'Developer settings') allow easy adjustment of all settings
+  for different use cases (playing or developing games) at once.</p>
+
+  <p><b>Developer Settings</b> dialog <a name="DeveloperEmulator">(Emulator)</a></p>
+  <table style="border:hidden">
+    <tr>
+      <td valign="top"><img src="graphics/options_developer_emulation.png"></td>
+      <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
+      <td valign="top">
+        <table border="1" cellpadding="4">
+          <tr>
+            <th>Item</th>
+            <th>Brief description</th>
+            <th>For more information,<br>see <a href="commandline.html#CommandLine">Command Line</a></th>
+          </tr>
+          <tr>
+            <td>Player/Developer settings</td>
+            <td>Selects the active settings set</td>
+            <td>-dev.settings</td>
+          </tr>
+          <tr>
+            <td>Console info overlay</td>
+            <td>Overlay console info on the TIA image during emulation.</td>
+            <td>-plr.stats<br/>-dev.stats</td></tr>
+          <tr>
+            <td>Detected settings info</td>
+            <td>Display detected settings when a ROM is loaded</td>
+            <td>-plr.detectedinfo<br/>-dev.detectedinfo</td>
+          </tr>
+          <tr>
+            <td>External access messages</td>
+            <td>Display a message for any external access
+              (AtariVox/SaveKey EEPROM, PlusROM, Supercharger...)</td>
+            <td>-plr.extaccess<br/>-dev.extaccess</td>
+          </tr>
+          <tr>
+            <td>Console</td>
+            <td>Select the console type, this affects Color/B&W/Pause key
+              emulation and zero-page RAM initialization</td>
+            <td>-plr.console <br/>-dev.console</td>
+          </tr>
+          <tr>
+            <td>PlusROM support</td>
+            <td>Enable/disable PlusROM support, e.g. for testing.</td>
+            <td>-dev.plusroms.on</td>
+          </tr>
+          <tr>
+            <td>Random startup bank</td>
+            <td>Randomize the startup bank (only for selected bankswitch types)</td>
+            <td>-plr.bankrandom<br/>-dev.bankrandom</td>
+          </tr>
+          <tr>
+            <td>Randomize TIA</td>
+            <td>Randomize TIA registers when loading a ROM</td>
+            <td>-plr.tiarandom<br/>-dev.tiarandom</td>
+          </tr>
+          <tr>
+            <td>Randomize zero-page ...</td>
+            <td>When loading a ROM, randomize all RAM content instead of
+              initializing with all zeroes (for 'Console' = 'Atari 2600' only)</td>
+            <td>-plr.ramrandom<br/>-dev.ramrandom</td>
+          </tr>
+          <tr>
+            <td>Randomize CPU</td>
+            <td>When loading a ROM, randomize the content of the specified CPU registers</td>
+            <td>-plr.cpurandom<br/>-dev.cpurandom</td>
+          </tr>
+          <tr>
+            <td>Random hotspot peek values</td>
+            <td>Peeks to hotspots return semi-random values</td>
+            <td>-dev.hsrandom</td>
+          </tr>
+          <tr>
+            <td>Drive unused TIA pins ...</td>
+            <td>Unused TIA pins are read random instead of the last databus values</td>
+            <td>-dev.tiadriven</td>
+          </tr>
+          <tr>
+            <td>Break on reads from ...</td>
+            <td>A read from a write port interrupts emulation and the debugger is entered.</td>
+            <td><span style="white-space:nowrap">-dev.rwportbreak</span></td>
+          </tr>
+          <tr>
+            <td>Break on writes to ...</td>
+            <td>A write to a read port interrupts emulation and the debugger is entered.</td>
+            <td><span style="white-space:nowrap">-dev.wrportbreak</span></td>
+          </tr>
+          <tr>
+            <td>Strict ARM emulation ...</td>
+            <td>Thumb ARM emulation throws an exception and enters the debugger on fatal errors.</br>
+              For ELF ROMs, this option additionally checks for valid write accesses.</td>
+            <td><span style="white-space:nowrap">-dev.thumb.trapfatal</span></td>
+          </tr>
+            <tr><td>Limit ARM speed...</td>
+            <td>Limit the number of ARM instructions executed per 6507 instruction for ELF ROMs.</td>
+            <td>-dev.arm.mips</td></tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+
+  <p><b>Developer Settings</b> dialog <a name="DeveloperTIA">(TIA):</a></p>
+  <table style="border:hidden">
+    <tr>
+      <td valign="top"><img src="graphics/options_developer_tia.png"></td>
+      <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
+      <td valign="top">
+        <table border="1" cellpadding="4">
+    <tr><th>Item</th><th>Brief description</th><th>For more information,<br>see <a href="commandline.html#CommandLine">Command Line</a></th></tr>
+    <tr><td>Chip type</td><td>Type of emulated TIA chip. Allows testing for
+      TIA versions which exhibit timing problems in certain games. The
+      'Custom' option allows testing for glitch combinations.</td><td>-dev.tia.type</td></tr>
+    <tr><td>Inverted HMOVE clock...</td><td>Emulates the Kool-Aid Man
+      collision and Cosmic Ark stars glitches for the given objects.</td>
+      <td>-dev.tia.plinvphase</br>-dev.tia.msinvphase</br>-dev.tia.blinvphase</td></tr>
+    <tr><td>Short late HMOVE</td><td>Emulates one pixel too short late HMOVEs for the given objects.
+            This causes e.g. shifted flashcart menues.</td>
+      <td>-dev.tia.pllatehmove</br>-dev.tia.mslatehmove</br>-dev.tia.bllatehmove</td></tr>
+    <tr><td>Late RESPx for</td><td>Emulates RESPx strobed during HBLANK at the start of an
+            HMOVE shifting the given objects one pixel right, as seen on some
+            consoles (e.g. Light Sixer and Jr.).</td>
+      <td>-dev.tia.pllaterespx</br>-dev.tia.mslaterespx</br>-dev.tia.bllaterespx</td></tr>
+    <tr><td>Delayed Playfield</td><td>Emulates playfield changes moved
+      by one color clock. This e.g. causes glitches in Pesco (stray playfield
+      pixel), Quick Step! (colored step borders) and Matchie (vertical line at pixel 79).</td>
+      <td>-dev.tia.delaypfbits</br>-dev.tia.delaypfcolor</br>-dev.tia.pfscoreglitch</td></tr>
+    <tr><td>Delayed Background</td><td>Emulates background color register changes delayed
+      by one color clock. This causes stray pixel in the Indy 500 menu hack.</td>
+      <td>-dev.tia.delaybkcolor</td></tr>
+    <tr><td>Delayed VDEL... swap for</td><td>Emulates a VDELP0/P1/BL swap
+      delayed by one color clock. This e.g cause glitches in the He-Man title
+      screen.</td>
+      <td>-dev.tia.delayplswap</br>-dev.tia.delayblswap</td></tr>
+    </table>
+      </td>
+    </tr>
+  </table>
+
+  <p><b>Developer Settings</b> dialog <a name="DeveloperVideo">(Video)</a>:</p>
+  <table style="border:hidden">
+    <tr>
+      <td valign="top"><img src="graphics/options_developer_video.png"></td>
+      <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
+      <td valign="top">
+        <table border="1" cellpadding="4">
+          <tr><th>Item</th><th>Brief description</th><th>For more information,<br>see <a href="commandline.html#CommandLine">Command Line</a></th></tr>
+          <tr><td>Jitter/roll effect</td><td>Emulate screen roll with inconsistent scanline count</td><td>-plr.tv.jitter<br/>-dev.tv.jitter</td></tr>
+          <tr><td>(Jitter/roll) Sensitivity</td><td>Determines sensitivity for screen rolling</td><td><span style="white-space:nowrap">-plr.tv.jitter_sense<br/>-dev.tv.jitter_sense</span></td></tr>
+          <tr><td>(Jitter/roll) Recovery</td><td>Determines recovery time for screen rolling</td><td><span style="white-space:nowrap">-plr.tv.jitter_recovery<br/>-dev.tv.jitter_recovery</span></td></tr>
+          <tr><td>PAL color-loss</td><td>Use PAL color-loss effect</td><td>-plr.colorloss<br/>-dev.colorloss</td></tr>
+          <tr><td>Debug colors</td><td>Use fixed debug colors</td><td>-plr.debugcolors<br/>-dev.debugcolors</td></tr>
+          <tr>
+            <td>Player 0 <br/>Missile 0 <br/>Player 1 <br/>
+              Missile 1 <br/>Playfield <br/>Ball
+            </td>
+            <td>
+              Set color for specific object in 'Debug Colors' mode
+              (copies of the same object have a slightly different luminance)<br/><br/>
+              Disabled in ROM launcher mode</td><td>-tia.dbgcolors
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+
+  <p><b>Developer Settings</b> dialog <a name="DeveloperTimeMachine">(Time Machine)</a></p>
+  <table style="border:hidden">
+    <tr>
+      <td valign="top"><img src="graphics/options_developer_timemachine.png"></td>
+      <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
+      <td valign="top">
+        <table border="1" cellpadding="4">
+          <tr>
+            <th>Item</th><th>Brief description</th><th>For more information,<br>see <a href="commandline.html#CommandLine">Command Line</a></th>
+          </tr><tr>
+            <td>Time Machine</td>
+            <td>
+              When the Time Machine is enabled, Stella will automatically
+              buffer save states in the interval described below. The user
+              can then navigate back and forth within the recorded timeline.</br>
+              Note: This buffer is identical with the one described in
+              <a href="debugger.html#GlobalButtons"><b>Debugger - Global Buttons</b></a>.
+              It is independent from the save states manually created with F9.
+            </td>
+            <td>-plr.timemachine<br>-dev.timemachine</td>
+          </tr><tr>
+            <td>Buffer size</td>
+            <td>
+              Defines the Time Machine buffer size. The larger the buffer, the less
+              save states have to be compressed to reach the horizon.
+            </td>
+            <td>-plr.tm.size<br>-dev.tm.size</td>
+          </tr><tr>
+            <td>Uncompressed size (*)</td>
+            <td>
+              Defines the uncompressed Time Machine buffer size. States within this
+              area will not be compressed and keep their initial interval.</td>
+            <td><span style="white-space:nowrap">-plr.tm.uncompressed<br>-dev.tm.uncompressed</span></td>
+          </tr><tr>
+            <td>Interval</td>
+            <td>Defines the interval between two save states when they are created.</td>
+            <td>-plr.tm.interval<br>-dev.tm.interval</td>
+          </tr><tr>
+            <td>Horizon</td>
+            <td>
+              Defines the horizon of the Time Machine. A large horizon allows
+              going back further in time. To reach the horizon, save states
+              will be compressed (*). This means that more and more intermediate
+              states will be removed and the interval between save states
+              becomes larger the further they are back in time.<br>
+              (*) Compression only works if 'Uncompressed size' is smaller than
+              'Buffer size'.
+            </td>
+            <td>-plr.tm.horizon<br>-dev.tm.horizon</td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+
+  <p><b>Developer Settings</b> dialog <a name="DeveloperDebugger">(Debugger)</a></p>
+  <table style="border:hidden">
+    <tr>
+      <td valign="top"><img src="graphics/options_developer_debugger.png"></td>
+      <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
+      <td valign="top">
+        <table border="1" cellpadding="4">
+          <tr><th>Item</th><th>Brief description</th><th>For more information,<br>see <a href="commandline.html#CommandLine">Command Line</a></th></tr>
+          <tr><td>Font size</td><td>Sets both the debugger label and text fonts</td><td>-ui.font.debuggerlabel,<br>-ui.font.debuggertext</td></tr>
+          <tr><td>Font style</td><td>Self-explanatory</td><td>-dbg.fontstyle</td></tr>
+          <tr><td>Trap on 'ghost' reads</td><td>Defines whether the debugger should consider CPU 'ghost' reads for trap addresses.</td><td><span style="white-space:nowrap">-dbg.ghostreadstrap</span></td></tr>
+        </table>
+        <p>The debugger window size is changed by dragging its edges, and is
+        remembered for the next session (see -dbg.res).</p>
+      </td>
+    </tr>
+  </table>
+  <br>
+
+  <p>Many more options are available for ROM developers, which are described in
+  different sections of this manual, as follows:</p>
+
+  <p><ul>
+    <li>Developer key-combo shortcuts, used to change TIA state dynamically
+    (ie, while the emulation is still running). See <b><a href="hotkeys.html#DeveloperKeys">Developer Keys</a></b> for more information.</li>
+
+    <li>Commandline options influencing emulation state. See <b><a href="commandline.html#DeveloperCommandLine">Developer Commands</a></b> for more information.</li>
+
+    <li>Viewing TIA/console information overlaid on the TIA image. This option
+    can be enabled from the command line or using the Alt-L key combo,
+    and is extremely useful for viewing the current scanline count and associated
+    frames per second, bankswitch and display formats, etc. The following shows
+    an example of this information:
+    <p><img src="graphics/developer_stats.png"></p>
+    <p>The three lines of output describe the following:
+    <ol>
+      <li>Number of scanlines in current frame, associated framerate, and
+        resulting display format. Note that the framerate shown is the
+        <i>internal</i>, virtual framerate (it's calculated from the
+        number of scanlines). If the '*' character is present, it means
+        the display format was auto-detected as shown. For the given example,
+        the format was auto-detected as 'NTSC'.</li>
+      <li>Effective emulation speed displayed as frames per second and user
+        defined emulation speed displayed as percentage relative to normal speed.</li>
+      <li>Cartridge information. If the '*' character is present,
+        it means the bankswitch format was auto-detected as shown. The item
+        in round brackets indicates ROM size. For the given example,
+        the bankswitch type was auto-detected as 4K, and the file size was
+        4K (4096 bytes).</li>
+      </li>
+    </ol></p></li>
+  </ul></p>
+
+  <p>Finally, Stella contains an extensive, built-in debugger. Have a look at
+  <a href="debugger.html">this page</a> for integrated debugger documentation.</p>
+  </blockquote></br>
+
+  <br><br>
+  <p class="nav"><a href="index.html">Contents</a> |
+    <a href="getting-started.html">Getting Started</a> |
+    <a href="hotkeys.html">Hotkeys</a> |
+    <b>Options</b> |
+    <a href="commandline.html">Command Line</a> |
+    <a href="features.html">Features</a> |
+    <a href="properties.html">Properties</a> |
+    <a href="debugger.html">Debugger</a></p>
+
+</body>
+</html>
