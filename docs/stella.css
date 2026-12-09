@@ -1,0 +1,85 @@
+/* Stella User's Guide; modelled on the stella-emu.github.io stylesheet */
+
+body {
+  color: black;
+  font-size: 12pt;
+  font-family: Arial, Helvetica, Geneva, Swiss, SunSans-Regular, sans-serif;
+  background: linear-gradient(to right, #fbc505 180px, white 180px);
+  margin: 0;
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+}
+td, th { font-size: 12pt; }
+img { border: none; }
+a:link, a:active, a:visited { color: blue; }
+a:hover { color: red; }
+a[name]:hover { color: inherit; }
+
+table, th, td {
+  border: 1px solid;
+  padding: 4px 8px;
+  border-collapse: collapse;
+}
+td pre { margin: 0; }
+td.note {
+  font-size: 10pt;
+  text-align: center;
+}
+
+/* Left-hand menu, kept in view while the page scrolls */
+.leftcolumn {
+  font-size: 10pt;
+  position: sticky;
+  top: 0;
+  align-self: start;
+  max-height: 100vh;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 20px 0 20px 20px;
+}
+.leftcolumn img { display: block; }
+.menuheader {
+  font-weight: bold;
+  font-size: 11pt;
+  margin-top: 20px;
+  margin-bottom: 5px;
+}
+.leftcolumn ul { list-style-type: none; margin: 0; padding: 0; }
+.leftcolumn ul li a {
+  text-decoration: none;
+  margin-bottom: 3px;
+  padding: 3px;
+  width: 130px;
+  display: block;
+}
+.leftcolumn ul li a:link,
+.leftcolumn ul li a:visited { color: black; background-color: #ffd766; }
+.leftcolumn ul li a:active  { color: white; background-color: red; }
+.leftcolumn ul li a:hover   { color: red; background-color: white; }
+
+body#index a#index,
+body#getting-started a#getting-started,
+body#hotkeys a#hotkeys,
+body#options a#options,
+body#commandline a#commandline,
+body#features a#features,
+body#properties a#properties,
+body#debugger a#debugger {
+  color: black;
+  background: white url(graphics/menucurrent.png) no-repeat right top;
+}
+
+/* Page body */
+.rightcolumn {
+  padding: 20px;
+  min-width: 0;
+}
+.header img { width: 495px; height: auto; max-width: 100%; }
+.content { margin-top: 20px; }
+.footer { font-size: 10pt; margin-top: 40px; }
+
+@media print {
+  body { display: block; background: white; margin: 20px; }
+  .leftcolumn { display: none; }
+  .rightcolumn { padding: 0; }
+}

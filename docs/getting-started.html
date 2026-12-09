@@ -1,33 +1,40 @@
-<html>
+<!DOCTYPE html>
+<html lang="en">
 <head>
+<meta charset="utf-8">
 <title>Stella User's Guide: Getting Started</title>
-<style>
-  table, th, td {
-    border: 1px solid;
-    padding: 4px;
-    padding-left: 8px;
-    padding-right: 8px;
-    border-collapse: collapse;
-  }
-  p.nav {
-    text-align: center;
-  }
-</style>
+<link href="stella.css" rel="stylesheet">
 </head>
 
-<body bgcolor="#FFFFFF">
+<body id="getting-started">
 
-  <p class="nav"><a href="index.html">Contents</a> |
-    <b>Getting Started</b> |
-    <a href="hotkeys.html">Hotkeys</a> |
-    <a href="options.html">Options</a> |
-    <a href="commandline.html">Command Line</a> |
-    <a href="features.html">Features</a> |
-    <a href="properties.html">Properties</a> |
-    <a href="debugger.html">Debugger</a></p>
-<!-- /////////////////////////////////////////////////////////////////////////  -->
-  <br><br>
-  <p><h1>
+  <div class="leftcolumn">
+    <a href="https://stella-emu.github.io/"><img src="graphics/menu-title.png" width="125" height="125" alt="Stella"></a>
+
+    <div class="menuheader">User's Guide</div>
+    <ul>
+      <li><a href="index.html" id="index">Contents</a></li>
+      <li><a href="getting-started.html" id="getting-started">Getting Started</a></li>
+      <li><a href="hotkeys.html" id="hotkeys">Hotkeys</a></li>
+      <li><a href="options.html" id="options">Options</a></li>
+      <li><a href="commandline.html" id="commandline">Command Line</a></li>
+      <li><a href="features.html" id="features">Features</a></li>
+      <li><a href="properties.html" id="properties">Properties</a></li>
+      <li><a href="debugger.html" id="debugger">Debugger</a></li>
+    </ul>
+    <div class="menuheader">Stella Website</div>
+    <ul>
+      <li><a href="https://stella-emu.github.io/index.html">About Stella</a></li>
+      <li><a href="https://stella-emu.github.io/faq.html">FAQ</a></li>
+      <li><a href="https://stella-emu.github.io/downloads.html">Downloads</a></li>
+    </ul>
+  </div>
+
+  <div class="rightcolumn">
+    <div class="header"><img src="graphics/title.png" width="495" height="147" alt="Stella: A multi-platform Atari 2600 VCS emulator"></div>
+    <div class="content">
+
+  <h1>
   <a name="QuickStart">Getting Started</a></h1>
   <hr>
 
@@ -44,7 +51,7 @@
     <li>32 bit color graphics card</li>
     <li>Enough RAM for the OS + 256MB RAM for the emulation; 512MB+ highly recommended</li>
     <li>Joysticks or gamepads are highly recommended</li>
-    <li>Mouse or <a href="http://www.grandideastudio.com/stelladaptor-2600">Stelladaptor</a>/<a href="http://2600-daptor.com">2600-daptor</a>
+    <li>Mouse or <a href="https://www.grandideastudio.com/portfolio/gaming/stelladaptor/">Stelladaptor</a>/2600-daptor
     with real paddles required for paddle emulation</li>
     <li>Some ROM images (see <a href="https://www.atariage.com">AtariAge</a> for more information)</li>
   </ul>
@@ -91,7 +98,7 @@
   platform where the SDL library exists. It is 64-bit and endian clean in Linux/Unix, macOS
   and Windows. The Stella Team is interested in hearing about any problems you may
   encounter with diverse operating systems and CPU types.</p>
-  </blockquote></br>
+  </blockquote><br>
 
   <h2><b><a name="Installation">Installation</a></b></h2>
 
@@ -168,7 +175,7 @@
   </ul>
   Note: paths and filenames with non-ASCII characters (e.g. &#233;, &#339;, &#353;, ...) are
   supported; Stella's UI shows them with their nearest ASCII equivalents.
-  </blockquote></br>
+  </blockquote><br>
 
   <h2><b><a name="Games">Locating Game Images (aka ROMs)</a></b></h2>
 
@@ -190,7 +197,7 @@
   <p><ul>
     <li>Search around the internet and find ROM images to download (websites such
       as <a href="https://atariage.com">AtariAge</a> and
-      <a href="http://www.atarimania.com/rom_collection_archive_atari_2600_roms.html">
+      <a href="https://www.atarimania.com/machines/atari-2600/roms">
       AtariMania/RomHunter</a> may be useful). Many homebrewers make their ROMs available too.</li>
 
     <li>You can purchase the Atari 2600 Action Packs by Activision and use
@@ -269,7 +276,7 @@
   work across all applications.  <u>Again, to be clear, this is only necessary when
   you want to override the default bankswitching scheme for a ROM.</u>  <b>This will
   not normally be necessary.</b></p>
-  </blockquote></br>
+  </blockquote><br>
 
   <h2><b><a name="Playing">Playing a Game</a></b></h2>
 
@@ -320,7 +327,7 @@
   'listdelay' option; see <b>User Interface Settings</b> to change this setting.</p>
 
   <p>
-  <h3><a name ="CommandMenu"><b><u>Command Menu</u></b></a></h3>
+  <h3><a name="CommandMenu"><b><u>Command Menu</u></b></a></h3>
 
   <p>While playing a game, normally one would use the keyboard shortcuts for controlling the
   'virtual' switches in Stella (e.g. the commands associated with the
@@ -338,17 +345,15 @@
   <p>Note: Clicking the `?` at the top right opens this document at the related
   paragraph. This works for almost all dialogs. There is also a hotkey defined
   for help (see <b><a href="hotkeys.html#Hotkeys">Hotkeys</a></b>).</p>
-  </blockquote></br>
+  </blockquote><br>
 
-  <br><br>
-  <p class="nav"><a href="index.html">Contents</a> |
-    <b>Getting Started</b> |
-    <a href="hotkeys.html">Hotkeys</a> |
-    <a href="options.html">Options</a> |
-    <a href="commandline.html">Command Line</a> |
-    <a href="features.html">Features</a> |
-    <a href="properties.html">Properties</a> |
-    <a href="debugger.html">Debugger</a></p>
-
+    </div>
+    <div class="footer"><hr><p>Copyright &copy; 1995-2026
+      <a href="http://www.bradfordmott.com">Bradford W. Mott</a>,
+      <a href="http://minbar.org">Stephen Anthony</a> and
+      <a href="https://stella-emu.github.io/theteam.html">The Stella Team</a>
+      <br>User's Guide for Stella 8.0, December 2026</p>
+    </div>
+  </div>
 </body>
 </html>

@@ -1,19 +1,10 @@
-<html>
+<!DOCTYPE html>
+<html lang="en">
 <head>
+<meta charset="utf-8">
 <title>Stella - A multi-platform Atari 2600 VCS emulator</title>
 <meta name="AppleTitle" content="docs">
-<style>
-  table, th, td {
-    border: 1px solid;
-    padding: 4px;
-    padding-left: 8px;
-    padding-right: 8px;
-    border-collapse: collapse;
-  }
-  p.nav {
-    text-align: center;
-  }
-</style>
+<link href="stella.css" rel="stylesheet">
 <script>
   // Sections that moved out of this page; send old links there
   (function() {
@@ -33,29 +24,36 @@
 </script>
 </head>
 
-<body bgcolor="#FFFFFF">
+<body id="index">
 
-  <p class="nav"><b>Contents</b> |
-    <a href="getting-started.html">Getting Started</a> |
-    <a href="hotkeys.html">Hotkeys</a> |
-    <a href="options.html">Options</a> |
-    <a href="commandline.html">Command Line</a> |
-    <a href="features.html">Features</a> |
-    <a href="properties.html">Properties</a> |
-    <a href="debugger.html">Debugger</a></p>
+  <div class="leftcolumn">
+    <a href="https://stella-emu.github.io/"><img src="graphics/menu-title.png" width="125" height="125" alt="Stella"></a>
 
-  <center>
-    <b><font size="7">Stella</font></b>
-    <br><br>
-    <img src="graphics/stella_icon.png">
-    <h2><b>A multi-platform Atari 2600 VCS emulator</b></h2>
+    <div class="menuheader">User's Guide</div>
+    <ul>
+      <li><a href="index.html" id="index">Contents</a></li>
+      <li><a href="getting-started.html" id="getting-started">Getting Started</a></li>
+      <li><a href="hotkeys.html" id="hotkeys">Hotkeys</a></li>
+      <li><a href="options.html" id="options">Options</a></li>
+      <li><a href="commandline.html" id="commandline">Command Line</a></li>
+      <li><a href="features.html" id="features">Features</a></li>
+      <li><a href="properties.html" id="properties">Properties</a></li>
+      <li><a href="debugger.html" id="debugger">Debugger</a></li>
+    </ul>
+    <div class="menuheader">Stella Website</div>
+    <ul>
+      <li><a href="https://stella-emu.github.io/index.html">About Stella</a></li>
+      <li><a href="https://stella-emu.github.io/faq.html">FAQ</a></li>
+      <li><a href="https://stella-emu.github.io/downloads.html">Downloads</a></li>
+    </ul>
+  </div>
 
-    <h4><b>Release 8.0</b></h4>
-    <br>
+  <div class="rightcolumn">
+    <div class="header"><img src="graphics/title.png" width="495" height="147" alt="Stella: A multi-platform Atari 2600 VCS emulator"></div>
+    <div class="content">
 
-    <h2><b>User's Guide</b></h2>
-  </center>
-  <br>
+  <h1>User's Guide</h1>
+  <p><b>Release 8.0</b></p>
 
   <h2>Contents</h2>
   <ul>
@@ -114,17 +112,12 @@
     <li><a href="#License">License and Disclaimer</a></li>
   </ul>
 
-  <br><br><br>
-
-  <center><b>February 1999 - December 2026</b></center>
-    <center><b>The Stella Team</b></center>
-  <center><b><a href="https://stella-emu.github.io">Stella Homepage</a></b></center>
 
   <br>
 
 <!-- /////////////////////////////////////////////////////////////////////////  -->
   <br><br>
-  <p><h1>
+  <h1>
   <a name="History">A Brief History of the Atari 2600</a></h1>
   <hr>
 
@@ -285,7 +278,7 @@
 
 <!-- /////////////////////////////////////////////////////////////////////////  -->
   <br><br>
-  <p><h1>
+  <h1>
   <a name="Introduction">Introduction</a></h1>
   <hr>
 
@@ -301,8 +294,6 @@
   DS and Playstation Portable (among others).
   </p>
 
-  <p>
-  </h1>
   <h2><b><a name="Features">Features</a></b></h2>
 
   <ul>
@@ -326,17 +317,17 @@
     <li>Emulates the Kid Vid Voice Module, including playback of WAV files from original tapes</li>
     <li>Supports autodetection for most common controller types</li>
     <li>Support for real Atari 2600 controllers using the
-      <a href="http://www.grandideastudio.com/stelladaptor-2600">Stelladaptor</a> and
-      <a href="http://2600-daptor.com">2600-daptor/2600-daptor II</a></li>
+      <a href="https://www.grandideastudio.com/portfolio/gaming/stelladaptor/">Stelladaptor</a> and
+      2600-daptor/2600-daptor II</li>
     <li>Support for the speech portion of a real
-      <a href="https://atariage.com/store/index.php?l=product_detail&p=1045">
+      <a href="https://store.atariage.com/products/atarivox-speech-synthesizer">
       AtariVox</a> device connected to your PC using a USB adaptor</li>
-    <li>Supports EEPROM emulation for <a href="https://atariage.com/store/index.php?l=product_detail&p=1045">
+    <li>Supports EEPROM emulation for <a href="https://store.atariage.com/products/atarivox-speech-synthesizer">
       AtariVox</a> and <a href="https://www.vectrex.biz/MemCard.htm">SaveKey</a> controllers,
       as well as FLASH support in various cartridge schemes</li>
     <li>Supports all known bankswitching schemes (let us know if there's one we missed)</li>
     <li>Supports DPC+/CDF(J)(+) bankswitching schemes from the <a href="https://harmony.atariage.com">Harmony Cart</a>,
-      including <a href="https://thumbulator.blogspot.ca">partial emulation of the ARM processor</a></li>
+      including <a href="https://thumbulator.blogspot.com">partial emulation of the ARM processor</a></li>
     <li>Supports cartridge autodetection for almost all bankswitching schemes</li>
     <li>Supports using ROM filename extensions to force specific bankswitching schemes</li>
     <li>Supports using ROM filename to force specific display formats</li>
@@ -363,14 +354,14 @@
       many attributes (contrast, brightness, saturation, gamma, etc.).</li>
 	<li>Bezel support</li>
     <li>Built-in ROM database with information partially compiled by
-      <a href="http://www.atarimania.com/rom_collection_archive_atari_2600_roms.html">
+      <a href="https://www.atarimania.com/machines/atari-2600/roms">
       RomHunter</a></li>
   </ul>
 
 
 <!-- /////////////////////////////////////////////////////////////////////////  -->
   <br><br>
-  <p><h1>
+  <h1>
   <a name="Acknowledgments">Acknowledgments</a></h1>
   <hr>
 
@@ -387,7 +378,7 @@
 
 <!-- /////////////////////////////////////////////////////////////////////////  -->
   <br><br>
-  <p><h1>
+  <h1>
   <a name="License">License and Disclaimer</a></h1>
   <hr>
 
@@ -766,15 +757,13 @@ YOU OR THIRD PARTIES OR A FAILURE OF THE PROGRAM TO OPERATE WITH ANY OTHER
 PROGRAMS), EVEN IF SUCH HOLDER OR OTHER PARTY HAS BEEN ADVISED OF THE
 POSSIBILITY OF SUCH DAMAGES.
 
-  <br><br>
-  <p class="nav"><b>Contents</b> |
-    <a href="getting-started.html">Getting Started</a> |
-    <a href="hotkeys.html">Hotkeys</a> |
-    <a href="options.html">Options</a> |
-    <a href="commandline.html">Command Line</a> |
-    <a href="features.html">Features</a> |
-    <a href="properties.html">Properties</a> |
-    <a href="debugger.html">Debugger</a></p>
-
+    </div>
+    <div class="footer"><hr><p>Copyright &copy; 1995-2026
+      <a href="http://www.bradfordmott.com">Bradford W. Mott</a>,
+      <a href="http://minbar.org">Stephen Anthony</a> and
+      <a href="https://stella-emu.github.io/theteam.html">The Stella Team</a>
+      <br>User's Guide for Stella 8.0, December 2026</p>
+    </div>
+  </div>
 </body>
 </html>

@@ -1,35 +1,41 @@
-<html>
+<!DOCTYPE html>
+<html lang="en">
 <head>
-  <title>Stella Debugger</title>
-  <style>
-    table, th, td {
-      border: 1px solid;
-      padding: 4px;
-      padding-left: 8px;
-      padding-right: 8px;
-      border-collapse: collapse;
-    }
-    p.nav {
-      text-align: center;
-    }
-  </style>
+<meta charset="utf-8">
+<title>Stella Debugger</title>
+<link href="stella.css" rel="stylesheet">
 </head>
 
-<body>
+<body id="debugger">
 
-  <p class="nav"><a href="index.html">Contents</a> |
-    <a href="getting-started.html">Getting Started</a> |
-    <a href="hotkeys.html">Hotkeys</a> |
-    <a href="options.html">Options</a> |
-    <a href="commandline.html">Command Line</a> |
-    <a href="features.html">Features</a> |
-    <a href="properties.html">Properties</a> |
-    <b>Debugger</b></p>
+  <div class="leftcolumn">
+    <a href="https://stella-emu.github.io/"><img src="graphics/menu-title.png" width="125" height="125" alt="Stella"></a>
 
-  <center><b><font size="7">Stella</font></b></center>
-  <center><h4><b>Release 8.0</b></h4></center>
-  <center><h1><b>Integrated Debugger</b></h1></center>
-  <br>
+    <div class="menuheader">User's Guide</div>
+    <ul>
+      <li><a href="index.html" id="index">Contents</a></li>
+      <li><a href="getting-started.html" id="getting-started">Getting Started</a></li>
+      <li><a href="hotkeys.html" id="hotkeys">Hotkeys</a></li>
+      <li><a href="options.html" id="options">Options</a></li>
+      <li><a href="commandline.html" id="commandline">Command Line</a></li>
+      <li><a href="features.html" id="features">Features</a></li>
+      <li><a href="properties.html" id="properties">Properties</a></li>
+      <li><a href="debugger.html" id="debugger">Debugger</a></li>
+    </ul>
+    <div class="menuheader">Stella Website</div>
+    <ul>
+      <li><a href="https://stella-emu.github.io/index.html">About Stella</a></li>
+      <li><a href="https://stella-emu.github.io/faq.html">FAQ</a></li>
+      <li><a href="https://stella-emu.github.io/downloads.html">Downloads</a></li>
+    </ul>
+  </div>
+
+  <div class="rightcolumn">
+    <div class="header"><img src="graphics/title.png" width="495" height="147" alt="Stella: A multi-platform Atari 2600 VCS emulator"></div>
+    <div class="content">
+
+  <h1>Integrated Debugger</h1>
+  <p><b>Release 8.0</b></p>
 
   <h2>Contents</h2>
   <ul>
@@ -42,7 +48,7 @@
         <li><a href="#PromptTab">Prompt Tab</a>
           <ul>
             <li><a href="#TabCompletion">Tab Key Auto-Complete</a></li>
-            <li><a href="#Expressions">Expressions</a></li>
+            <li><a href="#Expressions">Expressions</a>
               <ul>
                 <li><a href="#Prefixes">Prefixes</a></li>
               </ul>
@@ -72,7 +78,7 @@
         <li><a href="#BreakpointStatus">Breakpoint/Trap Status</a></li>
         <li><a href="#CPURegisters">CPU Registers</a></li>
         <li><a href="#DataOpButtons">Data Operations Buttons</a></li>
-        <li><a href="#M6532">M6532/RIOT RAM</a></li>
+        <li><a href="#M6532">M6532/RIOT RAM</a>
           <ul>
             <li><a href="#M6532Search">M6532/RIOT RAM (search/compare mode)</a></li>
           </ul>
@@ -90,7 +96,6 @@
     </li>
     <li><a href="#DistellaConfiguration">DiStella Configuration Files</a></li>
     <li><a href="#HowToHack">Tutorial: How to hack a ROM</a></li>
-    </li>
   </ul>
   <br>
 
@@ -229,7 +234,7 @@ feature that no other 2600 debugger has; it's <b>completely</b> cross-platform.<
   <li>Various new GUI enhancements</li>
 </ul>
 
-</br>
+<br>
 <h1><a name="HowToDebugger">How to use the Debugger</a></h1>
 
 <p>Pressing ` (aka backtick, backquote, grave accent) toggles the debugger on
@@ -279,7 +284,7 @@ execution by stepping one instruction, scanLine, or frame at a time
 (or more than one at a time, using commands in the prompt). You can
 also set breakpoints or traps, which will cause the emulator to enter
 the debugger when they are triggered, even if it happens in mid-frame.</p>
-</br>
+<br>
 
 <h2><a name="Startup">Startup</a></h2>
 At startup, the debugger automatically tries load a number of files which
@@ -288,7 +293,7 @@ more convenient.
 
 <ul>
   <li>
-    "autoexec.script"</br>
+    "autoexec.script"<br>
     Use this plain text file to define e.g. your own functions or settings.
     They will be loaded at startup for each ROM.
 
@@ -315,31 +320,31 @@ more convenient.
     </p>
   </li>
   <li>
-    "&lt;rom_filename&gt;.script" (located in the same directory as the ROM)</br>
+    "&lt;rom_filename&gt;.script" (located in the same directory as the ROM)<br>
     In this ROM specific, plain text file you can store breaks, traps, watches
     etc. for future re-use. Use the "save" command to create this file using
     the current settings. You can also manually edit the file and add more commands.
-    </br></br>
+    <br><br>
   </li>
   <li>
-    Script specified via "-dbg.script" command line parameter</br>
+    Script specified via "-dbg.script" command line parameter<br>
     You can specify a custom script file to be executed at debugger startup using
     the <b>-dbg.script &lt;file&gt;</b> command line parameter. This script will be
     executed after "autoexec.script" and "&lt;rom_filename&gt;.script" (if present),
     allowing you to override or extend their settings for specific debugging sessions.
-    </br></br>
+    <br><br>
   </li>
   <li>
-    "&lt;rom_filename&gt;.cfg"</br>
+    "&lt;rom_filename&gt;.cfg"<br>
     This file is described in <a href="#DistellaConfiguration">
     <b>DiStella Configuration Files</b></a>.
-    </br></br>
+    <br><br>
   </li>
   <li>
-    "&lt;rom_filename&gt;.lst" (located in the same directory as the ROM)</br>
+    "&lt;rom_filename&gt;.lst" (located in the same directory as the ROM)<br>
   </li>
   <li>
-    "&lt;rom_filename&gt;.sym" (located in the same directory as the ROM)</br>
+    "&lt;rom_filename&gt;.sym" (located in the same directory as the ROM)<br>
     If you provide the -l and -s parameters DASM will create these two files during
     assembly. Stella uses the file content to display the correct labels.
   </li>
@@ -494,7 +499,7 @@ debugger without typing (or without typing much, anyway).</p>
 <p>Note: unlike the rest of the UI, whatever is shown in the prompt will not
 be updated during debugging and thus eventually become "stale". You can update it
 just by re-running the relevant commands in the prompt.</p>
-</br>
+<br>
 
 <h3><a name="TabCompletion">Tab Key Auto-Complete</a></h3>
 
@@ -514,7 +519,7 @@ e.g. "tWI" ("trapWriteIf") or "lAS" ("LoadAllStates").</p>
 or set during debugging with the "define" command. It also works with
 built-in functions and those defined with the "function" command,
 but it doesn't (yet) work on filenames.</p>
-</br>
+<br>
 
 <h3><a name="Expressions">Expressions</a></h3>
 
@@ -635,7 +640,7 @@ to change the meaning of an expression. The prefixes are:</p>
 <p>Remember, you can use arbitrarily complex expressions with any
 command that takes arguments.</p>
 
-</br>
+<br>
 <h3><a name="BreakpointsEtc">Breakpoints, watches and traps, oh my!</a></h3>
 
 <h4><a name="Breakpoints">Breakpoints</a></h4>
@@ -889,7 +894,7 @@ use "trapRead(if)" or "trapWrite(if)".
 <p>All traps appear in "listTraps", numbered starting from zero. You
 can remove a trap with "delTrap number", where the number comes from
 "listTraps" or by entering the identical trap again. You can get rid of
-all traps at once with the "clearTraps" command.</p></p>
+all traps at once with the "clearTraps" command.</p>
 
 <h4><a name="Timers">Timers</a></h4>
 
@@ -907,7 +912,7 @@ with "printTimer number". "resetTimers" allows resetting all timer statistics,
 "delTimer number" removes a single timer. All timers can be deleted with the
 "clearTimers" command.</p>
 
-</br>
+<br>
 <h3><a name="SaveWork">Save your work!</a></h3>
 <p>Stella offers several commands to save your work inside the debugger for
 later re-use.</p>
@@ -972,7 +977,7 @@ later re-use.</p>
     number (0-9).</p>
   </li>
 </ul>
-</br>
+<br>
 
 <h3><a name="PromptCommands">Prompt Commands</a></h3>
 
@@ -1097,7 +1102,7 @@ clearSaveStateIfs - Clear all saveState points
 
 <!-- /////////////////////////////////////////////////////////////////////////  -->
 <br>
-<h2><a name="TIATab"></a><u>(B)</u> TIA Tab</a></h2>
+<h2><a name="TIATab"></a><u>(B)</u> TIA Tab</h2>
 
 <p>When selected, this tab shows detailed status of all the TIA registers
 (except for audio; use the Audio tab for those).</p>
@@ -1267,7 +1272,7 @@ as illustrated:</p>
   the Prompt Tab commands to list and turn off the breakpoint.</li>
   <li><b>2x|4x|8x zoom</b>: Zoom in on the image for even greater detail.</li>
 </ul>
-If you click on the output window, you can zoom with the mouse wheel too. And you can
+<p>If you click on the output window, you can zoom with the mouse wheel too. And you can
 either drag and drop the zoom position with the mouse or you can scroll around using
 the cursor,
 PageUp/Dn and Home/End keys. You can also select the zoom position from
@@ -1276,7 +1281,7 @@ a context menu in the <a href="#TIADisplay"><b>TIA Display</b></a>.</p>
 
 <!-- /////////////////////////////////////////////////////////////////////////  -->
 <br>
-<h2><a name="BreakpointStatus"></a><u>(H)</u> Breakpoint/Trap Status</a></h2>
+<h2><a name="BreakpointStatus"></a><u>(H)</u> Breakpoint/Trap Status</h2>
 <p>Below the <a href="#TIAZoom"><b>TIA Zoom</b></a> there is a status line that
 shows the reason and the address the debugger was entered (if a breakpoint or
 trap was hit), as shown:</p>
@@ -1293,8 +1298,7 @@ the reason will be shown as follows:
   <li>"RWP:" for reads from write ports</li>
   <li>"WRP:" for writes to read ports</li>
 </ul>
-</p>
-See the <a href="#BreakpointsEtc"><b>Breakpoints, watches and traps...</b></a>
+<p>See the <a href="#BreakpointsEtc"><b>Breakpoints, watches and traps...</b></a>
 section for details.</p>
 
 
@@ -1444,7 +1448,7 @@ decreased by 1:</p>
 
 <!-- /////////////////////////////////////////////////////////////////////////  -->
 <br>
-<h2><a name="Disassembly"></a><u>(M)</u> ROM Disassembly</a></h2>
+<h2><a name="Disassembly"></a><u>(M)</u> ROM Disassembly</h2>
 <p>This area contains a disassembly of the current bank of ROM. If a symbol
 file is loaded, the disassembly will have labels. Even without a symbol file, the standard TIA/RIOT labels will still be present.</p>
 <p>The disassembly is often quite extensive, and whenever possible tries to automatically
@@ -1607,7 +1611,7 @@ that time</b>. In particular, modifying an address that points to internal
 RAM will change the RAM, not the underlying ROM. A future release may
 graphically differentiate between RAM and ROM areas.</p>
 
-<h3><a name="DisassemblySettings"></a>ROM Disassembly Settings</a></h3>
+<h3><a name="DisassemblySettings"></a>ROM Disassembly Settings</h3>
 
 <p>The ROM Disassembly also contains a Settings dialog, accessible by right-clicking
 anywhere in the listing:</p>
@@ -1635,7 +1639,7 @@ isn't already a defined label).</li>
 in either binary or hexadecimal.</li>
 
 <li><b>Use address relocation</b>: Corresponds to the DiStella '-r' option
-(Relocate calls out of address range).</br>
+(Relocate calls out of address range).<br>
 Note: The code will continue to run fine, but the ROM image will be altered.</li>
 
 </ul>
@@ -1922,15 +1926,13 @@ hacking ROMs. Remember, with great power comes great responsibility,
 so you have no excuse to avoid writing that game you've been thinking
 about for so long now :)</p>
 
-  <br><br>
-  <p class="nav"><a href="index.html">Contents</a> |
-    <a href="getting-started.html">Getting Started</a> |
-    <a href="hotkeys.html">Hotkeys</a> |
-    <a href="options.html">Options</a> |
-    <a href="commandline.html">Command Line</a> |
-    <a href="features.html">Features</a> |
-    <a href="properties.html">Properties</a> |
-    <b>Debugger</b></p>
-
+    </div>
+    <div class="footer"><hr><p>Copyright &copy; 1995-2026
+      <a href="http://www.bradfordmott.com">Bradford W. Mott</a>,
+      <a href="http://minbar.org">Stephen Anthony</a> and
+      <a href="https://stella-emu.github.io/theteam.html">The Stella Team</a>
+      <br>User's Guide for Stella 8.0, December 2026</p>
+    </div>
+  </div>
 </body>
 </html>

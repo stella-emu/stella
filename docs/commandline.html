@@ -1,33 +1,40 @@
-<html>
+<!DOCTYPE html>
+<html lang="en">
 <head>
+<meta charset="utf-8">
 <title>Stella User's Guide: Command Line Reference</title>
-<style>
-  table, th, td {
-    border: 1px solid;
-    padding: 4px;
-    padding-left: 8px;
-    padding-right: 8px;
-    border-collapse: collapse;
-  }
-  p.nav {
-    text-align: center;
-  }
-</style>
+<link href="stella.css" rel="stylesheet">
 </head>
 
-<body bgcolor="#FFFFFF">
+<body id="commandline">
 
-  <p class="nav"><a href="index.html">Contents</a> |
-    <a href="getting-started.html">Getting Started</a> |
-    <a href="hotkeys.html">Hotkeys</a> |
-    <a href="options.html">Options</a> |
-    <b>Command Line</b> |
-    <a href="features.html">Features</a> |
-    <a href="properties.html">Properties</a> |
-    <a href="debugger.html">Debugger</a></p>
-<!-- /////////////////////////////////////////////////////////////////////////  -->
-  <br>
-  <p><h1>
+  <div class="leftcolumn">
+    <a href="https://stella-emu.github.io/"><img src="graphics/menu-title.png" width="125" height="125" alt="Stella"></a>
+
+    <div class="menuheader">User's Guide</div>
+    <ul>
+      <li><a href="index.html" id="index">Contents</a></li>
+      <li><a href="getting-started.html" id="getting-started">Getting Started</a></li>
+      <li><a href="hotkeys.html" id="hotkeys">Hotkeys</a></li>
+      <li><a href="options.html" id="options">Options</a></li>
+      <li><a href="commandline.html" id="commandline">Command Line</a></li>
+      <li><a href="features.html" id="features">Features</a></li>
+      <li><a href="properties.html" id="properties">Properties</a></li>
+      <li><a href="debugger.html" id="debugger">Debugger</a></li>
+    </ul>
+    <div class="menuheader">Stella Website</div>
+    <ul>
+      <li><a href="https://stella-emu.github.io/index.html">About Stella</a></li>
+      <li><a href="https://stella-emu.github.io/faq.html">FAQ</a></li>
+      <li><a href="https://stella-emu.github.io/downloads.html">Downloads</a></li>
+    </ul>
+  </div>
+
+  <div class="rightcolumn">
+    <div class="header"><img src="graphics/title.png" width="495" height="147" alt="Stella: A multi-platform Atari 2600 VCS emulator"></div>
+    <div class="content">
+
+  <h1>
   <a name="Advanced">Command Line Reference</a></h1>
   <hr>
 
@@ -58,7 +65,7 @@
     </tr>
 
     <tr>
-      <td><pre>-video &lt;auto|direct3d|direct3d11|direct3d12|</br>  metal|vulkan|gpu|opengl|opengles2|</br>  opengles|software&gt;</pre></td>
+      <td><pre>-video &lt;auto|direct3d|direct3d11|direct3d12|<br>  metal|vulkan|gpu|opengl|opengles2|<br>  opengles|software&gt;</pre></td>
       <td>Use the given SDL rendering backend.  The default 'auto' picks the
           best renderer for the platform; only the renderers available on
           your system can be used, and the one actually in use is shown in
@@ -313,7 +320,7 @@
       <td><pre>-tia.fs_refresh &lt;1|0&gt;</pre></td>
       <td>While in fullscreen mode, adapt the display's refresh rate to the game's frame rate
         to minimize judder.
-        </br>Note: Not available for macOS, also some renderers may not support this</br></td>
+        <br>Note: Not available for macOS, also some renderers may not support this<br></td>
     </tr>
 
     <tr>
@@ -399,13 +406,13 @@
     <tr>
       <td><pre>-tv.scanlines &lt;0 - 100&gt;</pre></td>
       <td>Set TV effects scanlines intensity, where 0 means completely off.
-      </br>Note: No scanlines in 1x mode snapshots</td>
+      <br>Note: No scanlines in 1x mode snapshots</td>
     </tr>
 
     <tr>
       <td><pre>-tv.scanmask &lt;standard|thin|pixel|aperture|mame&gt;</pre></td>
       <td>Set the scanlines mask.
-      </br>Note: All masks (except 'standard') work better at higher zoom levels.</td>
+      <br>Note: All masks (except 'standard') work better at higher zoom levels.</td>
     </tr>
 
     <tr>
@@ -428,7 +435,7 @@
       <td>Set the joystick axis dead zone area for analog joysticks/gamepads
         emulating digital controllers.
         All values within the dead zone are treated as zero-axis values,
-        while only those values outside are registered as valid input.</br>
+        while only those values outside are registered as valid input.<br>
         Dead zone is calculated as 3200 + value * 1000. So the possible dead
         zone values range from 3200 to 32200 (= 10% - 98%).</td>
     </tr>
@@ -438,7 +445,7 @@
       <td>Set the joystick axis dead zone area for analog joysticks/gamepads
         emulating analog controllers. All values within the dead zone are
         treated as zero-axis values, while only those values outside are
-        registered as valid input. </br>
+        registered as valid input. <br>
         Dead zone is calculated as value * 565. So the possible dead zone
         values range from 0 to 16384 (= 0% - 50%)</td>
     </tr>
@@ -491,7 +498,7 @@
       <td><pre>-modcombo &lt;1|0&gt;</pre></td>
       <td>Use modifier (Shift/Alt/Control/Cmd) + x key combos. This is normally enabled,
       since the 'Quit' command is tied to 'Control + Q'. However, there are times
-      when you want to disable them.</br>
+      when you want to disable them.<br>
       E.g. a 2-player game is using either the 'F' or 'R' keys for movement,
       and pressing Control (for Fire) will perform an unwanted action
       associated with 'Control + F' or 'Control + R' default keys.</td>
@@ -669,12 +676,12 @@
     </tr>
 
     <tr>
-      <td><pre>-ui.font.launcher &lt;small|low_medium|medium|large|large12|large14|large16&gt;</pre></td>
+      <td><pre>-ui.font.launcher &lt;small|low_medium|medium|<br>  large|large12|large14|large16&gt;</pre></td>
       <td>Set the font used in the ROM launcher.</td>
     </tr>
 
     <tr>
-      <td><pre>-ui.font.rominfo &lt;small|low_medium|medium|large|large12|large14|large16|auto&gt;</pre></td>
+      <td><pre>-ui.font.rominfo &lt;small|low_medium|medium|<br>  large|large12|large14|large16|auto&gt;</pre></td>
       <td>Set the font used in the ROM info panel beside the launcher.  With
       <b>auto</b>, the largest font that fits the space available is used.</td>
     </tr>
@@ -714,7 +721,7 @@
       <td><pre>-romviewer &lt;float&gt;</pre></td>
       <td>Hide ROM Info Viewer in ROM launcher mode (0) or use the
         given zoom level.
-        </br>Note: The zoom level is converted into a percentage in the UI.</td>
+        <br>Note: The zoom level is converted into a percentage in the UI.</td>
     </tr>
 
     <tr>
@@ -743,19 +750,19 @@
     </tr>
 
     <tr>
-      <td><pre>-ui.font.dialog &lt;small|low_medium|medium|large|large12|large14|large16&gt;</pre></td>
+      <td><pre>-ui.font.dialog &lt;small|low_medium|medium|<br>  large|large12|large14|large16&gt;</pre></td>
       <td>Set the font used in the dialogs.</td>
     </tr>
 
     <tr>
-      <td><pre>-ui.font.info &lt;small|low_medium|medium|large|large12|large14|large16|auto&gt;</pre></td>
+      <td><pre>-ui.font.info &lt;small|low_medium|medium|<br>  large|large12|large14|large16|auto&gt;</pre></td>
       <td>Set the smaller font a dialog uses for notes and secondary text.
       With <b>auto</b>, a font roughly 1/1.4 the size of the dialog font is
       chosen.</td>
     </tr>
 
     <tr>
-      <td><pre>-ui.font.small &lt;small|low_medium|medium|large|large12|large14|large16|auto&gt;</pre></td>
+      <td><pre>-ui.font.small &lt;small|low_medium|medium|<br>  large|large12|large14|large16|auto&gt;</pre></td>
       <td>Set the font used where space is very limited.  With <b>auto</b>,
       the smallest font available is used.</td>
     </tr>
@@ -887,8 +894,8 @@
     <tr>
       <td><pre>-dis.resolve &lt;1|0&gt;</pre></td>
       <td>Try to differentiate between tentative code vs. data sections in the
-      disassembler via static code analysis. See the <b>Debugger -
-      <a href="debugger.html#DisassemblySettings">ROM Disassembly Settings</b></a> for more information.</td>
+      disassembler via static code analysis. See the <b><a href="debugger.html#DisassemblySettings">Debugger -
+      ROM Disassembly Settings</a></b> for more information.</td>
     </tr>
 
     <tr>
@@ -1005,7 +1012,7 @@
     </tr>
 
     <tr>
-      <td><pre>-memview.bh1k &lt;0|64|128|256|512&gt;</br>-memview.bh2k &lt;0|64|128|256|512&gt;</br>-memview.bh4k &lt;0|64|128|256|512&gt;</pre></td>
+      <td><pre>-memview.bh1k &lt;0|64|128|256|512&gt;<br>-memview.bh2k &lt;0|64|128|256|512&gt;<br>-memview.bh4k &lt;0|64|128|256|512&gt;</pre></td>
       <td>Preferred bank height in bytes for 1K, 2K and 4K banks (0 = determined automatically).</td>
     </tr>
 
@@ -1219,7 +1226,7 @@
     <tr>
       <td><pre>-format &lt;format&gt;</pre></td>
       <td>Set "Display.Format" property. See the <a href="properties.html#EmulationProps"><b>Emulation Properties</b></a> section
-        for valid formats.</td></td>
+        for valid formats.</td>
     </tr>
 
     <tr>
@@ -1289,17 +1296,17 @@
     </tr><tr>
       <td><pre>-dev.rwportbreak &lt;1|0&gt;</pre></td>
       <td>Since the 2600 has no dedicated R/W line, different addresses are
-        used for RAM read or write access.</br>
+        used for RAM read or write access.<br>
         If the code reads from such a write address, this causes an unwanted,
-        semi-random write to that address.</br>
+        semi-random write to that address.<br>
       When this option is enabled, such reads interrupt emulation and the
       debugger is entered.</td>
     </tr><tr>
       <td><pre>-dev.wrportbreak &lt;1|0&gt;</pre></td>
-      <td>Same as above.</br>
+      <td>Same as above.<br>
         If the code writes to such a read address, nothing happens. But a
         developer should be made aware of it, because this indicates a problem
-        with the code.</br>
+        with the code.<br>
       When this option is enabled, such writes interrupt emulation and the
       debugger is entered.</td>
     </tr><tr>
@@ -1320,7 +1327,7 @@
     </tr><tr>
       <td><pre>-dev.thumb.inccycles &lt;1|0&gt;</pre></td>
       <td>When enabled, ARM emulation cycles are added to 6507 system cycles. This
-      allows detecting timer overruns, but will also distort audio.</br>
+      allows detecting timer overruns, but will also distort audio.<br>
         Note: The ARM emulation cycles are only a coarse approximation.
       </td>
     </tr><tr>
@@ -1333,7 +1340,7 @@
         the number of Flash banks.</td>
     </tr><tr>
       <td><pre>-dev.thumb.mammode &lt;0..3&gt;</pre></td>
-      <td>Selects the Memory Accelerator Module (MAM) mode.</br>
+      <td>Selects the Memory Accelerator Module (MAM) mode.<br>
         Note: Mode X (3) is for testing only. It reduces Flash memory access
         clock cycles to always 1.</td>
     </tr><tr>
@@ -1341,7 +1348,7 @@
       <td>When enabled, each external access (AtariVox/SaveKey EEPROM, PlusROM, Supercharger...)
         is signalled by a message.</td>
     </tr><tr>
-      <td><pre>-dev.tia.type &lt;standard|koolaidman|</br>  cosmicark|pesco|quickstep|matchie|</br>  indy500|heman|flashmenu|lightsixer|</br>  juniorbug|custom&gt;</pre></td>
+      <td><pre>-dev.tia.type &lt;standard|koolaidman|<br>  cosmicark|pesco|quickstep|matchie|<br>  indy500|heman|flashmenu|lightsixer|<br>  juniorbug|custom&gt;</pre></td>
       <td>Set emulated TIA type. Only with 'custom' the following TIA options become relevant.</td>
     </tr><tr>
       <td><pre>-dev.tia.plinvphase &lt;1|0&gt;</pre></td>
@@ -1418,24 +1425,22 @@
       <td>Define the uncompressed Time Machine buffer size. Must be &lt;= Time Machine buffer size.</td>
     </tr><tr>
     </tr><tr>
-      <td><pre>-&lt;plr.|dev.&gt;tm.interval &lt;1f|3f|10f|30f|</br>  1s|3s|10s&gt;</pre></td>
+      <td><pre>-&lt;plr.|dev.&gt;tm.interval &lt;1f|3f|10f|30f|<br>  1s|3s|10s&gt;</pre></td>
       <td>Define the interval between two save states.</td>
     </tr><tr>
-      <td><pre>-&lt;plr.|dev.&gt;tm.horizon &lt;3s|10s|30s|1m|3m|</br>  10m|30m|60m&gt;</pre></td>
+      <td><pre>-&lt;plr.|dev.&gt;tm.horizon &lt;3s|10s|30s|1m|3m|<br>  10m|30m|60m&gt;</pre></td>
       <td>Define the horizon of the Time Machine.</td>
     </tr>
   </table>
-  </blockquote></br>
+  </blockquote><br>
 
-  <br><br>
-  <p class="nav"><a href="index.html">Contents</a> |
-    <a href="getting-started.html">Getting Started</a> |
-    <a href="hotkeys.html">Hotkeys</a> |
-    <a href="options.html">Options</a> |
-    <b>Command Line</b> |
-    <a href="features.html">Features</a> |
-    <a href="properties.html">Properties</a> |
-    <a href="debugger.html">Debugger</a></p>
-
+    </div>
+    <div class="footer"><hr><p>Copyright &copy; 1995-2026
+      <a href="http://www.bradfordmott.com">Bradford W. Mott</a>,
+      <a href="http://minbar.org">Stephen Anthony</a> and
+      <a href="https://stella-emu.github.io/theteam.html">The Stella Team</a>
+      <br>User's Guide for Stella 8.0, December 2026</p>
+    </div>
+  </div>
 </body>
 </html>

@@ -1,33 +1,40 @@
-<html>
+<!DOCTYPE html>
+<html lang="en">
 <head>
+<meta charset="utf-8">
 <title>Stella User's Guide: Game Properties Reference</title>
-<style>
-  table, th, td {
-    border: 1px solid;
-    padding: 4px;
-    padding-left: 8px;
-    padding-right: 8px;
-    border-collapse: collapse;
-  }
-  p.nav {
-    text-align: center;
-  }
-</style>
+<link href="stella.css" rel="stylesheet">
 </head>
 
-<body bgcolor="#FFFFFF">
+<body id="properties">
 
-  <p class="nav"><a href="index.html">Contents</a> |
-    <a href="getting-started.html">Getting Started</a> |
-    <a href="hotkeys.html">Hotkeys</a> |
-    <a href="options.html">Options</a> |
-    <a href="commandline.html">Command Line</a> |
-    <a href="features.html">Features</a> |
-    <b>Properties</b> |
-    <a href="debugger.html">Debugger</a></p>
+  <div class="leftcolumn">
+    <a href="https://stella-emu.github.io/"><img src="graphics/menu-title.png" width="125" height="125" alt="Stella"></a>
 
-  <br>
-  <p><h1>Game Properties Reference</h1>
+    <div class="menuheader">User's Guide</div>
+    <ul>
+      <li><a href="index.html" id="index">Contents</a></li>
+      <li><a href="getting-started.html" id="getting-started">Getting Started</a></li>
+      <li><a href="hotkeys.html" id="hotkeys">Hotkeys</a></li>
+      <li><a href="options.html" id="options">Options</a></li>
+      <li><a href="commandline.html" id="commandline">Command Line</a></li>
+      <li><a href="features.html" id="features">Features</a></li>
+      <li><a href="properties.html" id="properties">Properties</a></li>
+      <li><a href="debugger.html" id="debugger">Debugger</a></li>
+    </ul>
+    <div class="menuheader">Stella Website</div>
+    <ul>
+      <li><a href="https://stella-emu.github.io/index.html">About Stella</a></li>
+      <li><a href="https://stella-emu.github.io/faq.html">FAQ</a></li>
+      <li><a href="https://stella-emu.github.io/downloads.html">Downloads</a></li>
+    </ul>
+  </div>
+
+  <div class="rightcolumn">
+    <div class="header"><img src="graphics/title.png" width="495" height="147" alt="Stella: A multi-platform Atari 2600 VCS emulator"></div>
+    <div class="content">
+
+  <h1>Game Properties Reference</h1>
   <hr>
 
   <h2><b><a name="Properties">Game Properties</a></b></h2>
@@ -154,7 +161,7 @@
       <td>Indicates the television format the game was designed for. The value
       must be <b>Auto</b> or one of the following. Types marked as (&#185;)
       do currently have no reliable auto-detection. A format can be enforced
-      by using one of the following pattern in the filename.</br>
+      by using one of the following pattern in the filename.<br>
       For ELF ROMs, this also controls the mode Stella configures the
       cartridge to run in.
       <table cellpadding="2" border="1">
@@ -199,7 +206,7 @@
     </tr>
 
   </table>
-  </br>
+  <br>
 <!--
   <p><b>Note:</b> Items marked as '*' are deprecated, and will probably be
   removed in a future release.</p>
@@ -228,7 +235,7 @@
       right player. The value must be <b>A</b> or <b>B</b>.</td>
     </tr>
   </table>
-  </br>
+  <br>
 
   <h3><a name="ControllerProps"><b>Controller Properties</b></a></h3>
   <p>
@@ -255,18 +262,18 @@
         <tr><td>AmigaMouse</td><td>Commodore Amiga computer mouse.</td></tr>
         <tr><td>AtariMouse</td><td>Atari ST computer mouse.</td></tr>
         <tr><td>Trakball</td><td>Standard Atari 2600 CX22/CX80 'Trak-Ball' controller.</td></tr>
-        <tr><td><a href="https://atariage.com/store/index.php?l=product_detail&p=1045">AtariVox</a></td><td>A SpeakJet based unlimited-vocabulary speech/sound synthesizer with 32K EEPROM.</td></tr>
+        <tr><td><a href="https://store.atariage.com/products/atarivox-speech-synthesizer">AtariVox</a></td><td>A SpeakJet based unlimited-vocabulary speech/sound synthesizer with 32K EEPROM.</td></tr>
         <tr><td>SaveKey</td><td>A 32K EEPROM for saving high scores, etc. (the EEPROM portion of an AtariVox).</td></tr>
         <tr><td>Genesis </td><td>Sega Genesis controller, which can be used similar to a Booster Grip, giving an extra button.</td></tr>
         <tr><td>JOY_2B+ </td><td><a href="https://github.com/ascrnet/Joy2Bplus">Joy 2B+</a> controller, which can be used similar to a Booster Grip, giving two extra buttons.</td></tr>
         <tr><td>CompuMate &#185</td><td>Spectravideo CompuMate (if either left or right is set, CompuMate is used for both).</td></tr>
         <tr><td>Lightgun</td><td>Atari XG-1 compatible Light Gun.</td></tr>
         <tr><td>MindLink &#185</td><td>MindLink controller.</td></tr>
-        <tr><td>KidVid</td><td>Kid Vid Voice Module.</br>
+        <tr><td>KidVid</td><td>Kid Vid Voice Module.<br>
           Audio files can be downloaded e.g. from <a href="https://www.atariage.com/2600/archives/KidVidAudio/">AtariAge</a>.
           Put the downloaded KidVidAudio.zip into Stella's base directory (see
           properties or palette files below for details).  The ZIP file must be
-          used; individual .WAV files are not searched for.</br>
+          used; individual .WAV files are not searched for.<br>
           Note: Stella supports playing the games without audio files too.
         </td></tr>
         <tr><td>QuadTari</td><td><a href="#Quadtari">QuadTari</a> controller, limited support (see below).</td></tr>
@@ -329,9 +336,9 @@
         how to use the X/Y axis (ie, 02 is paddle0/paddle2).
 -->
   </table>
-  </br>
+  <br>
 
-  <h3><a name="Quadtari"><b>QuadTari Properties</b></h3></a>
+  <h3><a name="Quadtari"><b>QuadTari Properties</b></a></h3>
   <p>
     <img src="graphics/options_gameinfo_quadtari.png">
   </p>
@@ -350,14 +357,14 @@
         <tr><td>Joystick</td><td>Atari's famous black joystick that was originally included with the system.</td></tr>
         <tr><td>Paddles </td><td>Standard paddle controllers, only (up to 8) fire buttons supported for QuadTari.</td></tr>
         <tr><td>Driving</td><td>Looks like a paddle, but allows 360&#176; movement. Only one unit per connector, unlike paddles which were sold in pairs.</td></tr>
-        <tr><td><a href="https://atariage.com/store/index.php?l=product_detail&p=1045">AtariVox</a></td><td>A SpeakJet based unlimited-vocabulary speech/sound synthesizer with 32K EEPROM.</td></tr>
+        <tr><td><a href="https://store.atariage.com/products/atarivox-speech-synthesizer">AtariVox</a></td><td>A SpeakJet based unlimited-vocabulary speech/sound synthesizer with 32K EEPROM.</td></tr>
         <tr><td>SaveKey</td><td>A 32K EEPROM for saving high scores, etc. (the EEPROM portion of an AtariVox).</td></tr>
       </table></td>
     </tr>
   </table>
-  </br>
+  <br>
 
-  <h3><a name="CartridgeProps"><b>Cartridge Properties</b></h3></a>
+  <h3><a name="CartridgeProps"><b>Cartridge Properties</b></a></h3>
   <p>
     <img src="graphics/options_gameinfo_cartridge.png">
   </p>
@@ -412,18 +419,18 @@
         image. If the name fails or is not defined, the cart name is used. If
         that fails too, 'default.png' is tried. If no image can be found, no
         bezel is displayed.
-        </br>Note: The bezel images should reside in their own directory, separate from the launcher images. </td>
+        <br>Note: The bezel images should reside in their own directory, separate from the launcher images. </td>
     </tr>
   </table>
 
-  <h3><a name="HighScoreProps"><b>High Scores Properties</b></h3></a>
+  <h3><a name="HighScoreProps"><b>High Scores Properties</b></a></h3>
   <p>
     <img src="graphics/options_gameinfo_highscores.png">
   </p>
   <table CELLSPACING="10">
     <tr>
       <td VALIGN="TOP"><i>Cart.Highscore</i></td>
-      <td>Contains the high score definition data as JSON string.</br>
+      <td>Contains the high score definition data as JSON string.<br>
       <p>It can be defined in the 'High Scores Properties' dialog as follows:</p>
       <table cellpadding="2" border="1">
         <tr><th>&nbsp;Item&nbsp;</th><th>Description</th></tr>
@@ -484,17 +491,15 @@
     </tr>
   </table>
   <p>Note: For manual changes to the property files Stella will require a restart to take effect.</p>
-  </blockquote></br>
+  </blockquote><br>
 
-  <br><br>
-  <p class="nav"><a href="index.html">Contents</a> |
-    <a href="getting-started.html">Getting Started</a> |
-    <a href="hotkeys.html">Hotkeys</a> |
-    <a href="options.html">Options</a> |
-    <a href="commandline.html">Command Line</a> |
-    <a href="features.html">Features</a> |
-    <b>Properties</b> |
-    <a href="debugger.html">Debugger</a></p>
-
+    </div>
+    <div class="footer"><hr><p>Copyright &copy; 1995-2026
+      <a href="http://www.bradfordmott.com">Bradford W. Mott</a>,
+      <a href="http://minbar.org">Stephen Anthony</a> and
+      <a href="https://stella-emu.github.io/theteam.html">The Stella Team</a>
+      <br>User's Guide for Stella 8.0, December 2026</p>
+    </div>
+  </div>
 </body>
 </html>

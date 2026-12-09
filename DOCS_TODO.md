@@ -10,6 +10,11 @@ Phase 5 done (2026-12-09): all internal links/anchors resolve, all image
 references exist, all code help anchors resolve, tag balance fixed on every
 page (stray </tr>, </ul></table>, unclosed <center>/<tr>, all pre-existing).
 
+Site styling done (2026-12-09): pages modelled on stella-emu.github.io (yellow
+left menu, title.png header, copyright footer) via shared `docs/stella.css`;
+HTML5 doctype, legacy `<center>`/`<font>`/`bgcolor` gone, misnested tags fixed.
+Makefile and debian/docs install stella.css.
+
 - [ ] Remove `STELLA_DOCS_DIR` from the Makefile before release (help links
       currently open the local docs/ folder)
 - [ ] Upload the new pages to stella-emu.github.io/docs/ with the release

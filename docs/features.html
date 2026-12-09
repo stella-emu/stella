@@ -1,33 +1,40 @@
-<html>
+<!DOCTYPE html>
+<html lang="en">
 <head>
+<meta charset="utf-8">
 <title>Stella User's Guide: Stella's Features in Detail</title>
-<style>
-  table, th, td {
-    border: 1px solid;
-    padding: 4px;
-    padding-left: 8px;
-    padding-right: 8px;
-    border-collapse: collapse;
-  }
-  p.nav {
-    text-align: center;
-  }
-</style>
+<link href="stella.css" rel="stylesheet">
 </head>
 
-<body bgcolor="#FFFFFF">
+<body id="features">
 
-  <p class="nav"><a href="index.html">Contents</a> |
-    <a href="getting-started.html">Getting Started</a> |
-    <a href="hotkeys.html">Hotkeys</a> |
-    <a href="options.html">Options</a> |
-    <a href="commandline.html">Command Line</a> |
-    <b>Features</b> |
-    <a href="properties.html">Properties</a> |
-    <a href="debugger.html">Debugger</a></p>
+  <div class="leftcolumn">
+    <a href="https://stella-emu.github.io/"><img src="graphics/menu-title.png" width="125" height="125" alt="Stella"></a>
 
-  <br>
-  <p><h1>Stella's Features in Detail</h1>
+    <div class="menuheader">User's Guide</div>
+    <ul>
+      <li><a href="index.html" id="index">Contents</a></li>
+      <li><a href="getting-started.html" id="getting-started">Getting Started</a></li>
+      <li><a href="hotkeys.html" id="hotkeys">Hotkeys</a></li>
+      <li><a href="options.html" id="options">Options</a></li>
+      <li><a href="commandline.html" id="commandline">Command Line</a></li>
+      <li><a href="features.html" id="features">Features</a></li>
+      <li><a href="properties.html" id="properties">Properties</a></li>
+      <li><a href="debugger.html" id="debugger">Debugger</a></li>
+    </ul>
+    <div class="menuheader">Stella Website</div>
+    <ul>
+      <li><a href="https://stella-emu.github.io/index.html">About Stella</a></li>
+      <li><a href="https://stella-emu.github.io/faq.html">FAQ</a></li>
+      <li><a href="https://stella-emu.github.io/downloads.html">Downloads</a></li>
+    </ul>
+  </div>
+
+  <div class="rightcolumn">
+    <div class="header"><img src="graphics/title.png" width="495" height="147" alt="Stella: A multi-platform Atari 2600 VCS emulator"></div>
+    <div class="content">
+
+  <h1>Stella's Features in Detail</h1>
   <hr>
 
   <br><br>
@@ -85,8 +92,8 @@
   states and saving snapshots.
 
   <p>The 'Time Machine' mode can be configured by the user. For details see
-  <a href="options.html#Debugger"><b>Developer Options</b> - Time Machine</a></h2> tab.</p>
-  </blockquote></br>
+  <a href="options.html#Debugger"><b>Developer Options</b> - Time Machine</a> tab.</p>
+  </blockquote><br>
 
   <br>
   <p><h2>
@@ -143,16 +150,16 @@
   </table>
 
   <p>For details how to configure high scores definitions for a game see
-  <a href="properties.html#HighScoreProps"><b>High Scores Properties</b></a></h2>.</p>
-  </blockquote></br>
+  <a href="properties.html#HighScoreProps"><b>High Scores Properties</b></a>.</p>
+  </blockquote><br>
 
   <h2><b><a name="Adaptor">Stelladaptor/2600-daptor Support</a></b></h2>
 
   <blockquote>
   <p>Stella supports real Atari 2600 joysticks, paddles, driving controllers
   and trackballs (CX22/CX80 'Trak-Ball', Atari and Amiga mouse) using the
-  <a href="http://www.grandideastudio.com/stelladaptor-2600">Stelladaptor</a> and
-  <a href="http://2600-daptor.com">2600-daptor</a> devices.</p>
+  <a href="https://www.grandideastudio.com/portfolio/gaming/stelladaptor/">Stelladaptor</a> and
+  2600-daptor devices.</p>
 
   <p>Stella can use up to <b>two</b> adaptors; any extra ones are ignored.
   Stelladaptor devices will be automatically detected and configured. The
@@ -178,7 +185,7 @@
     'saport' (see description in <a href="commandline.html#CommandLine"><b>Using the Command Line</b></a>) and dynamically with the 'Control + 1' key
     combo.</li>
   </ul>
-  </blockquote></br>
+  </blockquote><br>
 
   <h2><b><a name="AtariVox">AtariVox/SaveKey Support</a></b></h2>
   <blockquote>
@@ -222,7 +229,6 @@
     <tr>
       <td><b>Windows</b></td>
       <td><i>%APPDATA%\Stella\nvram\savekey_eeprom.dat</i></td>
-      </td>
     </tr>
     <tr>
       <td><b>If using 'basedir'<br>or 'baseinappdir'</b></td>
@@ -237,7 +243,7 @@
   file can be manually deleted, which is very useful in testing
   cases where a ROM is accessing the EEPROM for the first time. You can also
   reset the EEPROM to a clean state.</p>
-  </blockquote></br>
+  </blockquote><br>
 
   <h2><b><a name="CompuMate">CompuMate Cassettes</a></b></h2>
   <blockquote>
@@ -256,7 +262,7 @@
   dialog opens once the command key is released; in PictureMate and SoundMate
   it opens immediately.  The CompuMate keyboard layout is described in
   <b><a href="hotkeys.html#Keyboard">Keyboard Layout</a></b>.</p>
-  </blockquote></br>
+  </blockquote><br>
 
   <h2><b><a name="KidVid">Kid Vid Voice Module</a></b></h2>
   <blockquote>
@@ -270,7 +276,7 @@
   used, individual .WAV files are not searched for.  The games can also be
   played without the audio files.  The Kid Vid keys are described in
   <b><a href="hotkeys.html#Keyboard">Keyboard Layout</a></b>.</p>
-  </blockquote></br>
+  </blockquote><br>
 
   <h2><b><a name="UserData">User Data</a></b></h2>
   <blockquote>
@@ -351,7 +357,7 @@
     In addition to the <i>stella.sqlite3</i> file, there may also be a file
     <i>stella.sqlite3-wal</i>. This file is part of the database and must not be deleted!
   </p>
-  </blockquote></br>
+  </blockquote><br>
 
   <h2><b><a name="Cheats">Cheatcode Manager</a></b></h2>
   <blockquote>
@@ -446,7 +452,7 @@ Ms Pac-Man (Stella extended codes):
     </tr>
   </table>
   <p>Stella will require a restart for changes to this file to take effect.</p>
-  </blockquote></br>
+  </blockquote><br>
 
   <h2><b><a name="Logs">Viewing the System Log</a></b></h2>
   <blockquote>
@@ -477,7 +483,7 @@ Ms Pac-Man (Stella extended codes):
   is also shown on the command line from which Stella was launched (if it was launched
   in that fashion). Finally, the current contents of the system log can be saved to your
   home directory by clicking the "Save log to disk" button.</p>
-  </blockquote></br>
+  </blockquote><br>
 
   <h2><b><a name="Palette">Palette Support</a></b></h2>
   <blockquote>
@@ -545,7 +551,7 @@ Ms Pac-Man (Stella extended codes):
   for changes to this file to take effect.</p>
   </blockquote>
 
-  </br><h2><b><a name="HighScoreGames">High Scores - supported games</a></b></h2>
+  <br><h2><b><a name="HighScoreGames">High Scores - supported games</a></b></h2>
   <blockquote>
   The following games (incl. TV system variations and many hacks, excluding
   prototypes) are currently configured to save high scores.
@@ -623,15 +629,13 @@ Ms Pac-Man (Stella extended codes):
   games.</p>
   </blockquote>
 
-  <br><br>
-  <p class="nav"><a href="index.html">Contents</a> |
-    <a href="getting-started.html">Getting Started</a> |
-    <a href="hotkeys.html">Hotkeys</a> |
-    <a href="options.html">Options</a> |
-    <a href="commandline.html">Command Line</a> |
-    <b>Features</b> |
-    <a href="properties.html">Properties</a> |
-    <a href="debugger.html">Debugger</a></p>
-
+    </div>
+    <div class="footer"><hr><p>Copyright &copy; 1995-2026
+      <a href="http://www.bradfordmott.com">Bradford W. Mott</a>,
+      <a href="http://minbar.org">Stephen Anthony</a> and
+      <a href="https://stella-emu.github.io/theteam.html">The Stella Team</a>
+      <br>User's Guide for Stella 8.0, December 2026</p>
+    </div>
+  </div>
 </body>
 </html>

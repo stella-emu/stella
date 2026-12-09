@@ -1,33 +1,40 @@
-<html>
+<!DOCTYPE html>
+<html lang="en">
 <head>
+<meta charset="utf-8">
 <title>Stella User's Guide: Options and Settings</title>
-<style>
-  table, th, td {
-    border: 1px solid;
-    padding: 4px;
-    padding-left: 8px;
-    padding-right: 8px;
-    border-collapse: collapse;
-  }
-  p.nav {
-    text-align: center;
-  }
-</style>
+<link href="stella.css" rel="stylesheet">
 </head>
 
-<body bgcolor="#FFFFFF">
+<body id="options">
 
-  <p class="nav"><a href="index.html">Contents</a> |
-    <a href="getting-started.html">Getting Started</a> |
-    <a href="hotkeys.html">Hotkeys</a> |
-    <b>Options</b> |
-    <a href="commandline.html">Command Line</a> |
-    <a href="features.html">Features</a> |
-    <a href="properties.html">Properties</a> |
-    <a href="debugger.html">Debugger</a></p>
+  <div class="leftcolumn">
+    <a href="https://stella-emu.github.io/"><img src="graphics/menu-title.png" width="125" height="125" alt="Stella"></a>
 
-  <br>
-  <p><h1>Options and Settings</h1>
+    <div class="menuheader">User's Guide</div>
+    <ul>
+      <li><a href="index.html" id="index">Contents</a></li>
+      <li><a href="getting-started.html" id="getting-started">Getting Started</a></li>
+      <li><a href="hotkeys.html" id="hotkeys">Hotkeys</a></li>
+      <li><a href="options.html" id="options">Options</a></li>
+      <li><a href="commandline.html" id="commandline">Command Line</a></li>
+      <li><a href="features.html" id="features">Features</a></li>
+      <li><a href="properties.html" id="properties">Properties</a></li>
+      <li><a href="debugger.html" id="debugger">Debugger</a></li>
+    </ul>
+    <div class="menuheader">Stella Website</div>
+    <ul>
+      <li><a href="https://stella-emu.github.io/index.html">About Stella</a></li>
+      <li><a href="https://stella-emu.github.io/faq.html">FAQ</a></li>
+      <li><a href="https://stella-emu.github.io/downloads.html">Downloads</a></li>
+    </ul>
+  </div>
+
+  <div class="rightcolumn">
+    <div class="header"><img src="graphics/title.png" width="495" height="147" alt="Stella: A multi-platform Atari 2600 VCS emulator"></div>
+    <div class="content">
+
+  <h1>Options and Settings</h1>
   <hr>
 
   <h2><b><a name="Options">Changing Options</a></b></h2>
@@ -83,10 +90,10 @@
                   This depends on the OS and renderer used.</td><td>-fullscreen</td></tr>
           <tr><td>Stretch</td><td>In fullscreen mode, completely fill screen with the TIA image.</td><td>-tia.fs_stretch</td></tr>
           <tr><td>Adapt display...</td><td>In fullscreen mode, adapt the display's refresh rate to the game's frame rate to minimize judder.
-                  </br>Note: Not available for macOS, also some renderers may not support this</td><td>-tia.fs_refresh</td></tr>
+                  <br>Note: Not available for macOS, also some renderers may not support this</td><td>-tia.fs_refresh</td></tr>
           <tr><td>Overscan</td><td>In fullscreen mode, add overscan to the TIA image.</td><td>-tia.fs_overscan</td></tr>
           <tr><td>Correct aspect ratio</td><td>Enable aspect ratio correct scaling.
-                  </br>Note: Creates a cleaner looking TIA image when disabled (like z26 and old versions of Stella) vs. a correctly emulated aspect ratio when enabled.</td><td>-tia.correct_aspect</td></tr>
+                  <br>Note: Creates a cleaner looking TIA image when disabled (like z26 and old versions of Stella) vs. a correctly emulated aspect ratio when enabled.</td><td>-tia.correct_aspect</td></tr>
           <tr><td>V-Size adjust</td><td>Adjust the height of the TIA image.</td><td>-tia.vsizeadjust</td></tr>
         </table>
       </td>
@@ -112,7 +119,7 @@
           <tr><td>Contrast</td><td>Adjust contrast of currently selected palette</td><td>-pal.contrast</td></tr>
           <tr><td>Brightness</td><td>Adjust brightness of currently selected palette</td><td>-pal.brightness</td></tr>
           <tr><td>Gamma</td><td>Adjust gamma of currently selected palette</td><td>-pal.gamma</td></tr>
-          <tr><td>Autodetection</td><td>Enable autodetection of PAL-60/NTSC-50 based on colors used.</br>
+          <tr><td>Autodetection</td><td>Enable autodetection of PAL-60/NTSC-50 based on colors used.<br>
           Note: The detection is not very reliable and therefore uses very conservative parameters to avoid false positives.</td><td>-detectpal60<br/>-detectntsc50</td></tr>
         </table>
       </td>
@@ -133,9 +140,9 @@
           <tr><td>Phosphor</td><td>Select mode for enabling phosphor</td><td>-tv.phosphor</td></tr>
           <tr><td>Blend (phosphor)</td><td>Blend level to use in phosphor modes for all ROMs and automatic ones
                 (level needs to be manually adjusted for your particular hardware)</td><td>-tv.phosblend</td></tr>
-          <tr><td>(Scanlines) Intensity</td><td>Sets scanlines black-level intensity.</br>
+          <tr><td>(Scanlines) Intensity</td><td>Sets scanlines black-level intensity.<br>
                   Note: No scanlines in 1x mode snapshots</td><td>-tv.scanlines</td></tr>
-          <tr><td>(Scanlines) Mask</td><td>Sets the scanlines mask.</br>
+          <tr><td>(Scanlines) Mask</td><td>Sets the scanlines mask.<br>
                   Note: All masks (except 'standard') work better at higher zoom levels</td><td>-tv.scanmask</td></tr>
           <tr><td>Clone RGB</td><td>Copy 'RGB' attributes to 'Custom' TV mode sliders</td><td>&nbsp;</td></tr>
           <tr><td>Clone S-Video</td><td>Copy 'S-Video' attributes to 'Custom' TV mode sliders</td><td>&nbsp;</td></tr>
@@ -278,7 +285,7 @@
   </table>
   <br>
 
-  <p><b><a name="UserInterface">User Interface Settings</b></a> dialog (2 tabs):</p>
+  <p><b><a name="UserInterface">User Interface Settings</a></b> dialog (2 tabs):</p>
   <table style="border:hidden">
     <tr>
       <td valign="top"><img src="graphics/options_misc.png"></td>
@@ -308,7 +315,7 @@
       <td><img src="graphics/options_misc_classic.png"></td>
     </tr>
     <tr>
-      <td colspan="3"><center><img src="graphics/options_misc_light.png"></center></td>
+      <td colspan="3" style="text-align: center"><img src="graphics/options_misc_light.png"></td>
     </tr>
   </table>
   <br>
@@ -328,7 +335,7 @@
       <td valign="top">
         <img src="graphics/launcher_options_snapshots.png">
         <br><br>
-        A snapshot archive can be downloaded <a href="https://stella-emu.github.io/stella-snapshots.zip">here</a>.
+        A snapshot archive can be downloaded <a href="https://stella-emu.github.io/launcher-resources/stella-snapshots.zip">here</a>.
       </td>
       <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
       <td valign="top">
@@ -353,7 +360,6 @@
       <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
       <td valign="top"><br>This tab is described in further detail in
         <b><a href="#Debugger">Developer Options/Integrated Debugger</a></b>.</td>
-      </td>
     </tr>
   </table>
   <br>
@@ -378,7 +384,7 @@
     </tr>
   </table>
   <br>
-  </blockquote></br>
+  </blockquote><br>
 
   <h2><b><a name="Remapping">Event Remapping/Input Devices</a></b></h2>
   <blockquote>
@@ -403,7 +409,7 @@
     <ul>
       <li>Either press a key, a modifier key (Control, Shift...) or a modifier+key combination.</li>
       <li>Or use a controller direction, a button or a button+controller direction combination.</li>
-    </ul>Then that key (combination) or controller action will be bound to the selected event.</br>
+    </ul>Then that key (combination) or controller action will be bound to the selected event.<br>
     Notes:<ul>
       <li>If nothing seems to happen, either Stella can't see the input device, or the
       selected event doesn't support being remapped to the input device.</li>
@@ -439,7 +445,7 @@
   to map the combo event itself to some action, as described in the 'remap an
   event' section above.</p>
 
-  </p></br>
+  <br>
 
   <p><b><a name="DevicesPorts">Device and port</a></b> settings can be configured under the 'Devices & Ports' tab, shown below:</p>
   <table style="border:hidden">
@@ -495,7 +501,7 @@
     </tr>
   </table>
 
-  </blockquote></br>
+  </blockquote><br>
 
   <h2><b><a name="ROMInfo">ROM Launcher</a></b></h2>
   <blockquote>
@@ -550,7 +556,7 @@
   chunk, keyword 'Title', for JPGs, the EXIF field 'ImageDescription' is used.
   </li>
 
-  <p>An <a href="https://stella-emu.github.io/stella-snapshots.zip">archive</a> of
+  <p>An <a href="https://stella-emu.github.io/launcher-resources/stella-snapshots.zip">archive</a> of
   updated snapshots is available on the Stella webpage.	For links to even more
   launcher images and bezels, look <a href="https://stella-emu.github.io/downloads.html">here</a>.
   This archive may be updated periodically as new ROMs are found, and also
@@ -594,7 +600,7 @@
       characters here will show only those files that match that
       pattern. For example, typing 'Activision' will show only files that
       contain the word 'Activision' in their name. This is very useful for
-      quickly finding a group of related ROMs.</br>
+      quickly finding a group of related ROMs.<br>
       Note that the search is not case sensitive, so you don't need to worry
       about capital or lower-case letters. You also can use '*' and '?' as
       wildcards. E.g. for '(198?)*atari' only ROMs from the 1980s made by
@@ -608,7 +614,7 @@
       Load a random ROM from the current file list.
     </li>
   </ul>
-  </br>
+  <br>
 
   <h3><b><a name="FavoriteROMs">Favorite ROMs and Directories</a></b></h3>
   Stella allows to manually favor ROMs and directories and also automatially
@@ -634,7 +640,7 @@
   favored ROMs) and are only present in the current ROM path. Their default ROM
   sort order can be changed (see
   <b><a href="#ROMLauncherContextMenu">ROM Launcher Context Menu</a></b>).</p>
-  </br>
+  <br>
 
   <h3><b><a name="ROMLauncherContextMenu">ROM Launcher Context Menu</a></b></h3>
 
@@ -691,7 +697,7 @@
     </li>
     <li>
       <p><b>High scores</b> (or 'Control + H'): Opens the
-      <b><a href="features.html#HighScores"></b>High Scores</a> dialog for the selected ROM.
+      <b><a href="features.html#HighScores">High Scores</a></b> dialog for the selected ROM.
       Only available if high score properties have been setup for the ROM.</p>
     </li>
     <li>
@@ -708,7 +714,7 @@
   'Control + D' includes/excludes subdirectories, 'Control + R' reloads the
   listing, 'Alt + R' ('Cmd + R' on macOS) loads a random ROM, and 'Control + O'
   opens the Options dialog.</p>
-  </blockquote></br>
+  </blockquote><br>
 
 
 
@@ -743,7 +749,7 @@
     <li>If a valid ROM doesn't have a properties entry, it will be
       ignored.</li>
   </ul>
-  </blockquote></br>
+  </blockquote><br>
 
   <h2><b><a name="Debugger">Developer Options/Integrated Debugger</a></b></h2>
   <blockquote>
@@ -838,7 +844,7 @@
           </tr>
           <tr>
             <td>Strict ARM emulation ...</td>
-            <td>Thumb ARM emulation throws an exception and enters the debugger on fatal errors.</br>
+            <td>Thumb ARM emulation throws an exception and enters the debugger on fatal errors.<br>
               For ELF ROMs, this option additionally checks for valid write accesses.</td>
             <td><span style="white-space:nowrap">-dev.thumb.trapfatal</span></td>
           </tr>
@@ -863,25 +869,25 @@
       'Custom' option allows testing for glitch combinations.</td><td>-dev.tia.type</td></tr>
     <tr><td>Inverted HMOVE clock...</td><td>Emulates the Kool-Aid Man
       collision and Cosmic Ark stars glitches for the given objects.</td>
-      <td>-dev.tia.plinvphase</br>-dev.tia.msinvphase</br>-dev.tia.blinvphase</td></tr>
+      <td>-dev.tia.plinvphase<br>-dev.tia.msinvphase<br>-dev.tia.blinvphase</td></tr>
     <tr><td>Short late HMOVE</td><td>Emulates one pixel too short late HMOVEs for the given objects.
             This causes e.g. shifted flashcart menues.</td>
-      <td>-dev.tia.pllatehmove</br>-dev.tia.mslatehmove</br>-dev.tia.bllatehmove</td></tr>
+      <td>-dev.tia.pllatehmove<br>-dev.tia.mslatehmove<br>-dev.tia.bllatehmove</td></tr>
     <tr><td>Late RESPx for</td><td>Emulates RESPx strobed during HBLANK at the start of an
             HMOVE shifting the given objects one pixel right, as seen on some
             consoles (e.g. Light Sixer and Jr.).</td>
-      <td>-dev.tia.pllaterespx</br>-dev.tia.mslaterespx</br>-dev.tia.bllaterespx</td></tr>
+      <td>-dev.tia.pllaterespx<br>-dev.tia.mslaterespx<br>-dev.tia.bllaterespx</td></tr>
     <tr><td>Delayed Playfield</td><td>Emulates playfield changes moved
       by one color clock. This e.g. causes glitches in Pesco (stray playfield
       pixel), Quick Step! (colored step borders) and Matchie (vertical line at pixel 79).</td>
-      <td>-dev.tia.delaypfbits</br>-dev.tia.delaypfcolor</br>-dev.tia.pfscoreglitch</td></tr>
+      <td>-dev.tia.delaypfbits<br>-dev.tia.delaypfcolor<br>-dev.tia.pfscoreglitch</td></tr>
     <tr><td>Delayed Background</td><td>Emulates background color register changes delayed
       by one color clock. This causes stray pixel in the Indy 500 menu hack.</td>
       <td>-dev.tia.delaybkcolor</td></tr>
     <tr><td>Delayed VDEL... swap for</td><td>Emulates a VDELP0/P1/BL swap
       delayed by one color clock. This e.g cause glitches in the He-Man title
       screen.</td>
-      <td>-dev.tia.delayplswap</br>-dev.tia.delayblswap</td></tr>
+      <td>-dev.tia.delayplswap<br>-dev.tia.delayblswap</td></tr>
     </table>
       </td>
     </tr>
@@ -929,7 +935,7 @@
             <td>
               When the Time Machine is enabled, Stella will automatically
               buffer save states in the interval described below. The user
-              can then navigate back and forth within the recorded timeline.</br>
+              can then navigate back and forth within the recorded timeline.<br>
               Note: This buffer is identical with the one described in
               <a href="debugger.html#GlobalButtons"><b>Debugger - Global Buttons</b></a>.
               It is independent from the save states manually created with F9.
@@ -1019,23 +1025,20 @@
         in round brackets indicates ROM size. For the given example,
         the bankswitch type was auto-detected as 4K, and the file size was
         4K (4096 bytes).</li>
-      </li>
-    </ol></p></li>
+    </ol></li>
   </ul></p>
 
   <p>Finally, Stella contains an extensive, built-in debugger. Have a look at
   <a href="debugger.html">this page</a> for integrated debugger documentation.</p>
-  </blockquote></br>
+  </blockquote><br>
 
-  <br><br>
-  <p class="nav"><a href="index.html">Contents</a> |
-    <a href="getting-started.html">Getting Started</a> |
-    <a href="hotkeys.html">Hotkeys</a> |
-    <b>Options</b> |
-    <a href="commandline.html">Command Line</a> |
-    <a href="features.html">Features</a> |
-    <a href="properties.html">Properties</a> |
-    <a href="debugger.html">Debugger</a></p>
-
+    </div>
+    <div class="footer"><hr><p>Copyright &copy; 1995-2026
+      <a href="http://www.bradfordmott.com">Bradford W. Mott</a>,
+      <a href="http://minbar.org">Stephen Anthony</a> and
+      <a href="https://stella-emu.github.io/theteam.html">The Stella Team</a>
+      <br>User's Guide for Stella 8.0, December 2026</p>
+    </div>
+  </div>
 </body>
 </html>

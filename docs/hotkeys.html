@@ -1,33 +1,40 @@
-<html>
+<!DOCTYPE html>
+<html lang="en">
 <head>
+<meta charset="utf-8">
 <title>Stella User's Guide: Keyboard, Hotkeys and Controllers</title>
-<style>
-  table, th, td {
-    border: 1px solid;
-    padding: 4px;
-    padding-left: 8px;
-    padding-right: 8px;
-    border-collapse: collapse;
-  }
-  p.nav {
-    text-align: center;
-  }
-</style>
+<link href="stella.css" rel="stylesheet">
 </head>
 
-<body bgcolor="#FFFFFF">
+<body id="hotkeys">
 
-  <p class="nav"><a href="index.html">Contents</a> |
-    <a href="getting-started.html">Getting Started</a> |
-    <b>Hotkeys</b> |
-    <a href="options.html">Options</a> |
-    <a href="commandline.html">Command Line</a> |
-    <a href="features.html">Features</a> |
-    <a href="properties.html">Properties</a> |
-    <a href="debugger.html">Debugger</a></p>
+  <div class="leftcolumn">
+    <a href="https://stella-emu.github.io/"><img src="graphics/menu-title.png" width="125" height="125" alt="Stella"></a>
 
-  <br>
-  <p><h1>Keyboard, Hotkeys and Controllers</h1>
+    <div class="menuheader">User's Guide</div>
+    <ul>
+      <li><a href="index.html" id="index">Contents</a></li>
+      <li><a href="getting-started.html" id="getting-started">Getting Started</a></li>
+      <li><a href="hotkeys.html" id="hotkeys">Hotkeys</a></li>
+      <li><a href="options.html" id="options">Options</a></li>
+      <li><a href="commandline.html" id="commandline">Command Line</a></li>
+      <li><a href="features.html" id="features">Features</a></li>
+      <li><a href="properties.html" id="properties">Properties</a></li>
+      <li><a href="debugger.html" id="debugger">Debugger</a></li>
+    </ul>
+    <div class="menuheader">Stella Website</div>
+    <ul>
+      <li><a href="https://stella-emu.github.io/index.html">About Stella</a></li>
+      <li><a href="https://stella-emu.github.io/faq.html">FAQ</a></li>
+      <li><a href="https://stella-emu.github.io/downloads.html">Downloads</a></li>
+    </ul>
+  </div>
+
+  <div class="rightcolumn">
+    <div class="header"><img src="graphics/title.png" width="495" height="147" alt="Stella: A multi-platform Atari 2600 VCS emulator"></div>
+    <div class="content">
+
+  <h1>Keyboard, Hotkeys and Controllers</h1>
   <hr>
 
   <h2><b><a name="Keyboard">Keyboard Layout</a></b></h2>
@@ -44,7 +51,7 @@
   following layout image as reference where to find the US keys on your keyboard.
   </p>
   <p><img src="graphics/qwertz.png"></p>
-  </blockquote></br>
+  </blockquote><br>
 
   <h2><b><a name="Hotkeys">Hotkeys</a></b></h2>
   <blockquote>
@@ -208,13 +215,13 @@
     </tr>
 
     <tr>
-      <td colspan="3"><center><font size="-1">
+      <td colspan="3" class="note">
       &#185; only if "Console" is set to "Atari 7800" in <b><a href="options.html#Debugger">Developer Settings</a></b>.
-      </font></center></td>
+      </td>
     </tr>
   </table>
 
-  </br>
+  <br>
   <p><b>Joystick, Booster Grip (&#185;), Sega Genesis (&#178;) & Joy 2B+ (&#179;) Controller (can be remapped)</b></p>
 
   <table style="border: hidden">
@@ -273,7 +280,7 @@
     </tr>
   </table>
 
-  </br>
+  <br>
   <p><b>Paddle Controller (digital emulation) (can be remapped)</b></p>
 
   <table style="border: hidden">
@@ -350,7 +357,7 @@
     </tr>
   </table>
 
-  </br>
+  <br>
   <p><b>Driving Controller (can be remapped)</b></p>
 
   <table style="border: hidden">
@@ -397,7 +404,7 @@
     </tr>
   </table>
 
-  </br>
+  <br>
   <p><b>Trackball & Light Gun Controller (uses mouse, left port only)</b></p>
 
   <table>
@@ -411,7 +418,7 @@
     </tr>
   </table>
 
-  </br>
+  <br>
   <p><b>Keyboard Controller (can be remapped)</b></p>
 
   <table style="border: hidden">
@@ -500,7 +507,7 @@
     </tr>
   </table>
 
-  </br>
+  <br>
   <p><b>Kid Vid Voice Module (can be remapped via Keyboard Controller and Console Controls)</b></p>
 
   <table BORDER=2>
@@ -521,9 +528,9 @@
       <td>F6 (Left = B), F7 (Right = B)</td>
     </tr>
     <tr>
-      <td>Skip current song (except initial songs of</br>
+      <td>Skip current song (except initial songs of<br>
         Berenstain Bears and Harmony Smurf) &#178;</td>
-      <td>P (Right Pad Button '6'),</br>
+      <td>P (Right Pad Button '6'),<br>
         F1 ('Select Game')</td>
       <td>-</td>
     </tr>
@@ -533,7 +540,7 @@
     </tr>
   </table>
 
-  </br>
+  <br>
   <p><b>CompuMate Controller (cannot be remapped)</b></p>
 
   <table BORDER=2>
@@ -559,7 +566,7 @@
     <tr><td>&quot; </td><td>" (Shift + ') or Shift + 0 </td></tr>
   </table>
 
-  </br>
+  <br>
   <p><b>Audio & Video Keys (can be remapped)</b></p>
   <table BORDER=2 cellpadding=4>
     <tr>
@@ -585,14 +592,14 @@
     </tr>
     <tr>
       <td>Switch to next <i>larger</i> zoom level in windowed mode,
-      </br>toggle stretching in fullscreen mode</td>
+      <br>toggle stretching in fullscreen mode</td>
       <td>Alt + =</td>
       <td>Cmd + =</td>
     </tr>
 
     <tr>
       <td>Switch to next <i>smaller</i> zoom level in windowed mode,
-      </br>toggle stretching in fullscreen mode</td>
+      <br>toggle stretching in fullscreen mode</td>
       <td>Alt + -</td>
       <td>Cmd + -</td>
     </tr>
@@ -603,7 +610,7 @@
     </tr>
     <tr>
       <td>Toggle adapting display refresh rate to game frame rate
-      </br>Note: Not available for macOS, also some renderers may not support this</td>
+      <br>Note: Not available for macOS, also some renderers may not support this</td>
       <td>Alt + R</td>
       <td>-</td>
     </tr>
@@ -663,13 +670,13 @@
       <td>Control + B</td>
     </tr>
     <tr>
-      <td colspan="3"><center><font size="-1">
-      These settings can also be changed using <a href="#GlobalKeys"><b>Global Keys</a></font></center>
+      <td colspan="3" class="note">
+      These settings can also be changed using <a href="#GlobalKeys"><b>Global Keys</b></a>
       </td>
     </tr>
   </table>
 
-  </br>
+  <br>
   <p><b>Palettes Keys (can be remapped)</b></p>
   <table BORDER=2 cellpadding=4>
     <tr>
@@ -714,13 +721,13 @@
       <td>Cmd + 0</td>
     </tr>
     <tr>
-      <td colspan="3"><center><font size="-1">
-        These settings can also be changed using <a href="#GlobalKeys"><b>Global Keys</a></font></center>
+      <td colspan="3" class="note">
+        These settings can also be changed using <a href="#GlobalKeys"><b>Global Keys</b></a>
       </td>
     </tr>
   </table>
 
-  </br>
+  <br>
   <p><b>TV Effects Keys (can be remapped)</b></p>
 
   <table BORDER=2 cellpadding=4>
@@ -805,17 +812,17 @@
       <td>Cmd + 6</td>
     </tr>
     <tr>
-      <td colspan="3"><center><font size="-1">
-        These settings can also be changed using <a href="#GlobalKeys"><b>Global Keys</a></font></center>
+      <td colspan="3" class="note">
+        These settings can also be changed using <a href="#GlobalKeys"><b>Global Keys</b></a>
       </td>
     </tr>
     <tr>
-      <td colspan="3"><center><font size="-1">
-      Items marked as (*) will also switch to 'Custom' TV effects mode</font></center></td>
+      <td colspan="3" class="note">
+      Items marked as (*) will also switch to 'Custom' TV effects mode</td>
     </tr>
   </table>
 
-  </br>
+  <br>
   <p><b>Input Devices & Ports Keys (can be remapped)</b></p>
 
   <table BORDER=2 cellpadding=4>
@@ -919,7 +926,7 @@
     </tr>
 
     <tr>
-      <td>Toggle allowing all four directions on joystick</br>
+      <td>Toggle allowing all four directions on joystick<br>
         to be pressed simultaneously</td>
       <td>Control + F6</td>
       <td>Control + F6</td>
@@ -939,13 +946,13 @@
 
     <tr>
       <td>Select <i>previous</i> controllers emulated by the mouse
-        </br>(all, analog, none)</td>
+        <br>(all, analog, none)</td>
       <td>Shift-Control + F8</td>
       <td>Shift-Control + F8</td>
     </tr>
     <tr>
       <td>Select <i>next</i> controllers emulated by the mouse
-        </br>(all, analog, none)</td>
+        <br>(all, analog, none)</td>
       <td>Control + F8</td>
       <td>Control + F8</td>
     </tr>
@@ -985,13 +992,13 @@
 
     <tr>
       <td>Select <i>previous</i> mouse cursor visiblity option
-        (-UI, -Emulation/</br>-UI, +Emulation/+UI, -Emulation/+UI, +Emulation)</td>
+        (-UI, -Emulation/<br>-UI, +Emulation/+UI, -Emulation/+UI, +Emulation)</td>
       <td>Shift-Control + F12</td>
       <td>Shift-Control + F12</td>
     </tr>
     <tr>
       <td>Select <i>next</i> mouse cursor visiblity option
-        (-UI, -Emulation/</br>-UI, +Emulation/+UI, -Emulation/+UI, +Emulation)</td>
+        (-UI, -Emulation/<br>-UI, +Emulation/+UI, -Emulation/+UI, +Emulation)</td>
       <td>Control + F12</td>
       <td>Control + F12</td>
     </tr>
@@ -1059,12 +1066,12 @@
     </tr>
 
     <tr>
-      <td>Switch mouse to <i>previous</i> controller emulation mode</br>(see <b><a href="properties.html#ControllerProps">Controller Properties</a></b>)</td>
+      <td>Switch mouse to <i>previous</i> controller emulation mode<br>(see <b><a href="properties.html#ControllerProps">Controller Properties</a></b>)</td>
       <td>Shift-Control + 0</td>
       <td>Shift-Control + 0</td>
     </tr>
     <tr>
-      <td>Switch mouse to <i>next</i> controller emulation modes</br>(see <b><a href="properties.html#ControllerProps">Controller Properties</a></b>)</td>
+      <td>Switch mouse to <i>next</i> controller emulation modes<br>(see <b><a href="properties.html#ControllerProps">Controller Properties</a></b>)</td>
       <td>Control + 0</td>
       <td>Control + 0</td>
     </tr>
@@ -1081,13 +1088,13 @@
     </tr>
 
     <tr>
-      <td colspan="3"><center><font size="-1">
-        These settings can also be changed using <a href="#GlobalKeys"><b>Global Keys</a></font></center>
+      <td colspan="3" class="note">
+        These settings can also be changed using <a href="#GlobalKeys"><b>Global Keys</b></a>
       </td>
     </tr>
   </table>
 
-  </br>
+  <br>
   <a name="DeveloperKeys"></a>
   <p><b>Developer Keys (can be remapped)</b></p>
 
@@ -1105,7 +1112,7 @@
     </tr>
 
     <tr>
-      <td>Toggle frame stats</br>(scanline count/FPS/BS type etc.)</td>
+      <td>Toggle frame stats<br>(scanline count/FPS/BS type etc.)</td>
       <td>Alt + L</td>
       <td>Cmd + L</td>
     </tr>
@@ -1237,13 +1244,13 @@
     </tr>
 
     <tr>
-      <td colspan="3"><center><font size="-1">
-        These settings can also be changed using <a href="#GlobalKeys"><b>Global Keys</a></font></center>
+      <td colspan="3" class="note">
+        These settings can also be changed using <a href="#GlobalKeys"><b>Global Keys</b></a>
       </td>
     </tr>
   </table>
 
-  </br>
+  <br>
   <p><b><a name="GlobalKeys">Global Keys</a> (can be remapped)</b></p>
   <p>These keys allow selecting and changing settings without having to remember
     the dedicated hotkeys. The global keys are grouped by 'Audio & Video',
@@ -1294,7 +1301,7 @@
     </ul>
   </p>
 
-  </br>
+  <br>
   <p><b>Other Emulation Keys (can be remapped)</b></p>
 
   <table BORDER=2 cellpadding=4>
@@ -1336,7 +1343,7 @@
     </tr>
 
     <tr>
-      <td>Save continuous PNG snapshots</br>(per interval defined in <a href="options.html#Snapshots"><b>Snapshot Settings</b></a>)</td>
+      <td>Save continuous PNG snapshots<br>(per interval defined in <a href="options.html#Snapshots"><b>Snapshot Settings</b></a>)</td>
       <td>Control-Alt + S</td>
       <td>Control-Cmd + S</td>
     </tr>
@@ -1417,7 +1424,7 @@
     </tr>
   </table>
 
-  </br>
+  <br>
   <p><b>UI Keys (can be remapped)</b></p>
 
   <table BORDER=2 cellpadding=4>
@@ -1543,7 +1550,7 @@
     </tr>
   </table>
 
-  </br>
+  <br>
   <p><b>Additional Launcher Keys (most cannot be remapped)</b></p>
   <table BORDER=2 cellpadding=4>
     <tr>
@@ -1662,7 +1669,7 @@
     </tr>
   </table>
 
-  </br>
+  <br>
   <p><b><a name="TextEditKeys">UI Keys in Text Editing areas</a> (cannot be remapped)</b></p>
 
   <table BORDER=2 cellpadding=4>
@@ -1792,9 +1799,9 @@
       <td>Cmd + Y, Shift-Cmd + Z</td>
     </tr>
   </table>
-  </br>
+  <br>
 
-  </blockquote></br>
+  </blockquote><br>
 
   <h2><b><a name="ControlMap">Controller Map</a></b></h2>
   <blockquote>
@@ -1923,17 +1930,15 @@
       <td> N/A</td>
     </tr>
   </table>
-  </blockquote></br>
+  </blockquote><br>
 
-  <br><br>
-  <p class="nav"><a href="index.html">Contents</a> |
-    <a href="getting-started.html">Getting Started</a> |
-    <b>Hotkeys</b> |
-    <a href="options.html">Options</a> |
-    <a href="commandline.html">Command Line</a> |
-    <a href="features.html">Features</a> |
-    <a href="properties.html">Properties</a> |
-    <a href="debugger.html">Debugger</a></p>
-
+    </div>
+    <div class="footer"><hr><p>Copyright &copy; 1995-2026
+      <a href="http://www.bradfordmott.com">Bradford W. Mott</a>,
+      <a href="http://minbar.org">Stephen Anthony</a> and
+      <a href="https://stella-emu.github.io/theteam.html">The Stella Team</a>
+      <br>User's Guide for Stella 8.0, December 2026</p>
+    </div>
+  </div>
 </body>
 </html>
