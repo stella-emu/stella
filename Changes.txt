@@ -14,6 +14,9 @@
 
 7.0 to 8.0 (Dec dd, 2026)
 
+  * Note: because of major codebase changes, the state file format has
+          changed, and old state files will not work with this release.
+
   * Ported Stella to SDL3, with all the improvements that the latest
     version of SDL provides (issue #978).
 
@@ -40,10 +43,11 @@
   * Added support for CompuMate cassette load/save for binary images
     (Basic, PictureMate, SoundMate).  Special thanks to Golden Child
     for their initial implementation in MAME, and for sharing this
-    with Stella (issue# 79).
+    with Stella (issue #79).
 
   * Added support for AR/Supercharger cassette load from MP3 and WAV,
-    using real Supercharger BIOS (issue #286).
+    using real Supercharger BIOS, loaded from SCBIOS.zip (NTSC or
+    PAL BIOS chosen to match the display format) (issue #286).
 
   * Added full KidVid audio support; simply place KidVidAudio.zip in
     your config directory (see docs).
@@ -61,8 +65,16 @@
     to the (now master) volume, so TIA sound can be set independently
     of AtariVox speech and KidVid audio.
 
+  * Changing the audio sample rate now takes effect immediately.
+
   * Paddle / Driving Controller; extra buttons added for both left and
     right paddle.
+
+  * Joystick axes beyond the first four can now be mapped and are saved
+    (issue #1063).
+
+  * Fixed controller pins 5 and 9 being swapped in the code, debugger
+    widgets and event names (issue #1159, #1164).
 
   * Added option for switching Stella's theme in sync with OS
     (issue #959).
@@ -84,6 +96,31 @@
   * Huge rework of the UI code, allowing dynamic layout of widgets,
     fonts and resizing of windows (issue #291).
 
+  * Every UI font is now its own setting ('ui.font.dialog', '.launcher',
+    '.rominfo', '.info', '.small', '.debuggerlabel', '.debuggertext',
+    '.debuggerdisasm').  The old font settings are not carried over, so
+    fonts revert to defaults after upgrading.
+
+  * HiDPI mode is now Auto/On/Off and can be changed while running; UI
+    scaling also works at fractional pixel densities and when moving
+    between displays.
+
+  * The 'video' renderer setting now defaults to 'auto', which picks the
+    best SDL3 renderer for the platform (Direct3D 9 on Windows for now);
+    the renderer actually in use is shown in Video & Audio settings.
+
+  * UI improvements:
+    - ROM info area and launcher buttons can be toggled without a restart
+    - MP3/WAV files (Supercharger tapes) have a cassette icon in the
+      launcher
+    - Tabbed dialogs remember the last selected tab (per session)
+    - List scrollbars are hidden when not needed
+    - 'Confirm exit' is now honoured for every way of exiting (Ctrl-Q,
+      closing the window, etc.)
+    - Dialogs use a smaller font when the TIA window is too small for
+      the selected one (setting is unchanged), and 'Dialog too large'
+      suggests a fix (issue #1200)
+
   * Added 'sscrop' commandline argument and associated UI item that
     crops saved PNG snapshots, removing black borders (issue #1106).
 
@@ -104,17 +141,29 @@
 
   * Changing controllers while a game runs (hotkeys or Game Properties)
     is now reliable:
-    - state files and rewind survive the change; a controller saved as
+    - State files and rewind survive the change; a controller saved as
       another type is skipped, keeping the current one
     - KidVid audio stops, a CompuMate keeps its cassette state, and a
       light gun shows the cursor
-    - the change-controller hotkeys start from the detected type (and
+    - The change-controller hotkeys start from the detected type (and
       the correct port with swapped ports), and skip CompuMate
     - QuadTari now saves and resets its two attached controllers
 
+  * Fixed several long-standing bugs and crashes:
+    - KidVid onscreen message showing the wrong game name
+    - Launcher 'Go Up' button in the bottom bar not working (issue #1047)
+    - Crash when a ROM file can't be read (issue #1053)
+    - Crash when rewinding after toggling fullscreen (issue #1078)
+    - Crash in favorites handling (issue #1118)
+    - Possible crash from onscreen messages sent by PlusROM/Supercharger
+      loads (race condition)
+    - KidVid leaking an audio stream for every song played or skipped
+    - Small memory leaks in the UI
+    - '-listrominfo' output in the wrong order
+
   * Fixed analog sticks being impossible to map in Input settings when
     the controller has an axis that rests off-centre, such as an analog
-    trigger (issue #797).  This requires more testing, since the actual
+    trigger (issue #797, #1147).  This requires more testing, since the actual
     report is for a PS3 controller, which I don't have.
 
   * Several fixes for ELF cartridges:
@@ -124,6 +173,9 @@
       valid and resolves to 0
     - Fixed the TV format chosen by filename pattern or autodetection
       being ignored, always starting as NTSC (issue #1096)
+    - Added vcsWrite4() to the ELF vcsLib (Dionoid)
+    - Loading a state (and rewinding) recompiles ARM code only once
+      the whole state is loaded, instead of several times
 
   * Converted Perl programs in src/tools to Python, and found/fixed
     some bugs in the process.
@@ -133,18 +185,40 @@
     - Implemented proper PA7 behaviour in M6532 (issue #108)
     - Implemented 'Late RESPx' behaviour exhibited on some consoles
       (Light sixer, Jr.) (issue #699)
+    - Fixed missing playfield collisions during HMOVE blanks (issue #548)
+    - Fixed undefined behaviour in the playfield during an extended
+      HBLANK after RSYNC
     - Properly initialise HMxy shadow registers (issue #1081)
+    - VSYNC now only takes effect once it has lasted at least 2
+      scanlines, as on a real TV; shorter pulses are ignored
+    - TV jitter emulation now also considers VBLANK during VSYNC, at
+      jitter sensitivity 6 and above
     - Polling SWCHA multiple times per frame now detects events and
       works as expected; fixes California Games not passing BMX event,
       and others (issue #858, #689)
     - Enhanced PAL-60 detection, searches for signature (e.g. PAL60)
       in ROM (issue #1061)
+    - Improved the default NTSC custom palette
     - PAL gray colors; aligned gray colors in the standard PAL palette
-    - 3E hotspot mirrors; added missing mirrors to 3E hotspot handling
+      (issue #1066)
+    - 3E/3E+ now decode A12; writes to cart space at $F000-$F03F no
+      longer reach the TIA or switch banks
+    - Fixed 3E+ games using RAM banks and PlusROM together (issue #1058)
+    - Fixed 3EX RAM banks at 64K and above aliasing lower banks, and RAM
+      being allocated at twice its size (Newbroo-Games)
+      (issue #1177, #1176, #728)
     - Fixed AtariVox speech bytes lost after EEPROM access (Omicron,
       Palomino), and Omicron's first phrase starting late
     - Fixed a new SaveKey/AtariVox sometimes loading stale EEPROM data
       when controllers were changed
+    - Fixed autodetection writing to SaveKey/AtariVox EEPROM (issue #1191)
+    - Fixed potential memory corruption in DPC+ and CDF (issue #127)
+    - Fixed CDFJ+/CDF fast-fetch false trigger; thanks to Andrew Davie
+      (issue #1190)
+    - TV jitter and player sprite state now survive a state load
+    - Added joystick detection pattern for RubyQ
+    - PlusROM now allows only one request at a time, as on real hardware
+      (nikaotix) (issue #1089)
 
   * Debugger improvements:
     - Fixed bug with 2K ROMs sometimes not being disassembled correctly
@@ -152,20 +226,23 @@
     - Fixed possible crash when debugging E7 ROMs (issue #1017); the fix
       was included in 7.0 but not listed there
     - Several improvements to the disassembler, including ability to save
-      multi-bank ROM disassembly files; currently doesn't support all
-      bankswitch schemes, and needs further testing (issue #604)
+      multi-bank ROM disassembly files, better disassembly of code in ZP
+      RAM, self-modified code marked with '~', and code search seeded by
+      access counts; currently doesn't support all bankswitch schemes, and
+      needs further testing (issue #604)
     - dbg.logexec; new option to log debugger script execution output
       to a file, also adds dbg.script command-line parameter (issue #1121)
     - CPU register address tracking improved; better display of addresses
       in CPU registers
     - Duplicate label warning; debugger now warns when a label is defined
-      that already exists
+      that already exists (issue #1067)
     - resMP1() display bug fixed in the debugger output
     - Yacc/Bison (debugger prompt parsing) code converted to modern C++
+      (issue #241)
     - Uppercase hex setting was not being saved; fixed
     - Cheat code dialog; double-Escape bug fixed, also fixes long-standing
       debugger "Search RAM" Escape lockup
-    - Added developer option for disabling PlusROM support
+    - Added developer option for disabling PlusROM support (issue #1019)
     - Fixed location of debugger script not matching documentation
       (issue #1120)
     - Fix controller widget crash in I/O tab in certain cases (issue #954)
@@ -180,7 +257,7 @@
     - Prompt command arguments are now validated more strictly; 'type'
       with an invalid end address no longer hangs, 'ram' and 'rom' reject
       values over $ff, 'cheat' accepts more than one code, and extra
-      arguments are reported instead of silently ignored
+      arguments are reported instead of silently ignored (issue #1199)
     - Fixed a nested 'exec' in a debugger script changing the file prefix
       used by the outer script
     - Fixed crash when a debugger script runs itself (directly or via
@@ -197,7 +274,7 @@
     - 'timer' serialization; timer state now saved/restored with
       savestates (issue #1116)
     - Fixed timers saved with 'save' not loading back correctly when they
-      used mirrors ('+'), any bank ('*') or specific banks (issue #932)
+      used mirrors ('+'), any bank ('*') or specific banks (issue #932, #1077)
     - 'timer' now reports invalid arguments, instead of silently using
       an invalid bank
     - 'runTo' now reports the correct instruction count, and 'runTo' /
@@ -214,6 +291,27 @@
     - Fixed watches on expressions (e.g. 'watch {a+1}') always showing
       'BAD WATCH', and watches containing spaces not loading from a
       saved debugger script
+    - Fixed T1024 timer clocks display (issue #1057)
+    - Fixed Starpath/Supercharger disassembly, broken since 6.7 (issue #1075)
+    - Fixed Carry flag display not updating when stepping (issue #1131)
+    - Fixed crash using the mouse wheel in the TIA zoom window (issue #1141)
+    - Fixed false 'write to read port' breaks on E7 carts (issue #1105)
+    - Out-of-band peek/poke no longer increase access counters (issue #1178)
+    - Fixed 'saveRom' for 4K CommaVid ROMs writing the ROM twice and losing
+      the saved RAM
+    - Fixed breakpoints in bank 255
+    - Fixed Cart RAM labels for banked RAM beyond bank 0 (3E, 3E+, 3EX,
+      GL), and 3EX page headings wrapping at 64K
+    - Fixed crash using '?' with 'saveDis'
+    - Config, DASM list and symbol files now load before autoexec scripts
+      run
+    - 'help' is now case-insensitive
+    - Added 'busyRate' command (Christian Hammers)
+    - Conditional expressions no longer need surrounding {}
+      (still accepted)
+    - Added MVC cart widget, and more hotspot info for UA carts
+    - PlusROM area keeps the last sent/received data
+    - Disassembly labels now honour the uppercase hex setting
 
   * Efficiency improvements:
     - Serializer completely reworked; much faster state save/load,
@@ -222,6 +320,7 @@
       better caching, fixed a critical bug where data was read 8 bytes
       at a time instead of in bulk
     - TIA rendering; eliminated per-pixel multiplies and divides in hot path
+    - TIA and audio processing: about 10% less CPU
     - LinkedObjectPool switched from std::list to std::vector (cache-friendly)
     - PNGLibrary; zero-copy loading implemented
     - JPGLibrary; files now loaded once (previously loaded twice: once for
@@ -236,12 +335,15 @@
     - Fixed state save files being very large when they didn't need to be
     - Dialog surfaces now upload up to 50% less data per frame, and bezels
       up to 98% less data per frame
+    - Window resizing reallocates textures ~69% less often
 
   * For the Windows port:
     - FSNodeWINDOWS now uses UTF-16 internally; fixes corruption and not
       saving to correct directories with non-ASCII filenames
       (issue #1051, #1054, #1084, #1133)
     - Added a native Windows on ARM port
+    - The installer now removes DLLs left by a previous install
+      (old SDL2.dll, etc.)
     - Visual Studio 2026 Community Edition now required for C++23
 
   * For the Mac port:
@@ -251,6 +353,11 @@
     - ROM drag-and-drop onto the Stella app icon now supported
     - Bundles a patched SDL 3.4.22, which keeps window contents in step with
       the window during live resizing, and fixes a Metal error when exiting
+    - Fixed launcher/debugger being maximized after toggling fullscreen;
+      macOS native fullscreen (green button, Ctrl-Cmd-F) is now disabled,
+      since it put Stella's fullscreen state out of sync
+    - Home directory is now found properly instead of using a hardcoded
+      path
     - Xcode 26.0 now required for C++23
 
   * For the Linux/UNIX port:
@@ -260,28 +367,54 @@
     - Wayland/HiDPI improvements due to SDL3
     - Restore printing from -help to not use paging; instead the user
       can pipe through less, as expected by most UNIX apps (issue #962)
+    - Fixed compiling with GUI support disabled (issue #1169)
+    - Fixed cross-compiling; configure now uses the host pkg-config
+      (Stephen Kitt) (issue #1065)
+    - 'configure' detects SDL3 properly and accepts alternate paths for
+      all libraries
+    - Debian package build now lists libgtest-dev as a build dependency
+      (SvOlli) (issue #1049)
     - g++-13 or clang 19 now required for C++23
 
   * For the libretro port:
-    - RetroAchievements; basic support added
+    - RetroAchievements; basic support added (issue #946)
     - KidVid WAV playback; libretro port can now play WAV files for KidVid
       carts (KidVidAudio.zip goes in saves/stella/)
     - Keyboard/Keypad controller handling added; Star Raiders now playable
-    - SaveKey/AtariVox support added (NVRAM files go in saves/stella/nvram)
+      (issue #963)
+    - Added mouse input for dial/wheel/trackball, analog deadzone, paddle
+      absolute/relative mode, lightgun crosshair and vertical overscan crop
+      options; fixed aspect ratio, palette option and audio pacing
+      (hunterk) (#1083, #1085)
+    - SaveKey/AtariVox support added; NVRAM files go in saves/stella/nvram
     - AtariVox speech emulation added (real devices not supported)
     - Expanded controller list in RetroArch UI with documentation
     - Choosing a controller for a port now actually plugs it in, at boot or
       while a game runs; 'Automatic' restores the ROM's own controller
     - Savestate size is now fixed per ROM, so rewind and run-ahead no
       longer fail during AtariVox speech or after a controller change
-    - Core options v2 categories with legacy fallback
+    - Core options v2 categories with legacy fallback (issue #1114, #1115)
     - FSNodeLIBRETRO rewritten as a proper FSNode implementation; fixes
       file load/save issues
-    - Android 16 KB page support
-    - webOS added to CI
-    - Savestates fixed (was saving all zeroes, loading past end of data)
+    - Android 16 KB page support (issue #1148)
+    - webOS added to CI (issue #1129)
+    - Savestates fixed: was saving all zeroes, loading past end of data
+      (issue #1146)
     - OSD messaging from Stella routed to libretro core
     - Fast-forward audio suppression
+    - Added reload/next game option (jfroco) (#1059)
+    - More core settings exposed (messages, palette, DPC pitch, etc)
+    - Fixed ROMs inside ZIP files not loading (issue #1166)
+    - File I/O now goes through the frontend VFS (Android SAF, network);
+      ROMs served from memory now get the correct MD5 and cart size
+      (WizzardSK) (issue #1172, #1183)
+    - New CI builds: Linux ARM64, Linux/Windows 32-bit, Android x86, Switch,
+      Switch 2 (issue #1154, #1162, #1179, #1180, #1202)
+
+  * Hardened ZIP handling, state file loading, the properties database
+    and the debugger parser against malformed data (out-of-bounds reads,
+    undefined behaviour); also fixed a crash after a failed state load
+    on carts with extra RAM or PlusROM.
 
   * Codebase now uses C++23 features; minimum required compilers are listed
     above.
@@ -289,6 +422,8 @@
   * Removed R77 port; SDL3 not supported on that platform.
 
   * Updated included libraries (libpng, zlib, etc) to latest stable version.
+
+  * Updated bezel properties and bezel files.
 
   * Updated internal ROM properties database to ROM-Hunter version 20
     (thanks go to RomHunter for his tireless research in this area).
