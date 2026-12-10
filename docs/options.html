@@ -342,7 +342,6 @@
         <table border="1" cellpadding="4">
           <tr><th>Item</th><th>Brief description</th><th>For more information,<br>see <a href="commandline.html#CommandLine">Command Line</a></th></tr>
           <tr><td>Save path</td><td>Specifies where to save snapshots</td><td>-snapsavedir</td></tr>
-        <!--<tr><td>Load path</td><td>Specifies where to load snapshots</td><td>-snaploaddir</td></tr>  -->
           <tr><td>Continuous snapshot interval</td><td>Interval (in seconds) between snapshots</td><td>-ssinterval</td></tr>
           <tr><td>Use actual ROM name</td><td>Use the actual ROM filename instead of the internal ROM database name</td><td>-snapname</td></tr>
           <tr><td>Overwrite existing files</td><td>Whether to overwrite old snapshots</td><td>-sssingle</td></tr>
@@ -390,7 +389,7 @@
   <blockquote>
 
   <p>Almost every event in Stella can be remapped to another key on the keyboard or
-  to buttons on up to eight joysticks/gamepads (see <b><a href="hotkeys.html#Keyboard">Keyboard Layout</a></b> for those events which can/cannot be
+  to buttons on joysticks/gamepads (see <b><a href="hotkeys.html#Keyboard">Keyboard Layout</a></b> for those events which can/cannot be
   remapped).</p>
 
   <p>Note that there are currently two separate event modes in Stella; emulation
@@ -758,7 +757,7 @@
   Two sets ('Player settings', 'Developer settings') allow easy adjustment of all settings
   for different use cases (playing or developing games) at once.</p>
 
-  <p><b>Developer Settings</b> dialog <a name="DeveloperEmulator">(Emulator)</a></p>
+  <p><b>Developer Settings</b> dialog <a name="DeveloperEmulator">(Emulation)</a></p>
   <table style="border:hidden">
     <tr>
       <td valign="top"><img src="graphics/options_developer_emulation.png"></td>
@@ -1017,14 +1016,16 @@
         <i>internal</i>, virtual framerate (it's calculated from the
         number of scanlines). If the '*' character is present, it means
         the display format was auto-detected as shown. For the given example,
-        the format was auto-detected as 'NTSC'.</li>
+        the format was auto-detected as 'NTSC'.  The line is shown in red when
+        the scanline count differs from the previous frame.</li>
       <li>Effective emulation speed displayed as frames per second and user
         defined emulation speed displayed as percentage relative to normal speed.</li>
       <li>Cartridge information. If the '*' character is present,
         it means the bankswitch format was auto-detected as shown. The item
         in round brackets indicates ROM size. For the given example,
         the bankswitch type was auto-detected as 4K, and the file size was
-        4K (4096 bytes).</li>
+        4K (4096 bytes).  With developer settings active, '| Developer' is
+        appended, or a red 'VSYNC!' when the VSYNC length is not according to spec.</li>
     </ol></li>
   </ul></p>
 

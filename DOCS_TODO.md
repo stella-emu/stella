@@ -15,6 +15,35 @@ left menu, title.png header, copyright footer) via shared `docs/stella.css`;
 HTML5 doctype, legacy `<center>`/`<font>`/`bgcolor` gone, misnested tags fixed.
 Makefile and debian/docs install stella.css.
 
+## Page-by-page review (started 2026-12-10) -- RESUME HERE
+
+Stephen reviews one page per request, in menu order; each page's claims are
+checked against the code (and release assets), not just re-read.  All edits
+are uncommitted on feature/newdocs.
+
+- [x] index.html: features list renamed 'Key Features' (+ intro line saying
+      it lists highlights only); 8.0 items added (SDL3, resizable/HiDPI UI,
+      PlusROM, SpeakJet speech, ELF/BUS, Memory View); stale items fixed
+- [x] getting-started.html: package names match the GitHub release assets
+      (apt install for the DEB), 'Filter' box, 'List input delay'; SCBIOS.zip
+      links to features.html#UserData for the base directory.  KEEP (Stephen):
+      RPM section, 'SDL 3.2.14' minimum, the dated GPU/RAM lines
+- [x] hotkeys.html: every row paired against PKeyboardHandler/PJoystickHandler
+      defaults (both Standard and macOS columns); fixed swapped V-size rows,
+      Kid Vid F5-F8 switch keys, keyboard '*', QuadTari 3/4 rows, gamepad Cancel
+- [x] options.html: every table checked against the dialog sources (labels +
+      settings + tooltips); joystick limit, '(Emulation)' tab, stats overlay
+- [x] commandline.html: names both ways, ranges vs Settings::validate(), enum
+      values; 'pixels' scanmask; audio.preset 0-4 / resampling_quality 0-2
+      (enums stay 0-based since cce2a47ef by decision, no migration);
+      -takesnapshot stays undocumented
+- [x] features.html: TM/High Scores headings, log save, palette text,
+      'Chopper Command'
+- [x] All pages: stray <p> around headings and doubled <br> removed
+- [ ] **NEXT: properties.html**, then debugger.html
+
+## Release
+
 - [ ] Remove `STELLA_DOCS_DIR` from the Makefile before release (help links
       currently open the local docs/ folder)
 - [ ] Upload the new pages to stella-emu.github.io/docs/ with the release
@@ -51,6 +80,14 @@ with the Phase 4 section.
       (changelog); verify the controller tables show them
 - [x] Pins 5 and 9 were swapped in event names (issue #1159, #1164); check
       controller table wording
+- [ ] PARKED (Stephen may come back to it): the default gamepad buttons in
+      emulation mode are not documented anywhere.  From
+      PJoystickHandler::DefaultCommonMapping (raw button index, 0-based):
+      8 = Select, 9 = Reset, 3 = Color/B&W toggle, 4/5 (shoulders) = left/
+      right difficulty toggle, 6/7 (triggers) = Command Menu / Options Menu.
+      The docs number buttons from 1 ("Button 1/X" = index 0), so these
+      would be Buttons 9, 10, 4, 5/6, 7/8.  Buttons 0-2 belong to the
+      emulated controllers.
 
 ## options.html
 
@@ -151,9 +188,10 @@ Brace-free applies to breakIf, trapIf/ReadIf/WriteIf, saveStateIf,
 stepWhile, function; `watch` still needs braces for spaces.  Prompt key table
 replaced by a link to hotkeys.html#TextEditKeys (new anchor) plus
 prompt-only keys: Shift + Home/End now SELECT (edit mapping wins), so the
-old "scroll to beginning/end" rows were wrong.  For Stephen to confirm: the
-Memory View note that addresses may be wrong for some schemes with banks
-under 4K (from the support table in MemViewWindowDialog.cxx).
+old "scroll to beginning/end" rows were wrong.  The Memory View
+caveat now names the affected schemes (03E0, 3E, 3E+, 3F, E0, E7 RAM, ELF
+ROM data), from the support table in MemViewWindowDialog.cxx (confirmed by
+Stephen 2026-12-10).
 
 - [x] Memory View: no documentation at all (window, Alt + M, settings panel,
       breakpoints/traps from the map, supported carts)
@@ -200,3 +238,12 @@ a pointer to commandline.html (the full list lives only in the docs now).
       takes focus, so F1 never reaches them.  Fix needs a lookup change (e.g.
       fall back to the widget under the mouse).  DEFERRED (Stephen,
       2026-12-09): leave alone for now
+- [ ] PARKED (Stephen will come back to it, 2026-12-10):
+      PhysicalJoystickHandler::mapStelladaptors() (src/common/PJoystickHandler.cxx)
+      indexes `int saOrder[] = { 1, 2 }` with saCount, which is incremented for
+      every Stelladaptor/2600-daptor found.  Its comment claims setupJoysticks
+      limits adaptors to two, but add() has no such limit, so a third adaptor
+      reads saOrder[2] out of bounds (UB; its port is unpredictable).
+      features.html says extra adaptors are ignored.  Suggested fix: skip
+      further adaptors once saCount reaches 2 (and fix the stale comment).
+      Long-standing, not an 8.0 regression.

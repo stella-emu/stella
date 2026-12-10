@@ -1763,9 +1763,11 @@ total and since the last 'Clear', and its label, if any.</p>
 <p>All settings are saved, see the <b>-memview.*</b>
 <a href="commandline.html#DeveloperCommandLine">command line options</a>.</p>
 
-<p>Most bankswitching schemes are supported (MVC is not).  For some schemes with
-banks smaller than 4K, the addresses shown in the tooltip, and therefore the
-breakpoints and traps set from the context menu, may not be correct.</p>
+<p>Most bankswitching schemes are supported (MVC is not).  For 03E0, 3E, 3E+,
+3F and E0, the addresses shown in the tooltip (and therefore breakpoints and
+traps set from the context menu) may be wrong, and for E7 the unmapped pages of
+the second 1K RAM section show invalid addresses.  For ELF carts the data shown
+for the 4K ROM space is not meaningful.</p>
 
 <!-- /////////////////////////////////////////////////////////////////////////  -->
 <br>

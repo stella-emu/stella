@@ -44,8 +44,7 @@
   <p>The following sections outline the basic system requirements for running
   Stella under various operating systems.</p>
 
-  <p>
-  <h3><b><u>General</u> (required for all versions of Stella)</b></h3>
+    <h3><b><u>General</u> (required for all versions of Stella)</b></h3>
   <ul>
     <li>SDL version 3.2.14 or greater, latest version highly recommended</li>
     <li>32 bit color graphics card</li>
@@ -56,8 +55,7 @@
     <li>Some ROM images (see <a href="https://www.atariage.com">AtariAge</a> for more information)</li>
   </ul>
 
-  <p>
-  <h3><b><u>Linux/UNIX</u></b></h3>
+    <h3><b><u>Linux/UNIX</u></b></h3>
   <p>The Linux version of Stella is designed to work on any Linux system with
   the following:</p>
   <ul>
@@ -67,8 +65,7 @@
     <li>GNU g++-13 or Clang 19 (with C++23 support) and the make utility are required for compiling the Stella source code</li>
   </ul>
 
-  <p>
-  <h3><b><u>Macintosh</u></b></h3>
+    <h3><b><u>Macintosh</u></b></h3>
 
   <p>The Mac version of Stella is designed to work on an Apple Macintosh with
   the following:</p>
@@ -78,8 +75,7 @@
     <li>Xcode 26.0 is required to compile the Stella source code</li>
   </ul>
 
-  <p>
-  <h3><b><u>Windows</u></b></h3>
+    <h3><b><u>Windows</u></b></h3>
 
   <p>The Windows version of Stella is designed to work on Windows 10/11
   with the following:</p>
@@ -91,8 +87,7 @@
     <li>Visual Studio C++ 2026 Community Edition is required to compile the Stella source code</li>
   </ul>
 
-  <p>
-  <h3><b><u>Other</u></b></h3>
+    <h3><b><u>Other</u></b></h3>
 
   <p>Stella is extremely portable, and in its lifetime has been ported to almost every
   platform where the SDL library exists. It is 64-bit and endian clean in Linux/Unix, macOS
@@ -109,13 +104,12 @@
   Once you have a Stella distribution you should follow the instructions for your
   operating system given below.</p>
 
-  <p>
-  <h3><b><u>Linux/UNIX</u></b></h3>
+    <h3><b><u>Linux/UNIX</u></b></h3>
   <ul>
-    <li><b>Binary DEB</b> (stella-<i>release</i>-1_arch.deb)
+    <li><b>Binary DEB</b> (stella_<i>release</i>_amd64.deb)
       <ul>
         <li>Install the binary DEB with the following command:
-          <pre>   dpkg -i stella-<i>release</i>-1_arch.deb</pre></li>
+          <pre>   sudo apt install ./stella_<i>release</i>_amd64.deb</pre></li>
       </ul>
     </li>
     <li><b>Binary RPM</b> (stella-<i>release</i>-1.arch.rpm)
@@ -132,8 +126,7 @@
     </li>
   </ul>
 
-  <p>
-  <h3><b><u>Macintosh</u></b></h3>
+    <h3><b><u>Macintosh</u></b></h3>
   <ul>
     <li><b>Binary DMG file</b> (Stella-<i>release</i>-macos.dmg)
       <ul>
@@ -150,16 +143,15 @@
     </li>
   </ul>
 
-  <p>
-  <h3><b><u>Windows</u></b></h3>
+    <h3><b><u>Windows</u></b></h3>
   <ul>
-    <li><b>Binary EXE installer</b> (stella-<i>release</i>-<i>arch</i>.exe)
+    <li><b>Binary EXE installer</b> (Stella-<i>release</i>-x64.exe)
       <ol>
         <li>Double-click on the installer and follow the onscreen instructions</li>
       </ol>
     </li>
     <br/>
-    <li><b>Binary ZIP file</b> (stella-<i>release</i>-windows.zip)
+    <li><b>Binary ZIP file</b> (Stella-<i>release</i>-windows.zip)
       <ol>
         <li>Unzip the binary ZIP file (e.g. with Windows Explorer)</li>
         <li>Copy the extracted Stella folder somewhere on your system</li>
@@ -180,8 +172,7 @@
   <h2><b><a name="Games">Locating Game Images (aka ROMs)</a></b></h2>
 
   <blockquote>
-  <p>
-  <h3><b><u>Cartridges</u></b></h3>
+    <h3><b><u>Cartridges</u></b></h3>
 
   <p>Most games for the Atari 2600 came on cartridges. A cartridge usually
   consists of a single Read Only Memory (ROM) chip which contains the data and
@@ -210,8 +201,7 @@
   <p><b>WARNING:</b> It may be illegal to use ROM images of games that you do not
   actually own since these games may still be copyrighted.</p>
 
-  <p>
-  <h3><b><u>Supercharger Cassettes</u></b></h3>
+    <h3><b><u>Supercharger Cassettes</u></b></h3>
 
   <p>Supercharger games were not stored on cartridges instead they were stored
   on cassette tapes. The Supercharger, which plugged into the Atari 2600's
@@ -231,11 +221,11 @@
   combined into a single ROM image file. For example to create a multi-load ROM
   image file for Survival Island you would do the following under Unix:
 
-  <pre>   % cat survivl0.bin survivl6.bin survivl7.bin > survivl.bin</pre>
+  <pre>   cat survivl0.bin survivl6.bin survivl7.bin > survivl.bin</pre>
 
-  or to create it under DOS you would:
+  or to create it under Windows you would:
 
-  <pre>   % copy /b survivl0.bin+survivl6.bin+survivl7.bin survivl.bin</pre>
+  <pre>   copy /b survivl0.bin+survivl6.bin+survivl7.bin survivl.bin</pre>
 
   <p>Once you have the multi-load ROM image file, survivl.bin in this case, you
   can play the game using it.</p>
@@ -243,7 +233,8 @@
   <p>Real cassettes in the form of MP3 or WAV files are also directly supported.
   These need the real Supercharger BIOS: place SCBIOS.zip, containing
   SUPERCHARGER_BIOS_NTSC.BIN and SUPERCHARGER_BIOS_PAL.BIN, beside the tape
-  files or in the base directory.  The BIOS matching the display format is
+  files or in Stella's base directory (see
+  <b><a href="features.html#UserData">User Data</a></b> for its location).  The BIOS matching the display format is
   used; that format comes from the game properties or the filename, and is
   NTSC otherwise.</p>
 
@@ -252,8 +243,7 @@
   differ only in a load number, such as 'Load 1'/'Load 2' (or 'Side', 'Tape',
   'Part', 'Disk'), or a trailing number as in 'Game (1).mp3', 'Game (2).mp3'.</p>
 
-  <p>
-  <h3><b><u>Supported File formats</u></b></h3>
+    <h3><b><u>Supported File formats</u></b></h3>
 
   <p>Stella supports ROMs ending with extensions .a26, .bin, .rom, .mp3/.wav
   (for Supercharger) and .zip.
@@ -284,8 +274,7 @@
   <p>Once Stella is installed and you have some ROM images you're almost ready to
   start playing.</p>
 
-  <p>
-  <h3><b><u>Integrated GUI</u></b></h3>
+    <h3><b><u>Integrated GUI</u></b></h3>
 
   <p>Stella contains an integrated GUI for all ports. Commandline support is also
   available for those who want to use it.</p>
@@ -316,18 +305,17 @@
   <p>A ROM can also be started by dragging its file onto the Stella window (on
   macOS, also onto the Stella application icon).</p>
 
-  <p>Using the 'Search' textbox in the upper row of the ROM launcher, the
+  <p>Using the 'Filter' textbox in the upper row of the ROM launcher, the
   listing can be narrowed down, showing only the ROMs that match the pattern
-  you enter.</p>
+  you enter ('*' and '?' can be used as wildcards).</p>
 
   <p>While the file listing is in focus, you can type some characters, and the listing
   will 'jump' to the file that matches what you typed.  This is case-insensitive.  Hold
   down the Shift key on the first character to select directories instead.  The delay
-  between successive keypresses being treated as part of one word is controlled by the
-  'listdelay' option; see <b>User Interface Settings</b> to change this setting.</p>
+  between successive keypresses being treated as part of one word is controlled by
+  'List input delay' in <b><a href="options.html#UserInterface">User Interface Settings</a></b>.</p>
 
-  <p>
-  <h3><a name="CommandMenu"><b><u>Command Menu</u></b></a></h3>
+    <h3><a name="CommandMenu"><b><u>Command Menu</u></b></a></h3>
 
   <p>While playing a game, normally one would use the keyboard shortcuts for controlling the
   'virtual' switches in Stella (e.g. the commands associated with the

@@ -37,9 +37,7 @@
   <h1>Stella's Features in Detail</h1>
   <hr>
 
-  <br><br>
-  <p><h2>
-  <a name="TimeMachine">Stella's 'Time Machine'</a></h2>
+  <h2><b><a name="TimeMachine">Stella's 'Time Machine'</a></b></h2>
   <blockquote>
 
   <p>A special feature of Stella is the 'Time Machine' mode. In this mode, Stella
@@ -47,7 +45,7 @@
   the user can interrupt the current emulation and navigate back and forth
   within the saved timeline.
   This can be done either by using the Time Machine hotkeys described in
-  <a href="hotkeys.html#Hotkeys"><b>Hotkeys</b> - Other Keys</a> or by using the Time Machine
+  <a href="hotkeys.html#Hotkeys"><b>Hotkeys</b> - Other Emulation Keys</a> or by using the Time Machine
   dialog. This dialog is automatically entered when using one of the Time Machine
   hotkeys. The hotkeys continue to function within the dialog.</p>
 
@@ -95,9 +93,7 @@
   <a href="options.html#Debugger"><b>Developer Options</b> - Time Machine</a> tab.</p>
   </blockquote><br>
 
-  <br>
-  <p><h2>
-  <a name="HighScores">High Scores Saving</a></h2>
+  <h2><b><a name="HighScores">High Scores Saving</a></b></h2>
   <blockquote>
 
   <p>Stella allows the user to save high scores when the required definitions
@@ -182,7 +178,7 @@
     <li>Any other devices will be ignored.</li>
 
     <li>The assignment ordering of Stelladaptor/2600-daptor to port can be redefined with
-    'saport' (see description in <a href="commandline.html#CommandLine"><b>Using the Command Line</b></a>) and dynamically with the 'Control + 1' key
+    'saport' (see description in <a href="commandline.html#CommandLine"><b>Command Line Reference</b></a>) and dynamically with the 'Control + 1' key
     combo.</li>
   </ul>
   </blockquote><br>
@@ -315,8 +311,8 @@
     </tr>
 
     <tr>
-      <td>-volume 75</td>
-      <td>volume</td>
+      <td>-audio.volume 75</td>
+      <td>audio.volume</td>
       <td>75</td>
     </tr>
 
@@ -348,6 +344,10 @@
       <td><i>_BASEDIR_/</i></td>
     </tr>
   </table>
+
+  <p>This directory is Stella's <i>base directory</i>; other files mentioned
+  in this manual, such as <i>KidVidAudio.zip</i> and <i>SCBIOS.zip</i>, are
+  also placed here.</p>
 
   <p>On Linux/Unix, <i>$HOME/.config</i> is replaced by <i>$XDG_CONFIG_HOME</i>
   when that variable is set; this applies to all Linux/Unix paths in this
@@ -481,8 +481,10 @@ Ms Pac-Man (Stella extended codes):
   <p>The log levels are self-explanatory (None, Basic, Verbose). The "Print to console"
   option emulates the behaviour of older versions of Stella, whereby the logged output
   is also shown on the command line from which Stella was launched (if it was launched
-  in that fashion). Finally, the current contents of the system log can be saved to your
-  home directory by clicking the "Save log to disk" button.</p>
+  in that fashion). Finally, the current contents of the system log can be saved by clicking
+  the "Save log to disk" button, which opens a file dialog (the default is
+  <i>stella.log</i> in your home directory, or in the directory set with
+  <a href="commandline.html#CommandLine">-userdir</a>).</p>
   </blockquote><br>
 
   <h2><b><a name="Palette">Palette Support</a></b></h2>
@@ -490,7 +492,8 @@ Ms Pac-Man (Stella extended codes):
 
   <p>An Atari 2600 palette consists of 128 colours, which are different
   for the three major television standards (NTSC, PAL, SECAM).
-  Stella supports two built-in palettes and one user-defined palette for each format.
+  Stella supports two built-in palettes, one user-defined palette and one custom
+  (generated) palette for each format.
   These are set using the '-palette' option, and are described as follows:</p>
   <p><table cellpadding="4" border="1">
     <tr>
@@ -507,7 +510,7 @@ Ms Pac-Man (Stella extended codes):
     </tr>
     <tr>
       <td><b>custom</b></td>
-      <td>A palette generate from user-defined phase shift.</td>
+      <td>A palette generated from a user-defined phase shift.</td>
     </tr>
   </table>
 
@@ -547,11 +550,11 @@ Ms Pac-Man (Stella extended codes):
   </table>
   <p>Note that to actually use the external palette, the palette file must
   exist and be valid, <b>and</b> the palette option should be set to <i>user</i>
-  (in <b>Video Settings</b> dialog). The current ROM will have to be reloaded
+  (in the <b>Video &amp; Audio Settings</b> dialog). The current ROM will have to be reloaded
   for changes to this file to take effect.</p>
-  </blockquote>
+  </blockquote><br>
 
-  <br><h2><b><a name="HighScoreGames">High Scores - supported games</a></b></h2>
+  <h2><b><a name="HighScoreGames">High Scores - supported games</a></b></h2>
   <blockquote>
   The following games (incl. TV system variations and many hacks, excluding
   prototypes) are currently configured to save high scores.
@@ -565,7 +568,7 @@ Ms Pac-Man (Stella extended codes):
     <li>Berzerk (Atari)</li>
     <li>Breakout (Atari)</li>
     <li>Centipede (Atari)</li>
-    <li>Chopper Comand (Activision)</li>
+    <li>Chopper Command (Activision)</li>
     <li>Circus Atari (Atari)</li>
     <li>Cosmic Ark (Imagic)</li>
     <li>Decathlon (Activision)</li>

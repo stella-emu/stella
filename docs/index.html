@@ -59,7 +59,7 @@
   <ul>
     <li><a href="#History">A Brief History of the Atari 2600</a></li>
     <li><a href="#Introduction">Introduction</a><br>
-      <ul><li><a href="#Features">Features</a></li></ul>
+      <ul><li><a href="#Features">Key Features</a></li></ul>
     </li>
     <li><a href="getting-started.html">Getting Started</a><br>
       <ul>
@@ -112,11 +112,8 @@
     <li><a href="#License">License and Disclaimer</a></li>
   </ul>
 
-
-  <br>
-
 <!-- /////////////////////////////////////////////////////////////////////////  -->
-  <br><br>
+  <br>
   <h1>
   <a name="History">A Brief History of the Atari 2600</a></h1>
   <hr>
@@ -277,7 +274,7 @@
 
 
 <!-- /////////////////////////////////////////////////////////////////////////  -->
-  <br><br>
+  <br>
   <h1>
   <a name="Introduction">Introduction</a></h1>
   <hr>
@@ -294,7 +291,10 @@
   DS and Playstation Portable (among others).
   </p>
 
-  <h2><b><a name="Features">Features</a></b></h2>
+  <h2><b><a name="Features">Key Features</a></b></h2>
+
+  <p>Stella has far more features than can be listed here; these are the
+  highlights.  The rest of this guide describes everything in detail.</p>
 
   <ul>
     <li>High speed emulation using optimized C++23 code</li>
@@ -306,28 +306,29 @@
       from mixing of audio channels, as well as stereo sound support; dynamic
       sound resampling is also included</li>
     <li>Emulates the Atari 2600 Joystick, Paddle, Driving, CBS Booster Grip,
-      Sega Genesis, <a href="https://github.com/ascrnet/Joy2Bplus">Joy 2B+</a>,
+      Sega Genesis, <a href="https://github.com/ascrnet/Joy2Bplus">Joy 2B+</a> and
       QuadTari controllers using your computer's keyboard, joysticks or mouse</li>
     <li>Emulates CX22/CX80 style Trak-Balls, Amiga/Atari mouse, MindLink controller
       and the Light Gun using your computer's mouse</li>
     <li>Emulates the Atari 2600 Keyboard controllers using your computer's keyboard</li>
     <li>Emulates <a href="https://en.wikipedia.org/wiki/CompuMate">Spectravideo CompuMate</a> system using your computer's keyboard,
-      including mapping of CompuMate 'Backspace', 'Space' and 'Enter' functionality to
+      including mapping of CompuMate 'Backspace', 'Space' and 'Enter' functionality
       to the actual keys on your keyboard, and loading/saving tape images in BIN format</li>
-    <li>Emulates the Kid Vid Voice Module, including playback of WAV files from original tapes</li>
+    <li>Emulates the Kid Vid Voice Module, including playback of the original tape audio</li>
     <li>Supports autodetection for most common controller types</li>
     <li>Support for real Atari 2600 controllers using the
       <a href="https://www.grandideastudio.com/portfolio/gaming/stelladaptor/">Stelladaptor</a> and
       2600-daptor/2600-daptor II</li>
-    <li>Support for the speech portion of a real
+    <li>Emulates the speech portion of the
       <a href="https://store.atariage.com/products/atarivox-speech-synthesizer">
-      AtariVox</a> device connected to your PC using a USB adaptor</li>
+      AtariVox</a> (SpeakJet), or sends it to a real AtariVox device connected
+      to your PC using a USB adaptor</li>
     <li>Supports EEPROM emulation for <a href="https://store.atariage.com/products/atarivox-speech-synthesizer">
       AtariVox</a> and <a href="https://www.vectrex.biz/MemCard.htm">SaveKey</a> controllers,
       as well as FLASH support in various cartridge schemes</li>
     <li>Supports all known bankswitching schemes (let us know if there's one we missed)</li>
-    <li>Supports DPC+/CDF(J)(+) bankswitching schemes from the <a href="https://harmony.atariage.com">Harmony Cart</a>,
-      including <a href="https://thumbulator.blogspot.com">partial emulation of the ARM processor</a></li>
+    <li>Supports DPC+/BUS/CDF(J)(+) bankswitching schemes from the <a href="https://harmony.atariage.com">Harmony Cart</a>
+      and ELF cartridges, including <a href="https://thumbulator.blogspot.com">partial emulation of the ARM processor</a></li>
     <li>Supports cartridge autodetection for almost all bankswitching schemes</li>
     <li>Supports using ROM filename extensions to force specific bankswitching schemes</li>
     <li>Supports using ROM filename to force specific display formats</li>
@@ -342,17 +343,23 @@
       TIA sprites and collisions for each object separately</li>
     <li>Full system state save/load functionality</li>
     <li>Automatic save state creation ('Time Machine') which allows moving back and forth in the recorded timeline</li>
-    <li>Tracking of user favorites and popular or recently played ROMs.</li>
+    <li>Tracking of user favorites and popular or recently played ROMs</li>
     <li>High scores saving (internal or via PlusROM High Score Club)</li>
-    <li>Cross-platform UI including a built-in ROM launcher frontend</li>
-    <li>Built-in extensive debugger, including static analysis with the Distella disassembler
-      and dynamic analysis at runtime by tracking code/graphics/data sections, and
-      generation of DASM-compatible disassembly files</li>
+    <li>Supports PlusROM cartridges, which can connect to online services</li>
+    <li>Cross-platform (Linux, macOS and Windows) using
+      <a href="https://www.libsdl.org">SDL3</a>, with a built-in ROM launcher frontend</li>
+    <li>Resizable windows and a fully scalable UI, with HiDPI support (including
+      fractional scaling), selectable fonts, and themes that can follow the
+      operating system</li>
+    <li>Built-in extensive debugger, including static analysis with the DiStella disassembler
+      and dynamic analysis at runtime by tracking code/graphics/data sections,
+      generation of DASM-compatible disassembly files, and a Memory View window
+      showing live memory accesses</li>
     <li>Emulation of CRT TV systems using <a href="https://slack.net/~ant/libs/ntsc.html">
       Blargg filtering</a>, including presets for several common TV outputs
       (Composite, S-Video, RGB, etc.), and ability to fully customize
-      many attributes (contrast, brightness, saturation, gamma, etc.).</li>
-	<li>Bezel support</li>
+      many attributes (contrast, brightness, saturation, gamma, etc.)</li>
+    <li>Bezel support</li>
     <li>Built-in ROM database with information partially compiled by
       <a href="https://www.atarimania.com/machines/atari-2600/roms">
       RomHunter</a></li>
@@ -360,7 +367,7 @@
 
 
 <!-- /////////////////////////////////////////////////////////////////////////  -->
-  <br><br>
+  <br>
   <h1>
   <a name="Acknowledgments">Acknowledgments</a></h1>
   <hr>
@@ -377,7 +384,7 @@
 
 
 <!-- /////////////////////////////////////////////////////////////////////////  -->
-  <br><br>
+  <br>
   <h1>
   <a name="License">License and Disclaimer</a></h1>
   <hr>
