@@ -218,7 +218,7 @@ class Debugger : public DialogContainer
       Methods used by the command parser for tab-completion
       In this case, return completions from the function list
     */
-    void getCompletions(string_view in, StringList& list) const;
+    void getCompletions(string_view in, StringList& list, int fuzziness) const;
 
     /**
       The debugger subsystem responsible for all CPU state

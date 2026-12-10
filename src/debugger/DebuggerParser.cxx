@@ -220,11 +220,18 @@ void DebuggerParser::outputCommandError(string_view errorMsg, int command)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 // Completion-related stuff:
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void DebuggerParser::getCompletions(string_view in, StringList& completions)
+void DebuggerParser::getCompletions(string_view in, StringList& completions,
+                                    int fuzziness)
 {
+  using CompareFunction = std::function<bool(string_view, string_view)>;
+  static const std::vector<CompareFunction> compare = {
+    BSPF::startsWith, BSPF::startsWithIgnoreCase, BSPF::matchesCamelCase
+  };
+  fuzziness = BSPF::clamp(fuzziness, 0, I32(compare.size() - 1));
+
   for(const auto& c: commands)
   {
-    if(BSPF::matchesCamelCase(c.cmdString, in))
+    if(compare[fuzziness](c.cmdString, in))
       completions.emplace_back(c.cmdString);
   }
 }

@@ -1324,20 +1324,27 @@ string Debugger::builtinHelp()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void Debugger::getCompletions(string_view in, StringList& list) const
+void Debugger::getCompletions(string_view in, StringList& list,
+                              int fuzziness) const
 {
+  using CompareFunction = std::function<bool(string_view, string_view)>;
+  static const std::vector<CompareFunction> compare = {
+    BSPF::startsWith, BSPF::startsWithIgnoreCase, BSPF::matchesCamelCase
+  };
+  fuzziness = BSPF::clamp(fuzziness, 0, I32(compare.size() - 1));
+
   // skip if filter equals "_" only
   if(!BSPF::equalsIgnoreCase(in, "_"))
   {
     for(const auto& iter: myFunctions)
     {
       const string_view l = iter.first;
-      if(BSPF::matchesCamelCase(l, in))
+      if(compare[fuzziness](l, in))
         list.emplace_back(l);
     }
 
     for(const auto& reg: ourPseudoRegisters)
-      if(BSPF::matchesCamelCase(reg.name, in))
+      if(compare[fuzziness](reg.name, in))
         list.emplace_back(reg.name);
   }
 }
