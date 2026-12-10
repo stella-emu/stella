@@ -1195,6 +1195,9 @@ bool PromptWidget::autoComplete(int direction)
   // Tab completion: we complete either commands or labels, but not
   // both at once.
 
+  static constexpr int COMPLETION_FIRST_FUZZINESS = 0;
+  static constexpr int COMPLETION_LAST_FUZZINESS = 2;
+
   if(_currentPos <= _promptStartPos)
     return false; // no input
 
@@ -1225,32 +1228,51 @@ bool PromptWidget::autoComplete(int direction)
 
   StringList lst;
 
-  if(lastDelimPos == -1)
-    // no delimiters, do only command completion:
-    DebuggerParser::getCompletions(_inputStr, lst);
-  else
+  // Go through all levels of fuzziness from very strict matching
+  // criteria to a highly flexible fuzzy search and build a complete
+  // list of possibilities in that order
+  for (int fuzziness = COMPLETION_FIRST_FUZZINESS;
+    fuzziness <= COMPLETION_LAST_FUZZINESS; fuzziness++)
   {
-    const size_t strLen = len - lastDelimPos - 1;
-    // do not show ALL commands/labels without any filter as it makes no sense
-    if(strLen > 0)
-    {
-      // Special case for 'help' command
-      if(BSPF::startsWithIgnoreCase(_inputStr, "help"))
-        DebuggerParser::getCompletions(_inputStr + lastDelimPos + 1, lst);
-      else
-      {
-        // we got a delimiter, so this must be a label or a function
-        const Debugger& dbg = instance().debugger();
+    StringList tempLst;
 
-        dbg.cartDebug().getCompletions(_inputStr + lastDelimPos + 1, lst);
-        dbg.getCompletions(_inputStr + lastDelimPos + 1, lst);
+    if(lastDelimPos == -1)
+      // no delimiters, do only command completion:
+      DebuggerParser::getCompletions(_inputStr, tempLst, fuzziness);
+    else
+    {
+      const size_t strLen = len - lastDelimPos - 1;
+      // do not show ALL commands/labels without any filter as it makes no sense
+      if(strLen > 0)
+      {
+        // Special case for 'help' command
+        if(BSPF::startsWithIgnoreCase(_inputStr, "help"))
+          DebuggerParser::getCompletions(_inputStr + lastDelimPos + 1, tempLst, fuzziness);
+        else
+        {
+          // we got a delimiter, so this must be a label or a function
+          const Debugger& dbg = instance().debugger();
+
+          dbg.cartDebug().getCompletions(_inputStr + lastDelimPos + 1, tempLst, fuzziness);
+          dbg.getCompletions(_inputStr + lastDelimPos + 1, tempLst, fuzziness);
+        }
       }
     }
 
+    if (!tempLst.empty())
+    {
+      // Sort the new found keywords
+      std::ranges::sort(tempLst);
+      // Add all new keywords to the resulting lst
+      std::ranges::copy_if(tempLst, std::back_inserter(lst),
+        [&lst](StringList::const_reference elem)
+          { return !BSPF::contains(lst, elem); }
+      );
+    }
   }
+
   if(lst.empty())
     return false;
-  std::ranges::sort(lst);
 
   if(direction < 0)
   {

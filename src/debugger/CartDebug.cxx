@@ -1169,27 +1169,38 @@ string CartDebug::clearConfig(int bank)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void CartDebug::getCompletions(string_view in, StringList& completions) const
+void CartDebug::getCompletions(string_view in, StringList& completions,
+                               int fuzziness) const
 {
+  using CompareFunction = std::function<bool(string_view, string_view)>;
+  static const std::vector<CompareFunction> mnemonicCompare = {
+    BSPF::startsWith, BSPF::startsWithIgnoreCase, BSPF::matchesIgnoreCase
+  };
+  static const std::vector<CompareFunction> labelCompare = {
+    BSPF::startsWith, BSPF::startsWithIgnoreCase, BSPF::matchesCamelCase
+  };
+  fuzziness = BSPF::clamp(fuzziness, 0, I32(std::min(mnemonicCompare.size(),
+    labelCompare.size())) - 1);
+
   // First scan system equates
   for(uInt16 addr = 0x00; addr <= 0x0F; ++addr)
-    if(BSPF::matchesIgnoreCase(ourTIAMnemonicR[addr], in))
+    if(mnemonicCompare[fuzziness](ourTIAMnemonicR[addr], in))
       completions.emplace_back(ourTIAMnemonicR[addr]);
   for(uInt16 addr = 0x00; addr <= 0x3F; ++addr)
-    if(BSPF::matchesIgnoreCase(ourTIAMnemonicW[addr], in))
+    if(mnemonicCompare[fuzziness](ourTIAMnemonicW[addr], in))
       completions.emplace_back(ourTIAMnemonicW[addr]);
   for(uInt16 addr = 0; addr <= 0x29F-0x280; ++addr)
-    if(BSPF::matchesIgnoreCase(ourIOMnemonic[addr], in))
+    if(mnemonicCompare[fuzziness](ourIOMnemonic[addr], in))
       completions.emplace_back(ourIOMnemonic[addr]);
   for(uInt16 addr = 0; addr <= 0x7F; ++addr)
-    if(BSPF::matchesIgnoreCase(ourZPMnemonic[addr], in))
+    if(mnemonicCompare[fuzziness](ourZPMnemonic[addr], in))
       completions.emplace_back(ourZPMnemonic[addr]);
 
   // Now scan user-defined labels
   for(const auto& iter: myUserAddresses)
   {
     const string_view l = iter.first;
-    if(BSPF::matchesCamelCase(l, in))
+    if(labelCompare[fuzziness](l, in))
       completions.emplace_back(l);
   }
 }

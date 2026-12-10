@@ -306,6 +306,12 @@ namespace BSPF
     return s1.size() == s2.size() && compareIgnoreCase(s1, s2) == 0;
   }
 
+  // Test whether the first string starts with the second one (case sensitive)
+  constexpr bool startsWith(string_view s1, string_view s2)
+  {
+    return s1.starts_with(s2);
+  }
+
   // Test whether the first string starts with the second one (case insensitive)
   constexpr bool startsWithIgnoreCase(string_view s1, string_view s2)
   {
