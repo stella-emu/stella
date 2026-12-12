@@ -823,10 +823,6 @@ void DeveloperDialog::addDebuggerTab(const GUI::Font& font)
   myGhostReadsTrapWidget = new CheckboxWidget(pane, font, "Trap on 'ghost' reads");
   myGhostReadsTrapWidget->setToolTip("Traps will consider CPU 'ghost' reads too.");
   wid.push_back(myGhostReadsTrapWidget);
-
-  myDebuggerInfo = new LabelWidget(pane, instance().frameBuffer().infoFont(),
-                                        "(*) Change requires a ROM reload");
-
 #else
   myDebuggerInfo = new LabelWidget(pane, font, "Debugger support not included",
                                    TextAlign::Center);
@@ -857,10 +853,6 @@ void DeveloperDialog::addDebuggerTab(const GUI::Font& font)
     col.addAuto(labeledRow(myDebuggerFontStyleLbl, myDebuggerFontStyle));
     col.addSpace(VGAP * 4);
     col.addAuto(anchoredItem(myGhostReadsTrapWidget));
-
-    // Usage note along the bottom of the tab
-    col.addStretchSpace();
-    col.addAuto(anchoredItem(myDebuggerInfo));
 #else
     // A single message, centered in the tab
     col.addStretchSpace();
