@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stella Debugger: Prompt Tab</title>
+<link href="stella.css" rel="stylesheet">
+</head>
+
+<body id="debugger-prompt">
+
+  <div class="leftcolumn">
+    <a href="https://stella-emu.github.io/"><img src="graphics/menu-title.png" width="125" height="125" alt="Stella"></a>
+
+    <div class="menuheader">User's Guide</div>
+    <ul>
+      <li><a href="index.html" id="index">Contents</a></li>
+      <li><a href="getting-started.html" id="getting-started">Getting Started</a></li>
+      <li><a href="hotkeys.html" id="hotkeys">Hotkeys</a></li>
+      <li><a href="options.html" id="options">Options</a></li>
+      <li><a href="commandline.html" id="commandline">Command Line</a></li>
+      <li><a href="features.html" id="features">Features</a></li>
+      <li><a href="properties.html" id="properties">Properties</a></li>
+      <li><a href="debugger.html" id="debugger">Debugger</a></li>
+    </ul>
+    <div class="menuheader">Stella Website</div>
+    <ul>
+      <li><a href="https://stella-emu.github.io/index.html">About Stella</a></li>
+      <li><a href="https://stella-emu.github.io/faq.html">FAQ</a></li>
+      <li><a href="https://stella-emu.github.io/downloads.html">Downloads</a></li>
+    </ul>
+  </div>
+
+  <div class="rightcolumn">
+    <div class="header"><img src="graphics/title.png" width="495" height="147" alt="Stella: A multi-platform Atari 2600 VCS emulator"></div>
+    <div class="content">
+
+<h1><a name="PromptTab"><u>(A)</u> Prompt Tab</a></h1>
+  <p><b>Release 8.0</b></p>
+
+  <p>Part of the <a href="debugger.html">Integrated Debugger</a> documentation; see its
+  <a href="debugger.html#HowToDebugger">main window</a> for the letters (A)-(P).</p>
+
+  <h2>Contents</h2>
+  <ul>
+    <li><a href="#TabCompletion">Tab Key Auto-Complete</a></li>
+    <li><a href="#Expressions">Expressions</a>
+      <ul>
+        <li><a href="#Prefixes">Prefixes</a></li>
+      </ul>
+    </li>
+    <li><a href="#BreakpointsEtc">Breakpoints, watches and traps, oh my!</a>
+      <ul>
+        <li><a href="#Breakpoints">Breakpoints</a></li>
+        <li><a href="#ConditionalBreaks">Conditional Breaks</a></li>
+        <li><a href="#Functions">Functions</a></li>
+        <li><a href="#BuiltInFunctions">Built-in Functions</a></li>
+        <li><a href="#PseudoRegisters">Pseudo-Registers</a></li>
+        <li><a href="#Watches">Watches</a></li>
+        <li><a href="#Traps">Traps</a></li>
+        <li><a href="#Timers">Timers</a></li>
+      </ul>
+    </li>
+    <li><a href="#SaveWork">Save your work!</a></li>
+    <li><a href="#PromptCommands">Prompt Commands</a></li>
+  </ul>
+  <br>
+
+
+<p>This is a command-line interface, similar to the DOS DEBUG command
+or Supermon for the C=64.</p>
+
+<p>The command line is edited with the same keys as all other text fields,
+including selecting text, cut/copy/paste and undo/redo; see
+<b><a href="hotkeys.html#TextEditKeys">UI Keys in Text Editing areas</a></b>.  In
+addition, the prompt uses the following keys:</p>
+
+<table border="1" cellpadding=4>
+  <tr><th>Function</th><th>Key</th></tr>
+  <tr><td>Execute the command</td><td>Return/Enter</td></tr>
+  <tr><td>Previous/next command in the history</td><td>Up arrow/Down arrow</td></tr>
+  <tr><td>Auto-complete commands, labels and functions (forward/backward)</td><td>Tab/Shift + Tab</td></tr>
+  <tr><td>Scroll through previous output one line</td><td>Shift + Up arrow/Shift + Down arrow</td></tr>
+  <tr><td>Scroll through previous output one screen/page</td><td>Page Up/Page Down</td></tr>
+</table>
+
+<p>The mouse can be used to scroll (wheel), to place the cursor and select
+text by dragging, also in the previous output, and to select a word by
+double-clicking.  The right mouse button opens a context menu with Cut, Copy
+and Paste.</p>
+
+<p>To see the available commands, enter "help". For extended help, type "help cmd",
+where 'cmd' is the command you wish to know about. The available commands are listed
+in <a href="#PromptCommands"><b>Prompt Commands</b></a> at the end of this section. Bash-style tab completion is supported for commands,
+labels and functions (see below).</p>
+
+<p>For now, there are some functions that only exist in the prompt. We
+intend to add GUI equivalents for all (or almost all?) of the prompt
+commands in future releases. People who like command prompts will be able to
+use the prompt, but people who hate them will have a fully functional
+debugger without typing (or without typing much, anyway).</p>
+
+<p>Note: unlike the rest of the UI, whatever is shown in the prompt will not
+be updated during debugging and thus eventually become "stale". You can update it
+just by re-running the relevant commands in the prompt.</p>
+<br>
+
+<h2><a name="TabCompletion">Tab Key Auto-Complete</a></h2>
+
+<p>While entering a command, label or function, you can type a partial name and
+press the (Shift +) Tab key to attempt to auto-complete it. If you've ever used
+"bash", this will be immediately familiar. If not, try it: load up
+a ROM, go to the debugger, type "g" (but don't press Enter),
+then hit Tab. The "g" will change to "gfx" (since this is the only
+built-in command starting with a "g"). If there are multiple possible
+completions (try with "tr" instead of "g"), you can tab through them.
+After the first character, the autocompletion considers all
+characters in the right order as a match (e.g. "twf" will be completed to
+"trapWriteIf"). Alternatively you can make use of the camel case names and type
+e.g. "tWI" ("trapWriteIf") or "lAS" ("loadAllStates").  Names that start with
+what you typed (matching case first) are offered before these looser matches.</p>
+
+<p>Tab completion works on all labels: built-in, loaded from a symbol file,
+or set during debugging with the "define" command. It also works with
+built-in functions and those defined with the "function" command,
+but it doesn't (yet) work on filenames.</p>
+<br>
+
+<h2><a name="Expressions">Expressions</a></h2>
+
+<p>Almost every command takes a value: the "a" command takes a
+byte to stuff into the accumulator, the "break" command
+takes an address to set/clear a breakpoint at. These values
+can be as a hex constant ($ff, $1234), or as complex as
+"the low byte of the 16-bit value located at the address
+pointed to by the binary number 1010010110100101" (which
+would be "@&lt;\1010010110100101"). You can also use registers
+and labels in expressions.</p>
+
+<p>You can use arithmetic and boolean operators in expressions. The
+syntax is very C-like. The operators supported are:</p>
+
+<pre>
+      + - * /  (add, subtract, multiply, divide: 2+2 is 4)
+      %        (modulus/remainder: 3%2 is 1)
+      &amp; | ^ ~  (bitwise AND, OR, XOR, NOT: 2&amp;3 is 2)
+      &amp;&amp; || !  (logical AND, OR, NOT: 2&amp;&amp;3 is 1, 2||0 is 1)
+      ( )      (parentheses for grouping: (2+2)*3 is 12)
+      * @      (byte and word pointer dereference: *$80 is the byte stored
+                at location $80)
+      [ ]      (array-style byte pointer dereference: $80[1] is the byte
+                stored at location ($80+1) or $81)
+      &lt; &gt;      (prefix versions: low and high byte. &lt;$abcd is $cd)
+      == &lt; &gt; &lt;= &gt;= !=
+               (comparison: equality, less-than, greater-than, less-or-equals,
+                greater-or-equals, not-equals)
+      &lt;&lt; &gt;&gt;    (bit shifts, left and right: 1&lt;&lt;1 is 2, 2&gt;&gt;1 is 1)
+</pre>
+
+<p>Division by zero is not an error: it results in zero instead.</p>
+
+<p>None of the operators change the values of their operands. There
+are no variable-assignment or increment/decrement operators. This
+may change in the future, which is why we used "==" for equality
+instead of just "=".</p>
+
+<p>The bitwise and logical boolean operators are different in that the
+bitwise operators operate on all the bits of the operand (just like
+AND, ORA, EOR in 6502 asm), while the logical operators treat their
+operands as 0 for false, non-zero for true, and return either 0 or 1.
+So $1234&amp;$5678 results in $1230, whereas $1234&amp;&amp;$5678 results in 1.
+This is just like C or C++...</p>
+
+<h3><a name="Prefixes">Prefixes</a></h3>
+
+<p>Like some programming languages, the debugger uses prefixed characters
+to change the meaning of an expression. The prefixes are:</p>
+
+<ul>
+  <li>Dereference prefixes:<br>
+
+    <p><pre>'*'</pre>
+        Dereference a byte pointer. "*a" means "the byte at the address that
+        the A register points to". If A is 255 (hex $ff), the result will be
+        the value currently stored in memory location 255. This operator
+        will be very familiar to you if you're a C or C++ developer. It's
+        equivalent to the PEEK() function in most 8-bit BASICs. Also, the
+        debugger supports array-like byte dereferences: *address can be
+        written as address[0]. *(address+1) can be written as address[1],
+        etc.</p>
+
+    <p><pre>'@'</pre>
+        Dereference a pointer to a word. This is just like the "*" byte deref,
+        except it refers to a 16-bit value, occupying 2 locations, in
+        low-byte-first format (standard for the 6507).</p>
+
+    <p>The following are equivalent:</p>
+    <pre>
+         @address
+         *address+$100**(address+1)
+         address[0]+#256*address[1]
+    </pre>
+
+  </li>
+
+  <li>Hi/Lo Byte Prefixes:<br>
+    <p><pre>'&lt;'</pre>
+    Take the low byte of a 16-bit value. This has no effect on an 8-bit
+    value: "a" is equal to "&lt;a". However, "&lt;$1234" equals "$34".</p>
+
+    <p><pre>'&gt;'</pre>
+    Take the high byte of a 16-bit value. For 8-bit values such as
+    the Accumulator, this will always result in zero. For 16-bit values,
+    "&gt;$1234" = "$12".</p>
+  </li>
+
+  <li>Number Base Prefixes:<br>
+    <p><pre>'#'</pre>
+    Treat the input as a decimal number.</p>
+
+    <p><pre>'$'</pre>
+    Treat the input as a hex number.</p>
+
+    <p><pre>'\'</pre>
+    Treat the input as a binary number.</p>
+
+    <p>These only have meaning when they come before a number, not a
+    label or a register. "\1010" means 10 decimal. So do "$0a" and
+    "#10". "a" by itself is always the Accumulator, no matter what
+    the default base is set to.</p>
+
+    <p>If you don't specify any number base prefix, the number is
+    assumed to be in the default base. When you first start Stella,
+    the default base is 16 (hexadecimal). You can change it with the
+    "base" command. If you want to change the default base to decimal permanently,
+    you can put a
+    <pre>
+      base #10
+    </pre>
+    command in your "autoexec.script" file (for details
+    see <a href="debugger.html#Startup"><b>Startup</b></a>).</p>
+  </li>
+</ul>
+<p>Remember, you can use arbitrarily complex expressions with any
+command that takes arguments.</p>
+
+<br>
+<h2><a name="BreakpointsEtc">Breakpoints, watches and traps, oh my!</a></h2>
+
+<h3><a name="Breakpoints">Breakpoints</a></h3>
+
+<p>A breakpoint is a "hotspot" in your program that causes the emulator
+to stop emulating and jump into the debugger &#185;. You can set as many
+breakpoints as you like. The command is "break xx yy" where xx is any
+expression and yy a bank number.  Both arguments are optional. If you have
+created a symbol file, you can use labels for the expression.</p>
+
+<p>Example: You have got a label called "kernel". To break there,
+the command is "break kernel". After you've set the breakpoint,
+exit the debugger (enter "run" or click the 'Run' button). The emulator
+will run until it gets to the breakpoint, then it will enter the
+debugger with the Program Counter pointing to the instruction
+at the breakpoint.</p>
+
+<p>Breakpoints happen *before* an instruction is executed: the
+instruction at the breakpoint location will be the "next"
+instruction.</p>
+
+<p>To remove a breakpoint, you just run the same command you used to
+set it. In the example, "break kernel" will remove the breakpoint.
+The "break" command can be thought of as a *toggle*: it turns the
+breakpoint on &amp; off, like a light switch.</p>
+
+<p>You could also use "clearBreaks" to remove all the breakpoints. Also,
+there is a "listBreaks" command that will list them all.</p>
+
+<p>&#185; By enabling "logBreaks" you can log the current state into
+the System Log and continue emulation instead.</p>
+
+<h3><a name="ConditionalBreaks">Conditional Breaks</a></h3>
+
+<p>A conditional breakpoint causes the emulator to enter the debugger when
+some arbitrary condition becomes true. "True" means "not zero" here:
+"2+2" is considered true because it's not zero. "2-2" is false, because
+it evaluates to zero. This is exactly how things work in C and lots
+of other languages, but it might take some getting used to if you've
+never used such a language.</p>
+
+<p>Suppose you want to enter the debugger when the Game Reset switch is
+pressed. Looking at the Stella Programmers' Guide, we see that this
+switch is read at bit 0 of SWCHB. This bit will be 0 if the switch is
+pressed, or 1 otherwise.</p>
+
+<p>To have an expression read the contents of an address, we use the
+dereference operator "*". Since we're looking at SWCHB, we need
+"*SWCHB".</p>
+
+<p>We're only wanting to look at bit 0, so let's mask off all the other
+bits: "*SWCHB&amp;1". The expression now evaluates to bit 0 of SWCHB. We're
+almost there: this will be 1 (true) if the switch is NOT pressed. We
+want to break if it IS pressed...</p>
+
+<p>So we invert the sense of the test with a logical NOT operator (which
+is the "!" operator): !(*SWCHB&amp;1). The parentheses are necessary as
+we want to apply the ! to the result of the &amp;, not just the first term
+(the "*SWCHB").</p>
+
+<p>"breakIf !(*SWCHB&amp;1)" will do the job for us. However, it's an ugly mess
+of letters, numbers, and punctuation. We can do a little better:</p>
+
+<p>"breakIf !(*SWCHB &amp; 1 )" is a lot more readable, isn't it?  Conditions
+and expressions may contain spaces in "breakIf", "trapIf" (and its read/write
+variants), "saveStateIf", "stepWhile" and "function".  Enclosing the expression
+in curly braces, as in "breakIf { !(*SWCHB &amp; 1 ) }", is still accepted.  Other
+commands, such as "watch", still need the curly braces for an expression with
+spaces in it.</p>
+
+<p>Remember that Stella only checks for input once per frame, so a break
+condition that depends on input (like SWCHB) will always happen at the
+end of a frame. This is different from how a real 2600 works, but most
+ROMs only check for input once per frame anyway.</p>
+
+<p>Conditional breaks appear in "listBreaks", numbered starting from
+zero. You can remove a cond-break with "delBreakIf number", where
+the number comes from "listBreaks" or by entering the same conditional break again.</p>
+
+<p>Any time the debugger is entered due to a trap, breakpoint, or
+conditional break, the reason will be displayed in the
+<a href="debugger-widgets.html#BreakpointStatus"><b>Breakpoint/Trap Status</b></a> area.
+
+<h3><a name="Functions">Functions</a></h3>
+
+<p>There is one annoyance about complex expressions: once we
+remove the conditional break with "delBreakIf" or "clearBreaks",
+we'd have to retype it (or search backwards with the up-arrow key)
+if we wanted to use it again.</p>
+
+<p>We can avoid this by defining the expression as a function, then using
+"breakIf function_name":</p>
+
+<pre>
+  function gameReset { !(*SWCHB &amp; 1 ) }
+  breakIf gameReset
+</pre>
+
+<p>Now we have a meaningful name for the condition, so we can use it again.
+Not only that: we can use the function as part of a bigger expression.
+Suppose we've also defined a gameSelect function that evaluates to true
+if the Game Select switch is pressed. We want to break when the user
+presses both Select and Reset:</p>
+
+<pre>
+  breakIf { gameReset &amp;&amp; gameSelect }
+</pre>
+
+<p>User-defined functions appear in "listFunctions", which shows the label
+and expression for each function. Functions can be removed with
+"delFunction label", where the labels come from "listFunctions".</p>
+
+<h3><a name="BuiltInFunctions">Built-in Functions</a></h3>
+
+<p>Stella has some pre-defined functions for use with the "breakIf"
+command. These allow you to break and enter the debugger on various
+conditions without having to define the conditions yourself.</p>
+
+<p>Built-in functions and pseudo-registers always start with an _
+(underscore) character. It is suggested that you don't start labels in
+your game's source with underscores, if you plan to use them with the
+Stella debugger.</p>
+
+<table border="1" cellpadding=4>
+<tr><th>Function</th><th>Definition</th><th>Description</th></tr>
+<tr><td> _joy0Left</td><td> !(*SWCHA &amp; $40)</td><td> Left joystick moved left</td></tr>
+<tr><td> _joy0Right</td><td> !(*SWCHA &amp; $80)</td><td> Left joystick moved right</td></tr>
+<tr><td> _joy0Up</td><td> !(*SWCHA &amp; $10)</td><td> Left joystick moved up</td></tr>
+<tr><td> _joy0Down</td><td> !(*SWCHA &amp; $20)</td><td> Left joystick moved down</td></tr>
+<tr><td> _joy0Fire</td><td> !(*INPT4 &amp; $80)</td><td> Left joystick fire button pressed</td></tr>
+<tr><td> _joy1Left</td><td> !(*SWCHA &amp; $04)</td><td> Right joystick moved left</td></tr>
+<tr><td> _joy1Right</td><td> !(*SWCHA &amp; $08)</td><td> Right joystick moved right</td></tr>
+<tr><td> _joy1Up</td><td> !(*SWCHA &amp; $01)</td><td> Right joystick moved up</td></tr>
+<tr><td> _joy1Down</td><td> !(*SWCHA &amp; $02)</td><td> Right joystick moved down</td></tr>
+<tr><td> _joy1Fire</td><td> !(*INPT5 &amp; $80)</td><td> Right joystick fire button pressed</td></tr>
+<tr><td> _select</td><td> !(*SWCHB &amp; $02)</td><td> Game Select pressed</td></tr>
+<tr><td> _reset</td><td> !(*SWCHB &amp; $01)</td><td> Game Reset pressed</td></tr>
+<tr><td> _color</td><td> *SWCHB &amp; $08</td><td> Color/BW set to Color</td></tr>
+<tr><td> _bw</td><td> !(*SWCHB &amp; $08)</td><td> Color/BW set to BW</td></tr>
+<tr><td> _diff0B</td><td> !(*SWCHB &amp; $40)</td><td> Left difficulty set to B (easy)</td></tr>
+<tr><td> _diff0A</td><td> *SWCHB &amp; $40</td><td> Left difficulty set to A (hard)</td></tr>
+<tr><td> _diff1B</td><td> !(*SWCHB &amp; $80)</td><td> Right difficulty set to B (easy)</td></tr>
+<tr><td> _diff1A</td><td> *SWCHB &amp; $80</td><td> Right difficulty set to A (hard)</td></tr>
+</table>
+
+<p>Don't worry about memorizing them all: the Prompt "help" command
+will show you a list of them.</p>
+
+<h3><a name="PseudoRegisters">Pseudo-Registers</a></h3>
+
+<p>These "registers" are provided for you to use in your conditional breaks.
+They're not registers in the conventional sense, since they don't exist in
+a real system. For example, while the debugger keeps track of the number
+of scanlines in a frame, a real system would not (there is no register
+that holds 'number of scanlines' on an actual console).</p>
+<table border="1" cellpadding=4>
+<tr><th>Function</th><th>Description</th></tr>
+<tr><td> _bank</td><td> Currently selected bank</td></tr>
+<tr><td> _cClocks</td><td> Color clocks on a scanLine</td></tr>
+<tr><td> _cyclesHi</td><td> Higher 32 bits of number of cycles since emulation started</td></tr>
+<tr><td> _cyclesLo</td><td> Lower 32 bits of number of cycles since emulation started</td></tr>
+<tr><td> _fCount</td><td> Number of frames since emulation started</td></tr>
+<tr><td> _fCycles</td><td> Number of cycles since frame started</td></tr>
+<tr><td> _fTimReadCycles</td><td>Number of cycles used by timer reads since frame started</td></tr>
+<tr><td> _fWsyncCycles</td><td>Number of cycles skipped by WSYNC since frame started</td></tr>
+<tr><td> _iCycles</td><td> Number of cycles of last instruction</td></tr>
+<tr><td> _inTim</td><td> Current INTIM value</td></tr>
+<tr><td> _scan</td><td> Current scanLine count</td></tr>
+<tr><td> _scanEnd</td><td> Scanline count at end of last frame</td></tr>
+<tr><td> _sCycles</td><td> Number of cycles in current scanLine</td></tr>
+<tr><td> _timInt</td><td> Current TIMINT value</td></tr>
+<tr><td> _timWrapRead</td><td> Timer read wrapped on this cycle</td></tr>
+<tr><td> _timWrapWrite</td><td> Timer write wrapped on this cycle</td></tr>
+<tr><td> _vBlank</td><td> Whether vertical blank is enabled (1 or 0)</td></tr>
+<tr><td> _vSync</td><td> Whether vertical sync is enabled (1 or 0)</td></tr>
+</table>
+
+<p><b>_scan</b> always contains the current scanLine count. You can use
+this to break your program in the middle of your kernel. Example:</p>
+<pre>
+    breakIf _scan==#64
+</pre>
+<p>This will cause Stella to enter the debugger when the TIA reaches the
+beginning of the 64th scanLine.</p>
+
+<p><b>_bank</b> always contains the currently selected bank. For 2K or 4K
+(non-bankswitched) ROMs, it will always contain 0. One useful use is:</p>
+
+<pre>
+    breakIf { pc==myLabel &amp;&amp; _bank==1 }
+</pre>
+
+<p>This is similar to setting a regular breakpoint, but it will only trigger
+when bank 1 is selected.</p>
+
+<h3><a name="Watches">Watches</a></h3>
+
+<p>A watch is an expression that gets evaluated and printed before
+every prompt. This is useful for e.g. tracking the contents of a
+memory location while stepping through code that modifies it.</p>
+
+<p>There is no limit on the number of watches.
+Since the expression isn't evaluated until it's used, you can include
+registers: "watch *y" will show you the contents of the location
+pointed to by the Y register, even if the Y register changes.  Any
+expression can be watched, e.g. "watch {*$80 + *$81}"; enclose it in curly
+braces when it contains spaces.</p>
+
+<p>The watches are numbered. The numbers are printed along with the
+watches, so you can tell which is which. To delete a watch use the
+"delWatch" command with the watch number (1 to whatever). You can
+also delete them all with the "clearWatches" command.</p>
+
+<p>Note that there's no real point in watching a label or CPU register
+without dereferencing it: Labels are constants, and CPU registers
+are already visible in the <a href="debugger-widgets.html#CPURegisters"><b>CPU Registers</b></a> widget</p>
+
+<h3><a name="Traps">Traps</a></h3>
+
+<p>A trap is similar to a breakpoint, except that it catches
+accesses to a memory address, rather than specific location in the
+program. They're useful for finding code that modifies TIA registers
+or memory.</p>
+
+<p>Traps can also be combined with a condition ("trapIf"). If an access
+to a memory address is caught, the condition is evaluated additionally.
+Only if the condition is true too, the emulation stops. For details
+about conditions see <a href="#ConditionalBreaks"><b>Conditional Breaks</b></a> described above.</p>
+
+<p>An example: you are debugging a game, and you want to stop the
+emulation and enter the debugger whenever RESP0 is strobed. You'd use
+the command "trap RESP0" to set the trap, then exit the debugger. The
+emulator will run until the next time RESP0 is accessed (either read
+or write). Once the trap is hit, you can examine the TIA state to
+see what the actual player 0 position is, in color clocks (see the
+<a href="debugger-widgets.html#TIATab"><b>TIA Tab</b></a>).</p>
+
+<p>Unlike breakpoints, traps stop the emulation *after* the instruction
+that triggered the trap. The reason for this is simple: until the
+instruction is executed, the emulator can't know it's going to hit a
+trap. After the trap is hit, the instruction is done executing, and
+whatever effects it may have had on e.g. the TIA state have already
+happened... but we don't have a way to run the emulated VCS in reverse,
+so the best we can do is stop before the next instruction runs.</p>
+
+<p>Traps come in two varieties: read access traps and write access traps.
+It is possible to set both types of trap on the same address (that's
+what the plain "trap" command does). To set a read or write only trap,
+use "trapRead(If)" or "trapWrite(If)".</p>
+
+<p>All traps appear in "listTraps", numbered starting from zero. You
+can remove a trap with "delTrap number", where the number comes from
+"listTraps" or by entering the identical trap again. You can get rid of
+all traps at once with the "clearTraps" command.</p>
+
+<h3><a name="Timers">Timers</a></h3>
+
+<p>Timers are used to measure cycles used between two timer points. They
+measure the minimum, maximum and average cycles executed between their two
+timer points. Start and end points can be set with the "timer" prompt command,
+or with 'Set timer @ current line' in the
+<a href="debugger-widgets.html#DisassemblySettings"><b>ROM Disassembly Settings</b></a>.</p>
+
+<p>If the timer point is defined without an address or bank, the current PC
+address or bank are used. If a '+' is added, both timer points use address
+mirrors too, a '*' triggers both timer points in any bank.</p>
+
+<p>All timers can be shown in detail with "listTimers", a single timer
+with "printTimer number". "resetTimers" allows resetting all timer statistics,
+"delTimer number" removes a single timer. All timers can be deleted with the
+"clearTimers" command.</p>
+
+<br>
+<h2><a name="SaveWork">Save your work!</a></h2>
+<p>Stella offers several commands to save your work inside the debugger for
+later re-use.</p>
+
+<ul>
+  <li>
+    <b><a name="savecmd">save</a></b>: If you've defined a lot of complex
+    functions, you probably will want to re-use them in future runs of the
+    debugger. You can save all your functions, breakpoints, conditional breaks,
+    traps and watches with the "save" command. By default it is saved in the
+    user directory, named after the ROM, and it will be auto-loaded next time
+    you load the same ROM in Stella. The saved file is just a plain text file
+    called "&lt;rom_filename&gt;.script", so you can edit it and add more
+    functions, etc.
+    <p>Use "autoSave" to automatically execute the "save" command when the
+    ROM is closed (if the debugger was used).</p>
+    <p>Note: While "save" is ROM specific, you can also create a file called
+    "autoexec.script" which will be loaded when the debugger starts, no matter
+    what ROM you have loaded.<p>
+    See <a href="debugger.html#Startup"><b>Startup</b></a> for details.
+  </li>
+  <li>
+    <b>saveConfig</b>: The "saveConfig" command creates a
+    <a href="debugger-widgets.html#DistellaConfiguration"><b>DiStella Configuration File</b></a> which is
+    based on Stella's dynamic and static analysis of the current ROM.
+    <p>This will be automatically loaded the next time your start the debugger.
+    From there on, you can continue analyzing the ROM and then use "saveConfig"
+    again to update the configuration. You can also use "loadConfig" to load it
+    manually.
+    <p>Note that this is not tested for multi-banked ROMs.</p>
+  </li>
+  <li>
+    <b>saveDis</b>:
+    While your are playing or debugging a game, Stella will gather dynamic
+    information about the ROM. It can then use that information together with
+    a static analysis of the ROM and therefore create a better disassembly
+    than DiStella alone. "saveDis" allows you to save that disassembly as the
+    result of this combined analysis.
+    <p>Multi-bank ROMs are supported too, with each bank in its own section;
+    however, not every bankswitching scheme is handled correctly yet.</p>
+  </li>
+  <li>
+    <p><b>saveRom</b>:
+    If you have manipulated a ROM, you can save it with "saveRom". The file is
+    saved in the user directory, named after the ROM's 'Name' property with
+    the extension ".a26".</p>
+  </li>
+  <li>
+    <p><b>saveSes</b>:
+    The "saveSes" command dumps the whole prompt session into a file named
+    "session_&lt;YYYY-MM-DD_HH-mm-ss&gt;.txt" in the user directory. So you can
+    later look up what you did exactly when you were debugging at that time.</p>
+  </li>
+  <li>
+    <p><b>saveAccess</b>:
+    The "saveAccess" command saves the access counters (how often each TIA,
+    RIOT and cartridge address was read and written) to a CSV file in the
+    user directory.</p>
+  </li>
+  <li>
+  <p><b>saveAllStates</b>:
+    This command works identical to the save all states hotkey (Alt + F9, Cmd + F9 on
+    macOS) during emulation.
+    The saved states can be loaded with "loadAllStates".</p>
+  </li>
+  <li>
+  <p><b>saveState</b>:
+    This command works identical to the save state hotkey (F9) during emulation.
+    Any previously saved state can be loaded with "loadState" plus the slot
+    number (0-9).</p>
+  </li>
+</ul>
+<p>"save", "saveAccess", "saveDis", "saveRom" and "saveSes" also accept "?"
+instead of a filename, which opens a file dialog to choose the name and
+location.</p>
+<br>
+
+<h2><a name="PromptCommands">Prompt Commands</a></h2>
+
+<p>Type "help" to see this list in the debugger.<br/>
+Type "help 'cmd'" to see extended information about the given command.</p>
+
+<pre>
+                a - Set Accumulator to &lt;value&gt;
+              aud - Mark 'AUD' range in disassembly
+         autoSave - Toggle automatic saving of commands (see 'save')
+             base - Set default number base to &lt;base&gt;
+             bCol - Mark 'bCol' range in disassembly
+            break - Break at &lt;address&gt; and &lt;bank&gt;
+          breakIf - Set/clear breakpoint on &lt;condition&gt;
+       breakLabel - Set/clear breakpoint on &lt;address&gt; (no mirrors, all banks)
+         busyRate - Show and reset busy load rate statistics
+                c - Carry Flag: set (0 or 1), or toggle (no arg)
+            cheat - Use a cheat code (see manual for cheat types)
+      clearBreaks - Clear all breakpoints
+      clearConfig - Clear Distella config directives [bank xx]
+     clearHistory - Clear the prompt history
+clearSaveStateIfs - Clear all saveState points
+      clearTimers - Clear all timers
+       clearTraps - Clear all traps
+     clearWatches - Clear all watches
+              cls - Clear prompt area of text
+             code - Mark 'CODE' range in disassembly
+              col - Mark 'COL' range in disassembly
+        colorTest - Show value xx as TIA color
+                d - Decimal Flag: set (0 or 1), or toggle (no arg)
+             data - Mark 'DATA' range in disassembly
+      debugColors - Show Fixed Debug Colors information
+           define - Define label xx for address yy
+       delBreakIf - Delete conditional breakIf &lt;xx&gt;
+      delFunction - Delete function with label xx
+   delSaveStateIf - Delete conditional saveState point &lt;xx&gt;
+         delTimer - Delete timer &lt;xx&gt;
+          delTrap - Delete trap &lt;xx&gt;
+         delWatch - Delete watch &lt;xx&gt;
+           disAsm - Disassemble address xx [yy lines] (default=PC)
+             dump - Dump data at address &lt;xx&gt; [to yy] [1: memory; 2: CPU state; 4: input regs] [?]
+             exec - Execute script file &lt;xx&gt; [prefix]
+          exitRom - Exit emulator, return to ROM launcher
+            frame - Advance emulation by &lt;xx&gt; frames (default=1)
+         function - Define function name xx for expression yy
+              gfx - Mark 'GFX' range in disassembly
+             help - help &lt;command&gt;
+           joy0Up - Set joystick 0 up direction to value &lt;x&gt; (0 or 1), or toggle (no arg)
+         joy0Down - Set joystick 0 down direction to value &lt;x&gt; (0 or 1), or toggle (no arg)
+         joy0Left - Set joystick 0 left direction to value &lt;x&gt; (0 or 1), or toggle (no arg)
+        joy0Right - Set joystick 0 right direction to value &lt;x&gt; (0 or 1), or toggle (no arg)
+         joy0Fire - Set joystick 0 fire button to value &lt;x&gt; (0 or 1), or toggle (no arg)
+           joy1Up - Set joystick 1 up direction to value &lt;x&gt; (0 or 1), or toggle (no arg)
+         joy1Down - Set joystick 1 down direction to value &lt;x&gt; (0 or 1), or toggle (no arg)
+         joy1Left - Set joystick 1 left direction to value &lt;x&gt; (0 or 1), or toggle (no arg)
+        joy1Right - Set joystick 1 right direction to value &lt;x&gt; (0 or 1), or toggle (no arg)
+         joy1Fire - Set joystick 1 fire button to value &lt;x&gt; (0 or 1), or toggle (no arg)
+             jump - Scroll disassembly to address xx
+       listBreaks - List breakpoints
+       listConfig - List Distella config directives [bank xx]
+    listFunctions - List user-defined functions
+ listSaveStateIfs - List saveState points
+       listTimers - List timers
+        listTraps - List traps
+       loadConfig - Load Distella config file
+    loadAllStates - Load all emulator states
+        loadState - Load emulator state xx (0-9)
+        logBreaks - Toggle logging of breaks/traps and continue emulation
+          logExec - Toggle script execution logging to file
+         logTrace - Toggle emulation logging
+                n - Negative Flag: set (0 or 1), or toggle (no arg)
+          palette - Show current TIA palette
+               pc - Set Program Counter to address xx
+             pCol - Mark 'pCol' range in disassembly
+             pGfx - Mark 'pGfx' range in disassembly
+            print - Evaluate/print expression xx in hex/dec/binary
+       printTimer - Print statistics for timer &lt;xx&gt;
+              ram - Show ZP RAM, or set address xx to yy1 [yy2 ...]
+            reset - Reset system to power-on state
+      resetTimers - Reset all timers' statistics
+           rewind - Rewind state by one or [xx] steps/traces/scanlines/frames...
+             riot - Show RIOT timer/input status
+              rom - Set ROM address xx to yy1 [yy2 ...]
+              row - Mark 'ROW' range in disassembly
+              run - Exit debugger, return to emulator
+            runTo - Run until string xx in disassembly
+          runToPc - Run until PC is set to value xx
+                s - Set Stack Pointer to value xx
+             save - Save breaks, watches, traps and functions to file [xx or ?]
+       saveAccess - Save the access counters to CSV file [?]
+       saveConfig - Save Distella config file (with default name)
+          saveDis - Save Distella disassembly to file [?]
+          saveRom - Save (possibly patched) ROM to file [?]
+          saveSes - Save console session to file [?]
+         saveSnap - Save current TIA image to PNG file
+    saveAllStates - Save all emulator states
+        saveState - Save emulator state xx (valid args 0-9)
+      saveStateIf - Create saveState on &lt;condition&gt;
+         scanLine - Advance emulation by &lt;xx&gt; scanlines (default=1)
+             step - Single step CPU [with count xx]
+        stepWhile - Single step CPU while &lt;condition&gt; is true
+            swchb - Set SWCHB to xx
+              tia - Show TIA state
+            timer - Set a cycle counting timer from addresses xx to yy [banks aa bb]
+            trace - Single step CPU over subroutines [with count xx]
+             trap - Trap read/write access to address(es) xx [yy]
+           trapIf - On &lt;condition&gt; trap R/W access to address(es) xx [yy]
+         trapRead - Trap read access to address(es) xx [yy]
+       trapReadIf - On &lt;condition&gt; trap read access to address(es) xx [yy]
+        trapWrite - Trap write access to address(es) xx [yy]
+      trapWriteIf - On &lt;condition&gt; trap write access to address(es) xx [yy]
+             type - Show access type for address xx [yy]
+             uHex - Toggle upper/lowercase HEX display
+            undef - Undefine label xx (if defined)
+           unwind - Unwind state by one or [xx] steps/traces/scanlines/frames...
+                v - Overflow Flag: set (0 or 1), or toggle (no arg)
+            watch - Print value of expression xx before every prompt
+                x - Set X Register to value xx
+                y - Set Y Register to value xx
+                z - Zero Flag: set (0 or 1), or toggle (no arg)
+</pre>
+
+    </div>
+    <div class="footer"><hr><p>Copyright &copy; 1995-2026
+      <a href="http://www.bradfordmott.com">Bradford W. Mott</a>,
+      <a href="http://minbar.org">Stephen Anthony</a> and
+      <a href="https://stella-emu.github.io/theteam.html">The Stella Team</a>
+      <br>User's Guide for Stella 8.0, December 2026</p>
+    </div>
+  </div>
+</body>
+</html>

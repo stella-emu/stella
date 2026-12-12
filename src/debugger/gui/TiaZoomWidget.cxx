@@ -56,7 +56,7 @@ TiaZoomWidget::TiaZoomWidget(GuiObject* boss, const GUI::Font& font)
   VarList::push_back(l, "8x zoom", "8");
   myMenu = std::make_unique<ContextMenu>(this, font, l);
 
-  setHelpAnchor("TIAZoom", true);
+  setHelpAnchor("TIAZoom");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

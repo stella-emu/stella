@@ -26,7 +26,6 @@ RiotRamWidget::RiotRamWidget(GuiObject* boss, const GUI::Font& lfont,
         const GUI::Font& nfont)
   : RamWidget(boss, lfont, nfont, 128, 8, 128, "M6532")
 {
-  // setHelpAnchor("M6532"); TODO: does not work due to use of "boss" insted of "this"
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

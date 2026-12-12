@@ -80,7 +80,7 @@ DebuggerDialog::DebuggerDialog(OSystem& osystem, DialogContainer& parent,
   // Inform the TIA output widget about its associated zoom widget
   myTiaOutput->setZoomWidget(myTiaZoom);
 
-  setHelpAnchor(" ", true);
+  setHelpAnchor("HowToDebugger");
 
   // Settle the geometry now, because Debugger::initialize() asks for minSize()
   // before ever opening the dialog, and only laying out produces it.  open()
@@ -677,7 +677,7 @@ void DebuggerDialog::addRomArea()
                                  string_view tip, bool repeat) {
     auto* b = new ButtonWidget(this, lfont(), label, cmd, repeat);
     b->setToolTip(tip);
-    b->setHelpAnchor("GlobalButtons", true);
+    b->setHelpAnchor("GlobalButtons");
     myStepButtons[idx] = b;
     wid2.push_back(b);
   };
@@ -690,13 +690,13 @@ void DebuggerDialog::addRomArea()
   myRewindButton =
     new ButtonWidget(this, lfont(), LEFT_ARROW, Cmd::Rewind, true);
   myRewindButton->setToolTip("Alt[+Shift]+Left");
-  myRewindButton->setHelpAnchor("GlobalButtons", true);
+  myRewindButton->setHelpAnchor("GlobalButtons");
   myRewindButton->clearFlags(Widget::Flag::Enabled);
 
   myUnwindButton =
     new ButtonWidget(this, lfont(), RIGHT_ARROW, Cmd::Unwind, true);
   myUnwindButton->setToolTip("Alt[+Shift]+Right");
-  myUnwindButton->setHelpAnchor("GlobalButtons", true);
+  myUnwindButton->setHelpAnchor("GlobalButtons");
   myUnwindButton->clearFlags(Widget::Flag::Enabled);
 
   myOptionsButton = new ButtonWidget(this, lfont(),
@@ -735,7 +735,7 @@ void DebuggerDialog::addRomArea()
   // The main disassembly tab
   int tabID = myRomTab->addTab("  Disassembly  ", TabWidget::AUTO_WIDTH);
   myRom = new RomWidget(myRomTab, lfont(), nfont(), dfont());
-  myRom->setHelpAnchor("Disassembly", true);
+  myRom->setHelpAnchor("Disassembly");
   myRomTab->setParentWidget(tabID, myRom);
   addToFocusList(myRom->getFocusList(), myRomTab, tabID);
 
@@ -754,7 +754,7 @@ void DebuggerDialog::addRomArea()
   // The 'cart-specific' state tab, which every scheme has (Cartridge's
   // debugWidget() is pure, so one cannot be added without it)
   myCartDebug = instance().console().cartridge().debugWidget(myRomTab, lfont(), nfont());
-  myRomTab->setHelpAnchor("BankswitchInformation", true);
+  myRomTab->setHelpAnchor("BankswitchInformation");
   myRomTab->setParentWidget(tabID, myCartDebug);
   addToFocusList(myCartDebug->getFocusList(), myRomTab, tabID);
 
@@ -764,7 +764,7 @@ void DebuggerDialog::addRomArea()
     tabID = myRomTab->addTab(myCartDebug->tabLabel(), TabWidget::AUTO_WIDTH);
     myCartRam =
       new CartRamWidget(myRomTab, lfont(), nfont(), *myCartDebug);
-    myCartRam->setHelpAnchor("CartridgeRAMInformation", true);
+    myCartRam->setHelpAnchor("CartridgeRAMInformation");
     myRomTab->setParentWidget(tabID, myCartRam);
     addToFocusList(myCartRam->getFocusList(), myRomTab, tabID);
     myCartRam->setOpsWidget(myDataGridOps);

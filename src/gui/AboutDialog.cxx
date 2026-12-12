@@ -262,7 +262,7 @@ void AboutDialog::displayInfo()
     myDesc[i]->setLabel(sv);
     // add some labeled links
     if(BSPF::containsIgnoreCase(sv, "see manual"))
-      myDesc[i]->setUrl("https://stella-emu.github.io/docs/index.html#License", "manual");
+      myDesc[i]->setUrl(manualURL("License"), "manual");
     else if(BSPF::containsIgnoreCase(sv, "Stephen Anthony"))
       myDesc[i]->setUrl("http://minbar.org", "Stephen Anthony");
     else if(BSPF::containsIgnoreCase(sv, "Bradford W. Mott"))

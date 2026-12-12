@@ -57,6 +57,8 @@ StellaSettingsDialog::StellaSettingsDialog(OSystem& osystem,
 
   addToFocusList(wid);
   // NOLINTEND(cppcoreguidelines-prefer-member-initializer)
+
+  setHelpAnchor("BasicSettings");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -402,7 +404,7 @@ void StellaSettingsDialog::handleCommand(CommandSender* sender, GuiCmd::Code cmd
       break;
 
     case Cmd::Help:
-      openHelp();
+      openHotkeys();
       break;
 
     case Cmd::ScanlinesChanged:
@@ -534,7 +536,7 @@ int StellaSettingsDialog::valueToLevel(int value)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void StellaSettingsDialog::openHelp()
+void StellaSettingsDialog::openHotkeys()
 {
   // Create an help dialog, similar to the in-game one
   if(myHelpDialog == nullptr)

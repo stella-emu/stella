@@ -74,6 +74,8 @@ RomListSettings::RomListSettings(GuiObject* boss, const GUI::Font& font)
   // We don't have a close/cancel button, but we still want the cancel
   // event to be processed
   processCancelWithoutWidget(true);
+
+  setHelpAnchor("DisassemblySettings");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

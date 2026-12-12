@@ -41,7 +41,7 @@ CpuWidget::CpuWidget(GuiObject* boss, const GUI::Font& lfont, const GUI::Font& n
   // NOLINTBEGIN(cppcoreguidelines-prefer-member-initializer)
   myPCText = new LabelWidget(boss, lfont, "PC", TextAlign::Left);
   myPCGrid = new DataGridWidget(boss, nfont, 1, 1, 4, 16, Common::Base::Fmt::_16);
-  myPCGrid->setHelpAnchor("CPURegisters", true);
+  myPCGrid->setHelpAnchor("CPURegisters");
   myPCGrid->setTarget(this);
   myPCGrid->setID(kPCRegID);
   addFocusWidget(myPCGrid);
@@ -52,20 +52,20 @@ CpuWidget::CpuWidget(GuiObject* boss, const GUI::Font& lfont, const GUI::Font& n
 
   // 1x4 grid with labels for the other CPU registers
   myCpuGrid = new DataGridWidget(boss, nfont, 1, 4, 2, 8, Common::Base::Fmt::_16);
-  myCpuGrid->setHelpAnchor("CPURegisters", true);
+  myCpuGrid->setHelpAnchor("CPURegisters");
   myCpuGrid->setTarget(this);
   myCpuGrid->setID(kCpuRegID);
   addFocusWidget(myCpuGrid);
 
   // 1x4 grids with the decimal and binary values for those registers
   myCpuGridDecValue = new DataGridWidget(boss, nfont, 1, 4, 3, 8, Common::Base::Fmt::_10);
-  myCpuGridDecValue->setHelpAnchor("CPURegisters", true);
+  myCpuGridDecValue->setHelpAnchor("CPURegisters");
   myCpuGridDecValue->setTarget(this);
   myCpuGridDecValue->setID(kCpuRegDecID);
   addFocusWidget(myCpuGridDecValue);
 
   myCpuGridBinValue = new DataGridWidget(boss, nfont, 1, 4, 8, 8, Common::Base::Fmt::_2);
-  myCpuGridBinValue->setHelpAnchor("CPURegisters", true);
+  myCpuGridBinValue->setHelpAnchor("CPURegisters");
   myCpuGridBinValue->setTarget(this);
   myCpuGridBinValue->setID(kCpuRegBinID);
   addFocusWidget(myCpuGridBinValue);
@@ -89,7 +89,7 @@ CpuWidget::CpuWidget(GuiObject* boss, const GUI::Font& lfont, const GUI::Font& n
   // Bitfield widget for changing the processor status
   myPSText = new LabelWidget(boss, lfont, "PS", TextAlign::Left);
   myPSRegister = new ToggleBitWidget(boss, nfont, 8, 1);
-  myPSRegister->setHelpAnchor("CPURegisters", true);
+  myPSRegister->setHelpAnchor("CPURegisters");
   myPSRegister->setTarget(this);
   addFocusWidget(myPSRegister);
 
@@ -112,7 +112,7 @@ CpuWidget::CpuWidget(GuiObject* boss, const GUI::Font& lfont, const GUI::Font& n
   const StringList on(onstr.begin(), onstr.end());
   myPSRegister->setList(off, on);
 
-  setHelpAnchor("DataOpButtons", true);
+  setHelpAnchor("DataOpButtons");
 
   reflow();
 }

@@ -81,8 +81,8 @@ class StellaSettingsDialog : public Dialog
     static int levelToValue(int level);
     static int valueToLevel(int value);
 
-    // Opens (creating it if necessary) the basic-settings help dialog
-    void openHelp();
+    // Opens (creating it if necessary) the hotkey overview dialog
+    void openHotkeys();
 
     // Refreshes the detected-controller labels for both ports, and enables/
     // disables port selection (CompuMate has no selectable controllers)
@@ -130,7 +130,7 @@ class StellaSettingsDialog : public Dialog
     PopUpWidget*  myRightPort{nullptr};
     LabelWidget*  myRightPortDetected{nullptr};
 
-    // Lazily created on the first Help click (see openHelp())
+    // Lazily created on the first Help click (see openHotkeys())
     unique_ptr<HelpDialog> myHelpDialog;
 
     // Indicates if this dialog is used for global (vs. in-game) settings

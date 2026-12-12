@@ -288,6 +288,8 @@ TimeMachineDialog::TimeMachineDialog(OSystem& osystem, DialogContainer& parent,
   myMessageWidget->setFlags(Widget::Flag::ClearBG | Widget::Flag::NoBG);
   myMessageWidget->setTextColor(kColorInfo);
   // NOLINTEND(cppcoreguidelines-prefer-member-initializer)
+
+  setHelpAnchor("TimeMachine");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

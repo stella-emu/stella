@@ -73,7 +73,7 @@ AudioWidget::AudioWidget(GuiObject* boss, const GUI::Font& lfont,
   myAudEffV = new LabelWidget(boss, lfont, "");
   // NOLINTEND(cppcoreguidelines-prefer-member-initializer)
 
-  setHelpAnchor("AudioTab", true);
+  setHelpAnchor("AudioTab");
 
   reflow();
 }

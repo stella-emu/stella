@@ -179,7 +179,7 @@ class Dialog : public GuiObject
         depending on whether this dialog currently has any help to offer */
     void initHelp();
     /** Registers this dialog's own context-help target (see Widget::setHelpAnchor) */
-    void setHelpAnchor(string_view helpAnchor, bool debugger = false);
+    void setHelpAnchor(string_view helpAnchor);
     void setHelpURL(string_view helpURL);
 
     // Whether a dialog below this one on the stack is darkened while this one
@@ -407,11 +407,9 @@ class Dialog : public GuiObject
     int     _layer{0};
     // This dialog's tooltip popup
     unique_ptr<ToolTip> _toolTip;
-    // Context-help target: an anchor into the manual, or a full URL; _debuggerHelp
-    // picks the debugger manual over the main one
+    // Context-help target: an anchor into the manual (see manualURL()), or a full URL
     string  _helpAnchor;
     string  _helpURL;
-    bool    _debuggerHelp{false};
     // The title-bar '?' help button, created lazily by initHelp()
     ButtonWidget* _helpWidget{nullptr};
 

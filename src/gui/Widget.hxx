@@ -225,7 +225,7 @@ class Widget : public GuiObject
                                 const Common::Point& newPos) const { return false; }
 
     /** Registers this widget's context-help target: an anchor in the manual, or a full URL */
-    void setHelpAnchor(string_view helpAnchor, bool debugger = false);
+    void setHelpAnchor(string_view helpAnchor);
     void setHelpURL(string_view helpURL);
 
     /** Re-reads this widget's state from the underlying settings; the default does nothing */
@@ -285,11 +285,9 @@ class Widget : public GuiObject
     Event::Type _toolTipEvent1{Event::NoType};
     Event::Type _toolTipEvent2{Event::NoType};
     EventMode   _toolTipMode{EventMode::kEmulationMode};
-    // Context-help target: an anchor into the manual, or a full URL; _debuggerHelp
-    // picks the debugger manual over the main one
+    // Context-help target: an anchor into the manual (see manualURL()), or a full URL
     string      _helpAnchor;
     string      _helpURL;
-    bool        _debuggerHelp{false};
 
   public:
     /** Hit-tests (x,y) against every widget in 'list', newest first */

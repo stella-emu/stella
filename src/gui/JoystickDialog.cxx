@@ -67,6 +67,8 @@ JoystickDialog::JoystickDialog(GuiObject* boss, const GUI::Font& font)
   wid.push_back(myCloseBtn);
   addToFocusList(wid);
   // NOLINTEND(cppcoreguidelines-prefer-member-initializer)
+
+  setHelpAnchor("DevicesPorts");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

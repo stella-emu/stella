@@ -185,6 +185,9 @@ class GuiObject : public CommandReceiver
     /** Whether getHelpURL() has anything to offer */
     virtual bool hasHelp() const = 0;
 
+    /** Online-manual URL of a context-help anchor, on whichever page holds it */
+    static string manualURL(string_view anchor);
+
   private:
     // Parent system, dialog stack, and owning dialog
     OSystem&         myOSystem;

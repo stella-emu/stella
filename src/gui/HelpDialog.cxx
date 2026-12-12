@@ -230,8 +230,7 @@ void HelpDialog::displayInfo()
     myDesc[i]->setLabel(myDescStr[i]);
 
     if(BSPF::containsIgnoreCase(myDescStr[i], "Options/Input" + ELLIPSIS))
-      myDesc[i]->setUrl("https://stella-emu.github.io/docs/index.html#Remapping",
-                        "Options/Input" + ELLIPSIS);
+      myDesc[i]->setUrl(manualURL("Remapping"), "Options/Input" + ELLIPSIS);
     else
       // extract URL from label
       myDesc[i]->setUrl();

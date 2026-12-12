@@ -493,7 +493,7 @@ TiaWidget::TiaWidget(GuiObject* boss, const GUI::Font& lfont,
   }
   // NOLINTEND(cppcoreguidelines-prefer-member-initializer)
 
-  setHelpAnchor("TIATab", true);
+  setHelpAnchor("TIATab");
 
   reflow();
 }

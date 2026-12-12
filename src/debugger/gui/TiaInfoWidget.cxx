@@ -127,7 +127,7 @@ TiaInfoWidget::TiaInfoWidget(GuiObject* boss, const GUI::Font& lfont,
 
   reflow();
 
-  //setHelpAnchor("TIAInfo", true); // TODO: does not work due to missing focus
+  //setHelpAnchor("TIAInfo"); // TODO: does not work due to missing focus
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
