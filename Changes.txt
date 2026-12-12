@@ -247,6 +247,7 @@
       (issue #1120)
     - Fixed 'save' naming the script after the cart, not the ROM file,
       so it was never auto-loaded
+    - Fixed debugger Rewind/Unwind/Run tooltips showing the wrong keys
     - Fix controller widget crash in I/O tab in certain cases (issue #954)
     - Fixed a possible crash in the I/O tab after the controller type was
       changed; the old controller's widget is disabled until the next

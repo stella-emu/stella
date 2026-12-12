@@ -42,7 +42,7 @@ NavigationWidget::NavigationWidget(GuiObject* boss, const GUI::Font& font)
 #endif
 
   myHomeButton = new ButtonWidget(boss, _font, homeIcon, FileListWidget::Cmd::HomeDir);
-  myHomeButton->setToolTip("Go back to initial directory. (" + altKey + "+Pos1)");
+  myHomeButton->setToolTip("Go back to initial directory. (" + altKey + "+Home)");
   boss->addFocusWidget(myHomeButton);
 
   myPrevButton = new ButtonWidget(boss, _font, prevIcon, FileListWidget::Cmd::PrevDir);

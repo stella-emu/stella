@@ -685,17 +685,19 @@ void DebuggerDialog::addRomArea()
   addStepButton(1, "Trace",    Cmd::Trace,           "Ctrl+T", true);
   addStepButton(2, "Scan +1",  Cmd::AdvanceScanline, "Ctrl+L", true);
   addStepButton(3, "Frame +1", Cmd::AdvanceFrame,    "Ctrl+F", true);
-  addStepButton(4, "Run",      Cmd::Run,             "Escape", false);
+  addStepButton(4, "Run",      Cmd::Run,             "", false);
+  // Both keys that leave the debugger can be remapped
+  myStepButtons[4]->setToolTip(Event::ExitMode, Event::DebuggerMode);
 
   myRewindButton =
     new ButtonWidget(this, lfont(), LEFT_ARROW, Cmd::Rewind, true);
-  myRewindButton->setToolTip("Alt[+Shift]+Left");
+  myRewindButton->setToolTip(Event::Rewind10Menu, Event::Rewind1Menu);
   myRewindButton->setHelpAnchor("GlobalButtons");
   myRewindButton->clearFlags(Widget::Flag::Enabled);
 
   myUnwindButton =
     new ButtonWidget(this, lfont(), RIGHT_ARROW, Cmd::Unwind, true);
-  myUnwindButton->setToolTip("Alt[+Shift]+Right");
+  myUnwindButton->setToolTip(Event::Unwind10Menu, Event::Unwind1Menu);
   myUnwindButton->setHelpAnchor("GlobalButtons");
   myUnwindButton->clearFlags(Widget::Flag::Enabled);
 
