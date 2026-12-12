@@ -418,7 +418,7 @@ void FBMessageHandler::drawStats(float framesPerSecond)
 
   if(myOSystem.settings().getBool("dev.settings"))
   {
-    xPosEnd = myStatsMsg.surface->drawString(f, "| ", xPosEnd, yPos,
+    xPosEnd = myStatsMsg.surface->drawString(f, " | ", xPosEnd, yPos,
       myStatsMsg.w, color, TextAlign::Left, 0, true, kBGColor);
 
     const bool vsyncCorrect = myOSystem.console().vsyncCorrect();

@@ -491,7 +491,7 @@ namespace  // anonymous namespace, to keep these functions private
       ByteSpan{bios[0]}, ByteSpan{bios[1]}, std::move(pcmData), sampleRate,
       std::move(tapeStarts), std::move(log), md5, settings);
     // One 8448-byte load per tape, so the size matches the equivalent BIN
-    cart->setAbout(std::format("AR ({}K) ", cart->getImage().size() / 1_KB),
+    cart->setAbout(std::format("AR ({}K)", cart->getImage().size() / 1_KB),
                    "AR", "");
     return cart;
   }
@@ -606,7 +606,7 @@ unique_ptr<Cartridge> CartCreator::create(const FSNode& file, ByteSpan image,
   const string detectedSuffix = showDetectedType
       ? std::format(" {}", detectedTypeName) : "";
 
-  const string about = std::format("{}{} ({}{}) ",
+  const string about = std::format("{}{} ({}{})",
       typeName, autodetected ? "*" : "", sizeStr, detectedSuffix);
 
   cartridge->setAbout(about, typeName, id);
