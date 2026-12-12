@@ -51,9 +51,6 @@ class UIDialog : public Dialog, public CommandSender
     void layout() override;
 
   private:
-    // Derives the launcher's minimum width/height from the selected dialog
-    // font, clamping the sliders to it
-    void handleLauncherSize();
     // Updates the ROM-viewer slider's label/unit and enables/disables the
     // image-path controls based on its value
     void handleRomViewer();
@@ -62,7 +59,6 @@ class UIDialog : public Dialog, public CommandSender
     // Command ids dispatched in handleCommand()
     struct Cmd {
       static constexpr GuiCmd::Code
-        DialogFont        = GuiCmd::of("UIDialog.DialogFont"),
         ListDelay         = GuiCmd::of("UIDialog.ListDelay"),
         MouseWheel        = GuiCmd::of("UIDialog.MouseWheel"),
         ControllerDelay   = GuiCmd::of("UIDialog.ControllerDelay"),
@@ -78,10 +74,6 @@ class UIDialog : public Dialog, public CommandSender
     ButtonWidget*   myRomButton{nullptr};
     EditTextWidget* myRomPath{nullptr};
     CheckboxWidget* myFollowLauncherWidget{nullptr};
-    LabelWidget*    myLauncherWidthSliderLbl{nullptr};
-    SliderWidget*   myLauncherWidthSlider{nullptr};
-    LabelWidget*    myLauncherHeightSliderLbl{nullptr};
-    SliderWidget*   myLauncherHeightSlider{nullptr};
     LabelWidget*    myLauncherFontLbl{nullptr};
     PopUpWidget*    myLauncherFontPopup{nullptr};
     CheckboxWidget* myFavoritesWidget{nullptr};
@@ -116,9 +108,6 @@ class UIDialog : public Dialog, public CommandSender
     SliderWidget*   myControllerDelaySlider{nullptr};
     LabelWidget*    myDoubleClickSliderLbl{nullptr};
     SliderWidget*   myDoubleClickSlider{nullptr};
-
-    // Bottom-of-tab "(*) ..." info messages
-    LabelWidget* myLauncherInfo{nullptr};
 
     // Indicates if this dialog is used for global (vs. in-game) settings
     bool myIsGlobal{false};

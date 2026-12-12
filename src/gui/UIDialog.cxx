@@ -46,10 +46,8 @@ UIDialog::UIDialog(OSystem& osystem, DialogContainer& parent,
     CommandSender(boss),
     myIsGlobal{boss != nullptr}
 {
-  const GUI::Font& ifont = instance().frameBuffer().infoFont();
   WidgetArray wid;
   VariantList items;
-  const Common::Size& ds = instance().frameBuffer().desktopSize();
 
   // Widgets are only created here (at placeholder geometry); layout() sizes the
   // dialog and positions everything from the current font, so it reflows on
@@ -91,7 +89,7 @@ UIDialog::UIDialog(OSystem& osystem, DialogContainer& parent,
   for(const auto& entry: FontManager::uiFonts())
     VarList::push_back(items, entry.label, entry.name);
   myDialogFontLbl = new LabelWidget(lookPane, font, "Dialogs font");
-  myDialogFontPopup = new PopUpWidget(lookPane, font, items, Cmd::DialogFont);
+  myDialogFontPopup = new PopUpWidget(lookPane, font, items);
   wid.push_back(myDialogFontPopup);
 
   // Enable HiDPI mode
@@ -261,19 +259,6 @@ UIDialog::UIDialog(OSystem& osystem, DialogContainer& parent,
   myLauncherFontPopup = new PopUpWidget(launchPane, font, items);
   wid.push_back(myLauncherFontPopup);
 
-  // Launcher width and height
-  myLauncherWidthSliderLbl = new LabelWidget(launchPane, font, "Launcher width");
-  myLauncherWidthSlider = new SliderWidget(launchPane, font, 0,  GuiCmd::None, 6, "px");
-  myLauncherWidthSlider->setMaxValue(ds.w);
-  myLauncherWidthSlider->setStepValue(10);
-  wid.push_back(myLauncherWidthSlider);
-
-  myLauncherHeightSliderLbl = new LabelWidget(launchPane, font, "Launcher height");
-  myLauncherHeightSlider = new SliderWidget(launchPane, font, 0,  GuiCmd::None, 6, "px");
-  myLauncherHeightSlider->setMaxValue(ds.h);
-  myLauncherHeightSlider->setStepValue(10);
-  wid.push_back(myLauncherHeightSlider);
-
   // Track favorites
   myFavoritesWidget = new CheckboxWidget(launchPane, _font, "Track favorites");
   myFavoritesWidget->setToolTip("Check to enable favorites tracking and display.");
@@ -311,9 +296,6 @@ UIDialog::UIDialog(OSystem& osystem, DialogContainer& parent,
   myLauncherExitWidget = new CheckboxWidget(launchPane, font, "Always exit to Launcher");
   wid.push_back(myLauncherExitWidget);
 
-  myLauncherInfo = new LabelWidget(launchPane, ifont,
-                       "(*) Changes may require an application restart");
-
   // Add items for tab 1
   addToFocusList(wid, myTab, tabID);
 
@@ -337,24 +319,15 @@ UIDialog::UIDialog(OSystem& osystem, DialogContainer& parent,
               INDENT    = Dialog::indent();
 
     // The launcher's controls share one label column
-    GUI::alignLabels({{myLauncherFontLbl}, {myLauncherWidthSliderLbl},
-                      {myLauncherHeightSliderLbl}, {myRomViewerSizeLbl}});
-    const int labelW = myLauncherFontLbl->getWidth();
+    GUI::alignLabels({{myLauncherFontLbl}, {myRomViewerSizeLbl}});
 
-    // A path row: its browse button, then the path filling the rest; giving the button
-    // the shared label column lines its path up with the value boxes around it
-    const auto pathRow = [&](ButtonWidget* button, EditTextWidget* path,
-                             int indent, int labelCol = 0) {
+    // A path row: its browse button, then the path filling the rest
+    const auto pathRow = [&](ButtonWidget* button, EditTextWidget* path, int indent) {
       auto row = std::make_unique<BoxLayout>(Dir::Horizontal);
       if(indent > 0)
         row->addSpace(indent);
-      if(labelCol > 0)
-        row->addFixed(anchoredItem(button), labelCol - indent);
-      else
-      {
-        row->addAuto(anchoredItem(button));
-        row->addSpace(fontWidth);
-      }
+      row->addAuto(anchoredItem(button));
+      row->addSpace(fontWidth);
       row->addStretch(alignedItem(path, HAlign::Fill, VAlign::Center,
                                   EditTextWidget::calcWidth(_font, 30)));
       return row;
@@ -362,7 +335,7 @@ UIDialog::UIDialog(OSystem& osystem, DialogContainer& parent,
 
     enum Col: uInt8 { MAIN, EXTRA, COLS };
     enum Row: uInt8 {
-      ROM_PATH, GAP1, FOLLOW, FONT, WIDTH, HEIGHT, GAP2, VIEWER, IMAGE_PATH,
+      ROM_PATH, GAP1, FOLLOW, FONT, EXTENSIONS, BUTTONS, GAP2, VIEWER, IMAGE_PATH,
       GAP3, EXIT, ROWS
     };
     auto grid = std::make_unique<GridLayout>(COLS, ROWS, fontWidth, VGAP);
@@ -378,23 +351,17 @@ UIDialog::UIDialog(OSystem& osystem, DialogContainer& parent,
     grid->place(EXTRA, FOLLOW, anchoredItem(myFollowLauncherWidget));
     grid->place(MAIN,  FONT,   labeledRow(myLauncherFontLbl, myLauncherFontPopup));
     grid->place(EXTRA, FONT,   anchoredItem(myFavoritesWidget));
-    grid->place(MAIN,  WIDTH,  labeledRow(myLauncherWidthSliderLbl, myLauncherWidthSlider));
-    grid->place(EXTRA, WIDTH,  anchoredItem(myLauncherExtensionsWidget));
-    grid->place(MAIN,  HEIGHT, labeledRow(myLauncherHeightSliderLbl, myLauncherHeightSlider));
-    grid->place(EXTRA, HEIGHT, anchoredItem(myLauncherButtonsWidget));
+    grid->place(EXTRA, EXTENSIONS, anchoredItem(myLauncherExtensionsWidget));
+    grid->place(EXTRA, BUTTONS,    anchoredItem(myLauncherButtonsWidget));
 
-    // The image path lines up with the value boxes of the controls above it:
-    // its browse button occupies the shared label column
+    // The image path it applies to sits indented under the ROM info viewer
     grid->place(MAIN, VIEWER, labeledRow(myRomViewerSizeLbl, myRomViewerSize), COLS - MAIN);
     grid->place(MAIN, IMAGE_PATH,
-                pathRow(myOpenBrowserButton, mySnapLoadPath, INDENT, labelW),
+                pathRow(myOpenBrowserButton, mySnapLoadPath, INDENT),
                 COLS - MAIN);
     grid->place(MAIN, EXIT, anchoredItem(myLauncherExitWidget), COLS - MAIN);
 
     col.addAuto(std::move(grid));
-    // Info message along the bottom of the tab
-    col.addStretchSpace();
-    col.addAuto(anchoredItem(myLauncherInfo));
   });
 
   //////////////////////////////////////////////////////////
@@ -456,19 +423,6 @@ void UIDialog::loadConfig()
   // ROM path
   myRomPath->setText(settings.getString("romdir"));
 
-  // Launcher size
-  const Common::Size& ls = settings.getSize("launcherres");
-  const Common::Size& ds = instance().frameBuffer().desktopSize(BufferType::Launcher);
-  uInt32 w = ls.w, h = ls.h;
-
-  w = std::max(w, FBMinimum::Width);
-  h = std::max(h, FBMinimum::Height);
-  w = std::min(w, ds.w);
-  h = std::min(h, ds.h);
-
-  myLauncherWidthSlider->setValue(w);
-  myLauncherHeightSlider->setValue(h);
-
   // Follow Launcher path
   myFollowLauncherWidget->setState(settings.getBool("followlauncher"));
 
@@ -481,9 +435,10 @@ void UIDialog::loadConfig()
   myLauncherExtensionsWidget->setState(settings.getBool("launcherextensions"));
   myLauncherButtonsWidget->setState(settings.getBool("launcherbuttons"));
 
-  // ROM launcher info viewer
+  // ROM launcher info viewer, as a percentage of the launcher width
   const float zoom = instance().settings().getFloat("romviewer");
-  const int percentage = zoom * TIAConstants::viewableWidth * 100 / w;
+  const int percentage = zoom * TIAConstants::viewableWidth * 100
+                         / settings.getSize("launcherres").w;
   myRomViewerSize->setValue(percentage);
 
   // ROM launcher info viewer image path
@@ -542,7 +497,6 @@ void UIDialog::loadConfig()
   const int cr = settings.getInt("ctrlrate");
   myControllerRateSlider->setValue(cr);
 
-  handleLauncherSize();
   handleRomViewer();
 
   myTab->loadConfig();
@@ -559,11 +513,6 @@ void UIDialog::saveConfig()
   // Follow Launcher path
   settings.setValue("followlauncher", myFollowLauncherWidget->getState());
 
-  // Launcher size
-  settings.setValue("launcherres",
-    Common::Size(myLauncherWidthSlider->getValue(),
-                 myLauncherHeightSlider->getValue()));
-
   // Launcher font
   settings.setValue(FontManager::settingKey(FontManager::FontRole::Launcher),
                     myLauncherFontPopup->getSelectedTag().toString());
@@ -576,8 +525,8 @@ void UIDialog::saveConfig()
   settings.setValue("launcherbuttons", myLauncherButtonsWidget->getState());
 
   // ROM launcher info viewer
-  const int w = myLauncherWidthSlider->getValue();
-  const float zoom = myRomViewerSize->getValue() * w / 100.F / TIAConstants::viewableWidth;
+  const float zoom = myRomViewerSize->getValue() * settings.getSize("launcherres").w
+                     / 100.F / TIAConstants::viewableWidth;
   settings.setValue("romviewer", zoom);
 
   // ROM launcher info viewer image path
@@ -657,14 +606,8 @@ void UIDialog::setDefaults()
     case 1:  // Launcher options
     {
       const FSNode node("~");
-      const Common::Size& size =
-        instance().frameBuffer().desktopSize(BufferType::Launcher);
 
       myRomPath->setText(node.getShortPath());
-      const uInt32 w = std::min<uInt32>(size.w, 900);
-      const uInt32 h = std::min<uInt32>(size.h, 600);
-      myLauncherWidthSlider->setValue(w);
-      myLauncherHeightSlider->setValue(h);
       myLauncherFontPopup->setSelected("medium", "");
       myFavoritesWidget->setState(true);
       myLauncherExtensionsWidget->setState(false);
@@ -742,10 +685,6 @@ void UIDialog::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
       setDefaults();
       break;
 
-    case Cmd::DialogFont:
-      handleLauncherSize();
-      break;
-
     case Cmd::ListDelay:
       if(myListDelaySlider->getValue() == 0)
       {
@@ -808,34 +747,6 @@ void UIDialog::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
       Dialog::handleCommand(sender, cmd, data, 0);
       break;
   }
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void UIDialog::handleLauncherSize()
-{
-  // Determine minimal launcher sizebased on the default font
-  //  So what fits with default font should fit for any font.
-  const FontDesc& fd = FontManager::fontDesc(
-      myDialogFontPopup->getSelectedTag().toString());
-  const FontDesc& ref = FontManager::referenceDesc();
-  const int w = std::max(FBMinimum::Width, FBMinimum::Width *
-      fd.maxwidth / ref.maxwidth);
-  const int h = std::max(FBMinimum::Height, FBMinimum::Height *
-      fd.height / ref.height);
-  const Common::Size& ds =
-      instance().frameBuffer().desktopSize(BufferType::Launcher);
-
-  myLauncherWidthSlider->setMinValue(w);
-  if(myLauncherWidthSlider->getValue() < myLauncherWidthSlider->getMinValue())
-    myLauncherWidthSlider->setValue(w);
-  // one tickmark every ~100 pixel
-  myLauncherWidthSlider->setTickmarkIntervals((ds.w - w + 67) / 100);
-
-  myLauncherHeightSlider->setMinValue(h);
-  if(myLauncherHeightSlider->getValue() < myLauncherHeightSlider->getMinValue())
-    myLauncherHeightSlider->setValue(h);
-  // one tickmark every ~100 pixel
-  myLauncherHeightSlider->setTickmarkIntervals((ds.h - h + 67) / 100);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
