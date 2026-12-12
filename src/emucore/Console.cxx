@@ -1236,6 +1236,8 @@ void Console::changePaddleAxesRange(int direction)
 
   // Format is "MODE" or "MODE range"
   const auto spacePos = axisStr.find(' ');
+  if(!axisStr.empty() && spacePos != 0)
+    mode = axisStr.substr(0, spacePos);
   if(spacePos != string_view::npos)
   {
     const string_view rangeStr = axisStr.substr(spacePos + 1);
