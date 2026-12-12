@@ -245,6 +245,8 @@
     - Added developer option for disabling PlusROM support (issue #1019)
     - Fixed location of debugger script not matching documentation
       (issue #1120)
+    - Fixed 'save' naming the script after the cart, not the ROM file,
+      so it was never auto-loaded
     - Fix controller widget crash in I/O tab in certain cases (issue #954)
     - Fixed a possible crash in the I/O tab after the controller type was
       changed; the old controller's widget is disabled until the next

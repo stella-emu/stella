@@ -2234,7 +2234,9 @@ void DebuggerParser::executeS()
 void DebuggerParser::executeSave()
 {
   auto* dlg = debugger.myDialog.get();
-  const string fileName = std::format("{}{}.script", dlg->instance().userDir().getPath(), cartName());
+  // Named after the ROM file, which is what autoExec() looks for
+  const string fileName = dlg->instance().userDir().getPath() +
+    dlg->instance().romFile().getNameWithExt(".script");
 
   if(argCount && argStrings[0] == "?")
   {
