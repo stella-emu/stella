@@ -33,6 +33,9 @@
 
 static constexpr string_view PROMPT = "> ";
 
+// Marks the last cell of a line whose text carries on into the next one
+static constexpr uInt32 WRAPPED = 1U << 18U;
+
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 PromptWidget::PromptWidget(GuiObject* boss, const GUI::Font& font)
   : Widget(boss, font),
@@ -67,17 +70,111 @@ PromptWidget::PromptWidget(GuiObject* boss, const GUI::Font& font)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void PromptWidget::recalcMetrics()
 {
-  const int lineWidth = _lineWidth;
-
   // The scrollbar is already excluded from _w (see the constructor), so the
   // text spans the full width less a one pixel margin on each side
   _lineWidth = std::max((_w - 2) / _kConsoleCharWidth, 1);
   _linesPerPage = std::max((_h - 2) / _kConsoleLineHeight, 1);
   _linesInBuffer = kBufferSize / _lineWidth;
+}
 
-  // The buffer holds its text wrapped at a fixed line width, so it cannot be
-  // reinterpreted once that width changes
-  _bufferStale |= _lineWidth != lineWidth;
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void PromptWidget::markInputWraps()
+{
+  // Editing shifts the wrap marks along with the input's text, so mark its line
+  // ends afresh; the input holds no newlines, so every full line of it wraps
+  const int start = std::max(_promptStartPos, _firstLineInBuffer * _wrapWidth);
+  for(int i = start; i < _promptEndPos; ++i)
+  {
+    if((i + 1) % _wrapWidth == 0)
+      buffer(i) |= WRAPPED;
+    else
+      buffer(i) &= ~WRAPPED;
+  }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void PromptWidget::rewrap()
+{
+  markInputWraps();
+
+  const int oldWidth = _wrapWidth,
+            first = _firstLineInBuffer * oldWidth,
+            last = std::max(_promptEndPos, _currentPos),
+            lastLine = last / oldWidth;
+  const bool hasPrompt = _promptStartPos >= first,
+             atBottom = _scrollLine >= lastLine;
+
+  std::vector<uInt32> text(last - first);
+  for(int i = first; i < last; ++i)
+    text[i - first] = buffer(i);
+
+  // The positions to find again in the rewrapped text; the last is the end of
+  // the line drawn on the page's last row
+  std::array<int, 5> pos{_promptStartPos, _promptEndPos, _currentPos,
+                         _currentPos + _selectSize,
+                         _scrollLine * oldWidth + oldWidth - 1};
+  std::array<bool, 5> found{};
+  const auto findUpTo = [&](int oldPos) {
+    for(size_t i = 0; i < pos.size(); ++i)
+      if(!found[i] && pos[i] <= oldPos)
+      {
+        pos[i] = _currentPos;
+        found[i] = true;
+      }
+  };
+  // Cells never printed to, as opposed to a printed space, which has a colour
+  const auto isUnwritten = [](uInt32 cell) {
+    cell &= ~WRAPPED;
+    return cell == 0 || cell == ' ';
+  };
+
+  // Print the text again from an empty buffer, as print() would have
+  const ColorId textcolor = _textcolor;
+  const bool inverse = _inverse;
+
+  _buffer.fill(0);
+  _currentPos = _firstLineInBuffer = 0;
+  _scrollLine = _linesPerPage - 1;
+  _promptStartPos = _promptEndPos = -1;
+  _wrapWidth = _lineWidth;
+
+  for(int line = first / oldWidth; line <= lastLine; ++line)
+  {
+    const int start = line * oldWidth;
+    const bool wraps = line < lastLine &&
+                       (text[start + oldWidth - 1 - first] & WRAPPED);
+    int end = std::min(start + oldWidth, last);
+
+    // A line ended by a newline holds its text, then blanks
+    if(line < lastLine && !wraps)
+      while(end > start && isUnwritten(text[end - 1 - first]))
+        --end;
+
+    for(int i = start; i < end; ++i)
+    {
+      findUpTo(i);
+      putCell(text[i - first] & ~WRAPPED);
+    }
+    // A position among the trimmed blanks lands at the end of the text
+    findUpTo(start + oldWidth - 1);
+
+    if(line < lastLine && !wraps)
+      nextLine();
+  }
+  findUpTo(INT_MAX);
+
+  _textcolor = textcolor;
+  _inverse = inverse;
+
+  if(hasPrompt)
+  {
+    _promptStartPos = pos[0];
+    _promptEndPos = pos[1];
+  }
+  _currentPos = pos[2];
+  _selectSize = pos[3] - pos[2];
+  if(!atBottom)
+    _scrollLine = pos[4] / _lineWidth;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -114,42 +211,23 @@ void PromptWidget::setHeight(int h)
 void PromptWidget::setArea(int x, int y, int w, int h)
 {
   // Both of these recompute the metrics; only once the area is fully settled
-  // can the buffer be judged against it
+  // can the buffer be rewrapped to it
   Widget::setArea(x, y, w, h);
 
-  if(_bufferStale && !_firstTime)
-  {
-    // A changed line width invalidates everything already printed.  The command
-    // history survives, and so does whatever had been typed at the prompt
-    const string input = getLine();
+  if(_wrapWidth != _lineWidth)
+    rewrap();
 
-    clearScreen();
-    printPrompt();
-
-    if(!input.empty())
-    {
-      setLine(input);
-      myUndoHandler->doo(input);
-      scrollToCurrent();
-    }
-  }
-  else
-  {
-    // A height-only change leaves the buffer valid, but resizes the page it is
-    // viewed through.  _scrollLine is the buffer line drawn on the page's last
-    // row, so pin it between the oldest line the buffer still holds and the
-    // newest line written: a page that grew would otherwise reach above the
-    // first, and one that shrank would leave it stale, scrolling the newest
-    // line (and the cursor with it) off the top.  Within those bounds the
-    // user's own scroll position survives the resize
-    _bufferStale = false;
-
-    const int lastLine = std::max(_promptEndPos, _currentPos) / _lineWidth,
-              minScroll = _firstLineInBuffer + _linesPerPage - 1;
-    _scrollLine = BSPF::clamp(_scrollLine, minScroll,
-                              std::max(lastLine, minScroll));
-    updateScrollBuffer();
-  }
+  // A new height resizes the page the buffer is viewed through.  _scrollLine
+  // is the buffer line drawn on the page's last row, so pin it between the
+  // oldest line the buffer still holds and the newest line written: a page
+  // that grew would otherwise reach above the first, and one that shrank would
+  // leave it stale, scrolling the newest line (and the cursor with it) off the
+  // top.  Within those bounds the user's own scroll position survives
+  const int lastLine = std::max(_promptEndPos, _currentPos) / _lineWidth,
+            minScroll = _firstLineInBuffer + _linesPerPage - 1;
+  _scrollLine = BSPF::clamp(_scrollLine, minScroll,
+                            std::max(lastLine, minScroll));
+  updateScrollBuffer();
   setDirty();
 }
 
@@ -163,7 +241,7 @@ void PromptWidget::refreshFont()
   _kConsoleLineHeight = _kConsoleCharHeight + 2;
 
   // A new character width means a new line width; the setArea() that follows
-  // from the ensuing relayout() acts on the stale buffer this leaves behind
+  // from the ensuing relayout() rewraps the buffer to it
   recalcMetrics();
 }
 
@@ -202,7 +280,7 @@ void PromptWidget::drawWidget(bool hilite)
       }
       else
       {
-        fgcolor = static_cast<ColorId>(c >> 8U);
+        fgcolor = static_cast<ColorId>((c & 0x1ffffU) >> 8U);
         s.drawChar(_font, c & 0x7fU, x, y, fgcolor);
       }
       x += _kConsoleCharWidth;
@@ -1158,16 +1236,20 @@ bool PromptWidget::historyScroll(int direction)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool PromptWidget::execute()
 {
+  // Copy the user input to command
+  const string command = getLine();
+
+  // The input becomes scrollback, continuing below its last line, not the caret's
+  markInputWraps();
+  _currentPos = _promptEndPos;
   nextLine();
 
-  assert(_promptEndPos >= _promptStartPos);
-  const int len = _promptEndPos - _promptStartPos;
+  // Until the next prompt the input is empty; left stale, a rewrap would mark
+  // the committed line as wrapping into what follows
+  _promptStartPos = _promptEndPos = _currentPos;
 
-  if(len > 0)
+  if(!command.empty())
   {
-    // Copy the user input to command
-    const string command = getLine();
-
     // Add the input to the history
     addToHistory(command);
 
@@ -1308,6 +1390,15 @@ void PromptWidget::nextLine()
   _textcolor = kTextColor;
   _inverse = false;
 
+  // A line that exactly filled the width already wrapped onto the next, so the
+  // newline only ends it
+  if(_currentPos > 0 && _currentPos % _lineWidth == 0 &&
+     (buffer(_currentPos - 1) & WRAPPED))
+  {
+    buffer(_currentPos - 1) &= ~WRAPPED;
+    return;
+  }
+
   const int line = _currentPos / _lineWidth;
   if (line == _scrollLine && _scrollLine < _scrollStopLine)
     _scrollLine++;
@@ -1361,17 +1452,26 @@ void PromptWidget::putcharIntern(uInt32 c)
     _inverse = !_inverse;
   }
   else if(isprint(c) || c == 0x1e || c == 0x1f) // graphic bits chars
-  {
-    buffer(_currentPos) = c | (_textcolor << 8U) | (U32(_inverse) << 17U);
-    _currentPos++;
-    if ((_scrollLine + 1) * _lineWidth == _currentPos
-        && _scrollLine < _scrollStopLine)
-    {
-      _scrollLine++;
-      updateScrollBuffer();
-    }
-  }
+    putCell(c | (_textcolor << 8U) | (U32(_inverse) << 17U));
   setDirty();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void PromptWidget::putCell(uInt32 cell)
+{
+  buffer(_currentPos++) = cell;
+
+  // Filling a line wraps onto the next, which a new line width must undo
+  if(_currentPos % _lineWidth == 0)
+  {
+    buffer(_currentPos - 1) |= WRAPPED;
+
+    if(_currentPos / _lineWidth == _scrollLine + 1 && _scrollLine < _scrollStopLine)
+      _scrollLine++;
+
+    // Even when not scrolling, as the next line may be recycled, holding old text
+    updateScrollBuffer();
+  }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1486,7 +1586,7 @@ void PromptWidget::clearScreen()
   _firstLineInBuffer = 0;
   _promptStartPos = _promptEndPos = -1;
   _buffer.fill(0);
-  _bufferStale = false;
+  _wrapWidth = _lineWidth;
 
   if(!_firstTime)
     updateScrollBuffer();

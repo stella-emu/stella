@@ -78,6 +78,7 @@ class PromptWidget : public Widget, public CommandSender
     void drawWidget(bool hilite) override;
     void drawCaret();
     void putcharIntern(uInt32 c);
+    void putCell(uInt32 cell);
     void updateScrollBuffer();
     void scrollToCurrent();
 
@@ -151,14 +152,15 @@ class PromptWidget : public Widget, public CommandSender
     bool _firstTime{true};
     bool _exitedEarly{false};
 
-    // Set once the line width changes, meaning the buffer no longer matches the
-    // geometry it was wrapped for; cleared by the next clearScreen()
-    bool _bufferStale{false};
+    // The line width the buffer's text is currently wrapped at
+    int _wrapWidth{0};
 
     int historyDir(int& index, int direction);
     void historyAdd(string_view entry);
     ContextMenu& mouseMenu();
     void recalcMetrics();
+    void markInputWraps();
+    void rewrap();
 
     int selectStartPos() const {
       return _selectSize < 0 ? _currentPos + _selectSize : _currentPos;

@@ -318,6 +318,13 @@
     - Added MVC cart widget, and more hotspot info for UA carts
     - PlusROM area keeps the last sent/received data
     - Disassembly labels now honour the uppercase hex setting
+    - The prompt now re-wraps its text when the debugger is resized,
+      instead of being cleared (issue #1207)
+    - Fixed leftover text from earlier output showing through long
+      prompt output, and a blank line after output lines that exactly
+      fill the prompt width
+    - Fixed command output overwriting a multi-line command when Enter
+      was pressed with the cursor before its last line
 
   * Efficiency improvements:
     - Serializer completely reworked; much faster state save/load,
