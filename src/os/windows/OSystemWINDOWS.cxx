@@ -66,8 +66,17 @@ void OSystemWINDOWS::getBaseDirectories(string& basedir, string& homedir,
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 StringList OSystemWINDOWS::getDocsDirectories() const
 {
+  const string appdir = executableDir();
+  if(appdir.empty())
+    return {};
+
   // The installer and the ZIP archive both put the manual beside the executable
-  if(const string appdir = executableDir(); !appdir.empty())
-    return { appdir + "docs\\" };
-  return {};
+  StringList dirs{ appdir + "docs\\" };
+
+  // A Visual Studio build, in <repo>\src\os\windows\<Platform>\<Config>
+  const FSNode windir = FSNode(appdir).getParent().getParent();
+  if(BSPF::endsWithIgnoreCase(windir.getPath(), "\\src\\os\\windows\\"))
+    dirs.push_back(windir.getParent().getParent().getParent().getPath() + "docs\\");
+
+  return dirs;
 }
