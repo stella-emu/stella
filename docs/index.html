@@ -31,14 +31,14 @@
 
     <div class="menuheader">User's Guide</div>
     <ul>
-      <li><a href="index.html" id="index">Contents</a></li>
-      <li><a href="getting-started.html" id="getting-started">Getting Started</a></li>
-      <li><a href="hotkeys.html" id="hotkeys">Hotkeys</a></li>
-      <li><a href="options.html" id="options">Options</a></li>
-      <li><a href="commandline.html" id="commandline">Command Line</a></li>
-      <li><a href="features.html" id="features">Features</a></li>
-      <li><a href="properties.html" id="properties">Properties</a></li>
-      <li><a href="debugger.html" id="debugger">Debugger</a></li>
+      <li><a href="index.html" class="index">Contents</a></li>
+      <li><a href="getting-started.html" class="getting-started">Getting Started</a></li>
+      <li><a href="hotkeys.html" class="hotkeys">Hotkeys</a></li>
+      <li><a href="options.html" class="options">Options</a></li>
+      <li><a href="commandline.html" class="commandline">Command Line</a></li>
+      <li><a href="features.html" class="features">Features</a></li>
+      <li><a href="properties.html" class="properties">Properties</a></li>
+      <li><a href="debugger.html" class="debugger">Debugger</a></li>
     </ul>
     <div class="menuheader">Stella Website</div>
     <ul>
@@ -80,12 +80,13 @@
       <ul>
         <li><a href="options.html#Options">Changing Options</a></li>
         <li><a href="options.html#Remapping">Event Remapping/Input Devices</a></li>
-        <li><a href="options.html#ROMInfo">ROM Launcher</a></li>
-        <ul>
-          <li><a href="options.html#ROMInfoViewer">ROM Launcher Viewer</a></li>
-          <li><a href="options.html#FavoriteROMs">Favorite ROMs and Directories</a></li>
-          <li><a href="options.html#ROMLauncherContextMenu">ROM Launcher Context Menu</a></li>
-        </ul>
+        <li><a href="options.html#ROMInfo">ROM Launcher</a>
+          <ul>
+            <li><a href="options.html#ROMInfoViewer">ROM Launcher Viewer</a></li>
+            <li><a href="options.html#FavoriteROMs">Favorite ROMs and Directories</a></li>
+            <li><a href="options.html#ROMLauncherContextMenu">ROM Launcher Context Menu</a></li>
+          </ul>
+        </li>
         <li><a href="options.html#ROMAudit">ROM Audit Mode</a></li>
         <li><a href="options.html#Debugger">Developer Options/Integrated Debugger</a></li>
       </ul>
@@ -124,7 +125,7 @@
   <a name="History">A Brief History of the Atari 2600</a></h1>
   <hr>
 
-  <p><a><img src="graphics/console.png" ALIGN=RIGHT></a>
+  <p><a><img alt="Atari 2600 console" src="graphics/console.png" class="float-right"></a>
   In the early 1970's, video arcade games gained commercial success for the
   first time. The American public was introduced to Pong, Tank, and other
   interactive video games which populated amusement parks, bars, and arcades.
@@ -142,7 +143,7 @@
   and dominated the marketplace for years to come.
   </p>
 
-  <p><a><img src="graphics/chucky_cheese.png" ALIGN=LEFT></a>
+  <p><a><img alt="Chuck E. Cheese pizza restaurant" src="graphics/chucky_cheese.png" class="float-left"></a>
   Because of oversupply, the Christmas season of 1977 was very rough on the
   video game industry, and the Atari 2600 was the only system that managed to
   emerge unscathed. Atari enjoyed strong sales in 1978 and a fantastic holiday
@@ -155,7 +156,7 @@
   Intellivision and the Magnavox Odyssey2.
   </p>
 
-  <p><a><img src="graphics/space_invaders.png" ALIGN=RIGHT></a>
+  <p><a><img alt="Space Invaders on the Atari 2600" src="graphics/space_invaders.png" class="float-right"></a>
   Atari needed a mega-hit in 1980 in order to squash the competition, and they
   found it in the home version of a game from Japan called Space Invaders. It was
   so popular that people were buying the Atari 2600 just so they could play Space
@@ -188,7 +189,7 @@
   to remain competitive. Then a company called Arcadia released a peripheral
   called the Supercharger which played games in an audio cassette medium. This
   allowed for multiple loads and expanded the 2600's capabilities.
-  <p><a><img src="graphics/pacman.png" ALIGN=LEFT></a>
+  <p><a><img alt="Pac-Man on the Atari 2600" src="graphics/pacman.png" class="float-left"></a>
   Atari released Pac-Man and E.T. that year, two incredibly hyped games which
   were critical flops.
   Although Pac-Man sold many copies, it was considered to be a poor
@@ -250,14 +251,14 @@
   was sold for less than $50.
   </p>
 
-  <p><a><img src="graphics/jr_pacman.png" ALIGN=RIGHT></a>
+  <p><a><img alt="Jr. Pac-Man on the Atari 2600" src="graphics/jr_pacman.png" class="float-right"></a>
   Video games were once again selling phenomenally in 1987. Atari released
   several new titles, including Jr. Pac-Man, and also licensed a number of games
   from other companies such as Donkey Kong and Q*Bert. These new titles sold for
   $10-$15. Interestingly, a number of titles began appearing again from third
   part companies such as Epyx, Froggo, and Exus. It seemed that the 2600 was not
   dead yet!
-  <p><a><img src="graphics/secret_quest.png" ALIGN=LEFT></a>
+  <p><a><img alt="Secret Quest on the Atari 2600" src="graphics/secret_quest.png" class="float-left"></a>
   In 1988, Atari rehired Nolan Bushnell and announced a number of new
   titles, including Secret Quest, a game written by Mr. Bushnell himself. Atari
   continued to manufacture these games even until 1989. However, it was apparent
@@ -294,7 +295,7 @@
   operating systems and architectures. Since its original release Stella has
   been ported to AcornOS, AmigaOS, DOS, FreeBSD, Linux, macOS, OpenStep, OS/2,
     Unix, and Windows, as well as consoles such as Sega Dreamcast, GP2X, Nintendo
-  DS and Playstation Portable (among others).
+  DS and PlayStation Portable (among others).
   </p>
 
   <h2><b><a name="Features">Key Features</a></b></h2>

@@ -13,14 +13,14 @@
 
     <div class="menuheader">User's Guide</div>
     <ul>
-      <li><a href="index.html" id="index">Contents</a></li>
-      <li><a href="getting-started.html" id="getting-started">Getting Started</a></li>
-      <li><a href="hotkeys.html" id="hotkeys">Hotkeys</a></li>
-      <li><a href="options.html" id="options">Options</a></li>
-      <li><a href="commandline.html" id="commandline">Command Line</a></li>
-      <li><a href="features.html" id="features">Features</a></li>
-      <li><a href="properties.html" id="properties">Properties</a></li>
-      <li><a href="debugger.html" id="debugger">Debugger</a></li>
+      <li><a href="index.html" class="index">Contents</a></li>
+      <li><a href="getting-started.html" class="getting-started">Getting Started</a></li>
+      <li><a href="hotkeys.html" class="hotkeys">Hotkeys</a></li>
+      <li><a href="options.html" class="options">Options</a></li>
+      <li><a href="commandline.html" class="commandline">Command Line</a></li>
+      <li><a href="features.html" class="features">Features</a></li>
+      <li><a href="properties.html" class="properties">Properties</a></li>
+      <li><a href="debugger.html" class="debugger">Debugger</a></li>
     </ul>
     <div class="menuheader">Stella Website</div>
     <ul>
@@ -50,12 +50,12 @@
   hotkeys. The hotkeys continue to function within the dialog.</p>
 
   <p><b>Time Machine</b> dialog:</p>
-  <td><img src="graphics/timemachine.png"></td>
+  <p><img alt="Time Machine dialog" src="graphics/timemachine.png"></p>
 
   <p>The dialog items are explained in the following two tables.</p>
 
   <p><b>Top row (left to right)</b></p>
-  <table border="1" cellpadding="4">
+  <table>
     <tr><th>Item</th><th>Description</th></tr>
     <tr><td>Current state</td><td>Shows the currently loaded state's number</td></tr>
     <tr><td>'Timeline' slider</td><td>Shows the position of the current state in the
@@ -66,7 +66,7 @@
       Time Machine</td></tr>
   </table>
   <p><b>Bottom row (left to right)</b></p>
-  <table border="1" cellpadding="4">
+  <table>
     <tr><th>Item</th><th>Description</th></tr>
     <tr><td>Current time</td><td>Shows the time of the currently selected state,
       relative to the first one</td></tr>
@@ -110,10 +110,10 @@
   <p><b>High Scores</b> dialog:</p>
   <table style="border:hidden">
     <tr>
-      <td><img src="graphics/highscores.png"></td>
+      <td><img alt="High Scores dialog" src="graphics/highscores.png"></td>
       <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
-      <td valign="top">
-      <table border="1" cellpadding="4">
+      <td class="top">
+      <table>
         <tr><th>Item</th><th>Description</th></tr>
         <tr><td>Top row</td><td>Displays the current game's name.</td></tr>
         <tr><td>Variation</td><td>By default the current game's variation is
@@ -213,7 +213,7 @@
   <p>The AtariVox and SaveKey share one EEPROM file, whose location depends
   on the version of Stella, as follows:</p>
 
-  <p><table cellpadding="4" border="1">
+  <p><table>
     <tr>
       <td><b>Linux/Unix</b></td>
       <td><i>$HOME/.config/stella/nvram/savekey_eeprom.dat</i></td>
@@ -297,7 +297,7 @@
   <p>For example, the following table illustrates how command line and settings
   entries are similar:</p>
 
-  <table BORDER=2>
+  <table>
     <tr>
       <th>Command Line</th>
       <th>Column <i>setting</i></th>
@@ -326,7 +326,7 @@
   <p>The database file is named <i>'stella.sqlite3'</i> and has a special,
   non-configurable location depending on which version of Stella you use:</p>
 
-  <p><table cellpadding="4" border="1">
+  <p><table>
     <tr>
       <td><b>Linux/Unix</b></td>
       <td><i>$HOME/.config/stella/</i></td>
@@ -367,7 +367,7 @@
   bankswitched ROMs.</p>
 
   <p>To add/remove/edit a cheat code, enter the 'Cheat Code' dialog:<br><br>
-  <img src="graphics/cheat.png">
+  <img alt="Cheat Code dialog" src="graphics/cheat.png">
 
   <p>Currently, there are three types of cheatcodes available, all of which
   must be entered in hexadecimal format:
@@ -433,7 +433,7 @@ Ms Pac-Man (Stella extended codes):
 
   <p>The name of the cheat database file will depend on the version of Stella, as follows:</p>
 
-  <p><table cellpadding="4" border="1">
+  <p><table>
     <tr>
       <td><b>Linux/Unix</b></td>
       <td><i>$HOME/.config/stella/stella.cht</i></td>
@@ -465,10 +465,10 @@ Ms Pac-Man (Stella extended codes):
   a window similar to the following:</p>
   <table style="border:hidden">
     <tr>
-      <td><img src="graphics/logs.png"></td>
+      <td><img alt="System Logs window" src="graphics/logs.png"></td>
       <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
-      <td valign="top">
-        <table border="1" cellpadding="4">
+      <td class="top">
+        <table>
           <tr><th>Item</th><th>For more information,<br>see <a href="commandline.html#CommandLine">Commandline</a></th></tr>
           <tr><td>Log level</td><td>-loglevel</td></tr>
           <tr><td>Print to console</td><td>-logtoconsole</td></tr>
@@ -495,7 +495,7 @@ Ms Pac-Man (Stella extended codes):
   Stella supports two built-in palettes, one user-defined palette and one custom
   (generated) palette for each format.
   These are set using the '-palette' option, and are described as follows:</p>
-  <p><table cellpadding="4" border="1">
+  <p><table>
     <tr>
       <td><b>standard</b></td>
       <td>The default palette from Stella 1.4 onwards.</td>
@@ -530,14 +530,14 @@ Ms Pac-Man (Stella extended codes):
 
   <p>The name of the palette file will depend on the version of Stella, as follows:</p>
 
-  <p><table cellpadding="4" border="1">
+  <p><table>
     <tr>
       <td><b>Linux/Unix</b></td>
       <td><i>$HOME/.config/stella/stella.pal</i></td>
     </tr>
     <tr>
       <td><b>Macintosh</b></td>
-      <td><i>%HOME/Library/Application Support/Stella/stella.pal</i></td>
+      <td><i>$HOME/Library/Application Support/Stella/stella.pal</i></td>
     </tr>
     <tr>
       <td><b>Windows</b></td>

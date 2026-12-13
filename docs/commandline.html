@@ -13,14 +13,14 @@
 
     <div class="menuheader">User's Guide</div>
     <ul>
-      <li><a href="index.html" id="index">Contents</a></li>
-      <li><a href="getting-started.html" id="getting-started">Getting Started</a></li>
-      <li><a href="hotkeys.html" id="hotkeys">Hotkeys</a></li>
-      <li><a href="options.html" id="options">Options</a></li>
-      <li><a href="commandline.html" id="commandline">Command Line</a></li>
-      <li><a href="features.html" id="features">Features</a></li>
-      <li><a href="properties.html" id="properties">Properties</a></li>
-      <li><a href="debugger.html" id="debugger">Debugger</a></li>
+      <li><a href="index.html" class="index">Contents</a></li>
+      <li><a href="getting-started.html" class="getting-started">Getting Started</a></li>
+      <li><a href="hotkeys.html" class="hotkeys">Hotkeys</a></li>
+      <li><a href="options.html" class="options">Options</a></li>
+      <li><a href="commandline.html" class="commandline">Command Line</a></li>
+      <li><a href="features.html" class="features">Features</a></li>
+      <li><a href="properties.html" class="properties">Properties</a></li>
+      <li><a href="debugger.html" class="debugger">Debugger</a></li>
     </ul>
     <div class="menuheader">Stella Website</div>
     <ul>
@@ -58,7 +58,7 @@
   <p><b>Options</b> ('0' or 'false' indicates false, '1' or 'true' indicates true,
     others are self-explanatory):</p>
 
-  <table BORDER=2>
+  <table>
     <tr>
       <th>Argument</th>
       <th>Description</th>
@@ -601,7 +601,7 @@
 
     <tr>
       <td><pre>-snaploaddir &lt;path&gt;</pre></td>
-      <td>The directory to load ROM info viewer snaposhot files from.</td>
+      <td>The directory to load ROM info viewer snapshot files from.</td>
     </tr>
 
     <tr>
@@ -885,7 +885,7 @@
     you're doing!  Note that in all cases, the values supplied to the arguments
     are <b>not</b> case sensitive.</p>
 
-  <table BORDER=2>
+  <table>
     <tr>
       <th>Argument</th>
       <th>Description</th>
@@ -1255,7 +1255,7 @@
     for developers (prefixd by "dev."). Only use them if you know what you're doing!  Note
     that in all cases, the values supplied to the arguments are <b>not</b> case sensitive.</p>
 
-  <table BORDER=2>
+  <table>
     <tr>
       <th>Argument</th>
       <th>Description</th>
@@ -1420,10 +1420,8 @@
       <td><pre>-&lt;plr.|dev.&gt;tm.size &lt;20 - 1000&gt;</pre></td>
       <td>Define the Time Machine buffer size.</td>
     </tr><tr>
-    </tr><tr>
       <td><pre>-&lt;plr.|dev.&gt;tm.uncompressed &lt;0 - 1000&gt;</pre></td>
       <td>Define the uncompressed Time Machine buffer size. Must be &lt;= Time Machine buffer size.</td>
-    </tr><tr>
     </tr><tr>
       <td><pre>-&lt;plr.|dev.&gt;tm.interval &lt;1f|3f|10f|30f|<br>  1s|3s|10s&gt;</pre></td>
       <td>Define the interval between two save states.</td>

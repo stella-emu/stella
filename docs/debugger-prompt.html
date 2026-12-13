@@ -13,14 +13,14 @@
 
     <div class="menuheader">User's Guide</div>
     <ul>
-      <li><a href="index.html" id="index">Contents</a></li>
-      <li><a href="getting-started.html" id="getting-started">Getting Started</a></li>
-      <li><a href="hotkeys.html" id="hotkeys">Hotkeys</a></li>
-      <li><a href="options.html" id="options">Options</a></li>
-      <li><a href="commandline.html" id="commandline">Command Line</a></li>
-      <li><a href="features.html" id="features">Features</a></li>
-      <li><a href="properties.html" id="properties">Properties</a></li>
-      <li><a href="debugger.html" id="debugger">Debugger</a></li>
+      <li><a href="index.html" class="index">Contents</a></li>
+      <li><a href="getting-started.html" class="getting-started">Getting Started</a></li>
+      <li><a href="hotkeys.html" class="hotkeys">Hotkeys</a></li>
+      <li><a href="options.html" class="options">Options</a></li>
+      <li><a href="commandline.html" class="commandline">Command Line</a></li>
+      <li><a href="features.html" class="features">Features</a></li>
+      <li><a href="properties.html" class="properties">Properties</a></li>
+      <li><a href="debugger.html" class="debugger">Debugger</a></li>
     </ul>
     <div class="menuheader">Stella Website</div>
     <ul>
@@ -74,7 +74,7 @@ including selecting text, cut/copy/paste and undo/redo; see
 <b><a href="hotkeys.html#TextEditKeys">UI Keys in Text Editing areas</a></b>.  In
 addition, the prompt uses the following keys:</p>
 
-<table border="1" cellpadding=4>
+<table>
   <tr><th>Function</th><th>Key</th></tr>
   <tr><td>Execute the command</td><td>Return/Enter</td></tr>
   <tr><td>Previous/next command in the history</td><td>Up arrow/Down arrow</td></tr>
@@ -186,12 +186,12 @@ to change the meaning of an expression. The prefixes are:</p>
         equivalent to the PEEK() function in most 8-bit BASICs. Also, the
         debugger supports array-like byte dereferences: *address can be
         written as address[0]. *(address+1) can be written as address[1],
-        etc.</p>
+        etc.
 
     <p><pre>'@'</pre>
         Dereference a pointer to a word. This is just like the "*" byte deref,
         except it refers to a 16-bit value, occupying 2 locations, in
-        low-byte-first format (standard for the 6507).</p>
+        low-byte-first format (standard for the 6507).
 
     <p>The following are equivalent:</p>
     <pre>
@@ -205,23 +205,23 @@ to change the meaning of an expression. The prefixes are:</p>
   <li>Hi/Lo Byte Prefixes:<br>
     <p><pre>'&lt;'</pre>
     Take the low byte of a 16-bit value. This has no effect on an 8-bit
-    value: "a" is equal to "&lt;a". However, "&lt;$1234" equals "$34".</p>
+    value: "a" is equal to "&lt;a". However, "&lt;$1234" equals "$34".
 
     <p><pre>'&gt;'</pre>
     Take the high byte of a 16-bit value. For 8-bit values such as
     the Accumulator, this will always result in zero. For 16-bit values,
-    "&gt;$1234" = "$12".</p>
+    "&gt;$1234" = "$12".
   </li>
 
   <li>Number Base Prefixes:<br>
     <p><pre>'#'</pre>
-    Treat the input as a decimal number.</p>
+    Treat the input as a decimal number.
 
     <p><pre>'$'</pre>
-    Treat the input as a hex number.</p>
+    Treat the input as a hex number.
 
     <p><pre>'\'</pre>
-    Treat the input as a binary number.</p>
+    Treat the input as a binary number.
 
     <p>These only have meaning when they come before a number, not a
     label or a register. "\1010" means 10 decimal. So do "$0a" and
@@ -237,7 +237,7 @@ to change the meaning of an expression. The prefixes are:</p>
       base #10
     </pre>
     command in your "autoexec.script" file (for details
-    see <a href="debugger.html#Startup"><b>Startup</b></a>).</p>
+    see <a href="debugger.html#Startup"><b>Startup</b></a>).
   </li>
 </ul>
 <p>Remember, you can use arbitrarily complex expressions with any
@@ -367,7 +367,7 @@ conditions without having to define the conditions yourself.</p>
 your game's source with underscores, if you plan to use them with the
 Stella debugger.</p>
 
-<table border="1" cellpadding=4>
+<table>
 <tr><th>Function</th><th>Definition</th><th>Description</th></tr>
 <tr><td> _joy0Left</td><td> !(*SWCHA &amp; $40)</td><td> Left joystick moved left</td></tr>
 <tr><td> _joy0Right</td><td> !(*SWCHA &amp; $80)</td><td> Left joystick moved right</td></tr>
@@ -399,7 +399,7 @@ They're not registers in the conventional sense, since they don't exist in
 a real system. For example, while the debugger keeps track of the number
 of scanlines in a frame, a real system would not (there is no register
 that holds 'number of scanlines' on an actual console).</p>
-<table border="1" cellpadding=4>
+<table>
 <tr><th>Function</th><th>Description</th></tr>
 <tr><td> _bank</td><td> Currently selected bank</td></tr>
 <tr><td> _cClocks</td><td> Color clocks on a scanLine</td></tr>

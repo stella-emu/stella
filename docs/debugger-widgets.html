@@ -13,14 +13,14 @@
 
     <div class="menuheader">User's Guide</div>
     <ul>
-      <li><a href="index.html" id="index">Contents</a></li>
-      <li><a href="getting-started.html" id="getting-started">Getting Started</a></li>
-      <li><a href="hotkeys.html" id="hotkeys">Hotkeys</a></li>
-      <li><a href="options.html" id="options">Options</a></li>
-      <li><a href="commandline.html" id="commandline">Command Line</a></li>
-      <li><a href="features.html" id="features">Features</a></li>
-      <li><a href="properties.html" id="properties">Properties</a></li>
-      <li><a href="debugger.html" id="debugger">Debugger</a></li>
+      <li><a href="index.html" class="index">Contents</a></li>
+      <li><a href="getting-started.html" class="getting-started">Getting Started</a></li>
+      <li><a href="hotkeys.html" class="hotkeys">Hotkeys</a></li>
+      <li><a href="options.html" class="options">Options</a></li>
+      <li><a href="commandline.html" class="commandline">Command Line</a></li>
+      <li><a href="features.html" class="features">Features</a></li>
+      <li><a href="properties.html" class="properties">Properties</a></li>
+      <li><a href="debugger.html" class="debugger">Debugger</a></li>
     </ul>
     <div class="menuheader">Stella Website</div>
     <ul>
@@ -75,7 +75,7 @@
 
 <p>When selected, this tab shows detailed status of all the TIA registers
 (except for audio; use the Audio tab for those).</p>
-<p><img src="graphics/debugger_tiatab.png"></p>
+<p><img alt="TIA tab" src="graphics/debugger_tiatab.png"></p>
 
 <p>Most of the values on the TIA tab will be self-explanatory to a 2600
 developer.<p>
@@ -132,7 +132,7 @@ are visualized in the debugger in the "Queued Writes" area of the TIA tab.</p>
 <p>When selected, this tab shows detailed status of the Input, Output,
 and Timer portion of the RIOT/M6532 chip (the RAM portion is accessed
 in another part of the debugger).</p>
-<p><img src="graphics/debugger_iotab.png"></p>
+<p><img alt="I/O tab" src="graphics/debugger_iotab.png"></p>
 
 <p>The tab shows the controllers plugged into both ports (which can be
 operated from here), the TIA input registers (INPTx) with the VBLANK latch and
@@ -157,7 +157,7 @@ reflecting this result.</p>
 frequency of each channel, and the effective volume resulting from the two
 channel volumes.</p>
 
-<p><img src="graphics/debugger_audiotab.png"></p>
+<p><img alt="Audio tab" src="graphics/debugger_audiotab.png"></p>
 
 
 
@@ -178,7 +178,7 @@ use the 'Scan +1' button, the prompt "scanLine" command or the Control-L key.</p
 
 <p>You can also right-click anywhere in this window to show a context menu,
 as illustrated:</p>
-<p><img src="graphics/debugger_tiaoutcmenu.png"></p>
+<p><img alt="TIA Display context menu" src="graphics/debugger_tiaoutcmenu.png"></p>
 <p>The options are as follows:</p>
 <ul>
   <li><b>Fill to scanline</b>: This option will draw all scanlines up to the
@@ -201,7 +201,7 @@ as illustrated:</p>
 <br>
 <h2><a name="TIAInfo"><u>(F)</u> TIA Information</a></h2>
 <p>To the right of the <a href="#TIADisplay"><b>TIA Display</b></a> area, TIA information is displayed (all values are decimal):</p>
-<p><img src="graphics/debugger_tiainfo.png"></p>
+<p><img alt="TIA information area" src="graphics/debugger_tiainfo.png"></p>
 <p>The indicators are as follows (note that all these are read-only; when space
 is tight, the labels are shortened, e.g. 'Frame C.' or 'Scn Ln'):</p>
 <ul>
@@ -241,7 +241,7 @@ part of the TIA display, so you can see fine details. Like the
 this one does generate frames as the real system would.</p>
 <p>You can also right-click anywhere in this window to show a context menu,
 as illustrated:</p>
-<p><img src="graphics/debugger_tiazoomcmenu.png"></p>
+<p><img alt="TIA Zoom context menu" src="graphics/debugger_tiazoomcmenu.png"></p>
 <p>These options allow you to:</p>
 <ul>
   <li><b>Fill to scanline</b>: This option will draw all scanlines up to the
@@ -264,7 +264,7 @@ a context menu in the <a href="#TIADisplay"><b>TIA Display</b></a>.</p>
 <p>Below the <a href="#TIAZoom"><b>TIA Zoom</b></a> there is a status line that
 shows the reason and the address the debugger was entered (if a breakpoint or
 trap was hit), as shown:</p>
-<p><img src="graphics/debugger_bpstatus.png"></p>
+<p><img alt="Breakpoint/trap status line" src="graphics/debugger_bpstatus.png"></p>
 <p>The output here will generally be self-explanatory. Due to space concerns,
 the reason will be shown as follows:
 <ul>
@@ -288,7 +288,7 @@ section for details.</p>
 <br>
 <h2><a name="CPURegisters"><u>(I)</u> CPU Registers</a></h2>
 <p>This displays the current CPU state, as shown:</p>
-<p><img src="graphics/debugger_cpuregs.png"></p>
+<p><img alt="CPU Registers area" src="graphics/debugger_cpuregs.png"></p>
 <p>All the registers and flags are displayed, and can be changed by
 double-clicking on them (to the left). Flags are toggled with a single click.
 Selected registers here can also be changed by using the 'Data Operations' buttons,
@@ -315,11 +315,11 @@ learn :)</p>
 the <a href="#M6532"><b>M6532/RIOT RAM</b></a> or
 <a href="#CartridgeRAMInformation"><b>Detailed Cartridge Extended RAM Information</b></a>,
 depending on which of these widgets is currently in focus.
-<p><img src="graphics/debugger_dataops.png"></p>
+<p><img alt="Data Operation buttons" src="graphics/debugger_dataops.png"></p>
 <p>Each of these buttons also has a keyboard shortcut (shown in its
 tooltip). In fact, many of the inputboxes in various parts of the debugger
 respond to these same keyboard shortcuts. If in doubt, give them a try.</p>
-<table border="1" cellpadding=4>
+<table>
   <tr>
     <th>Button</th><th>Shortcut</th><th>Description</th>
   </tr>
@@ -357,7 +357,7 @@ can also be changed by using the
 shortcut keys.</p>
 
 <p>You can navigate all RAM grids (and other data grids too) using the following keyboard shortcuts.</p>
-<table border="1" cellpadding=4>
+<table>
   <tr>
     <th>Shortcut</th><th>Description</th>
   </tr>
@@ -383,7 +383,7 @@ shortcut keys.</p>
     <td>Shift + Page Down</td><td>Scroll one page down.</td>
   </tr>
 </table>
-<p><img src="graphics/debugger_ram.png"></p>
+<p><img alt="RAM area" src="graphics/debugger_ram.png"></p>
 <p>The 'Undo' button should be self-explanatory; it will
 undo the most previous operation to one cell only. The 'Revert' button is
 more comprehensive. It will undo <b>all</b> operations on <b>all</b> cells
@@ -401,7 +401,7 @@ The values can be edited here too.</p>
 <p>The RAM widget also lets you search memory for values such as lives or remaining
 energy, but it's also very useful when debugging to determine which
 memory location holds which quantity.</p>
-<p><img src="graphics/debugger_ramsearch.png"></p>
+<p><img alt="RAM area with search results" src="graphics/debugger_ramsearch.png"></p>
 <p>To search the RAM, click 'Search...' and enter a byte value into the search editbox (0-255).
 All matching values will be highlighted in the RAM widget. If no value was entered,
 all RAM locations will be highlighted.</p>
@@ -450,7 +450,7 @@ a relative jump are in fact code, or simply data.  Code that has been both
 executed and written (self-modifying code) is marked with the '~' symbol.</p>
 
 
-<p><img src="graphics/debugger_rom.png"></p>
+<p><img alt="ROM Disassembly tab" src="graphics/debugger_rom.png"></p>
 
 <p>The <b>"Info"</b> field is self-explanatory, and shows a summary of the current
 bank information. For normal bankswitched ROMs, this will be the current bank number,
@@ -485,7 +485,7 @@ Note that only code, graphics or data will show bytes and can be edited.</li>
 can use. These are known as 'directives', and partly correspond to configuration
 options from the standalone DiStella program. They are listed in order of
 decreasing hierarchy:</p>
-<table border="1" cellpadding=4>
+<table>
   <tr>
     <td>
       <b>CODE</b>
@@ -598,7 +598,7 @@ graphically differentiate between RAM and ROM areas.</p>
 
 <p>The ROM Disassembly also contains a Settings dialog, accessible by right-clicking
 anywhere in the listing:</p>
-<p><img src="graphics/debugger_romcmenu.png"></p>
+<p><img alt="ROM Disassembly context menu" src="graphics/debugger_romcmenu.png"></p>
 <p>The following options are available:</p>
 <ul>
 <li><b>Set PC @ current line</b>: Set the Program Counter to the address of the
@@ -667,8 +667,8 @@ For BUS, CDF and ELF carts, that tab shows general information, and the
 current state is shown in an extra 'States' tab.
 An example of both 4K (non-bankswitched) and DPC (Pitfall II) is as follows:</p>
 
-<p><img src="graphics/debugger_banksimple.png"></p>
-<p><img src="graphics/debugger_bankcomplex.png"></p>
+<p><img alt="Cartridge tab for a 4K (non-bankswitched) ROM" src="graphics/debugger_banksimple.png"></p>
+<p><img alt="Cartridge tab for a DPC (Pitfall II) ROM" src="graphics/debugger_bankcomplex.png"></p>
 
 <p>In many cases, quite a bit of the scheme functionality can be modified.
 Go ahead and try to change something!</p>
@@ -684,8 +684,8 @@ this tab will be different for each scheme, but its specific functionality shoul
 self-explanatory. An example of both F8SC (8K Atari + RAM) and DPC (Pitfall II) is
 as follows:</p>
 
-<p><img src="graphics/debugger_ram-f8sc.png"></p>
-<p><img src="graphics/debugger_ram-dpc.png"></p>
+<p><img alt="Cartridge RAM tab for an F8SC ROM" src="graphics/debugger_ram-f8sc.png"></p>
+<p><img alt="Cartridge RAM tab for a DPC (Pitfall II) ROM" src="graphics/debugger_ram-dpc.png"></p>
 
 <p>The RAM is shown in a grid similar to how zero-page RAM is shown in M6532/RIOT RAM
 (K) and (L). See those sections for a description of usage.
@@ -705,7 +705,7 @@ every byte is one pixel, and the reads, writes and executed code (program counte
 light up as they happen and then fade away, like a heat map.  This makes it easy
 to see which parts of a ROM are code, which are data, and what is currently being
 used.</p>
-<p><img src="graphics/debugger_memview.png"></p>
+<p><img alt="Memory View window" src="graphics/debugger_memview.png"></p>
 
 <p>The window is opened and closed with 'Alt + M' ('Cmd + M' on macOS), both in the
 debugger and during emulation, and it is reopened together with the debugger
@@ -720,10 +720,10 @@ pointer) and drag it with the left mouse button to scroll.</p>
 binary), its address (and bank), how often it was executed, read and written in
 total and since the last 'Clear' (the 'Total' and 'Delta' lines), and its
 label, if any:</p>
-<p><img src="graphics/debugger_memview_tooltip.png"></p>
+<p><img alt="Memory View tooltip" src="graphics/debugger_memview_tooltip.png"></p>
 
 <p>The context menu (right mouse button) looks as follows:</p>
-<p><img src="graphics/debugger_memview_cmenu.png"></p>
+<p><img alt="Memory View context menu" src="graphics/debugger_memview_cmenu.png"></p>
 <p>It offers the following:</p>
 <ul>
   <li><b>Toggle breakpoint</b>: toggles a breakpoint at the address (and bank)

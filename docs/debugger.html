@@ -13,14 +13,14 @@
 
     <div class="menuheader">User's Guide</div>
     <ul>
-      <li><a href="index.html" id="index">Contents</a></li>
-      <li><a href="getting-started.html" id="getting-started">Getting Started</a></li>
-      <li><a href="hotkeys.html" id="hotkeys">Hotkeys</a></li>
-      <li><a href="options.html" id="options">Options</a></li>
-      <li><a href="commandline.html" id="commandline">Command Line</a></li>
-      <li><a href="features.html" id="features">Features</a></li>
-      <li><a href="properties.html" id="properties">Properties</a></li>
-      <li><a href="debugger.html" id="debugger">Debugger</a></li>
+      <li><a href="index.html" class="index">Contents</a></li>
+      <li><a href="getting-started.html" class="getting-started">Getting Started</a></li>
+      <li><a href="hotkeys.html" class="hotkeys">Hotkeys</a></li>
+      <li><a href="options.html" class="options">Options</a></li>
+      <li><a href="commandline.html" class="commandline">Command Line</a></li>
+      <li><a href="features.html" class="features">Features</a></li>
+      <li><a href="properties.html" class="properties">Properties</a></li>
+      <li><a href="debugger.html" class="debugger">Debugger</a></li>
     </ul>
     <div class="menuheader">Stella Website</div>
     <ul>
@@ -278,7 +278,7 @@ or the ` key is pressed again.</p>
 <p>The main debugger window will look similar to the following (note that the
 letters here are for reference in this documentation; they aren't actually
 present in the debugger):</p>
-<p><img src="graphics/debugger_main.png"></p>
+<p><img alt="Main debugger window, with its areas marked A to P" src="graphics/debugger_main.png"></p>
 
 <p>Each lettered part has its own section: <a href="debugger-prompt.html">(A)
 Prompt Tab</a> is described on its own page, and (B) to (P) on the
@@ -297,7 +297,6 @@ for in the Prompt Tab, where 'tab' is used for something else).</p>
 <li>Decimal values are prefixed with '#'.</li>
 <li>Binary values are prefixed with '%'.</li>
 </ul>
-</p>
 
 <p>You can also enter the debugger at emulator startup by using the '-debug'
 option on the command line, or alternatively with 'Start in Debugger mode' in
@@ -312,7 +311,6 @@ the ROM launcher's <a href="options.html#PowerOn">Power-on options</a>:
   ; startup code:
   stella -break "*($fffc)" mygame.bin
 </pre>
-</p>
 
 <p>Using the ` key will always enter the debugger at the end of
 the frame (for NTSC games usually scanLine 262). This is because Stella only checks
@@ -336,7 +334,7 @@ more convenient.
 
     <p>The location of this file will depend on the OS as follows:</p>
     <p>
-    <table cellpadding=4 border="1">
+    <table>
       <tr>
         <td><b>Linux/Unix</b></td>
         <td><i>$HOME/.config/stella/autoexec.script</i></td>
@@ -354,7 +352,6 @@ more convenient.
         <td><i>_BASEDIR_/autoexec.script</i></td>
       </tr>
     </table>
-    </p>
   </li>
   <li>
     "&lt;rom_filename&gt;.script" (located in the same directory as the ROM,
@@ -407,9 +404,9 @@ actively using the debugger.</p>
 tab you are looking at. This is because these are the ones that are most frequently
 used.</p>
 
-<ul>
-  <p><img src="graphics/debugger_globalbuttons.png"></p>
-</ul>
+<div class="indent">
+  <p><img alt="Global buttons" src="graphics/debugger_globalbuttons.png"></p>
+</div>
 
 <p>The larger button at the left top (left arrow) performs the rewind operation,
 which will undo the previous Step/Trace/Scan/Frame... advance, the smaller button at
@@ -422,7 +419,7 @@ when the developer settings are active); the size can be configured in the
 
 <p>You can also use the buttons from anywhere in the GUI via hotkeys.</p>
 <p>
-<table BORDER=1 cellpadding=4>
+<table>
   <tr>
     <th>Function</th>
     <th>Key</th>
@@ -472,13 +469,12 @@ when the developer settings are active); the size can be configured in the
     <td>Backquote (`), Escape</td>
   </tr>
 </table>
-</p>
 For MacOS use 'Cmd' instead of &nbsp;'Alt' key.
 <p>&#185;: External I/O input is ignored, the state of the <a href="debugger-widgets.html#IOTab">I/O Tab</a> remains unchanged.</p>
 <p>To the left of the global buttons, you find the 'Options...' button.</p>
-<ul>
-  <p><img src="graphics/debugger_options.png"></p>
-</ul>
+<div class="indent">
+  <p><img alt="Options... button" src="graphics/debugger_options.png"></p>
+</div>
 <p>This opens the <a href="options.html#Options">Options Menu</a> which is described
 in detail in the <a href="index.html">User's Guide</a>.</p>
 

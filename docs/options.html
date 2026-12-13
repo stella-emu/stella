@@ -13,14 +13,14 @@
 
     <div class="menuheader">User's Guide</div>
     <ul>
-      <li><a href="index.html" id="index">Contents</a></li>
-      <li><a href="getting-started.html" id="getting-started">Getting Started</a></li>
-      <li><a href="hotkeys.html" id="hotkeys">Hotkeys</a></li>
-      <li><a href="options.html" id="options">Options</a></li>
-      <li><a href="commandline.html" id="commandline">Command Line</a></li>
-      <li><a href="features.html" id="features">Features</a></li>
-      <li><a href="properties.html" id="properties">Properties</a></li>
-      <li><a href="debugger.html" id="debugger">Debugger</a></li>
+      <li><a href="index.html" class="index">Contents</a></li>
+      <li><a href="getting-started.html" class="getting-started">Getting Started</a></li>
+      <li><a href="hotkeys.html" class="hotkeys">Hotkeys</a></li>
+      <li><a href="options.html" class="options">Options</a></li>
+      <li><a href="commandline.html" class="commandline">Command Line</a></li>
+      <li><a href="features.html" class="features">Features</a></li>
+      <li><a href="properties.html" class="properties">Properties</a></li>
+      <li><a href="debugger.html" class="debugger">Debugger</a></li>
     </ul>
     <div class="menuheader">Stella Website</div>
     <ul>
@@ -47,7 +47,7 @@
   with tabs reopen at the tab last used (during the current session).</p>
 
   <p><b>Options Menu</b> dialog:<br><br>
-  <img src="graphics/options.png">
+  <img alt="Options Menu dialog" src="graphics/options.png">
   <br><br>
   <p><b><a name="BasicSettings">Basic Settings</a></b> dialog:</p>
   <p>When <b>-basic_settings</b> is enabled, the Options menu is replaced by a
@@ -56,10 +56,10 @@
   Options menu described below, and 'Help...' shows the hotkey overview.</p>
   <table style="border:hidden">
     <tr>
-      <td valign="top"><img src="graphics/basic_settings.png"></td>
+      <td class="top"><img alt="Basic Settings dialog" src="graphics/basic_settings.png"></td>
       <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
-      <td valign="top">
-        <table border="1" cellpadding="4">
+      <td class="top">
+        <table>
           <tr><th>Item</th><th>Brief description</th><th>For more information,<br>see <a href="commandline.html#CommandLine">Command Line</a></th></tr>
           <tr><td>UI theme</td><td>Theme used for UI elements</td><td>-uipalette</td></tr>
           <tr><td>Dialogs position</td><td>Position of dialogs with Stella window</td><td>-dialogpos</td></tr>
@@ -77,10 +77,10 @@
   <p><b><a name="VideoAudio">Video & Audio Settings</a></b> dialog <a name="VideoAudioDisplay">(Display):</a></p>
   <table style="border:hidden">
     <tr>
-      <td valign="top"><img src="graphics/options_video.png"></td>
+      <td class="top"><img alt="Video &amp; Audio Settings dialog, Display tab" src="graphics/options_video.png"></td>
       <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
-      <td valign="top">
-        <table border="1" cellpadding="4">
+      <td class="top">
+        <table>
           <tr><th>Item</th><th>Brief description</th><th>For more information,<br>see <a href="commandline.html#CommandLine">Command Line</a></th></tr>
           <tr><td>Renderer</td><td>Use specified rendering mode.  'Auto' picks the best renderer for
                   the platform, and the renderer it picked is shown beside the selection.</td><td>-video</td></tr>
@@ -104,10 +104,10 @@
   <p><b>Video & Audio Settings</b> dialog <a name="VideoAudioPalettes">(Palettes):</a></p>
   <table style="border:hidden">
     <tr>
-      <td valign="top"><img src="graphics/options_video_palettes.png"></td>
+      <td class="top"><img alt="Video &amp; Audio Settings dialog, Palettes tab" src="graphics/options_video_palettes.png"></td>
       <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
-      <td valign="top">
-        <table border="1" cellpadding="4">
+      <td class="top">
+        <table>
           <tr><th>Item</th><th>Brief description</th><th>For more information,<br>see <a href="commandline.html#CommandLine">Command Line</a></th></tr>
           <tr><td>Palette</td><td>Palette used for emulation mode</td><td>-palette</td></tr>
           <tr><td>NTSC/PAL phase</td><td>Adjust phase shift of 'Custom' NTSC or PAL (depends on game) palette.</td><td>-pal.phase_ntsc<br/>-pal.phase_pal</td></tr>
@@ -130,10 +130,10 @@
   <p><b>Video & Audio Settings</b> dialog <a name="VideoAudioEffects">(TV Effects)</a>:</p>
   <table style="border:hidden">
     <tr>
-      <td valign="top"><img src="graphics/options_video_tv.png"></td>
+      <td class="top"><img alt="Video &amp; Audio Settings dialog, TV Effects tab" src="graphics/options_video_tv.png"></td>
       <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
-      <td valign="top">
-        <table border="1" cellpadding="4">
+      <td class="top">
+        <table>
           <tr><th>Item</th><th>Brief description</th><th>For more information,<br>see <a href="commandline.html#CommandLine">Command Line</a></th></tr>
           <tr><td>TV mode</td><td>Disable TV effects, or select TV preset</td><td>-tv.filter</td></tr>
           <tr><td>Adjustable sliders</td><td>Set specific attribute in 'Custom' TV mode</td><td>-tv.sharpness<br/>-tv.resolution, etc.</td></tr>
@@ -158,10 +158,10 @@
   <p><b>Video & Audio Settings</b> dialog <a name="VideoAudioBezels">(Bezels)</a>:</p>
   <table style="border:hidden">
     <tr>
-	  <td valign="top"><img src="graphics/options_bezels.png"></td>
+	  <td class="top"><img alt="Video &amp; Audio Settings dialog, Bezels tab" src="graphics/options_bezels.png"></td>
       <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
-      <td valign="top">
-        <table border="1" cellpadding="4">
+      <td class="top">
+        <table>
 	  	  <tr><th>Item</th><th>Brief description</th><th>For more information,<br>see <a href="commandline.html#CommandLine">Command Line</a></th></tr>
           <tr><td>Enable bezels</td><td>Enables the bezel display, if a matching bezel image or a
           	default image (named 'default.png') can be found in the bezel path.</td><td>-bezel.show</td></tr>
@@ -181,10 +181,10 @@
   <p><b>Video & Audio Settings</b> dialog <a name="VideoAudioAudio">(Audio)</a>:</p>
   <table style="border:hidden">
     <tr>
-      <td valign="top"><img src="graphics/options_audio.png"></td>
+      <td class="top"><img alt="Video &amp; Audio Settings dialog, Audio tab" src="graphics/options_audio.png"></td>
       <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
-      <td valign="top">
-        <table border="1" cellpadding="4">
+      <td class="top">
+        <table>
           <tr><th>Item</th><th>Brief description</th><th>For more information,<br>see <a href="commandline.html#CommandLine">Command Line</a></th></tr>
           <tr><td>Enable sound</td><td>Self-explanatory</td><td>-audio.enabled</td></tr>
           <tr><td>Master volume</td><td>Volume of all sound</td><td>-audio.volume</td></tr>
@@ -224,10 +224,10 @@
   <p><b><a name="Emulation">Emulation</a></b> dialog:</p>
   <table style="border:hidden">
     <tr>
-      <td valign="top"><img src="graphics/options_emulation.png"></td>
+      <td class="top"><img alt="Emulation dialog" src="graphics/options_emulation.png"></td>
       <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
-      <td valign="top">
-        <table border="1" cellpadding="4">
+      <td class="top">
+        <table>
           <tr><th>Item</th><th>Brief description</th><th>For more information,<br>see <a href="commandline.html#CommandLine">Command Line</a></th></tr>
           <tr><td>Emulation speed</td><td>Emulation speed</td><td>-speed</td></tr>
           <tr><td>VSync</td><td>Enable vertical synced updates</td><td>-vsync</td></tr>
@@ -277,9 +277,9 @@
   <p><b><a name="Input">Input Settings</a></b> dialog:</p>
   <table style="border:hidden">
     <tr>
-      <td valign="top"><img src="graphics/eventmapping.png"></td>
+      <td class="top"><img alt="Input Settings dialog, Emulation Events tab" src="graphics/eventmapping.png"></td>
       <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
-      <td valign="top"><br>This dialog is described in further detail in
+      <td class="top"><br>This dialog is described in further detail in
       <b><a href="#Remapping">Event Remapping</a></b>.</td>
     </tr>
   </table>
@@ -288,10 +288,10 @@
   <p><b><a name="UserInterface">User Interface Settings</a></b> dialog (2 tabs):</p>
   <table style="border:hidden">
     <tr>
-      <td valign="top"><img src="graphics/options_misc.png"></td>
+      <td class="top"><img alt="User Interface Settings dialog, Look &amp; Feel tab" src="graphics/options_misc.png"></td>
       <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
-      <td valign="top">
-        <table border="1" cellpadding="4">
+      <td class="top">
+        <table>
           <tr><th>Item</th><th>Brief description</th><th>For more information,<br>see <a href="commandline.html#CommandLine">Command Line</a></th></tr>
           <tr><td>Light theme</td><td>Default theme to use for UI elements (see examples)</td><td>-uipalette</td></tr>
           <tr><td>Dark theme</td><td>Alternative theme to use for UI elements (see examples)</td><td>-uipalette2</td></tr>
@@ -310,20 +310,20 @@
       </td>
     </tr>
     <tr style="border:hidden">
-      <td><img src="graphics/options_misc_dark.png"></td>
+      <td><img alt="User Interface Settings dialog with the Dark theme" src="graphics/options_misc_dark.png"></td>
       <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
-      <td><img src="graphics/options_misc_classic.png"></td>
+      <td><img alt="User Interface Settings dialog with the Classic theme" src="graphics/options_misc_classic.png"></td>
     </tr>
     <tr>
-      <td colspan="3" style="text-align: center"><img src="graphics/options_misc_light.png"></td>
+      <td colspan="3" style="text-align: center"><img alt="User Interface Settings dialog with the Light theme" src="graphics/options_misc_light.png"></td>
     </tr>
   </table>
   <br>
   <table style="border:hidden">
     <tr>
-      <td><img src="graphics/options_ui.png"></td>
+      <td><img alt="User Interface Settings dialog, Launcher tab" src="graphics/options_ui.png"></td>
       <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
-      <td valign="top"><br>This tab is described in further detail in
+      <td class="top"><br>This tab is described in further detail in
         <b><a href="#ROMInfo">ROM Launcher</a></b>.</td>
     </tr>
   </table>
@@ -332,14 +332,14 @@
   <p><b>Snapshot Settings</b> dialog:</p>
   <table style="border:hidden">
     <tr>
-      <td valign="top">
-        <img src="graphics/launcher_options_snapshots.png">
+      <td class="top">
+        <img alt="Snapshot Settings dialog" src="graphics/launcher_options_snapshots.png">
         <br><br>
         A snapshot archive can be downloaded <a href="https://stella-emu.github.io/launcher-resources/stella-snapshots.zip">here</a>.
       </td>
       <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
-      <td valign="top">
-        <table border="1" cellpadding="4">
+      <td class="top">
+        <table>
           <tr><th>Item</th><th>Brief description</th><th>For more information,<br>see <a href="commandline.html#CommandLine">Command Line</a></th></tr>
           <tr><td>Save path</td><td>Specifies where to save snapshots</td><td>-snapsavedir</td></tr>
           <tr><td>Continuous snapshot interval</td><td>Interval (in seconds) between snapshots</td><td>-ssinterval</td></tr>
@@ -355,9 +355,9 @@
   <p><b><a name="Developer">Developer Settings</a></b> dialog:</p>
   <table style="border:hidden">
     <tr>
-      <td><img src="graphics/options_developer_emulation.png"></td>
+      <td><img alt="Developer Settings dialog, Emulation tab" src="graphics/options_developer_emulation.png"></td>
       <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
-      <td valign="top"><br>This tab is described in further detail in
+      <td class="top"><br>This tab is described in further detail in
         <b><a href="#Debugger">Developer Options/Integrated Debugger</a></b>.</td>
     </tr>
   </table>
@@ -365,9 +365,9 @@
   <p><b><a name="GameProperties">Game Properties</a></b> dialog:</p>
   <table style="border:hidden">
     <tr>
-      <td><img src="graphics/options_gameinfo_emulation.png"></td>
+      <td><img alt="Game Properties dialog, Emulation tab" src="graphics/options_gameinfo_emulation.png"></td>
       <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
-      <td valign="top"><br>This dialog allows you to change all ROM properties
+      <td class="top"><br>This dialog allows you to change all ROM properties
         as described in <b><a href="properties.html#Properties">Game Properties</a></b>.
       </td>
     </tr>
@@ -376,9 +376,9 @@
   <p><b><a name="Audit">Audit ROMs</a></b> dialog:</p>
   <table style="border:hidden">
     <tr>
-      <td><img src="graphics/romaudit.png"></td>
+      <td><img alt="Audit ROMs dialog" src="graphics/romaudit.png"></td>
       <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
-      <td valign="top"><br>This dialog is described in further detail in
+      <td class="top"><br>This dialog is described in further detail in
         <b><a href="#ROMAudit">ROM Audit Mode</a></b>.</td>
     </tr>
   </table>
@@ -431,14 +431,14 @@
   </ul>
 
   <p>The following screenshots illustrate the event remapping process:<br><br>
-  <img src="graphics/eventmapping.png">
+  <img alt="Input Settings dialog, Emulation Events tab" src="graphics/eventmapping.png">
   &nbsp;&nbsp;
-  <img src="graphics/eventmapping_remap.png">
+  <img alt="Input Settings dialog while remapping an event" src="graphics/eventmapping_remap.png">
 
   <p>Finally there is a <a name="Combo">'Combo'</a> button in the 'Event Mappings' tab, accessible
   only when a Combo event has been selected from the list of events on the left.
   Clicking 'Combo' will show a dialog similar to the following:</p>
-  <img src="graphics/eventmapping_combo.png">
+  <img alt="Combo dialog" src="graphics/eventmapping_combo.png">
   <p>In this dialog, you can assign various events to the selected combo event.
   Note that this only assigns multiple events to the combo; you still need
   to map the combo event itself to some action, as described in the 'remap an
@@ -449,10 +449,10 @@
   <p><b><a name="DevicesPorts">Device and port</a></b> settings can be configured under the 'Devices & Ports' tab, shown below:</p>
   <table style="border:hidden">
     <tr>
-      <td valign="top"><img src="graphics/eventmapping_devsports.png"></td>
+      <td class="top"><img alt="Input Settings dialog, Devices &amp; Ports tab" src="graphics/eventmapping_devsports.png"></td>
       <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
-      <td valign="top">
-        <table border="1" cellpadding="4">
+      <td class="top">
+        <table>
           <tr><th>Item</th><th>Brief description</th><th>For more information,<br>see <a href="commandline.html#CommandLine">Command Line</a></th></tr>
           <tr><td>Digital dead zone size</td><td>Dead zone area for axes on joysticks/gamepads emulating
                   digital controllers
@@ -483,10 +483,10 @@
   <p><b><a name="Mouse">Mouse</a></b> settings can be configured under the 'Mouse' tab, shown below:</p>
   <table style="border:hidden">
     <tr>
-      <td><img src="graphics/eventmapping_mouse.png"></td>
+      <td><img alt="Input Settings dialog, Mouse tab" src="graphics/eventmapping_mouse.png"></td>
       <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
-      <td valign="top">
-        <table border="1" cellpadding="4">
+      <td class="top">
+        <table>
           <tr><th>Item</th><th>Brief description</th><th>For more information,<br>see <a href="commandline.html#CommandLine">Command Line</a></th></tr>
           <tr><td>Use mouse as ...</td><td>Allow the mouse to emulate various controllers</td><td>-usemouse</td></tr>
           <tr><td>(Sensitivity) Paddle</td><td>Sensitivity used when emulating a <a href="https://www.thealmightyguru.com/Wiki/index.php?title=Atari_2600_Paddle_Controller">paddle</a> using a mouse</td><td>-msense</td></tr>
@@ -510,10 +510,10 @@
   the <b>UI Settings - Launcher</b> dialog, as shown below:</p>
   <table style="border:hidden">
     <tr>
-      <td valign="top"><img src="graphics/options_ui.png"></td>
+      <td class="top"><img alt="User Interface Settings dialog, Launcher tab" src="graphics/options_ui.png"></td>
       <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
-      <td valign="top">
-        <table border="1" cellpadding="4">
+      <td class="top">
+        <table>
           <tr><th>Item</th><th>Brief description</th><th>For more information,<br>see <a href="commandline.html#CommandLine">Command Line</a></th></tr>
           <tr><td>ROM path</td><td>The path where the ROM launcher starts</td><td>-romdir</td></tr>
           <tr><td>Follow Launcher path</td><td>Make the ROM path follow the launcher's navigation</td><td>-followlauncher</td></tr>
@@ -544,7 +544,8 @@
   current image. The mouse, the ROM Launcher hotkeys or the controller can be
   used to browse multiple images of a ROM.</p>
 
-  Notes:
+  <p>Notes:</p>
+  <ul>
   <li>The images can have PNG or JPG format.</li>
   <li>The image names must be identical to either Stella's ROM properties cart
   name or the ROM's filename.</li>
@@ -553,6 +554,7 @@
   <li>The image label is read from the image's metadata. For PNGs, the 'iTxt'
   chunk, keyword 'Title', for JPGs, the EXIF field 'ImageDescription' is used.
   </li>
+  </ul>
 
   <p>An <a href="https://stella-emu.github.io/launcher-resources/stella-snapshots.zip">archive</a> of
   updated snapshots is available on the Stella webpage.	For links to even more
@@ -572,25 +574,25 @@
   widths:</p>
 
   <p>ROM Info Viewer width at 40%, UI sized 800x480, small launcher font, bottom buttons enabled:</p>
-  <img src="graphics/rominfo_1x_small.png">
+  <img alt="ROM launcher with ROM Info Viewer at 40%, small font" src="graphics/rominfo_1x_small.png">
 
   <p>ROM Info Viewer width at 31%, UI sized 900x720, medium launcher font, bottom buttons disabled:</p>
-  <img src="graphics/rominfo_1x_large.png">
+  <img alt="ROM launcher with ROM Info Viewer at 31%, medium font" src="graphics/rominfo_1x_large.png">
 
   <p>ROM Info Viewer width at 50%, UI sized 1280x900, large launcher font, bottom buttons disabled:</p>
-  <img src="graphics/rominfo_2x_small.png">
+  <img alt="ROM launcher with ROM Info Viewer at 50%, large font" src="graphics/rominfo_2x_small.png">
 
   <p>The dialog items at the top can be used to navigate your folders and to define the listed files:</p>
 
   <ul>
     <li>
-    <img src="graphics/navigation_buttons.png" style="vertical-align: middle; margin-top: 4px; margin-bottom: 4px; margin-right: 4px">
+    <img alt="Navigation buttons" src="graphics/navigation_buttons.png" style="vertical-align: middle; margin-top: 4px; margin-bottom: 4px; margin-right: 4px">
       Quick folder navigation buttons; the path display allows direct navigation by clicking an element.
     </li><li>
-    <img src="graphics/open_help.png" style="vertical-align: middle; margin-top: 4px; margin-bottom: 4px; margin-right: 4px">
+    <img alt="Help button" src="graphics/open_help.png" style="vertical-align: middle; margin-top: 4px; margin-bottom: 4px; margin-right: 4px">
       Open this help for the launcher.
 	</li><li>
-	<img src="graphics/reload_list.png" style="vertical-align: middle; margin-top: 4px; margin-bottom: 4px; margin-right: 4px">
+	<img alt="Reload button" src="graphics/reload_list.png" style="vertical-align: middle; margin-top: 4px; margin-bottom: 4px; margin-right: 4px">
 	  Reload the file list.
     </li><li>
       The 'Filter' text box can be used to narrow down the results in the
@@ -604,11 +606,11 @@
       wildcards. E.g. for '(198?)*atari' only ROMs from the 1980s made by
       Atari will be listed.
     </li><li>
-    <img src="graphics/show_current_dir.png" style="vertical-align: middle; margin-top: 4px; margin-bottom: 4px">
-    <img src="graphics/show_sub_dirs.png" style="vertical-align: middle; margin-top: 4px; margin-bottom: 4px; margin-right: 4px">
+    <img alt="Current directory button" src="graphics/show_current_dir.png" style="vertical-align: middle; margin-top: 4px; margin-bottom: 4px">
+    <img alt="Subdirectories button" src="graphics/show_sub_dirs.png" style="vertical-align: middle; margin-top: 4px; margin-bottom: 4px; margin-right: 4px">
       Display either files from current directory only, or all subdirectories too.
     </li><li>
-    <img src="graphics/select_random_rom.png" style="vertical-align: middle; margin-top: 4px; margin-bottom: 4px; margin-right: 4px">
+    <img alt="Random ROM button" src="graphics/select_random_rom.png" style="vertical-align: middle; margin-top: 4px; margin-bottom: 4px; margin-right: 4px">
       Load a random ROM from the current file list.
     </li>
   </ul>
@@ -673,10 +675,10 @@
       for more information concerning ROM properties):</p>
       <table style="border:hidden">
         <tr>
-          <td><img src="graphics/launcher_override.png"></td>
+          <td><img alt="Power-On Options dialog" src="graphics/launcher_override.png"></td>
           <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
-          <td valign="top">
-            <table border="1" cellpadding="4">
+          <td class="top">
+            <table>
               <tr><th>Item</th><th>For more information,<br>see <a href="commandline.html#CommandLine">Commandline</a></th></tr>
               <tr><td>Bankswitch type</td><td>-bs</td></tr>
               <tr><td>TV type</td><td>-tv</td></tr>
@@ -706,7 +708,7 @@
       <p><b>Alternative/normal sorting</b> (or 'Control + S'): Toggles
       alternative sorting in the virtual directories.</p>
     </li>
-  </ul></p>
+  </ul>
 
   <p>The buttons at the top of the launcher also have keyboard shortcuts:
   'Control + D' includes/excludes subdirectories, 'Control + R' reloads the
@@ -727,7 +729,7 @@
   <p>This feature is accessible from <b>Options =&gt; Audit ROMs</b>, and is only
   available while in ROM launcher mode. The dialog box for this feature
   is as follows:</p>
-  <img src="graphics/romaudit.png">
+  <img alt="Audit ROMs dialog" src="graphics/romaudit.png">
 
   <p>Simply select the ROM path with the 'Audit path' button, and click the
   'Audit' button. The ROMs will then be renamed according to their internal
@@ -759,10 +761,10 @@
   <p><b>Developer Settings</b> dialog <a name="DeveloperEmulator">(Emulation)</a></p>
   <table style="border:hidden">
     <tr>
-      <td valign="top"><img src="graphics/options_developer_emulation.png"></td>
+      <td class="top"><img alt="Developer Settings dialog, Emulation tab" src="graphics/options_developer_emulation.png"></td>
       <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
-      <td valign="top">
-        <table border="1" cellpadding="4">
+      <td class="top">
+        <table>
           <tr>
             <th>Item</th>
             <th>Brief description</th>
@@ -857,10 +859,10 @@
   <p><b>Developer Settings</b> dialog <a name="DeveloperTIA">(TIA):</a></p>
   <table style="border:hidden">
     <tr>
-      <td valign="top"><img src="graphics/options_developer_tia.png"></td>
+      <td class="top"><img alt="Developer Settings dialog, TIA tab" src="graphics/options_developer_tia.png"></td>
       <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
-      <td valign="top">
-        <table border="1" cellpadding="4">
+      <td class="top">
+        <table>
     <tr><th>Item</th><th>Brief description</th><th>For more information,<br>see <a href="commandline.html#CommandLine">Command Line</a></th></tr>
     <tr><td>Chip type</td><td>Type of emulated TIA chip. Allows testing for
       TIA versions which exhibit timing problems in certain games. The
@@ -894,10 +896,10 @@
   <p><b>Developer Settings</b> dialog <a name="DeveloperVideo">(Video)</a>:</p>
   <table style="border:hidden">
     <tr>
-      <td valign="top"><img src="graphics/options_developer_video.png"></td>
+      <td class="top"><img alt="Developer Settings dialog, Video tab" src="graphics/options_developer_video.png"></td>
       <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
-      <td valign="top">
-        <table border="1" cellpadding="4">
+      <td class="top">
+        <table>
           <tr><th>Item</th><th>Brief description</th><th>For more information,<br>see <a href="commandline.html#CommandLine">Command Line</a></th></tr>
           <tr><td>Jitter/roll effect</td><td>Emulate screen roll with inconsistent scanline count</td><td>-plr.tv.jitter<br/>-dev.tv.jitter</td></tr>
           <tr><td>(Jitter/roll) Sensitivity</td><td>Determines sensitivity for screen rolling</td><td><span style="white-space:nowrap">-plr.tv.jitter_sense<br/>-dev.tv.jitter_sense</span></td></tr>
@@ -922,10 +924,10 @@
   <p><b>Developer Settings</b> dialog <a name="DeveloperTimeMachine">(Time Machine)</a></p>
   <table style="border:hidden">
     <tr>
-      <td valign="top"><img src="graphics/options_developer_timemachine.png"></td>
+      <td class="top"><img alt="Developer Settings dialog, Time Machine tab" src="graphics/options_developer_timemachine.png"></td>
       <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
-      <td valign="top">
-        <table border="1" cellpadding="4">
+      <td class="top">
+        <table>
           <tr>
             <th>Item</th><th>Brief description</th><th>For more information,<br>see <a href="commandline.html#CommandLine">Command Line</a></th>
           </tr><tr>
@@ -977,10 +979,10 @@
   <p><b>Developer Settings</b> dialog <a name="DeveloperDebugger">(Debugger)</a></p>
   <table style="border:hidden">
     <tr>
-      <td valign="top"><img src="graphics/options_developer_debugger.png"></td>
+      <td class="top"><img alt="Developer Settings dialog, Debugger tab" src="graphics/options_developer_debugger.png"></td>
       <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
-      <td valign="top">
-        <table border="1" cellpadding="4">
+      <td class="top">
+        <table>
           <tr><th>Item</th><th>Brief description</th><th>For more information,<br>see <a href="commandline.html#CommandLine">Command Line</a></th></tr>
           <tr><td>Font size</td><td>Sets both the debugger label and text fonts</td><td>-ui.font.debuggerlabel,<br>-ui.font.debuggertext</td></tr>
           <tr><td>Font style</td><td>Self-explanatory</td><td>-dbg.fontstyle</td></tr>
@@ -1007,7 +1009,7 @@
     and is extremely useful for viewing the current scanline count and associated
     frames per second, bankswitch and display formats, etc. The following shows
     an example of this information:
-    <p><img src="graphics/developer_stats.png"></p>
+    <p><img alt="Developer frame statistics overlay" src="graphics/developer_stats.png"></p>
     <p>The three lines of output describe the following:
     <ol>
       <li>Number of scanlines in current frame, associated framerate, and
@@ -1026,7 +1028,7 @@
         4K (4096 bytes).  With developer settings active, '| Developer' is
         appended, or a red 'VSYNC!' when the VSYNC length is not according to spec.</li>
     </ol></li>
-  </ul></p>
+  </ul>
 
   <p>Finally, Stella contains an extensive, built-in debugger. Have a look at
   <a href="debugger.html">this page</a> for integrated debugger documentation.</p>

@@ -21,6 +21,11 @@ table, th, td {
   border-collapse: collapse;
 }
 td pre { margin: 0; }
+td.top { vertical-align: top; }
+img.float-left { float: left; }
+img.float-right { float: right; }
+.indent { margin-left: 40px; }
+ul.spaced > li + li { margin-top: 1em; }
 td.note {
   font-size: 10pt;
   text-align: center;
@@ -57,16 +62,16 @@ td.note {
 .leftcolumn ul li a:active  { color: white; background-color: red; }
 .leftcolumn ul li a:hover   { color: red; background-color: white; }
 
-body#index a#index,
-body#getting-started a#getting-started,
-body#hotkeys a#hotkeys,
-body#options a#options,
-body#commandline a#commandline,
-body#features a#features,
-body#properties a#properties,
-body#debugger a#debugger,
-body#debugger-prompt a#debugger,
-body#debugger-widgets a#debugger {
+body#index a.index,
+body#getting-started a.getting-started,
+body#hotkeys a.hotkeys,
+body#options a.options,
+body#commandline a.commandline,
+body#features a.features,
+body#properties a.properties,
+body#debugger a.debugger,
+body#debugger-prompt a.debugger,
+body#debugger-widgets a.debugger {
   color: black;
   background: white url(graphics/menucurrent.png) no-repeat right top;
 }
