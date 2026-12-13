@@ -29,6 +29,7 @@ class PaletteHandler
     // Setting names of palette types
     static constexpr string_view SETTING_STANDARD = "standard";
     static constexpr string_view SETTING_Z26 = "z26";
+    static constexpr string_view SETTING_JOSHO = "josho";
     static constexpr string_view SETTING_USER = "user";
     static constexpr string_view SETTING_CUSTOM = "custom";
 
@@ -128,6 +129,7 @@ class PaletteHandler
     enum PaletteType: uInt8 {
       Standard,
       Z26,
+      Josho,
       User,
       Custom,
       NumTypes,
@@ -313,6 +315,10 @@ class PaletteHandler
     static const PaletteArray ourNTSCPaletteZ26;
     static const PaletteArray ourPALPaletteZ26;
     static const PaletteArray ourSECAMPaletteZ26;
+
+    // Table of RGB values for NTSC and PAL - Josho version
+    static const PaletteArray ourNTSCPaletteJosho;
+    static const PaletteArray ourPALPaletteJosho;
 
     // Table of RGB values for NTSC, PAL and SECAM - user-defined
     static PaletteArray ourUserNTSCPalette;

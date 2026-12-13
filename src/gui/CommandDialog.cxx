@@ -295,6 +295,8 @@ void CommandDialog::updatePalette()
     label = "Stella Palette";
   else if(BSPF::equalsIgnoreCase(palette, PaletteHandler::SETTING_Z26))
     label = "Z26 Palette";
+  else if(BSPF::equalsIgnoreCase(palette, PaletteHandler::SETTING_JOSHO))
+    label = "Josho Palette";
   else if(BSPF::equalsIgnoreCase(palette, PaletteHandler::SETTING_USER))
     label = "User Palette";
   else

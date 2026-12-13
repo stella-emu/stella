@@ -1034,6 +1034,7 @@ void retro_set_environment(retro_environment_t cb)
       {
         { "standard", NULL },
         { "z26", NULL },
+        { "josho", NULL },
         { "user", NULL },
         { "custom", NULL },
         { NULL, NULL },
@@ -1641,7 +1642,7 @@ void retro_set_environment(retro_environment_t cb)
   static struct retro_variable variables[] = {
     // Adding more variables and rearranging them is safe.
     { "stella_console", "Console display; auto|ntsc|pal|secam|ntsc50|pal60|secam60" },
-    { "stella_palette", "Palette colors; standard|z26|user|custom" },
+    { "stella_palette", "Palette colors; standard|z26|josho|user|custom" },
     { "stella_filter", "TV effects; disabled|composite|s-video|rgb|badly adjusted" },
     { "stella_crop_hoverscan", "Crop horizontal overscan; disabled|enabled" },
     { "stella_crop_voverscan", "Crop vertical overscan; 0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24" },

@@ -177,6 +177,9 @@
     - Loading a state (and rewinding) recompiles ARM code only once
       the whole state is loaded, instead of several times
 
+  * Added the 'Josho' palette, sampled from real NTSC and PAL consoles
+    over RF by Josho (issue #1173).
+
   * Converted Perl programs in src/tools to Python, and found/fixed
     some bugs in the process.
 

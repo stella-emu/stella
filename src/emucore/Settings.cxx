@@ -460,7 +460,8 @@ void Settings::validate()
 
   requireOneOf("palette", {
     PaletteHandler::SETTING_STANDARD, PaletteHandler::SETTING_Z26,
-    PaletteHandler::SETTING_USER,     PaletteHandler::SETTING_CUSTOM
+    PaletteHandler::SETTING_JOSHO,    PaletteHandler::SETTING_USER,
+    PaletteHandler::SETTING_CUSTOM
   }, PaletteHandler::SETTING_STANDARD);
 
 #ifdef GUI_SUPPORT
@@ -537,8 +538,8 @@ void Settings::usage()
     << "  -tia.zoom       <zoom>      Zoom level of the TIA image in windowed mode\n"
     << "  -tv.filter      <0-5>       Set TV effects off (0) or to specified mode (1-5)\n"
     << "  -palette        <standard|  Use the specified color palette\n"
-    << "                   z26|user|\n"
-    << "                   custom>\n"
+    << "                   z26|josho|\n"
+    << "                   user|custom>\n"
   #ifdef SOUND_SUPPORT
     << "  -audio.enabled  <1|0>       Enable audio\n"
     << "  -audio.volume   <0-100>     Master volume\n"

@@ -271,6 +271,7 @@ void VideoAudioDialog::addPaletteTab()
   items.clear();
   VarList::push_back(items, "Standard", PaletteHandler::SETTING_STANDARD);
   VarList::push_back(items, "z26", PaletteHandler::SETTING_Z26);
+  VarList::push_back(items, "Josho", PaletteHandler::SETTING_JOSHO);
   if(instance().checkUserPalette())
     VarList::push_back(items, "User", PaletteHandler::SETTING_USER);
   VarList::push_back(items, "Custom", PaletteHandler::SETTING_CUSTOM);
