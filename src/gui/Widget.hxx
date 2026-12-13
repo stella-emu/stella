@@ -285,7 +285,7 @@ class Widget : public GuiObject
     Event::Type _toolTipEvent1{Event::NoType};
     Event::Type _toolTipEvent2{Event::NoType};
     EventMode   _toolTipMode{EventMode::kEmulationMode};
-    // Context-help target: an anchor into the manual (see manualURL()), or a full URL
+    // Context-help target: an anchor into the manual (see OSystem::manualURL()), or a full URL
     string      _helpAnchor;
     string      _helpURL;
 

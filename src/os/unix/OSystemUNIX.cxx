@@ -95,3 +95,22 @@ void OSystemUNIX::getBaseDirectories(string& basedir, string& homedir,
   else if(!usedir.empty())
     basedir = FSNode(usedir).getPath();
 }
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+StringList OSystemUNIX::getDocsDirectories() const
+{
+  StringList dirs;
+  if(const string exepath = getExecutablePath(); !exepath.empty())
+  {
+    const FSNode exedir = FSNode(exepath).getParent();
+    // A build run from its source tree
+    dirs.push_back(exedir.getPath() + "docs/");
+    // 'make install' into <prefix>/bin and <prefix>/share/doc/stella
+    dirs.push_back(exedir.getParent().getPath() + "share/doc/stella/");
+  }
+#ifdef STELLA_DOCS_DIR
+  // A --docdir outside <prefix>/share/doc/stella
+  dirs.emplace_back(STELLA_DOCS_DIR "/");
+#endif
+  return dirs;
+}

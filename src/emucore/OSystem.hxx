@@ -288,6 +288,22 @@ class OSystem
     const FSNode& baseDir() const { return myBaseDir; }
 
     /**
+      The online manual, which openURL() may serve from a local copy.
+    */
+    static constexpr string_view MANUAL_URL = "https://stella-emu.github.io/docs/";
+
+    /**
+      Return the online manual's URL for a context-help anchor, on whichever
+      page holds it.  openURL() may show a local copy instead.
+    */
+    string manualURL(string_view anchor) const;
+
+    /**
+      Open a URL in the system browser.
+    */
+    virtual bool openURL(string_view url);
+
+    /**
       Return the full/complete path name for storing state files.
       The location depends on the 'statewithrom' and 'statedir' settings:
       the current ROM's directory, a user-defined directory, or the default

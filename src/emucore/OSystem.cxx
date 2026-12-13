@@ -383,6 +383,80 @@ void OSystem::setUserDir(string_view path)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+string OSystem::manualURL(string_view anchor) const
+{
+  // Manual page holding each context-help anchor; any other is in index.html
+  static constexpr auto PAGES = std::to_array<std::pair<string_view, string_view>>({
+    { "CommandMenu",             "getting-started"  },
+    { "Hotkeys",                 "hotkeys"          },
+    { "Options",                 "options"          },
+    { "BasicSettings",           "options"          },
+    { "VideoAudio",              "options"          },
+    { "VideoAudioDisplay",       "options"          },
+    { "VideoAudioPalettes",      "options"          },
+    { "VideoAudioEffects",       "options"          },
+    { "VideoAudioBezels",        "options"          },
+    { "VideoAudioAudio",         "options"          },
+    { "Emulation",               "options"          },
+    { "UserInterface",           "options"          },
+    { "Snapshots",               "options"          },
+    { "Remapping",               "options"          },
+    { "Combo",                   "options"          },
+    { "DevicesPorts",            "options"          },
+    { "Mouse",                   "options"          },
+    { "ROMInfo",                 "options"          },
+    { "PowerOn",                 "options"          },
+    { "ROMAudit",                "options"          },
+    { "Debugger",                "options"          },
+    { "DeveloperEmulator",       "options"          },
+    { "DeveloperTIA",            "options"          },
+    { "DeveloperVideo",          "options"          },
+    { "DeveloperTimeMachine",    "options"          },
+    { "DeveloperDebugger",       "options"          },
+    { "TimeMachine",             "features"         },
+    { "HighScores",              "features"         },
+    { "Cheats",                  "features"         },
+    { "Logs",                    "features"         },
+    { "Properties",              "properties"       },
+    { "EmulationProps",          "properties"       },
+    { "ConsoleProps",            "properties"       },
+    { "ControllerProps",         "properties"       },
+    { "Quadtari",                "properties"       },
+    { "CartridgeProps",          "properties"       },
+    { "HighScoreProps",          "properties"       },
+    { "HowToDebugger",           "debugger"         },
+    { "GlobalButtons",           "debugger"         },
+    { "PromptTab",               "debugger-prompt"  },
+    { "TIATab",                  "debugger-widgets" },
+    { "IOTab",                   "debugger-widgets" },
+    { "AudioTab",                "debugger-widgets" },
+    { "TIADisplay",              "debugger-widgets" },
+    { "TIAInfo",                 "debugger-widgets" },
+    { "TIAZoom",                 "debugger-widgets" },
+    { "CPURegisters",            "debugger-widgets" },
+    { "DataOpButtons",           "debugger-widgets" },
+    { "M6532",                   "debugger-widgets" },
+    { "M6532Search",             "debugger-widgets" },
+    { "Disassembly",             "debugger-widgets" },
+    { "DisassemblySettings",     "debugger-widgets" },
+    { "BankswitchInformation",   "debugger-widgets" },
+    { "CartridgeRAMInformation", "debugger-widgets" },
+    { "MemoryView",              "debugger-widgets" },
+  });
+
+  const auto it = std::ranges::find(PAGES, anchor, &decltype(PAGES)::value_type::first);
+  const string_view page = it != PAGES.end() ? it->second : "index";
+
+  return std::format("{}{}.html#{}", MANUAL_URL, page, anchor);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool OSystem::openURL(string_view url)
+{
+  return MediaFactory::openURL(string{url});
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool OSystem::checkUserPalette(bool outputError) const
 {
   try

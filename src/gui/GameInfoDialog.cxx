@@ -45,7 +45,6 @@
 #include "Switches.hxx"
 #include "AudioSettings.hxx"
 #include "bspf.hxx"
-#include "MediaFactory.hxx"
 
 #include "GameInfoDialog.hxx"
 
@@ -1849,7 +1848,7 @@ void GameInfoDialog::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
     }
 
     case Cmd::Link:
-      MediaFactory::openURL(myUrl->getText());
+      instance().openURL(myUrl->getText());
       break;
 
 #ifdef IMAGE_SUPPORT

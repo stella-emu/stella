@@ -407,7 +407,7 @@ class Dialog : public GuiObject
     int     _layer{0};
     // This dialog's tooltip popup
     unique_ptr<ToolTip> _toolTip;
-    // Context-help target: an anchor into the manual (see manualURL()), or a full URL
+    // Context-help target: an anchor into the manual (see OSystem::manualURL()), or a full URL
     string  _helpAnchor;
     string  _helpURL;
     // The title-bar '?' help button, created lazily by initHelp()

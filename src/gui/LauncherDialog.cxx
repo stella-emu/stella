@@ -53,7 +53,6 @@
 #include "Layout.hxx"
 #include "Icons.hxx"
 #include "Version.hxx"
-#include "MediaFactory.hxx"
 #include "LauncherDialog.hxx"
 #include "Random.hxx"
 
@@ -1257,7 +1256,7 @@ void LauncherDialog::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
       const string& url = myRomInfoWidget->getUrl();
 
       if(!url.empty())
-        MediaFactory::openURL(url);
+        instance().openURL(url);
       break;
     }
 

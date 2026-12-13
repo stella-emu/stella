@@ -383,7 +383,7 @@ string Widget::getHelpURL() const
     return _helpURL;
 
   if(!_helpAnchor.empty())
-    return manualURL(_helpAnchor);
+    return instance().manualURL(_helpAnchor);
   return {};
 }
 

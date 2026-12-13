@@ -35,7 +35,6 @@
 #include "Console.hxx"
 
 #include "Vec.hxx"
-#include "MediaFactory.hxx"
 
 /*
  * TODO list
@@ -273,7 +272,7 @@ string Dialog::getHelpURL() const
     return _helpURL;
 
   if(!_helpAnchor.empty())
-    return manualURL(_helpAnchor);
+    return instance().manualURL(_helpAnchor);
   // no help found
   return string{};
 }
@@ -281,7 +280,7 @@ string Dialog::getHelpURL() const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Dialog::openHelp()
 {
-  if(hasHelp() && !MediaFactory::openURL(getHelpURL()))
+  if(hasHelp() && !instance().openURL(getHelpURL()))
     cerr << "error opening URL " << getHelpURL() << '\n';
 }
 

@@ -21,6 +21,21 @@
 
 #include "OSystemWINDOWS.hxx"
 
+namespace {
+  // Folder holding the executable, or empty when it can't be found
+  string executableDir()
+  {
+    wchar_t filename[MAX_PATH];
+    const DWORD len = GetModuleFileNameW(nullptr, filename, MAX_PATH);
+    if(len == 0 || len >= MAX_PATH)
+      return {};
+
+    const FSNode appdir(FSNodeWINDOWS::wideToUtf8(std::wstring_view{filename, len}));
+    const FSNode parent = appdir.getParent();
+    return parent.isDirectory() ? parent.getPath() : string{};
+  }
+}  // namespace
+
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void OSystemWINDOWS::getBaseDirectories(string& basedir, string& homedir,
                                         bool useappdir, string_view usedir)
@@ -41,18 +56,18 @@ void OSystemWINDOWS::getBaseDirectories(string& basedir, string& homedir,
   // Check to see if basedir overrides are active
   if(useappdir)
   {
-    wchar_t filename[MAX_PATH];
-    const DWORD len = GetModuleFileNameW(nullptr, filename, MAX_PATH);
-
-    if(len > 0 && len < MAX_PATH)
-    {
-      const FSNode appdir(FSNodeWINDOWS::wideToUtf8(std::wstring_view{filename, len}));
-      const FSNode parent = appdir.getParent();
-
-      if(parent.isDirectory())
-        basedir = parent.getPath();
-    }
+    if(const string appdir = executableDir(); !appdir.empty())
+      basedir = appdir;
   }
   else if(!usedir.empty())
     basedir = FSNodeWINDOWS(usedir).getPath();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+StringList OSystemWINDOWS::getDocsDirectories() const
+{
+  // The installer and the ZIP archive both put the manual beside the executable
+  if(const string appdir = executableDir(); !appdir.empty())
+    return { appdir + "docs\\" };
+  return {};
 }

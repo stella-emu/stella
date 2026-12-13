@@ -20,7 +20,6 @@
 #include "Dialog.hxx"
 #include "Widget.hxx"
 #include "Font.hxx"
-#include "MediaFactory.hxx"
 #include "Layout.hxx"
 
 #include "HelpDialog.hxx"
@@ -230,7 +229,7 @@ void HelpDialog::displayInfo()
     myDesc[i]->setLabel(myDescStr[i]);
 
     if(BSPF::containsIgnoreCase(myDescStr[i], "Options/Input" + ELLIPSIS))
-      myDesc[i]->setUrl(manualURL("Remapping"), "Options/Input" + ELLIPSIS);
+      myDesc[i]->setUrl(instance().manualURL("Remapping"), "Options/Input" + ELLIPSIS);
     else
       // extract URL from label
       myDesc[i]->setUrl();
@@ -264,7 +263,7 @@ void HelpDialog::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
       break;
 
     case Cmd::Update:
-      MediaFactory::openURL("https://stella-emu.github.io/downloads.html?version="
+      instance().openURL("https://stella-emu.github.io/downloads.html?version="
                             + instance().settings().getString("stella.version"));
       break;
 
@@ -273,7 +272,7 @@ void HelpDialog::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
       const string& url = myDesc[id]->getUrl();
 
       if(!url.empty())
-        MediaFactory::openURL(url);
+        instance().openURL(url);
       break;
     }
 

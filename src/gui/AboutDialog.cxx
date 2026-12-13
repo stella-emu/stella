@@ -21,7 +21,6 @@
 #include "Widget.hxx"
 #include "Font.hxx"
 #include "WhatsNewDialog.hxx"
-#include "MediaFactory.hxx"
 #include "Layout.hxx"
 
 #include "AboutDialog.hxx"
@@ -262,7 +261,7 @@ void AboutDialog::displayInfo()
     myDesc[i]->setLabel(sv);
     // add some labeled links
     if(BSPF::containsIgnoreCase(sv, "see manual"))
-      myDesc[i]->setUrl(manualURL("License"), "manual");
+      myDesc[i]->setUrl(instance().manualURL("License"), "manual");
     else if(BSPF::containsIgnoreCase(sv, "Stephen Anthony"))
       myDesc[i]->setUrl("http://minbar.org", "Stephen Anthony");
     else if(BSPF::containsIgnoreCase(sv, "Bradford W. Mott"))
@@ -320,7 +319,7 @@ void AboutDialog::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
       const string& url = myDesc[id]->getUrl();
 
       if(!url.empty())
-        MediaFactory::openURL(url);
+        instance().openURL(url);
       break;
     }
 
