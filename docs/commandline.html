@@ -1332,10 +1332,11 @@
       </td>
     </tr><tr>
       <td><pre>-dev.thumb.cyclefactor &lt;float&gt;</pre></td>
-      <td>Defines the ARM cycle count correction factor (default = 0.95).</td>
+      <td>Defines the ARM cycle count correction factor (default = 1.05).</td>
     </tr><tr>
-      <td><pre>-dev.thumb.chiptype &lt;0|1&gt;</pre></td>
-      <td>Selects the emulated chip type (0 = LPC2103, 1 = LPC2104 family). This
+      <td><pre>-dev.thumb.chiptype &lt;-1..3&gt;</pre></td>
+      <td>Selects the emulated chip type (-1 = auto-detect, 0 = LPC2101..3,
+        1 = LPC2104..6 overclocked, 2 = LPC2104..6, 3 = LPC213x; default = 0). This
         setting affects the CPU clock, the Flash memory access clock cycles and
         the number of Flash banks.</td>
     </tr><tr>

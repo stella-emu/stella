@@ -62,7 +62,11 @@
         <li><a href="#Limitations">Limitations</a></li>
       </ul>
     </li>
-    <li><a href="#BankswitchInformation">Detailed Bankswitch Information</a></li>
+    <li><a href="#BankswitchInformation">Detailed Bankswitch Information</a>
+      <ul>
+        <li><a href="#ArmCycleCounting">ARM Cycle Counting</a></li>
+      </ul>
+    </li>
     <li><a href="#CartridgeRAMInformation">Detailed Cartridge Extended RAM Information</a></li>
     <li><a href="#MemoryView">Memory View</a></li>
     <li><a href="#DistellaConfiguration">DiStella Configuration Files</a></li>
@@ -558,20 +562,19 @@ decreasing hierarchy:</p>
   </tr>
 </table>
 
-<p>For code sections, the 6502 mnemonic will be UPPERCASE for all standard instructions,
-or lowercase for "illegal" 6502 instructions (like "dcp"). If automatic resolving
+<p>For code sections, the 6502 mnemonic will be lowercase for all standard instructions,
+or UPPERCASE for "illegal" 6502 instructions (like "DCP"). If automatic resolving
 of code sections has been disabled for any reason, you'll likely see a lot
 of illegal opcodes if you scroll to a data table in ROM. This can also
 occur if the disassembler hasn't yet encountered addresses in the PC.
 If you step/trace/scanLine/frame advance into such an area, the disassembler
 will make note of it, and disassemble it correctly from that point on.</p>
 
-<!-- TODO - is this true any longer?
-<p>Beware: the cycle counts don't take into account any penalty cycles
-for crossing page boundaries. All branches are shown as 2 cycles, which
-is how long they take if the branch isn't taken. Branches that are
-taken will actually take 3 cycles (plus a penalty cycle if they cross
-page boundaries).</p> -->
+<p>Branches show two cycle counts, e.g. "2/3": 2 cycles if the branch is not
+taken, 3 if it is. A '!' after them marks a branch whose target lies in another
+page, which costs one more cycle when taken. Indexed instructions (like
+"lda $f000,x") show their base count; the extra cycle when indexing crosses
+a page is not included.</p>
 
 <p>You can scroll through the disassembly with the mouse or keyboard. To
 center the display on the current PC, press the Space bar.</p>
@@ -672,6 +675,42 @@ An example of both 4K (non-bankswitched) and DPC (Pitfall II) is as follows:</p>
 
 <p>In many cases, quite a bit of the scheme functionality can be modified.
 Go ahead and try to change something!</p>
+
+<h3><a name="ArmCycleCounting">ARM Cycle Counting</a></h3>
+
+<p>For ARM-based carts (DPC+, CDF and BUS), Stella approximates the number of
+cycles the cart's ARM processor spends running its code. The 'ARM emulation cycles'
+section is shown at the bottom of the 'States' tab (for DPC+, at the bottom of the
+DPC+ tab).</p>
+
+<p><img alt="ARM emulation cycles section of the States tab for a CDFJ+ ROM" src="graphics/debugger_armcycles.png"></p>
+
+<p>Cycle counting is only active when the developer settings are selected (see
+<b><a href="options.html#Developer">Developer Settings</a></b>); otherwise its
+controls are disabled. The section contains:</p>
+
+<ul>
+<li><b>Increase 6507 cycles</b>: Adds the approximated ARM cycles to the 6507
+system cycles, as if the 6507 had to wait for the ARM code to finish. This allows
+detecting timer overruns, and makes
+<a href="debugger-prompt.html#Timers"><b>Timers</b></a> include the time spent in
+ARM code. It will also distort audio. (see <b>-dev.thumb.inccycles</b>)</li>
+<li><b>Cycle factor</b>: Corrects the approximated ARM cycles by 90% to 110%.
+(see <b>-dev.thumb.cyclefactor</b>)</li>
+<li><b>Chip</b>: The emulated ARM chip, which defines the clock speed, the Flash
+memory access cycles and the number of Flash banks. 'AUTO' detects the chip from
+the ROM; the tooltip shows the properties of the current chip.
+(see <b>-dev.thumb.chiptype</b>)</li>
+<li><b>MAM Mode</b>: When checked, locks the Memory Accelerator Module (MAM) mode
+to the selected one, instead of the mode set by the ARM code.
+(see <b>-dev.thumb.mammode</b>)</li>
+<li><b>Cycles #</b> and <b>Instructions #</b>: The approximated ARM cycles and
+the ARM instructions executed by the second-to-last and the last ARM run.</li>
+</ul>
+
+<p>The ARM cycles are only a coarse approximation; they do not emulate the ARM
+pipeline. ELF carts use a different ARM emulation, which shows its own cycle
+counts in the 'States' tab.</p>
 
 
 <!-- /////////////////////////////////////////////////////////////////////////  -->

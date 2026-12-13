@@ -167,8 +167,9 @@ current form it's still quite powerful.</p>
     represent code sections, but haven't actually been executed yet). Such
     tentative code is marked with a '*' symbol, and self-modifying code (both
     executed and written) with a '~' symbol.  Code in zero-page RAM is
-    disassembled too.  Each instruction shows its cycle count, including
-    page-crossing penalties; saved disassembly files also show running sums.</li>
+    disassembled too.  Each instruction shows its cycle count (branches show
+    both the not-taken and taken counts); saved disassembly files also show
+    running sums.</li>
 
   <li>Supports visual representation of the bitmap data of graphics areas,
     as well as the ability to directly edit these areas in either hex or binary.</li>

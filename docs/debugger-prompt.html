@@ -507,14 +507,51 @@ timer points. Start and end points can be set with the "timer" prompt command,
 or with 'Set timer @ current line' in the
 <a href="debugger-widgets.html#DisassemblySettings"><b>ROM Disassembly Settings</b></a>.</p>
 
-<p>If the timer point is defined without an address or bank, the current PC
-address or bank are used. If a '+' is added, both timer points use address
-mirrors too, a '*' triggers both timer points in any bank.</p>
+<p>A timer is started whenever the CPU executes the instruction at its start
+point, and stopped at its end point. Each start/end pair adds one execution to
+the timer's statistics; an end point reached without a start is ignored.</p>
+
+<p>Both points can be given in one command, or one at a time: a "timer" command
+with a single point sets the start of a new timer, and the next such command
+sets its end. This is also how 'Set timer @ current line' works.</p>
+
+<table>
+<tr><th>Command</th><th>Timer point(s)</th></tr>
+<tr><td> timer</td><td> Current PC address, in the current bank</td></tr>
+<tr><td> timer addr</td><td> addr, in the current bank</td></tr>
+<tr><td> timer bank</td><td> Current PC address, in bank</td></tr>
+<tr><td> timer addr bank</td><td> addr, in bank</td></tr>
+<tr><td> timer addr1 addr2</td><td> Start at addr1 and end at addr2, both in the current bank</td></tr>
+<tr><td> timer addr1 addr2 bank</td><td> Start at addr1 and end at addr2, both in bank</td></tr>
+<tr><td> timer addr1 addr2 bank1 bank2</td><td> Start at addr1 in bank1, end at addr2 in bank2</td></tr>
+</table>
+
+<p>Addresses can be given as labels. Any of these can be followed by '+', so
+the timer points also trigger at the address mirrors, and/or by '*', so they
+trigger in any bank (for bankswitched ROMs only; '*' cannot be combined with
+explicit banks).</p>
+
+<p>For example, to measure a kernel from its start at $F100 to the WSYNC at
+the end of its last line at $F1C0:</p>
+
+<pre>
+  timer f100 f1c0
+  (run for a while, then re-enter the debugger)
+  listTimers
+</pre>
+
+<p>"listTimers" then shows a table with the timer number, its start and end
+points (with bank, for bankswitched ROMs), the number of executions, and the
+average, minimum and maximum number of cycles between start and end.</p>
 
 <p>All timers can be shown in detail with "listTimers", a single timer
 with "printTimer number". "resetTimers" allows resetting all timer statistics,
 "delTimer number" removes a single timer. All timers can be deleted with the
-"clearTimers" command.</p>
+"clearTimers" command. Timers are saved with the state files.</p>
+
+<p>Timers count 6507 cycles. For ARM-based carts (DPC+, CDF, BUS), the time spent
+in ARM code is only included if 'Increase 6507 cycles' is enabled (see
+<a href="debugger-widgets.html#ArmCycleCounting"><b>ARM Cycle Counting</b></a>).</p>
 
 <br>
 <h2><a name="SaveWork">Save your work!</a></h2>
