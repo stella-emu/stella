@@ -135,6 +135,8 @@
     every frame, audio sample and RIOT RAM state to a file for use by
     external tools (issue #1185).
 
+  * Added developer option for disabling PlusROM support (issue #1019).
+
   * Merged the autofire on/off and rate settings, which could disagree
     in the UI; 'autofire' now takes the rate in Hz (0 = off), and
     'autofirerate' was removed.
@@ -148,6 +150,7 @@
     - The change-controller hotkeys start from the detected type (and
       the correct port with swapped ports), and skip CompuMate
     - QuadTari now saves and resets its two attached controllers
+    - A new SaveKey/AtariVox no longer sometimes loads stale EEPROM data
 
   * Fixed several long-standing bugs and crashes:
     - KidVid onscreen message showing the wrong game name
@@ -160,6 +163,9 @@
     - KidVid leaking an audio stream for every song played or skipped
     - Small memory leaks in the UI
     - '-listrominfo' output in the wrong order
+    - Potential memory corruption in DPC+ and CDF (issue #127)
+    - Autodetection writing to SaveKey/AtariVox EEPROM (issue #1191)
+    - TV jitter and player sprite state not surviving a state load
 
   * Fixed analog sticks being impossible to map in Input settings when
     the controller has an axis that rests off-centre, such as an analog
@@ -212,13 +218,8 @@
       (issue #1177, #1176, #728)
     - Fixed AtariVox speech bytes lost after EEPROM access (Omicron,
       Palomino), and Omicron's first phrase starting late
-    - Fixed a new SaveKey/AtariVox sometimes loading stale EEPROM data
-      when controllers were changed
-    - Fixed autodetection writing to SaveKey/AtariVox EEPROM (issue #1191)
-    - Fixed potential memory corruption in DPC+ and CDF (issue #127)
     - Fixed CDFJ+/CDF fast-fetch false trigger; thanks to Andrew Davie
       (issue #1190)
-    - TV jitter and player sprite state now survive a state load
     - Added joystick detection pattern for RubyQ
     - PlusROM now allows only one request at a time, as on real hardware
       (nikaotix) (issue #1089)
@@ -245,7 +246,6 @@
     - Uppercase hex setting was not being saved; fixed
     - Cheat code dialog; double-Escape bug fixed, also fixes long-standing
       debugger "Search RAM" Escape lockup
-    - Added developer option for disabling PlusROM support (issue #1019)
     - Fixed location of debugger script not matching documentation
       (issue #1120)
     - Fixed 'save' naming the script after the cart, not the ROM file,
@@ -353,8 +353,7 @@
     - Visual Studio 2026 Community Edition now required for C++23
 
   * For the Mac port:
-    - Minimum OS version is macOS 26, and compilation requires Xcode 26;
-      future releases will likely be ARM-only
+    - Minimum OS version is macOS 26; future releases will likely be ARM-only
     - AboutBox removed; going forward, all UI's will be in Stella directly
     - ROM drag-and-drop onto the Stella app icon now supported
     - Bundles a patched SDL 3.4.22, which keeps window contents in step with
