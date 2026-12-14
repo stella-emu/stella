@@ -292,7 +292,7 @@ const FSNode& FileListWidget::selected()
 ProgressDialog& FileListWidget::progress()
 {
   if(myProgressDialog == nullptr)
-    myProgressDialog = std::make_unique<ProgressDialog>(this, _font, "");
+    myProgressDialog = std::make_unique<ProgressDialog>(this, _font);
 
   return *myProgressDialog;
 }

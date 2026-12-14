@@ -35,7 +35,7 @@ class ButtonWidget;
 class ProgressDialog : public Dialog
 {
   public:
-    ProgressDialog(GuiObject* boss, const GUI::Font& font, string_view message = "");
+    ProgressDialog(GuiObject* boss, const GUI::Font& font);
     ~ProgressDialog() override = default;
 
     // Changes the message text and re-lays out (the dialog is sized to it)

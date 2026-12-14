@@ -28,16 +28,13 @@
 #include "ProgressDialog.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-ProgressDialog::ProgressDialog(GuiObject* boss, const GUI::Font& font,
-                               string_view message)
-  : Dialog(boss->instance(), boss->parent(), font),
-    myMessageText{message}
+ProgressDialog::ProgressDialog(GuiObject* boss, const GUI::Font& font)
+  : Dialog(boss->instance(), boss->parent(), font)
 {
   WidgetArray wid;
 
   // NOLINTBEGIN(cppcoreguidelines-prefer-member-initializer)
-  myMessage = new LabelWidget(this, font, message,
-                                   TextAlign::Center);
+  myMessage = new LabelWidget(this, font, "", TextAlign::Center);
   myMessage->setTextColor(kTextColorEm);
 
   mySlider = new SliderWidget(this, font, 1);
