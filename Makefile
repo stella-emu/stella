@@ -39,7 +39,7 @@ include config.mak
 
 # Where 'make install' puts the manual, for context help to find it
 ifdef DOCDIR
-  DEFINES += -DSTELLA_DOCS_DIR='"$(DOCDIR)"'
+  DEFINES += "-DSTELLA_DOCS_DIR=\"$(DOCDIR)\""
 endif
 
 # Uncomment this for stricter compile time code verification

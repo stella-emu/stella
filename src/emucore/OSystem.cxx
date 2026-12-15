@@ -383,7 +383,7 @@ void OSystem::setUserDir(string_view path)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-string OSystem::manualURL(string_view anchor) const
+string OSystem::manualURL(string_view anchor)
 {
   // Manual page holding each context-help anchor; any other is in index.html
   static constexpr auto PAGES = std::to_array<std::pair<string_view, string_view>>({
@@ -444,6 +444,7 @@ string OSystem::manualURL(string_view anchor) const
     { "MemoryView",              "debugger-widgets" },
   });
 
+  // NOLINTNEXTLINE(readability-qualified-auto)
   const auto it = std::ranges::find(PAGES, anchor, &decltype(PAGES)::value_type::first);
   const string_view page = it != PAGES.end() ? it->second : "index";
 

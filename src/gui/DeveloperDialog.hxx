@@ -110,7 +110,6 @@ class DeveloperDialog : public Dialog, DevSettingsHandler
     LabelWidget* myEmuInfo{nullptr};
     LabelWidget* myVideoInfo{nullptr};
     LabelWidget* myTMInfo{nullptr};
-    LabelWidget* myDebuggerInfo{nullptr};
 
     // Emulator widgets
     unique_ptr<RadioButtonGroup> mySettingsGroupEmulation;
@@ -200,6 +199,8 @@ class DeveloperDialog : public Dialog, DevSettingsHandler
     LabelWidget*        myDebuggerFontStyleLbl{nullptr};
     PopUpWidget*        myDebuggerFontStyle{nullptr};
     CheckboxWidget*     myGhostReadsTrapWidget{nullptr};
+#else
+    LabelWidget*        myDebuggerInfo{nullptr};
 #endif
 
     // True when the 'Developer settings' set is active (mirrors

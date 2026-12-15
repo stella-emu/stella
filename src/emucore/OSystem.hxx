@@ -296,7 +296,7 @@ class OSystem
       Return the online manual's URL for a context-help anchor, on whichever
       page holds it.  openURL() may show a local copy instead.
     */
-    string manualURL(string_view anchor) const;
+    static string manualURL(string_view anchor);
 
     /**
       Open a URL in the system browser.

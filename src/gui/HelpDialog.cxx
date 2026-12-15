@@ -229,7 +229,7 @@ void HelpDialog::displayInfo()
     myDesc[i]->setLabel(myDescStr[i]);
 
     if(BSPF::containsIgnoreCase(myDescStr[i], "Options/Input" + ELLIPSIS))
-      myDesc[i]->setUrl(instance().manualURL("Remapping"), "Options/Input" + ELLIPSIS);
+      myDesc[i]->setUrl(OSystem::manualURL("Remapping"), "Options/Input" + ELLIPSIS);
     else
       // extract URL from label
       myDesc[i]->setUrl();

@@ -65,6 +65,11 @@ class OSystemStandalone : public OSystem
     unique_ptr<DocsServer> myDocsServer;
     bool myDocsSearched{false};
 
+    // Following constructors and assignment operators not supported
+    OSystemStandalone(const OSystemStandalone&) = delete;
+    OSystemStandalone(OSystemStandalone&&) = delete;
+    OSystemStandalone& operator=(const OSystemStandalone&) = delete;
+    OSystemStandalone& operator=(OSystemStandalone&&) = delete;
 };
 
 #endif  // OSYSTEM_STANDALONE_HXX

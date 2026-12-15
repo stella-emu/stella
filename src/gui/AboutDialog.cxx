@@ -261,7 +261,7 @@ void AboutDialog::displayInfo()
     myDesc[i]->setLabel(sv);
     // add some labeled links
     if(BSPF::containsIgnoreCase(sv, "see manual"))
-      myDesc[i]->setUrl(instance().manualURL("License"), "manual");
+      myDesc[i]->setUrl(OSystem::manualURL("License"), "manual");
     else if(BSPF::containsIgnoreCase(sv, "Stephen Anthony"))
       myDesc[i]->setUrl("http://minbar.org", "Stephen Anthony");
     else if(BSPF::containsIgnoreCase(sv, "Bradford W. Mott"))

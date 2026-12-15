@@ -266,7 +266,7 @@ string KidVid::sampleDir() const
   // Loose files are not accepted; without ZIP support a plain path would
   // match a folder named like the ZIP, so the games play silently
 #ifdef ZIP_SUPPORT
-  const string zip = myBasePath + "KidVidAudio.zip" + FSNode::PATH_SEPARATOR;
+  string zip = myBasePath + "KidVidAudio.zip" + FSNode::PATH_SEPARATOR;
   if(FSNode(zip + getFileName(), FSNode::ZipMode::Data).exists() &&
      FSNode(zip + "KVSHARED.WAV", FSNode::ZipMode::Data).exists())
     return zip;

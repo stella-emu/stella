@@ -272,7 +272,7 @@ string Dialog::getHelpURL() const
     return _helpURL;
 
   if(!_helpAnchor.empty())
-    return instance().manualURL(_helpAnchor);
+    return OSystem::manualURL(_helpAnchor);
   // no help found
   return string{};
 }
