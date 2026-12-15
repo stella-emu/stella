@@ -428,6 +428,10 @@
     undefined behaviour); also fixed a crash after a failed state load
     on carts with extra RAM or PlusROM.
 
+  * Context help and manual links now open the locally installed copy of
+    the manual when there is one, and only go online when it isn't found
+    (issue #948).
+
   * Codebase now uses C++23 features; minimum required compilers are listed
     above.
 
