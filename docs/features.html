@@ -213,7 +213,7 @@
   <p>The AtariVox and SaveKey share one EEPROM file, whose location depends
   on the version of Stella, as follows:</p>
 
-  <p><table>
+  <table>
     <tr>
       <td><b>Linux/Unix</b></td>
       <td><i>$HOME/.config/stella/nvram/savekey_eeprom.dat</i></td>
@@ -326,7 +326,7 @@
   <p>The database file is named <i>'stella.sqlite3'</i> and has a special,
   non-configurable location depending on which version of Stella you use:</p>
 
-  <p><table>
+  <table>
     <tr>
       <td><b>Linux/Unix</b></td>
       <td><i>$HOME/.config/stella/</i></td>
@@ -433,7 +433,7 @@ Ms Pac-Man (Stella extended codes):
 
   <p>The name of the cheat database file will depend on the version of Stella, as follows:</p>
 
-  <p><table>
+  <table>
     <tr>
       <td><b>Linux/Unix</b></td>
       <td><i>$HOME/.config/stella/stella.cht</i></td>
@@ -473,7 +473,6 @@ Ms Pac-Man (Stella extended codes):
           <tr><td>Log level</td><td>-loglevel</td></tr>
           <tr><td>Print to console</td><td>-logtoconsole</td></tr>
         </table>
-        <p></p>
       </td>
     </tr>
   </table>
@@ -495,7 +494,7 @@ Ms Pac-Man (Stella extended codes):
   Stella supports three built-in palettes, one user-defined palette and one custom
   (generated) palette for each format.
   These are set using the '-palette' option, and are described as follows:</p>
-  <p><table>
+  <table>
     <tr>
       <td><b>standard</b></td>
       <td>The default palette from Stella 1.4 onwards.</td>
@@ -534,7 +533,7 @@ Ms Pac-Man (Stella extended codes):
 
   <p>The name of the palette file will depend on the version of Stella, as follows:</p>
 
-  <p><table>
+  <table>
     <tr>
       <td><b>Linux/Unix</b></td>
       <td><i>$HOME/.config/stella/stella.pal</i></td>
@@ -556,6 +555,169 @@ Ms Pac-Man (Stella extended codes):
   exist and be valid, <b>and</b> the palette option should be set to <i>user</i>
   (in the <b>Video &amp; Audio Settings</b> dialog). The current ROM will have to be reloaded
   for changes to this file to take effect.</p>
+  </blockquote><br>
+
+  <h2><b><a name="RawStream">Raw Output Stream</a></b></h2>
+  <blockquote>
+
+  <p>Stella can write every emulated frame and every audio sample, untouched,
+  to a file, for outside tools to turn into whatever they need (a video, a test
+  log). Stella does nothing else with it: no scaling, filters, resampling or
+  encoding. The stream is started from the command line, and there is no
+  option for it in the UI:</p>
+  <pre>
+    stella -rawstream capture.raw game.bin</pre>
+
+  <p>The file is created, or emptied if it exists. It must be a regular file,
+  not a pipe or a device: Stella turns away a FIFO or a device such as
+  <i>/dev/stdout</i> or <i>/dev/null</i>, logs an error and runs on without a
+  stream.</p>
+
+  <p>The stream is written in emulated time, not wall-clock time. If the disk
+  falls behind, emulation waits for it rather than drop anything; Stella's
+  window and menus keep working meanwhile. If a write fails (a full disk, say),
+  the stream stops and Stella keeps running; the file then has no
+  <code>END&nbsp;</code> chunk.</p>
+
+  <p>A tool can read the file while Stella is still writing it. Each chunk is
+  written as soon as it's made, so a reader that reaches the end of the file
+  partway through a chunk only has to wait for the rest of it; the chunk's
+  length says how much is still to come. <code>END&nbsp;</code> says the stream
+  is finished.</p>
+
+  <p>The frames and palette give Stella's picture as it looks with TV effects
+  off. The NTSC filters, phosphor, scanlines and bezels are applied later, so
+  they aren't in the stream. The TV jitter effect is the exception: it moves
+  the rows themselves (see <code>FRAM</code> below). Every emulated frame is
+  written, including frames the screen skips, but not the frames Stella runs
+  ahead at startup to detect the frame layout.</p>
+
+  <h3>Chunks</h3>
+
+  <p>The stream is a sequence of chunks:</p>
+  <table>
+    <tr><th>Bytes</th><th>Meaning</th></tr>
+    <tr><td>4</td><td>Tag, four ASCII characters</td></tr>
+    <tr><td>4</td><td>Payload length in bytes (uInt32)</td></tr>
+    <tr><td>n</td><td>Payload</td></tr>
+  </table>
+
+  <p>All numbers are little-endian. Readers must skip tags they don't know;
+  later versions may add new chunks, and may add fields to the end of a
+  payload.</p>
+
+  <table>
+    <tr><th>Tag</th><th>When</th><th>Payload</th></tr>
+    <tr><td><code>HEAD</code></td><td>Before the first frame, and again when
+      the ROM or the TV type changes</td><td>Format and timing, see below</td></tr>
+    <tr><td><code>PALT</code></td><td>After every <code>HEAD</code>, and
+      whenever the palette changes</td><td>256 x (R, G, B) bytes, indexed by
+      the TIA color value</td></tr>
+    <tr><td><code>AUDI</code></td><td>Before each <code>FRAM</code>, and before
+      a <code>JUMP</code></td><td>The audio samples since the previous
+      <code>FRAM</code></td></tr>
+    <tr><td><code>RAM&nbsp;</code></td><td>Just before each <code>FRAM</code></td>
+      <td>The console's 128 bytes of RAM as the frame ended</td></tr>
+    <tr><td><code>FRAM</code></td><td>Every emulated frame</td><td>One frame of
+      TIA color values</td></tr>
+    <tr><td><code>JUMP</code></td><td>Reset, state load (including rewind),
+      ROM load</td><td>1 byte: why</td></tr>
+    <tr><td><code>END&nbsp;</code></td><td>Stella closed the stream
+      normally</td><td>empty</td></tr>
+  </table>
+
+  <p>A stream normally looks like:
+  <code>HEAD PALT AUDI RAM FRAM AUDI RAM FRAM ...</code></p>
+
+  <h3><code>HEAD</code></h3>
+  <table>
+    <tr><th>Type</th><th>Field</th></tr>
+    <tr><td>uInt16</td><td>Format version (1)</td></tr>
+    <tr><td>uInt8</td><td>TV type: 0 NTSC, 1 PAL, 2 SECAM</td></tr>
+    <tr><td>uInt8</td><td>0</td></tr>
+    <tr><td>uInt32</td><td>Audio sample rate: 31440 (NTSC) or 31200 (PAL, SECAM)</td></tr>
+    <tr><td>uInt32</td><td>CPU cycles per second: 38 x the sample rate</td></tr>
+    <tr><td>uInt16</td><td>Frame width in pixels (160)</td></tr>
+    <tr><td>uInt16</td><td>0</td></tr>
+    <tr><td>31 x Int16</td><td>Mono mixing table, indexed by channel 0 volume +
+      channel 1 volume</td></tr>
+    <tr><td>16 x Int16</td><td>Stereo mixing table, indexed by one channel's
+      volume</td></tr>
+    <tr><td>uInt16 + bytes</td><td>ROM file name (UTF-8)</td></tr>
+    <tr><td>uInt16 + bytes</td><td>ROM MD5 (hex text)</td></tr>
+  </table>
+
+  <p>These are the numbers Stella's own emulation runs on: an NTSC frame of 262
+  lines is 1/60 s, so 524 samples; a PAL frame of 312 lines is 1/50 s, so 624
+  samples. The mixing tables are the ones Stella uses to turn TIA volumes into
+  sound, so a reader can mix the TIA's sound exactly as Stella does, or mix its
+  own way. Only the TIA's sound is in the stream: Kid Vid tape audio, which
+  Stella plays separately, is not.</p>
+
+  <h3><code>PALT</code></h3>
+  <p>The palette Stella displays with, as 256 RGB triples: the chosen
+  <a href="#Palette">palette</a> after Stella's hue, saturation, contrast,
+  brightness and gamma adjustments. A frame's pixels are indices into the most recent
+  <code>PALT</code>.</p>
+
+  <h3><code>AUDI</code></h3>
+  <p>One byte per sample, two samples per scanline (the TIA's own audio clock):
+  channel 0's volume (0-15) in the low four bits, channel 1's in the high four.
+  To get Stella's mono output: <code>mono[(b &amp; 15) + (b &gt;&gt; 4)]</code>.
+  For stereo: left <code>stereo[b &amp; 15]</code>, right
+  <code>stereo[b &gt;&gt; 4]</code>.</p>
+
+  <h3><code>RAM&nbsp;</code></h3>
+  <p>128 bytes: the console's RAM (the 6532 RIOT chip's), addresses $80 to $FF
+  in order, read at the moment the frame ended (the same moment as the
+  <code>FRAM</code> that follows). Byte n is address $80 + n. Cartridge RAM
+  (Superchip, ARM carts) is not included.</p>
+
+  <h3><code>FRAM</code></h3>
+  <table>
+    <tr><th>Type</th><th>Field</th></tr>
+    <tr><td>uInt64</td><td>CPU cycle count when the frame ended</td></tr>
+    <tr><td>uInt32</td><td>Frame number</td></tr>
+    <tr><td>uInt16</td><td>Scanlines in this frame (VSYNC to VSYNC)</td></tr>
+    <tr><td>uInt16</td><td>Scanline (counted from VSYNC) of the first row below</td></tr>
+    <tr><td>uInt16</td><td>Width (160)</td></tr>
+    <tr><td>uInt16</td><td>Height: number of rows below</td></tr>
+    <tr><td>width x height bytes</td><td>TIA color value of each pixel, row by row</td></tr>
+  </table>
+
+  <p>The rows are the part of the frame Stella displays, so the height can
+  change when Stella changes its display window. A reader that needs a fixed
+  size (video encoders do) should choose one and pad or crop.</p>
+
+  <p>With the TV jitter effect on ('Jitter/roll effect' in
+  <a href="options.html#DeveloperVideo">Developer Settings</a>; on by default),
+  Stella moves the picture up and down when a game's frame timing is unstable,
+  as a TV losing sync would. The rows move with it, and the scanline of the
+  first row doesn't include that shift. For a capture whose rows always start
+  where that field says, turn the effect off.</p>
+
+  <p>Each frame's audio is the <code>AUDI</code> chunk just before it, so
+  picture and sound never drift. Once a game's frames are steady, each ending
+  at the same point of a scanline, a frame's sample count is twice its scanline
+  count, and its cycle count is 76 x its scanlines past the previous frame's.
+  In the first frames after power-on or a reset, before the game's VSYNC
+  settles, the scanline count (Stella's own, as the debugger shows it) can
+  differ from the time the frame took; the cycle count and the samples still
+  measure that time.</p>
+
+  <h3><code>JUMP</code></h3>
+  <table>
+    <tr><th>Value</th><th>Reason</th></tr>
+    <tr><td>0</td><td>Reset</td></tr>
+    <tr><td>1</td><td>State loaded (save state, rewind, Time Machine)</td></tr>
+    <tr><td>2</td><td>ROM loaded or reloaded (a <code>HEAD</code> follows)</td></tr>
+  </table>
+
+  <p>Emulated time runs on from frame to frame except across a
+  <code>JUMP</code>. The samples made since the last <code>FRAM</code> are
+  written as an <code>AUDI</code> chunk just before the <code>JUMP</code>, so
+  an <code>AUDI</code> is not always followed by a <code>FRAM</code>; those
+  samples belong to the time before the jump.</p>
   </blockquote><br>
 
   <h2><b><a name="HighScoreGames">High Scores - supported games</a></b></h2>

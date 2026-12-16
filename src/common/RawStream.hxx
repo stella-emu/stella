@@ -38,7 +38,8 @@
 
   The stream is a sequence of chunks: a 4-character tag, a little-endian
   uInt32 payload length, then the payload.  Readers skip tags they don't
-  know.  The chunk layouts are described in docs/rawstream.md.
+  know.  The chunk layouts are described in docs/features.html, under
+  'Raw Output Stream'.
 
   audioSample() and frame() run on the emulation thread.  The setters and
   jump() run on the main thread while emulation is paused.  Each frame's

@@ -178,7 +178,7 @@ to change the meaning of an expression. The prefixes are:</p>
 <ul>
   <li>Dereference prefixes:<br>
 
-    <p><pre>'*'</pre>
+    <pre>'*'</pre>
         Dereference a byte pointer. "*a" means "the byte at the address that
         the A register points to". If A is 255 (hex $ff), the result will be
         the value currently stored in memory location 255. This operator
@@ -188,7 +188,7 @@ to change the meaning of an expression. The prefixes are:</p>
         written as address[0]. *(address+1) can be written as address[1],
         etc.
 
-    <p><pre>'@'</pre>
+    <pre>'@'</pre>
         Dereference a pointer to a word. This is just like the "*" byte deref,
         except it refers to a 16-bit value, occupying 2 locations, in
         low-byte-first format (standard for the 6507).
@@ -203,24 +203,24 @@ to change the meaning of an expression. The prefixes are:</p>
   </li>
 
   <li>Hi/Lo Byte Prefixes:<br>
-    <p><pre>'&lt;'</pre>
+    <pre>'&lt;'</pre>
     Take the low byte of a 16-bit value. This has no effect on an 8-bit
     value: "a" is equal to "&lt;a". However, "&lt;$1234" equals "$34".
 
-    <p><pre>'&gt;'</pre>
+    <pre>'&gt;'</pre>
     Take the high byte of a 16-bit value. For 8-bit values such as
     the Accumulator, this will always result in zero. For 16-bit values,
     "&gt;$1234" = "$12".
   </li>
 
   <li>Number Base Prefixes:<br>
-    <p><pre>'#'</pre>
+    <pre>'#'</pre>
     Treat the input as a decimal number.
 
-    <p><pre>'$'</pre>
+    <pre>'$'</pre>
     Treat the input as a hex number.
 
-    <p><pre>'\'</pre>
+    <pre>'\'</pre>
     Treat the input as a binary number.
 
     <p>These only have meaning when they come before a number, not a
