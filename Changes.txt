@@ -220,6 +220,10 @@
       Palomino), and Omicron's first phrase starting late
     - Fixed CDFJ+/CDF fast-fetch false trigger; thanks to Andrew Davie
       (issue #1190)
+    - Fixed zero page indexed reads (zp,X and zp,Y) not wrapping within
+      page zero, as on a real 6502; this affected the debugger's data
+      source address, and could cause false FE bank switches
+      (izzetemredemir) (issue #1208)
     - Added joystick detection pattern for RubyQ
     - PlusROM now allows only one request at a time, as on real hardware
       (nikaotix) (issue #1089)
