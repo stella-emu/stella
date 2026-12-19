@@ -14,12 +14,6 @@
 "Cart.Note" "AKA Alarm in der Backstube"
 ""
 
-"Cart.MD5" "007d18dedc1f0565f09c42aa61a6f585"
-"Cart.Manufacturer" "CCE"
-"Cart.ModelNo" "C-843"
-"Cart.Name" "Worm War I (1983) (CCE)"
-""
-
 "Cart.MD5" "008543ae43497af015e9428a5e3e874e"
 "Cart.Manufacturer" "Retroactive"
 "Cart.Name" "Qb (V2.09) (PAL) (2001) (Retroactive)"
@@ -402,12 +396,6 @@
 "Cart.Note" "2600 Screen Search Console"
 ""
 
-"Cart.MD5" "04fccc7735155a6c1373d453b110c640"
-"Cart.Manufacturer" "HES - Imagineering, David R. Lubar"
-"Cart.ModelNo" "535"
-"Cart.Name" "My Golf (1990) (HES) (PAL)"
-""
-
 "Cart.MD5" "0519f395d5f7d76be813b834aa51c0be"
 "Cart.Manufacturer" "Atari, Ian Shepard"
 "Cart.ModelNo" "CX2604"
@@ -444,7 +432,10 @@
 ""
 
 "Cart.MD5" "05aedf04803c43eb5e09dfd098d3fd01"
-"Cart.Name" "Keystone Kapers (Unknown) (PAL)"
+"Cart.Manufacturer" "Hertie"
+"Cart.ModelNo" "657644"
+"Cart.Name" "Wachroboter jagt Jupy (1983) (Hertie) (PAL)"
+"Cart.Note" "AKA Keystone Kapers"
 "Cart.Highscore" "{\"score_addresses\":[\"0x9a\",\"0x9b\",\"0x9c\"],\"score_digits\":6,\"variations_count\":1}"
 ""
 
@@ -480,7 +471,7 @@
 ""
 
 "Cart.MD5" "05ccf96247af12eef59698f1a060a54f"
-"Cart.Manufacturer" "Otto Versand"
+"Cart.Manufacturer" "OTTO Versand"
 "Cart.ModelNo" "600273"
 "Cart.Name" "King Arthur (1983) (Otto Versand) (PAL)"
 "Cart.Note" "AKA Dragonfire (Double-Game Package)"
@@ -500,9 +491,10 @@
 ""
 
 "Cart.MD5" "05ebd183ea854c0a1b56c218246fbbae"
-"Cart.Manufacturer" "Atari, Dan Hitchens"
+"Cart.Manufacturer" "Atari, Dan Hitchens, Mimi Nyden"
 "Cart.ModelNo" "CX2656"
-"Cart.Name" "SwordQuest - EarthWorld (1982) (Atari) [a]"
+"Cart.Name" "SwordQuest - EarthWorld (1982) (Atari)"
+"Cart.Note" "AKA Adventure I, SwordQuest I - EarthWorld"
 ""
 
 "Cart.MD5" "05f11fb2e45c4e47424d3cb25414d278"
@@ -630,12 +622,6 @@
 "Bezel.Name" "River Raid (USA)"
 ""
 
-"Cart.MD5" "074ec425ec20579e64a7ded592155d48"
-"Cart.Manufacturer" "Atari - Sculptured Software, Steve Aguirre"
-"Cart.ModelNo" "CX26162"
-"Cart.Name" "Fatal Run (Ultimate Driving) (1990) (Atari) (PAL)"
-""
-
 "Cart.MD5" "075069ad80cde15eca69e3c98bd66714"
 "Cart.Manufacturer" "CCE"
 "Cart.ModelNo" "C-803"
@@ -649,6 +635,12 @@
 "Cart.Name" "Super Baseball (1988) (Atari) (PAL)"
 "Display.Phosphor" "YES"
 "Bezel.Name" "RealSports Baseball (USA)"
+""
+
+"Cart.MD5" "0774448bd6d9533f2c226b418ac56d8d"
+"Cart.Manufacturer" "Telegames"
+"Cart.ModelNo" "7045 A015"
+"Cart.Name" "Bump 'n' Jump (1988) (Telegames)"
 ""
 
 "Cart.MD5" "07973be3ecfd55235bf59aa56bdef28c"
@@ -749,12 +741,6 @@
 "Cart.Note" "Hack of Tanks But No Tanks"
 "Cart.Rarity" "Hack"
 "Display.Phosphor" "YES"
-""
-
-"Cart.MD5" "0832fb2ee654bf9382bc57d2b16d2ffc"
-"Cart.Manufacturer" "Apollo - Games by Apollo, Ed Salvo"
-"Cart.ModelNo" "AP-1001"
-"Cart.Name" "Skeet Shoot (1981) (Apollo) (PAL)"
 ""
 
 "Cart.MD5" "083e7cae41a874b2f9b61736c37d2ffe"
@@ -1061,9 +1047,9 @@
 ""
 
 "Cart.MD5" "0afe6ae18966795b89314c3797dd2b1e"
-"Cart.Manufacturer" "Atari - GCC, Mark Ackerman, Noellie Alito"
+"Cart.Manufacturer" "Atari - GCC, Mark S. Ackerman, Noelie Alito, Patricia Goodson"
 "Cart.ModelNo" "CX2692, CX2692P"
-"Cart.Name" "Moon Patrol (1983) (Atari) (PAL) [a]"
+"Cart.Name" "Moon Patrol (1983) (Atari) (PAL)"
 "Cart.Highscore" "{\"score_addresses\":[\"0xea\",\"0xeb\",\"0xec\"],\"score_digits\":6,\"variations_address\":\"0xf9\",\"variations_count\":6,\"variations_zero_based\":true}"
 ""
 
@@ -1074,9 +1060,7 @@
 ""
 
 "Cart.MD5" "0b1056f1091cfdc5eb0e2301f47ac6c3"
-"Cart.Manufacturer" "Tigervision - Software Electronics Corp., Karl T. Olinger - Teldec"
-"Cart.ModelNo" "7-001 - 3.60001 VE"
-"Cart.Name" "King Kong (1982) (Tigervision) (PAL) [a]"
+"Cart.Name" "King Kong (Unknown) (PAL)"
 ""
 
 "Cart.MD5" "0b170a67e97f0c3fd908e7529a218ae9"
@@ -1110,9 +1094,9 @@
 ""
 
 "Cart.MD5" "0b577e63b0c64f9779f315dca8967587"
-"Cart.Manufacturer" "Videospielkassette - Ariola"
-"Cart.ModelNo" "PGP236"
-"Cart.Name" "Raketen-Angriff (Ariola) (PAL)"
+"Cart.Manufacturer" "OTTO Versand"
+"Cart.ModelNo" "649620"
+"Cart.Name" "Star Force (Double-Game Package) (1983) (Otto Versand) (PAL)"
 "Cart.Note" "AKA Missile Control"
 "Bezel.Name" "Missile Control (Europe)"
 ""
@@ -1355,7 +1339,7 @@
 ""
 
 "Cart.MD5" "0dd4c69b5f9a7ae96a7a08329496779a"
-"Cart.Manufacturer" "Tigervision - Software Electronics Corp., Karl T. Olinger - Teldec"
+"Cart.Manufacturer" "Tigervision - Software Electronics Corp., Karl T. Olinger - Teldec - Prism"
 "Cart.ModelNo" "7-001 - 3.60001 VE"
 "Cart.Name" "King Kong (1982) (Tigervision) (PAL)"
 ""
@@ -1621,6 +1605,7 @@
 
 "Cart.MD5" "103f1756d9dc0dd2b16b53ad0f0f1859"
 "Cart.Manufacturer" "Home Vision, Gem International Corp."
+"Cart.ModelNo" "VCS 83103"
 "Cart.Name" "Go Go Home Monster (1983) (Home Vision) (PAL)"
 "Cart.Note" "AKA Go Go Home"
 ""
@@ -1745,8 +1730,7 @@
 ""
 
 "Cart.MD5" "11330eaa5dd2629052fac37cfe1a0b7d"
-"Cart.Manufacturer" "128 in 1 Junior Console"
-"Cart.Name" "Human Cannonball (128 in 1 Junior Console) (PAL)"
+"Cart.Name" "Human Cannonball (Unknown) (PAL)"
 ""
 
 "Cart.MD5" "113cd09c9771ac278544b7e90efe7df2"
@@ -1848,6 +1832,12 @@
 "Cart.MD5" "1267e3c6ca951ff1df6f222c8f813d97"
 "Cart.Name" "Dragonfire (Unknown) (PAL)"
 "Display.Phosphor" "YES"
+""
+
+"Cart.MD5" "126aff19b1c8036e9e5eb394e0929d7a"
+"Cart.Manufacturer" "CBS Electronics"
+"Cart.ModelNo" "4L1784, 4L1785, 4L1786, 4L1787, 4L2277"
+"Cart.Name" "Zaxxon (1983) (CBS Electronics) (PAL)"
 ""
 
 "Cart.MD5" "126f7f64b7b00e25dcf5e3710b4cf8b8"
@@ -2017,16 +2007,17 @@
 ""
 
 "Cart.MD5" "13a991bc9c2ff03753aeb322d3e3e2e5"
-"Cart.Manufacturer" "Funvision - Fund. International Co."
-"Cart.Name" "Galactic (Funvision) (PAL)"
+"Cart.Manufacturer" "Goliath - Hot Shot"
+"Cart.ModelNo" "83-416"
+"Cart.Name" "Galactic (1983) (Goliath) (PAL)"
 "Cart.Note" "AKA Condor Attack"
 "Bezel.Name" "Condor Attack (USA)"
 ""
 
 "Cart.MD5" "13aa1f9ac4249947e4af61319d9a08f2"
-"Cart.Manufacturer" "Atari - GCC"
+"Cart.Manufacturer" "Atari - GCC, Alan Hodgkinson, Douglas B. Macrae"
 "Cart.ModelNo" "CX2680, CX2680P"
-"Cart.Name" "RealSports Tennis (1983) (Atari) (PAL) [a1]"
+"Cart.Name" "RealSports Tennis (1983) (Atari) (PAL)"
 ""
 
 "Cart.MD5" "13abc32f803165c458bb086fa57195fb"
@@ -2093,9 +2084,7 @@
 ""
 
 "Cart.MD5" "149b543c917c180a1b02d33c12415206"
-"Cart.Manufacturer" "CCE"
-"Cart.ModelNo" "C-857"
-"Cart.Name" "Superman (1983) (CCE)"
+"Cart.Name" "Superman (Unknown)"
 "Cart.Highscore" "{\"score_addresses\":[\"0xe3\",\"0xe2\"],\"variations_count\":1}"
 ""
 
@@ -2154,8 +2143,8 @@
 ""
 
 "Cart.MD5" "15322e9d1024236b90f6d82095f5907a"
-"Cart.Manufacturer" "Dactari Milmar"
-"Cart.Name" "Pitfall (1983) (Dactari Milmar)"
+"Cart.Manufacturer" "Dactari - Milmar"
+"Cart.Name" "Pitfall (1983) (Dactari)"
 "Cart.Note" "AKA Pitfall!"
 ""
 
@@ -2270,8 +2259,15 @@
 "Cart.Name" "Many Blue Bars and Text Demo 2 (PD)"
 ""
 
+"Cart.MD5" "1678871dd8e14e8b04c8b5e228cd986a"
+"Cart.Manufacturer" "Star Game"
+"Cart.Name" "Enduro (Star Game)"
+""
+
 "Cart.MD5" "169d4c7bd3a4d09e184a3b993823d048"
-"Cart.Name" "Superman (Unknown) (PAL) [a]"
+"Cart.Manufacturer" "Atari, John Francis Dunn"
+"Cart.ModelNo" "CX2631, CX2631P"
+"Cart.Name" "Superman (1979) (Atari) (PAL)"
 "Cart.Highscore" "{\"score_addresses\":[\"0xe3\",\"0xe2\"],\"variations_count\":1}"
 ""
 
@@ -2334,6 +2330,13 @@
 "Controller.PaddlesXCenter" "16"
 "Controller.PaddlesYCenter" "16"
 "Controller.MouseAxis" "AUTO 55"
+""
+
+"Cart.MD5" "1719129c1590b74efa8a142f2f915241"
+"Cart.Manufacturer" "Atari, Bob Smith - Sears"
+"Cart.ModelNo" "CX2648 - 49-75161"
+"Cart.Name" "Video Pinball (1981) (Atari) (Prototype)"
+"Cart.Rarity" "Prototype"
 ""
 
 "Cart.MD5" "171cd6b55267573e6a9c2921fb720794"
@@ -2433,18 +2436,10 @@
 "Controller.MouseAxis" "AUTO 45"
 ""
 
-"Cart.MD5" "17d000a2882f9fdaa8b4a391ad367f00"
-"Cart.Manufacturer" "Atari - GCC, Patricia Goodson, Josh Littlefield, Douglas B. Macrae"
-"Cart.ModelNo" "CX2676"
-"Cart.Name" "Centipede (1983) (Atari) (PAL)"
-"Cart.Highscore" "{\"notes\":\"Variations cannot be defined\",\"score_addresses\":[\"0xf4\",\"0xf5\",\"0xf6\"],\"score_digits\":6,\"variations_count\":1}"
-"Display.Phosphor" "YES"
-""
-
 "Cart.MD5" "17ee158d15e4a34f57a837bc1ce2b0ce"
-"Cart.Manufacturer" "Atari - GCC, Mike Feinstein, Kevin Osborn"
+"Cart.Manufacturer" "Atari - GCC, Michael Feinstein, Patricia Goodson, Kevin Osborn"
 "Cart.ModelNo" "CX2691, CX2691P"
-"Cart.Name" "Joust (1983) (Atari) (PAL) [a]"
+"Cart.Name" "Joust (1983) (Atari) (PAL)"
 "Display.Phosphor" "YES"
 ""
 
@@ -2453,6 +2448,12 @@
 "Cart.ModelNo" "460758"
 "Cart.Name" "Acid Drop (1992) (Salu) (PAL)"
 "Cart.Rarity" "Extremely Rare"
+""
+
+"Cart.MD5" "17efcdd9eac3d0f977263dbaadaff83a"
+"Cart.Manufacturer" "Apollo - Games by Apollo, Ed Salvo"
+"Cart.ModelNo" "AP-1001"
+"Cart.Name" "Skeet Shoot (1981) (Apollo) (PAL)"
 ""
 
 "Cart.MD5" "1802cc46b879b229272501998c5de04f"
@@ -2537,10 +2538,7 @@
 ""
 
 "Cart.MD5" "18f299edb5ba709a64c80c8c9cec24f2"
-"Cart.Manufacturer" "Home Vision - Gem International Corp. - VDI"
-"Cart.ModelNo" "VCS83111"
-"Cart.Name" "Asteroid Fire (1983) (Home Vision) (PAL)"
-"Cart.Note" "AKA Great Escape"
+"Cart.Name" "Great Escape (Unknown) (PAL)"
 "Cart.Rarity" "Extremely Rare"
 ""
 
@@ -2566,10 +2564,10 @@
 ""
 
 "Cart.MD5" "192aa2e8c795c9e10a7913e5d41feb81"
-"Cart.Manufacturer" "Atari - GCC, Patricia Goodson, Jaques Hugon, Seth Lipkin"
+"Cart.Manufacturer" "Atari - GCC, Patricia Goodson, Jaques Hugon, Seth Lipkin, Allen Wells"
 "Cart.ModelNo" "CX26125"
 "Cart.Name" "Los Angeles 1984 Games (1984) (Atari) (Prototype) (PAL)"
-"Cart.Note" "AKA Track and Field (Uses Track & Field Controller)"
+"Cart.Note" "AKA Track & Field (Uses Track & Field Controller)"
 "Cart.Rarity" "Prototype"
 "Cart.Url" "http://www.atariprotos.com/2600/software/track/track.htm"
 "Bezel.Name" "Track & Field (USA)"
@@ -2644,12 +2642,6 @@
 "Cart.Name" "Fortress (Dual Version) (20-04-2003) (Christopher Tumber)"
 ""
 
-"Cart.MD5" "19e739c2764a5ab9ed08f9095aa2af0b"
-"Cart.Manufacturer" "Atari, Andrew Fuchs, Jeffrey Gusman, Dave Jolly, Suki Lee"
-"Cart.ModelNo" "CX26117"
-"Cart.Name" "Obelix (1984) (Atari) (PAL)"
-""
-
 "Cart.MD5" "19e761e53e5ec8e9f2fceea62715ca06"
 "Cart.Manufacturer" "Panda"
 "Cart.ModelNo" "104"
@@ -2710,8 +2702,7 @@
 ""
 
 "Cart.MD5" "1b22a3d79ddd79335b69c94dd9b3e44e"
-"Cart.Manufacturer" "Tron"
-"Cart.Name" "Moon Patrol (Tron)"
+"Cart.Name" "Moon Patrol (Unknown)"
 "Cart.Highscore" "{\"score_addresses\":[\"0xea\",\"0xeb\",\"0xec\"],\"score_digits\":6,\"variations_address\":\"0xf9\",\"variations_count\":6,\"variations_zero_based\":true}"
 ""
 
@@ -2731,13 +2722,14 @@
 ""
 
 "Cart.MD5" "1b8c3c0bfb815b2a1010bba95998b66e"
-"Cart.Manufacturer" "Telegames"
+"Cart.Manufacturer" "Telegames USA"
+"Cart.ModelNo" "5664"
 "Cart.Name" "Frogs and Flies (1988) (Telegames) (PAL)"
 ""
 
 "Cart.MD5" "1b8d35d93697450ea26ebf7ff17bd4d1"
-"Cart.Manufacturer" "Quelle - Otto Versand"
-"Cart.ModelNo" "176.764 9 - 781644"
+"Cart.Manufacturer" "Quelle"
+"Cart.ModelNo" "176.764 9"
 "Cart.Name" "Marineflieger (1983) (Quelle) (PAL)"
 "Cart.Note" "AKA Seahawk"
 "Display.Phosphor" "YES"
@@ -2873,7 +2865,7 @@
 ""
 
 "Cart.MD5" "1d4e0a034ad1275bc4d75165ae236105"
-"Cart.Manufacturer" "20th Century Fox Video Games, Mark Klein"
+"Cart.Manufacturer" "20th Century Fox Video Games, Mark D. Klein"
 "Cart.ModelNo" "11034"
 "Cart.Name" "Pick Up (1983) (20th Century Fox) (Prototype)"
 "Cart.Rarity" "Prototype"
@@ -2927,8 +2919,8 @@
 ""
 
 "Cart.MD5" "1e0ef01e330e5b91387f75f700ccaf8f"
-"Cart.Manufacturer" "Quelle - Otto Versand"
-"Cart.ModelNo" "686.561 2 - 781627"
+"Cart.Manufacturer" "Quelle"
+"Cart.ModelNo" "686.561 2"
 "Cart.Name" "Mein Weg (1983) (Quelle) (PAL)"
 "Cart.Note" "AKA Challenge"
 "Display.Phosphor" "YES"
@@ -3021,14 +3013,6 @@
 "Cart.Manufacturer" "Arcadia Corporation, Dennis Caswell"
 "Cart.ModelNo" "AR-4200"
 "Cart.Name" "Escape from the Mindmaster (4 of 4) (1982) (Arcadia) (PAL)"
-""
-
-"Cart.MD5" "1ee9c1ba95cef2cf987d63f176c54ac3"
-"Cart.Manufacturer" "Atari - GCC, Mark S. Ackerman, Patricia Goodson, Josh Littlefield, Douglas B. Macrae, Glenn Parker"
-"Cart.ModelNo" "CX2675, CX2675P"
-"Cart.Name" "Ms. Pac-Man (1983) (Atari) (PAL)"
-"Cart.Highscore" "{\"notes\":\"Vars valid at game over; cherries = var #4\",\"score_addresses\":[\"0xfa\",\"0xf9\",\"0xf8\"],\"score_digits\":6,\"special_bcd\":false,\"special_zero_based\":true,\"variations_address\":\"0xf7\",\"variations_count\":4,\"variations_zero_based\":true}"
-"Display.Phosphor" "YES"
 ""
 
 "Cart.MD5" "1eebb6c3ad8153b46bf45b17d879d2e5"
@@ -3162,7 +3146,7 @@
 ""
 
 "Cart.MD5" "203049f4d8290bb4521cc4402415e737"
-"Cart.Manufacturer" "Tigervision, Robert H. O'Neil - Teldec"
+"Cart.Manufacturer" "Tigervision, Robert H. O'Neil - Teldec - Prism"
 "Cart.ModelNo" "7-007 - 3.60005 VG"
 "Cart.Name" "Polaris (1983) (Tigervision) (PAL)"
 ""
@@ -3416,9 +3400,10 @@
 ""
 
 "Cart.MD5" "2319922df4d0c820b3e5f15faa870cc3"
-"Cart.Manufacturer" "Atari - GCC, Mike Feinstein"
+"Cart.Manufacturer" "Atari - GCC, Michael Feinstein, Patricia Goodson, Brad Rice"
 "Cart.ModelNo" "CX2681, CX2681P"
-"Cart.Name" "Battlezone (1983) (Atari) (PAL) [a]"
+"Cart.Name" "Battlezone (1983) (Atari) (PAL)"
+"Cart.Rarity" "Uncommon"
 ""
 
 "Cart.MD5" "2327456f86d7e0deda94758c518d05b3"
@@ -3589,9 +3574,10 @@
 ""
 
 "Cart.MD5" "24aff972d58990f9b88a6d787c796f1e"
-"Cart.Manufacturer" "CBS Electronics"
+"Cart.Manufacturer" "CBS Electronics - JWDA, Todd Marshall, Robin McDaniel, Henry Will IV"
 "Cart.ModelNo" "4L1767, 4L1768, 4L1769, 4L1770"
-"Cart.Name" "Smurf (1982) (CBS Electronics) (PAL) [a]"
+"Cart.Name" "Smurf - Schtroumpfs (1983) (CBS Electronics) (PAL)"
+"Cart.Note" "Pitufo"
 "Bezel.Name" "Smurf - Rescue in Gargamel's Castle (USA)"
 ""
 
@@ -3670,8 +3656,9 @@
 "Cart.MD5" "257bc3b72a6b5db3fd0d47619125b387"
 "Cart.Manufacturer" "CBS Electronics"
 "Cart.ModelNo" "4L 2737 0000"
-"Cart.Name" "Omega Race (1983) (CBS Electronics) [a]"
+"Cart.Name" "Omega Race (1983) (CBS Electronics)"
 "Cart.Note" "Set right difficulty to 'A' for BoosterGrip in both ports"
+"Console.RightDiff" "A"
 "Controller.Left" "BOOSTERGRIP"
 "Controller.Right" "BOOSTERGRIP"
 "Display.Phosphor" "YES"
@@ -3686,21 +3673,16 @@
 ""
 
 "Cart.MD5" "25b52bf8dd215bcbd59c9abdb55c44f8"
-"Cart.Manufacturer" "Atari - GCC, Betty Ryan Tylko, Doug Macrae"
+"Cart.Manufacturer" "Atari - GCC, John Allred, Patricia Goodson, Alan Hodgkinson, Douglas B. Macrae"
 "Cart.ModelNo" "CX2694, CX2694P"
-"Cart.Name" "Pole Position (1983) (Atari) (PAL) [a]"
+"Cart.Name" "Pole Position (1983) (Atari) (PAL)"
+"Cart.Note" "AKA RealSports Driving"
 ""
 
 "Cart.MD5" "25b6dc012cdba63704ea9535c6987beb"
 "Cart.Manufacturer" "Avalon Hill, Jean Baer, Bill Hood"
 "Cart.ModelNo" "5004002"
 "Cart.Name" "Shuttle Orbiter (1983) (Avalon Hill)"
-""
-
-"Cart.MD5" "25bb080457351be724aac8a02021aa92"
-"Cart.Manufacturer" "CBS Electronics"
-"Cart.ModelNo" "4L1784, 4L1785, 4L1786, 4L1787, 4L2277"
-"Cart.Name" "Zaxxon (1983) (CBS Electronics) (PAL)"
 ""
 
 "Cart.MD5" "25d4be3309b89583c6b39d9f93bf654f"
@@ -3949,7 +3931,7 @@
 ""
 
 "Cart.MD5" "282a77841cb3d33af5b56151acba770e"
-"Cart.Manufacturer" "Otto Versand"
+"Cart.Manufacturer" "OTTO Versand"
 "Cart.ModelNo" "311388"
 "Cart.Name" "Black Hole (1983) (Otto Versand) (PAL)"
 "Cart.Note" "AKA Cosmic Ark (Double-Game Package)"
@@ -3987,9 +3969,7 @@
 ""
 
 "Cart.MD5" "2880c6b59bd54b153174676e465167c7"
-"Cart.Manufacturer" "Tron"
-"Cart.Name" "Donkey Kong Jr. (Tron)"
-"Cart.Note" "AKA Donkey Kong Junior"
+"Cart.Name" "Donkey Kong Junior (Unknown)"
 "Bezel.Name" "Donkey Kong Junior (USA)"
 ""
 
@@ -4179,9 +4159,9 @@
 ""
 
 "Cart.MD5" "2a9f9001540c55a302befd8e9d54b47b"
-"Cart.Manufacturer" "Atari, Dan Hitchens"
+"Cart.Manufacturer" "Atari, Dan Hitchens, Mimi Nyden"
 "Cart.ModelNo" "CX2697, CX2697P"
-"Cart.Name" "Mario Bros. (1983) (Atari) (PAL) [a]"
+"Cart.Name" "Mario Bros. (1983) (Atari) (PAL)"
 "Cart.Highscore" "{\"score_addresses\":[\"0x89\",\"0x8a\"],\"score_digits\":6,\"score_trailing_zeroes\":2,\"variations_address\":\"0x80\",\"variations_count\":8,\"variations_zero_based\":true}"
 ""
 
@@ -4246,7 +4226,7 @@
 "Cart.MD5" "2b27eb194e13f3b38d23c879cc1e3abf"
 "Cart.Manufacturer" "Quelle"
 "Cart.ModelNo" "402.272 9"
-"Cart.Name" "Super-Ferrari (1983) (Quelle) (PAL)"
+"Cart.Name" "Super-Ferrari (1983) (Quelle) (PAL) [a]"
 "Cart.Note" "AKA Enduro"
 "Cart.Highscore" "{\"score_addresses\":[\"0xaa\",\"0xa9\",\"0xa8\"],\"score_digits\":6,\"special_address\":\"0xad\",\"special_label\":\"Day\",\"variations_count\":1}"
 "Bezel.Name" "Enduro (USA)"
@@ -4288,6 +4268,7 @@
 
 "Cart.MD5" "2bb0a1f1dee5226de648eb5f1c97f067"
 "Cart.Manufacturer" "Robby"
+"Cart.ModelNo" "10"
 "Cart.Name" "Enduro (Robby)"
 "Cart.Highscore" "{\"score_addresses\":[\"0xaa\",\"0xa9\",\"0xa8\"],\"score_digits\":6,\"special_address\":\"0xad\",\"special_label\":\"Day\",\"variations_count\":1}"
 ""
@@ -4446,6 +4427,13 @@
 "Cart.Name" "Der Geheimkurier (1983) (Quelle) (PAL)"
 "Cart.Note" "AKA Mr. Postman"
 "Bezel.Name" "Mr. Postman (Europe)"
+""
+
+"Cart.MD5" "2d19df7341bf017e99fd0ffb44b733f8"
+"Cart.Manufacturer" "Atari - GCC, Mark S. Ackerman, Noelie Alito, Patricia Goodson"
+"Cart.ModelNo" "CX2692"
+"Cart.Name" "Moon Patrol (06-26-1983) (Atari) (Prototype)"
+"Cart.Rarity" "Prototype"
 ""
 
 "Cart.MD5" "2d1af6442d6d5f15de37e47dd5a78411"
@@ -4639,12 +4627,6 @@
 "Cart.Name" "Star Voyager (1983) (CCE)"
 ""
 
-"Cart.MD5" "2e82a1628ef6c735c0ab8fa92927e9b0"
-"Cart.Manufacturer" "Atari, Dave Joly, Peter C. Niday, Robert Vieira"
-"Cart.ModelNo" "CX26109"
-"Cart.Name" "Sorcerer's Apprentice (1983) (Atari) (PAL)"
-""
-
 "Cart.MD5" "2e842c2ee22e9dad9df16eed091315c4"
 "Cart.Manufacturer" "HES"
 "Cart.ModelNo" "701-157"
@@ -4688,8 +4670,8 @@
 "Cart.MD5" "2f11ba54609777e2c6a5da9b302c98e8"
 "Cart.Manufacturer" "Atari - GCC, Patricia Goodson, Josh Littlefield, Douglas B. Macrae"
 "Cart.ModelNo" "CX2676"
-"Cart.Name" "Centipede (1982) (Atari) (Prototype) (PAL)"
-"Cart.Rarity" "Prototype"
+"Cart.Name" "Centipede (1983) (Atari) (PAL)"
+"Cart.Highscore" "{\"notes\":\"Variations cannot be defined\",\"score_addresses\":[\"0xf4\",\"0xf5\",\"0xf6\"],\"score_digits\":6,\"variations_count\":1}"
 "Cart.Url" "http://www.atariprotos.com/2600/software/centipede/centipede.htm"
 "Display.Phosphor" "YES"
 ""
@@ -4881,7 +4863,7 @@
 "Cart.MD5" "317a4cdbab090dcc996833d07cb40165"
 "Cart.Manufacturer" "Video Game - Ariola"
 "Cart.ModelNo" "SP-204"
-"Cart.Name" "Sternkrieg (1983) (Ariola) (PAL)"
+"Cart.Name" "Sternen-Kampf (1983) (Ariola) (PAL)"
 "Cart.Note" "AKA Astrowar"
 "Bezel.Name" "Astrowar (Europe)"
 ""
@@ -5374,7 +5356,7 @@
 ""
 
 "Cart.MD5" "363cbf1b80bf403943dc75ac5be58871"
-"Cart.Manufacturer" "U.S. Games Corporation - Western Technologies, Duncan Muirhead, Paul Allen Newell, Steven B. Sidley, Tom Sloper"
+"Cart.Manufacturer" "U.S. Games Corporation - Western Technologies, Jeff Corsiglia, Paul Allen Newell, Steven B. Sidley, Tom Sloper"
 "Cart.ModelNo" "VC2007"
 "Cart.Name" "Zoomie Zombie (Entombed Beta) (10-28-1982) (U.S. Games) (Prototype)"
 "Cart.Rarity" "Prototype"
@@ -5397,6 +5379,10 @@
 "Cart.Rarity" "Hack"
 "Cart.Highscore" "{\"score_addresses\":[\"0xdd\",\"0xde\",\"0xdf\"],\"score_digits\":6,\"variations_address\":\"0x80\",\"variations_count\":12}"
 "Display.Phosphor" "YES"
+""
+
+"Cart.MD5" "368b01a90180ab6537369231ba0f52f2"
+"Cart.Name" "Smurf - Rescue in Gargamel's Castle (Unknown)"
 ""
 
 "Cart.MD5" "368d88a6c071caba60b4f778615aae94"
@@ -5548,10 +5534,17 @@
 ""
 
 "Cart.MD5" "37fd7fa52d358f66984948999f1213c5"
-"Cart.Name" "Pyramid War (Unknown) (PAL) [a]"
+"Cart.Name" "Pyramid War (Unknown) (PAL)"
 "Cart.Note" "AKA Chopper Command"
 "Cart.Highscore" "{\"score_addresses\":[\"0xec\",\"0xee\",\"0xf0\"],\"score_digits\":6,\"variations_address\":\"0xe0\",\"variations_count\":4,\"variations_zero_based\":true}"
 "Bezel.Name" "Chopper Command (USA)"
+""
+
+"Cart.MD5" "3834030be8e4280139175396dc86a71d"
+"Cart.Manufacturer" "Atari, Jerome Domurat, Howard Scott Warshaw"
+"Cart.ModelNo" "CX2659"
+"Cart.Name" "Raiders of the Lost Ark (06-XX-1982) (Atari) (Prototype)"
+"Cart.Rarity" "Prototype"
 ""
 
 "Cart.MD5" "384db97670817103dd8c0bbdef132445"
@@ -5584,9 +5577,10 @@
 ""
 
 "Cart.MD5" "3882224adbd0ca7c748b2a1c9b87263e"
-"Cart.Manufacturer" "Atari, Tod Frye"
+"Cart.Manufacturer" "Atari, Tod Frye, Mimi Nyden"
 "Cart.ModelNo" "CX2657"
-"Cart.Name" "SwordQuest - FireWorld (1982) (Atari) (PAL) [a]"
+"Cart.Name" "SwordQuest - FireWorld (1982) (Atari) (PAL)"
+"Cart.Note" "AKA Adventure II, SwordQuest II - FireWorld"
 ""
 
 "Cart.MD5" "3897744dd3c756ea4b1542e5e181e02a"
@@ -5618,12 +5612,6 @@
 "Cart.Highscore" "{\"notes\":\"Vars valid at game over; cherries = var #4\",\"score_addresses\":[\"0xfa\",\"0xf9\",\"0xf8\"],\"score_digits\":6,\"special_bcd\":false,\"special_zero_based\":true,\"variations_address\":\"0xf7\",\"variations_count\":4,\"variations_zero_based\":true}"
 "Display.Phosphor" "YES"
 "Bezel.Name" "Ms. Pac-Man (USA)"
-""
-
-"Cart.MD5" "38de7b68379770b9bd3f7bf000136eb0"
-"Cart.Manufacturer" "Imagic, Mark Klein"
-"Cart.ModelNo" "EIZ-003-04I"
-"Cart.Name" "Subterranea (1983) (Imagic) (PAL)"
 ""
 
 "Cart.MD5" "391764720140c432aec454a468f77a40"
@@ -5816,6 +5804,13 @@
 "Display.Phosphor" "YES"
 ""
 
+"Cart.MD5" "3abedb0bb27714c1e422c63186fd2a3e"
+"Cart.Manufacturer" "Atari, Carla Meninsky - Sears"
+"Cart.ModelNo" "CX2610 - 49-75127"
+"Cart.Name" "Warlords (12-08-1980) (Atari) (Prototype)"
+"Cart.Rarity" "Prototype"
+""
+
 "Cart.MD5" "3ac6c50a8e62d4ce71595134cbd8035e"
 "Cart.Manufacturer" "Absolute Entertainment - Imagineering, Dan Kitchen"
 "Cart.ModelNo" "AK-046-04"
@@ -5854,15 +5849,15 @@
 ""
 
 "Cart.MD5" "3b10106836565e5db28c7823c0898fbb"
-"Cart.Manufacturer" "Xonox - Beck-Tech"
+"Cart.Manufacturer" "Xonox - K-Tel Software - Beck-Tech, Steve Beck, Henry Spragens"
 "Cart.ModelNo" "6210, 06002, 06004, 99002"
-"Cart.Name" "Ghost Manor (1983) (Xonox) (PAL) [a]"
+"Cart.Name" "Ghost Manor (1983) (Xonox) (PAL)"
 ""
 
 "Cart.MD5" "3b2c32fcd331664d037952bcaa62df94"
-"Cart.Manufacturer" "Xonox"
+"Cart.Manufacturer" "Xonox - K-Tel Software - VSS, Robert Weatherby"
 "Cart.ModelNo" "6230, 6250"
-"Cart.Name" "Super Kung-Fu (1983) (Xonox) (PAL) [a]"
+"Cart.Name" "Super Kung-Fu (1983) (Xonox) (PAL)"
 ""
 
 "Cart.MD5" "3b5751a8d20f7de41eb069f76fecd5d7"
@@ -6030,21 +6025,6 @@
 "Display.Phosphor" "YES"
 ""
 
-"Cart.MD5" "3caa902ac0ce4509308990645876426a"
-"Cart.Manufacturer" "Atari - GCC, Patricia Goodson, David W. Payne"
-"Cart.ModelNo" "CX2669, CX2669P"
-"Cart.Name" "Vanguard (1983) (Atari) (PAL)"
-"Cart.Highscore" "{\"notes\":\"Score is for current player\",\"score_addresses\":[\"0x99\",\"0x98\",\"0x97\"],\"score_digits\":6,\"variations_count\":1}"
-""
-
-"Cart.MD5" "3cbdf71bb9fd261fbc433717f547d738"
-"Cart.Manufacturer" "CCE"
-"Cart.ModelNo" "C-803"
-"Cart.Name" "Bobby Is Going Home (1983) (CCE) (PAL)"
-"Cart.Note" "AKA Bobby Vai Para Casa"
-"Cart.Rarity" "Rare"
-""
-
 "Cart.MD5" "3cdd91e1c28d28e856c0063d602da166"
 "Cart.Name" "Stell-A-Sketch (03-11-1997) (Bob Colbert) (PD)"
 "Display.Phosphor" "YES"
@@ -6075,11 +6055,14 @@
 "Cart.Name" "Venture (Unknown)"
 ""
 
+"Cart.MD5" "3d41e125ee3480cc2932ef7c241ccfc6"
+"Cart.Manufacturer" "Activision - Imagineering, Dan Kitchen, Garry Kitchen"
+"Cart.ModelNo" "EAX-039-04B, EAX-039-04I"
+"Cart.Name" "Kung-Fu Master (1987) (Activision) (PAL)"
+""
+
 "Cart.MD5" "3d48b8b586a09bdbf49f1a016bf4d29a"
-"Cart.Manufacturer" "Video Game Cartridge - Ariola"
-"Cart.ModelNo" "TP-606"
-"Cart.Name" "Hole Hunter (Video Game Cartridge)"
-"Cart.Note" "AKA Topy"
+"Cart.Name" "Topy (Unknown)"
 "Display.Phosphor" "YES"
 "Bezel.Name" "Topy (Europe)"
 ""
@@ -6237,7 +6220,10 @@
 ""
 
 "Cart.MD5" "3eccf9f363f5c5de0c8b174a535dc83b"
-"Cart.Name" "Plaque Attack (Unknown) (PAL)"
+"Cart.Manufacturer" "Quelle"
+"Cart.ModelNo" "429.663 8"
+"Cart.Name" "Schnapp die Apfeldiebe (1983) (Quelle) (PAL) [a]"
+"Cart.Note" "AKA Plaque Attack"
 "Cart.Rarity" "Rare"
 ""
 
@@ -6281,10 +6267,9 @@
 ""
 
 "Cart.MD5" "3f58f972276d1e4e0e09582521ed7a5b"
-"Cart.Manufacturer" "Telegames"
-"Cart.ModelNo" "6082 A145"
-"Cart.Name" "Kung Fu Superkicks (1988) (Telegames)"
-"Cart.Note" "AKA Chuck Norris Superkicks"
+"Cart.Manufacturer" "Xonox - K-Tel Software - VSS, Robert Weatherby"
+"Cart.ModelNo" "6230, 06002, 06003, 99003"
+"Cart.Name" "Chuck Norris Superkicks (1983) (Xonox)"
 "Bezel.Name" "Chuck Norris Superkicks (USA)"
 ""
 
@@ -6354,7 +6339,7 @@
 ""
 
 "Cart.MD5" "3ff5165378213dab531ffa4f1a41ae45"
-"Cart.Manufacturer" "Otto Versand"
+"Cart.Manufacturer" "OTTO Versand"
 "Cart.ModelNo" "311377"
 "Cart.Name" "Pygmy (1983) (Otto Versand) (PAL)"
 "Cart.Note" "AKA Lock 'n' Chase (Double-Game Package)"
@@ -6379,7 +6364,8 @@
 ""
 
 "Cart.MD5" "405f8591b6941cff56c9b392c2d5e4e5"
-"Cart.Manufacturer" "Telegames"
+"Cart.Manufacturer" "Telegames USA"
+"Cart.ModelNo" "4313"
 "Cart.Name" "Star Strike (1988) (Telegames) (PAL)"
 ""
 
@@ -6420,12 +6406,6 @@
 "Cart.Manufacturer" "Atari"
 "Cart.ModelNo" "CX26163P"
 "Cart.Name" "Skiing (32 in 1) (1988) (Atari) (PAL) (4K)"
-""
-
-"Cart.MD5" "40d8ed6a5106245aa79f05642a961485"
-"Cart.Manufacturer" "Xonox - K-Tel Software - Beck-Tech, Steve Beck, Henry Spragens"
-"Cart.ModelNo" "6210, 06002, 06004, 99002"
-"Cart.Name" "Ghost Manor (1983) (Xonox) (PAL)"
 ""
 
 "Cart.MD5" "40d9f5709877ecf3dd1184f9791dd35e"
@@ -6589,6 +6569,7 @@
 
 "Cart.MD5" "42b3ab3cf661929bdc77b621a8c37574"
 "Cart.Manufacturer" "Robby"
+"Cart.ModelNo" "11"
 "Cart.Name" "Volleyball (Robby)"
 "Cart.Note" "AKA RealSports Volleyball"
 "Bezel.Name" "RealSports Volleyball (USA)"
@@ -6698,12 +6679,6 @@
 "Cart.Note" "Genesis controller (B is punch, C is jump)"
 "Cart.Rarity" "Hack of Kangaroo"
 "Display.Phosphor" "YES"
-""
-
-"Cart.MD5" "4474b3ad3bf6aabe719a2d7f1d1fb4cc"
-"Cart.Manufacturer" "Activision - Imagineering, Dan Kitchen, Garry Kitchen"
-"Cart.ModelNo" "EAX-039-04B, EAX-039-04I"
-"Cart.Name" "Kung-Fu Master (1987) (Activision) (PAL)"
 ""
 
 "Cart.MD5" "4476c39736090dabac09f6caf835fc49"
@@ -6847,10 +6822,16 @@
 "Cart.Name" "Interlace Game Demo (01-09-2002) (Billy Eno)"
 ""
 
+"Cart.MD5" "464c8a1f0d0246e29555ce8f8e94a13a"
+"Cart.Manufacturer" "Atari - Axlon, Steve DeFrisco"
+"Cart.ModelNo" "CX26192"
+"Cart.Name" "Klax (1991) (Atari) (PAL)"
+""
+
 "Cart.MD5" "467340a18158649aa5e02a4372dcfccd"
 "Cart.Manufacturer" "Activision, John Van Ryzin - Ariola"
 "Cart.ModelNo" "EAZ-036-04, EAZ-036-04B, EAZ-036-04I - 711 036-720"
-"Cart.Name" "H.E.R.O. (1984) (Activision) (PAL) [a1]"
+"Cart.Name" "H.E.R.O. (1984) (Activision) (PAL)"
 "Cart.Highscore" "{\"score_addresses\":[\"0xb7\",\"0xb8\",\"0xb9\"],\"score_digits\":6,\"special_address\":\"0xf5\",\"special_bcd\":false,\"special_label\":\"Level\",\"special_zero_based\":true,\"variations_address\":\"0x80\",\"variations_count\":5,\"variations_zero_based\":true}"
 ""
 
@@ -6877,7 +6858,7 @@
 ""
 
 "Cart.MD5" "468f2dec984f3d4114ea84f05edf82b6"
-"Cart.Manufacturer" "Tigervision - Teldec"
+"Cart.Manufacturer" "Tigervision - Teldec - Prism"
 "Cart.ModelNo" "7-011 - 3.60015 VG"
 "Cart.Name" "Miner 2049er Volume II (1983) (Tigervision) (PAL)"
 "Display.Phosphor" "YES"
@@ -6919,7 +6900,8 @@
 ""
 
 "Cart.MD5" "46e9428848c9ea71a4d8f91ff81ac9cc"
-"Cart.Manufacturer" "Telegames"
+"Cart.Manufacturer" "Telegames USA"
+"Cart.ModelNo" "5666"
 "Cart.Name" "Astroblast (1988) (Telegames) (PAL)"
 "Cart.Note" "Can also use left joystick"
 "Controller.Left" "PADDLES"
@@ -6932,7 +6914,7 @@
 "Cart.MD5" "4702d8d9b48a332724af198aeac9e469"
 "Cart.Manufacturer" "Atari, Jerome Domurat, Steve Woita"
 "Cart.ModelNo" "CX2699"
-"Cart.Name" "Taz (1983) (Atari) [a]"
+"Cart.Name" "Taz (1984) (Atari)"
 ""
 
 "Cart.MD5" "470878b9917ea0348d64b5750af149aa"
@@ -7019,14 +7001,6 @@
 "Cart.Note" "Hack of Asteroids"
 "Cart.Rarity" "Hack"
 "Cart.Highscore" "{\"notes\":\"Variations > 32 differ by 1\",\"score_addresses\":[\"0xbd\",\"0xbe\"],\"score_bcd\":false,\"score_digits\":5,\"score_inverted\":true,\"score_trailing_zeroes\":1,\"variations_address\":\"0x80\",\"variations_bcd\":false,\"variations_count\":66}"
-"Display.Phosphor" "YES"
-""
-
-"Cart.MD5" "47cd61f83457a0890de381e478f5cf5f"
-"Cart.Manufacturer" "Imagic, Wilfredo Aguilar, Michael Becker, Rob Fulop"
-"Cart.ModelNo" "720111-2A, 13205"
-"Cart.Name" "Fathom (1983) (Imagic) (PAL)"
-"Cart.Note" "AKA Scuba"
 "Display.Phosphor" "YES"
 ""
 
@@ -7191,7 +7165,8 @@
 ""
 
 "Cart.MD5" "493e90602a4434b117c91c95e73828d1"
-"Cart.Manufacturer" "Telegames"
+"Cart.Manufacturer" "Telegames USA"
+"Cart.ModelNo" "5663"
 "Cart.Name" "Lock 'n' Chase (1988) (Telegames) (PAL)"
 ""
 
@@ -7215,6 +7190,13 @@
 
 "Cart.MD5" "49571b26f46620a85f93448359324c28"
 "Cart.Name" "Save Our Ship (Unknown) [a]"
+""
+
+"Cart.MD5" "496b7ceb711187e96f2c734d2900630d"
+"Cart.Manufacturer" "Atari, Dave Joly, Peter C. Niday, Robert Vieira"
+"Cart.ModelNo" "CX26109"
+"Cart.Name" "Sorcerers Apprentice (03-08-1983) (Atari) (Prototype)"
+"Cart.Rarity" "Prototype"
 ""
 
 "Cart.MD5" "497c811026367c08fd838c9c59e5041d"
@@ -7329,13 +7311,6 @@
 
 "Cart.MD5" "4ae8c76cd6f24a2e181ae874d4d2aa3d"
 "Cart.Name" "Flash Gordon (Unknown) (PAL)"
-""
-
-"Cart.MD5" "4af4103759d603c82b1c9c5acd2d8faf"
-"Cart.Manufacturer" "Imagic, Bob Smith"
-"Cart.ModelNo" "720114-2A, 13207, EIZ-001-04I"
-"Cart.Name" "Moonsweeper (1983) (Imagic) (PAL)"
-"Display.Phosphor" "YES"
 ""
 
 "Cart.MD5" "4afa7f377eae1cafb4265c68f73f2718"
@@ -7502,6 +7477,7 @@
 "Cart.MD5" "4c7cb037cdd6d704d08f0432b4597abf"
 "Cart.Manufacturer" "Ulog"
 "Cart.Name" "Laser Gates (Ulog)"
+"Cart.Note" "AKA Innerspace"
 ""
 
 "Cart.MD5" "4c8832ed387bbafc055320c05205bc08"
@@ -7619,7 +7595,7 @@
 ""
 
 "Cart.MD5" "4d8396deeabb40b5e8578276eb5a8b6d"
-"Cart.Manufacturer" "Otto Versand"
+"Cart.Manufacturer" "OTTO Versand"
 "Cart.ModelNo" "781698"
 "Cart.Name" "Volleyball (1983) (Otto Versand) (PAL)"
 "Cart.Note" "AKA RealSports Volleyball (Double-Game Package)"
@@ -7713,12 +7689,6 @@
 
 "Cart.MD5" "4e4a263ca1f7fd37b04b9c4d7416f151"
 "Cart.Name" "Zaxxon (Unknown) (PAL)"
-""
-
-"Cart.MD5" "4e66c8e7c670532569c70d205f615dad"
-"Cart.Manufacturer" "Atari - GCC, Alan Hodgkinson, Douglas B. Macrae"
-"Cart.ModelNo" "CX2680, CX2680P"
-"Cart.Name" "RealSports Tennis (1983) (Atari) (PAL)"
 ""
 
 "Cart.MD5" "4e86866d9cde738d1630e2e35d7288ce"
@@ -7914,6 +7884,13 @@
 "Bezel.Name" "Lochjaw (USA)"
 ""
 
+"Cart.MD5" "5072a3dc21aefe09d76b11d26355c74b"
+"Cart.Manufacturer" "U.S. Games Corporation - Western Technologies, Jeff Corsiglia, Paul Allen Newell, Steven B. Sidley, Tom Sloper"
+"Cart.ModelNo" "VC2007"
+"Cart.Name" "Zoomie Zombie (Entombed Beta) (10-22-1982) (U.S. Games) (Prototype)"
+"Cart.Rarity" "Prototype"
+""
+
 "Cart.MD5" "5079bfbc7b8f5770f84215ed2e3bdd1b"
 "Cart.Manufacturer" "Omegamatrix (2012)"
 "Cart.Name" "Genesis Button Tester"
@@ -7941,7 +7918,7 @@
 ""
 
 "Cart.MD5" "512e874a240731d7378586a05f28aec6"
-"Cart.Manufacturer" "Tigervision, Rorke Weigandt - Teldec"
+"Cart.Manufacturer" "Tigervision, Rorke Weigandt - Teldec - Prism"
 "Cart.ModelNo" "7-005 - 3.60004 VE"
 "Cart.Name" "Marauder (1982) (Tigervision) (PAL)"
 ""
@@ -7978,9 +7955,7 @@
 ""
 
 "Cart.MD5" "517923e655755086a3b72c0b17b430e6"
-"Cart.Manufacturer" "Tron"
-"Cart.Name" "Super Tennis (1983) (Tron)"
-"Cart.Note" "AKA RealSports Tennis"
+"Cart.Name" "RealSports Tennis (Unknown)"
 "Bezel.Name" "RealSports Tennis (USA)"
 ""
 
@@ -8030,6 +8005,13 @@
 "Cart.ModelNo" "AX-015, AX-015-04"
 "Cart.Name" "Chopper Command (1982) (Activision) (8K)"
 "Cart.Highscore" "{\"score_addresses\":[\"0xec\",\"0xee\",\"0xf0\"],\"score_digits\":6,\"variations_address\":\"0xe0\",\"variations_count\":4,\"variations_zero_based\":true}"
+""
+
+"Cart.MD5" "51f2edf62a8f4eac1dc2a1fa153d90a3"
+"Cart.Manufacturer" "Atari - Axlon, Steve DeFrisco"
+"Cart.ModelNo" "CX26171"
+"Cart.Name" "MotoRodeo (02-16-1990) (Atari) (Prototype)"
+"Cart.Rarity" "Prototype"
 ""
 
 "Cart.MD5" "521f4dd1eb84a09b2b19959a41839aad"
@@ -8083,12 +8065,6 @@
 "Cart.Name" "Moon Patrol (07-26-1983) (Atari) (Prototype)"
 "Cart.Rarity" "Prototype"
 "Cart.Url" "http://www.atariprotos.com/2600/software/moonpatrol/moonpatrol.htm"
-""
-
-"Cart.MD5" "525ea747d746f3e80e3027720e1fa7ac"
-"Cart.Manufacturer" "Activision, Garry Kitchen - Ariola"
-"Cart.ModelNo" "EAZ-032 - 771 032-712"
-"Cart.Name" "Pressure Cooker (1983) (Activision) (PAL)"
 ""
 
 "Cart.MD5" "525f2dfc8b21b0186cff2568e0509bfc"
@@ -8400,6 +8376,12 @@
 "Bezel.Name" "Halloween (USA)"
 ""
 
+"Cart.MD5" "54df4408218c12fd498597e129759c53"
+"Cart.Manufacturer" "Tigervision - Teldec - Prism"
+"Cart.ModelNo" "7-012 - 3.60016 VC"
+"Cart.Name" "Espial (1984) (Tigervision) (PAL) [test cartridge]"
+""
+
 "Cart.MD5" "54f7efa6428f14b9f610ad0ca757e26c"
 "Cart.Manufacturer" "Apollo - Games by Apollo, Steve Stringfellow"
 "Cart.ModelNo" "AP-2005"
@@ -8642,12 +8624,6 @@
 "Bezel.Name" "Space Shuttle - A Journey Into Space (USA)"
 ""
 
-"Cart.MD5" "589c73bbcd77db798cb92a992b4c06c3"
-"Cart.Manufacturer" "Xonox - K-Tel Software - Action Graphics, Michael Schwartz, David Thiel"
-"Cart.ModelNo" "6230, 7210, 06004, 99004"
-"Cart.Name" "Artillery Duel (1983) (Xonox) (PAL-60)"
-""
-
 "Cart.MD5" "58a82e1da64a692fd727c25faef2ecc9"
 "Cart.Manufacturer" "CCE"
 "Cart.ModelNo" "C-824"
@@ -8788,7 +8764,7 @@
 ""
 
 "Cart.MD5" "5a2f2dcd775207536d9299e768bcd2df"
-"Cart.Manufacturer" "Otto Versand"
+"Cart.Manufacturer" "OTTO Versand"
 "Cart.ModelNo" "781698"
 "Cart.Name" "Flippern (Double-Game Package) (1983) (Otto Versand) (PAL)"
 "Cart.Note" "AKA Video Pinball"
@@ -8850,22 +8826,8 @@
 "Controller.Right" "DRIVING"
 ""
 
-"Cart.MD5" "5a9d188245aff829efde816fcade0b16"
-"Cart.Manufacturer" "CCE"
-"Cart.ModelNo" "C-808"
-"Cart.Name" "Phantom Tank (1983) (CCE) (PAL)"
-"Display.Phosphor" "YES"
-""
-
 "Cart.MD5" "5acf9865a72c0ce944979f76ff9610f0"
 "Cart.Name" "Dodge Demo 2 (PD)"
-""
-
-"Cart.MD5" "5aea9974b975a6a844e6df10d2b861c4"
-"Cart.Manufacturer" "Atari, Dan Hitchens. Mimi Nyden"
-"Cart.ModelNo" "CX2656"
-"Cart.Name" "SwordQuest - EarthWorld (1982) (Atari)"
-"Cart.Note" "AKA Adventure I, SwordQuest I - EarthWorld"
 ""
 
 "Cart.MD5" "5af9cd346266a1f2515e1fbc86f5186a"
@@ -9003,7 +8965,9 @@
 ""
 
 "Cart.MD5" "5c0520c00163915a4336e481ca4e7ef4"
-"Cart.Name" "Pyramid War (Unknown) (PAL)"
+"Cart.Manufacturer" "Rainbow Vision - Suntek"
+"Cart.ModelNo" "SS-004"
+"Cart.Name" "Pyramid War (1983) (Rainbow Vision) (PAL)"
 "Cart.Note" "AKA Chopper Command"
 "Cart.Highscore" "{\"score_addresses\":[\"0xec\",\"0xee\",\"0xf0\"],\"score_digits\":6,\"variations_address\":\"0xe0\",\"variations_count\":4,\"variations_zero_based\":true}"
 "Bezel.Name" "Chopper Command (USA)"
@@ -9157,8 +9121,7 @@
 ""
 
 "Cart.MD5" "5da8fd0b5ed33a360bff37f8b5d0cd58"
-"Cart.Manufacturer" "Tron"
-"Cart.Name" "Pole Position (Tron)"
+"Cart.Name" "Pole Position (Unknown)"
 ""
 
 "Cart.MD5" "5dae540347cf0a559962d62604ecf750"
@@ -9582,9 +9545,7 @@
 ""
 
 "Cart.MD5" "61dbe94f110f30ca4ec524ae5ce2d026"
-"Cart.Manufacturer" "CCE"
-"Cart.ModelNo" "C-820"
-"Cart.Name" "Space Invaders (1983) (CCE)"
+"Cart.Name" "Space Invaders (Unknown)"
 "Cart.Highscore" "{\"notes\":\"Only player 1 supported\",\"score_addresses\":[\"0xe6\",\"0xe8\"],\"variations_address\":\"0xdc\",\"variations_bcd\":false,\"variations_bcd_A\":false,\"variations_count\":112,\"variations_zero_based\":true}"
 ""
 
@@ -9645,7 +9606,7 @@
 "Cart.MD5" "6272f348a9a7f2d500a4006aa93e0d08"
 "Cart.Manufacturer" "Atari, Jerome Domurat, Michael Sierchio"
 "Cart.ModelNo" "CX2667, CX2667P"
-"Cart.Name" "RealSports Soccer (1983) (Atari) (PAL) [a]"
+"Cart.Name" "RealSports Soccer (1983) (Atari) (PAL)"
 "Display.Phosphor" "YES"
 ""
 
@@ -9669,7 +9630,7 @@
 
 "Cart.MD5" "62d1f50219edf9a429a9f004c19f31b3"
 "Cart.Manufacturer" "JWDA, Todd Marshall"
-"Cart.Name" "Euro Gen (02-01-83) (JWDA) (PAL)"
+"Cart.Name" "Euro Gen (02-01-1983) (JWDA) (PAL)"
 ""
 
 "Cart.MD5" "62ee2b8f59e9cd6285bbdb674a952e8b"
@@ -9834,13 +9795,6 @@
 "Cart.Highscore" "{\"score_addresses\":[\"0x89\",\"0x8a\"],\"score_digits\":6,\"score_trailing_zeroes\":2,\"variations_address\":\"0x80\",\"variations_count\":8,\"variations_zero_based\":true}"
 ""
 
-"Cart.MD5" "640a08e9ca019172d612df22a9190afb"
-"Cart.Manufacturer" "Atari - GCC, Michael Feinstein, Patricia Goodson, Kevin Osborn"
-"Cart.ModelNo" "CX2691, CX2691P"
-"Cart.Name" "Joust (1983) (Atari) (PAL)"
-"Display.Phosphor" "YES"
-""
-
 "Cart.MD5" "64198bb6470c78ac24fcf13fe76ab28c"
 "Cart.Manufacturer" "Arcadia Corporation, Dennis Caswell"
 "Cart.ModelNo" "AR-4200"
@@ -9854,12 +9808,6 @@
 "Display.Phosphor" "YES"
 ""
 
-"Cart.MD5" "645bf7f9146f0e4811ff9c7898f5cd93"
-"Cart.Manufacturer" "Xonox - K-Tel Software - VSS, Robert Weatherby"
-"Cart.ModelNo" "6230, 6250"
-"Cart.Name" "Super Kung-Fu (1983) (Xonox) (PAL)"
-""
-
 "Cart.MD5" "6468d744be9984f2a39ca9285443a2b2"
 "Cart.Manufacturer" "Atari, Ed Logg, Carol Shaw"
 "Cart.ModelNo" "CX26163P"
@@ -9870,6 +9818,10 @@
 
 "Cart.MD5" "647162cceb550fd49820e2206d9ee7e8"
 "Cart.Name" "Skeleton (NTSC) (2002) (Eric Ball)"
+""
+
+"Cart.MD5" "64834b91a1f6fab0b12f121511b27b9e"
+"Cart.Name" "Wizard of Wor (Unknown)"
 ""
 
 "Cart.MD5" "64b8e19c767191ccdc97acc6904c397b"
@@ -9924,13 +9876,6 @@
 "Cart.Name" "SCSIcide (v1.2) (2001) (Joe Grand)"
 "Controller.Left" "PADDLES_IAXDR"
 "Controller.MouseAxis" "AUTO 65"
-""
-
-"Cart.MD5" "65490d61922f3e3883ee1d583ce10855"
-"Cart.Manufacturer" "Atari - GCC, Mark S. Ackerman, Noelie Alito, Patricia Goodson"
-"Cart.ModelNo" "CX2692, CX2692P"
-"Cart.Name" "Moon Patrol (1983) (Atari) (PAL)"
-"Cart.Highscore" "{\"score_addresses\":[\"0xea\",\"0xeb\",\"0xec\"],\"score_digits\":6,\"variations_address\":\"0xf9\",\"variations_count\":6,\"variations_zero_based\":true}"
 ""
 
 "Cart.MD5" "65562f686b267b21b81c4dddc129d724"
@@ -10121,9 +10066,9 @@
 ""
 
 "Cart.MD5" "669840b0411bfbab5c05b786947d55d4"
-"Cart.Manufacturer" "Atari, Andrew Fuchs, Jeffrey Gusman, Dave Jolly, Suki Lee"
+"Cart.Manufacturer" "Atari, Andrew Fuchs, Jeffrey Gusman, Dave Joly, Suki Lee"
 "Cart.ModelNo" "CX26117"
-"Cart.Name" "Obelix (1983) (Atari) (PAL) [a]"
+"Cart.Name" "Obelix (1984) (Atari) (PAL)"
 ""
 
 "Cart.MD5" "66b89ba44e7ae0b51f9ef000ebba1eb7"
@@ -10423,10 +10368,7 @@
 ""
 
 "Cart.MD5" "690a6049db78b9400c13521646708e9c"
-"Cart.Manufacturer" "Rainbow Vision - Suntek"
-"Cart.ModelNo" "SS-002"
-"Cart.Name" "Galactic (1983) (Rainbow Vision) (PAL) [a]"
-"Cart.Note" "AKA The Challenge of.... Nexar"
+"Cart.Name" "Challenge of.... Nexar, The (Unknown) (PAL) [a2]"
 "Bezel.Name" "Challenge of.... Nexar, The (USA)"
 ""
 
@@ -10605,10 +10547,7 @@
 ""
 
 "Cart.MD5" "6a882fb1413912d2ce5cf5fa62cf3875"
-"Cart.Manufacturer" "Video Game Cartridge - Ariola"
-"Cart.ModelNo" "TP-605"
-"Cart.Name" "Dragon Defender (Ariola) (PAL)"
-"Cart.Note" "AKA Dragon Power"
+"Cart.Name" "Dragon Power (Unknown) (PAL)"
 "Display.Phosphor" "YES"
 ""
 
@@ -10650,9 +10589,9 @@
 ""
 
 "Cart.MD5" "6ae4dc6d7351dacd1012749ca82f9a56"
-"Cart.Manufacturer" "Atari - GCC, Patricia Goodson, Jaques Hugon, Seth Lipkin"
+"Cart.Manufacturer" "Atari - GCC, Patricia Goodson, Jaques Hugon, Seth Lipkin, Allen Wells"
 "Cart.ModelNo" "CX26125, CX26127"
-"Cart.Name" "Track and Field (1984) (Atari)"
+"Cart.Name" "Track & Field (1984) (Atari)"
 "Cart.Note" "Uses the Track & Field Controller"
 "Bezel.Name" "Track & Field (USA)"
 ""
@@ -10662,6 +10601,13 @@
 "Cart.Note" "Hack of Space Invaders"
 "Cart.Rarity" "Hack"
 "Cart.Highscore" "{\"notes\":\"Only player 1 supported\",\"score_addresses\":[\"0xe6\",\"0xe8\"],\"variations_address\":\"0xdc\",\"variations_bcd\":false,\"variations_bcd_A\":false,\"variations_count\":112,\"variations_zero_based\":true}"
+""
+
+"Cart.MD5" "6b15b320ec2c8c7a0b300bd91fc64507"
+"Cart.Manufacturer" "Atari - GCC, Alan Hodgkinson, Douglas B. Macrae"
+"Cart.ModelNo" "CX2680"
+"Cart.Name" "RealSports Tennis (12-22-1982) (Atari) (Prototype)"
+"Cart.Rarity" "Prototype"
 ""
 
 "Cart.MD5" "6b1fc959e28bd71aed7b89014574bdc2"
@@ -10680,7 +10626,7 @@
 ""
 
 "Cart.MD5" "6b683be69f92958abe0e2a9945157ad5"
-"Cart.Manufacturer" "U.S. Games Corporation - Western Technologies, Duncan Muirhead, Paul Allen Newell, Steven B. Sidley, Tom Sloper"
+"Cart.Manufacturer" "U.S. Games Corporation - Western Technologies, Jeff Corsiglia, Paul Allen Newell, Steven B. Sidley, Tom Sloper"
 "Cart.ModelNo" "VC2007"
 "Cart.Name" "Entombed (1983) (U.S. Games)"
 "Cart.Note" "Released as Name That Game for a contest (winning name was Entombed)"
@@ -10811,10 +10757,7 @@
 ""
 
 "Cart.MD5" "6c85098518d3f94f7622c42fd1d819ac"
-"Cart.Manufacturer" "Suntek"
-"Cart.ModelNo" "SS-028"
-"Cart.Name" "Firebug (1983) (Suntek) (PAL)"
-"Cart.Note" "AKA Spinning Fireball"
+"Cart.Name" "Spinning Fireball (Unknown) (PAL)"
 ""
 
 "Cart.MD5" "6c91ac51421cb9fc72c9833c4f440d65"
@@ -10928,13 +10871,6 @@
 "Cart.ModelNo" "CX2677"
 "Cart.Name" "Dig Dug (1983) (Atari)"
 "Cart.Highscore" "{\"notes\":\"Variation 1 is easy; 2 is normal\",\"score_addresses\":[\"0xff\",\"0xff\"],\"variations_address\":\"0x80\",\"variations_count\":2,\"variations_zero_based\":true}"
-""
-
-"Cart.MD5" "6de924c2297c8733524952448d54a33c"
-"Cart.Manufacturer" "CCE"
-"Cart.ModelNo" "C-1006"
-"Cart.Name" "Moon Patrol (1983) (CCE)"
-"Cart.Highscore" "{\"score_addresses\":[\"0xea\",\"0xeb\",\"0xec\"],\"score_digits\":6,\"variations_address\":\"0xf9\",\"variations_count\":6,\"variations_zero_based\":true}"
 ""
 
 "Cart.MD5" "6dfad2dd2c7c16ac0fa257b6ce0be2f0"
@@ -11090,9 +11026,9 @@
 ""
 
 "Cart.MD5" "6fc0176ccf53d7bce249aeb56d59d414"
-"Cart.Manufacturer" "Rainbow Vision - Suntek"
-"Cart.ModelNo" "SS-004"
-"Cart.Name" "Pyramid War (1983) (Rainbow Vision) (PAL)"
+"Cart.Manufacturer" "Quelle"
+"Cart.ModelNo" "262.794 1"
+"Cart.Name" "Wuestenschlacht (1983) (Quelle) (PAL) [a]"
 "Cart.Note" "AKA Chopper Command"
 "Cart.Highscore" "{\"score_addresses\":[\"0xec\",\"0xee\",\"0xf0\"],\"score_digits\":6,\"variations_address\":\"0xe0\",\"variations_count\":4,\"variations_zero_based\":true}"
 "Bezel.Name" "Chopper Command (USA)"
@@ -11117,13 +11053,6 @@
 "Cart.Name" "Pitfall! (1982) (Activision) (16K)"
 "Cart.Highscore" "{\"score_addresses\":[\"0xd5\",\"0xd6\",\"0xd7\"],\"score_digits\":6,\"variations_count\":1}"
 "Bezel.Name" "Pitfall! - Pitfall Harry's Jungle Adventure (USA)"
-""
-
-"Cart.MD5" "6fe67f525c39200a798985e419431805"
-"Cart.Manufacturer" "Atari - GCC, Patricia Goodson, Josh Littlefield, Kevin Osborn"
-"Cart.ModelNo" "CX2689, CX2689P"
-"Cart.Name" "Kangaroo (1983) (Atari) (PAL)"
-"Display.Phosphor" "YES"
 ""
 
 "Cart.MD5" "6ff4156d10b357f61f09820d03c0f852"
@@ -11230,7 +11159,7 @@
 "Cart.MD5" "710497df2caab69cdcc45e919c69e13f"
 "Cart.Manufacturer" "Arcadia Corporation, Dennis Caswell"
 "Cart.ModelNo" "5 AR-4200"
-"Cart.Name" "Labyrinth (Escape from the Mindmaster Beta) (1982) (Arcadia) (Prototype) [a]"
+"Cart.Name" "Labyrinth (Escape from the Mindmaster Beta) (1982) (Arcadia) (Prototype)"
 "Cart.Rarity" "Prototype"
 "Cart.Url" "http://www.atariprotos.com/2600/software/escape/escape.htm"
 ""
@@ -11251,9 +11180,7 @@
 ""
 
 "Cart.MD5" "714e13c08508ee9a7785ceac908ae831"
-"Cart.Manufacturer" "Home Vision - Gem International Corp. - VDI"
-"Cart.ModelNo" "VCS83123"
-"Cart.Name" "Parachute (1983) (Home Vision) (PAL)"
+"Cart.Name" "Parachute (Unknown) (PAL)"
 ""
 
 "Cart.MD5" "715dbf2e39ba8a52c5fe5cdd927b37e0"
@@ -11328,8 +11255,9 @@
 ""
 
 "Cart.MD5" "71f09f128e76eb14e244be8f44848759"
-"Cart.Manufacturer" "Funvision - Fund. International Co."
-"Cart.Name" "Time Race (Funvision) (PAL)"
+"Cart.Manufacturer" "Goliath - Hot Shot"
+"Cart.ModelNo" "83-214"
+"Cart.Name" "Astro Attack (1983) (Goliath) (PAL)"
 "Cart.Note" "AKA Time Warp"
 "Bezel.Name" "Time Warp (Europe)"
 ""
@@ -11342,6 +11270,11 @@
 "Cart.Url" "http://www.atariprotos.com/2600/software/elevator/elevator.htm"
 ""
 
+"Cart.MD5" "71ff07ed3dcc579d31d5ca8107bc8aac"
+"Cart.Manufacturer" "Rentacom"
+"Cart.Name" "Phoenix (Rentacom)"
+""
+
 "Cart.MD5" "72097e9dc366900ba2da73a47e3e80f5"
 "Cart.Name" "Euchre (15-06-2001) (Eric Eid) (PD)"
 ""
@@ -11349,7 +11282,7 @@
 "Cart.MD5" "721a5567f76856f6b50a6707aa8f8316"
 "Cart.Manufacturer" "Activision, David Crane, Dan Kitchen"
 "Cart.ModelNo" "EAG-108-04, EAZ-108-04B"
-"Cart.Name" "Ghostbusters (1985) (Activision) (PAL) [a]"
+"Cart.Name" "Ghostbusters (1985) (Activision) (PAL)"
 ""
 
 "Cart.MD5" "7224947dce1130f70de83f25b446e4e4"
@@ -11503,14 +11436,6 @@
 "Cart.Name" "Rubik's Cube Demo 3 (24-12-2002) (Christopher Tumber)"
 ""
 
-"Cart.MD5" "73c545db2afd5783d37c46004e4024c2"
-"Cart.Manufacturer" "CBS Electronics - JWDA, Todd Marshall, Robin McDaniel, Henry Will IV"
-"Cart.ModelNo" "4L1767, 4L1768, 4L1769, 4L1770"
-"Cart.Name" "Smurf - Schtroumpfs (1983) (CBS Electronics) (PAL)"
-"Cart.Note" "Pitufo"
-"Bezel.Name" "Smurf - Rescue in Gargamel's Castle (USA)"
-""
-
 "Cart.MD5" "73c839aff6a055643044d2ce16b3aaf7"
 "Cart.Manufacturer" "Activision, Alan Miller - Ariola"
 "Cart.ModelNo" "EAX-016, PAX-016 - 711 016-725"
@@ -11606,7 +11531,7 @@
 ""
 
 "Cart.MD5" "748a069d6ef2a4cdf5a5622364aa8960"
-"Cart.Name" "Megamania (Unknown)"
+"Cart.Name" "MegaMania (Unknown)"
 ""
 
 "Cart.MD5" "749fec9918160921576f850b2375b516"
@@ -11707,12 +11632,6 @@
 "Cart.Name" "Snow Hunter (4 Game in One) (1983) (BitCorp) (PAL)"
 "Cart.Note" "AKA Ski Hunt"
 "Bezel.Name" "Ski Hunt (Europe)"
-""
-
-"Cart.MD5" "7574480ae2ab0d282c887e9015fdb54c"
-"Cart.Manufacturer" "Atari, Jerome Domurat, Steve Woita"
-"Cart.ModelNo" "CX2699"
-"Cart.Name" "Taz (1984) (Atari)"
 ""
 
 "Cart.MD5" "7576dd46c2f8d8ab159d97e3a3f2052f"
@@ -11839,7 +11758,7 @@
 "Cart.MD5" "764ce6801f28a9ad36f11de3e57c053b"
 "Cart.Manufacturer" "Atari, Jim Huether, Alan J. Murphy, Robert C. Polaro"
 "Cart.ModelNo" "CX2666"
-"Cart.Name" "RealSports Volleyball (1982) (Atari) (Prototype)"
+"Cart.Name" "RealSports Volleyball (05-XX-1982) (Atari) (Prototype)"
 "Cart.Rarity" "Prototype"
 "Cart.Url" "http://www.atariprotos.com/2600/software/rsvolleyball/rsvolleyball.htm"
 ""
@@ -11880,7 +11799,7 @@
 ""
 
 "Cart.MD5" "76ee917d817ef9a654bc4783e0273ac4"
-"Cart.Manufacturer" "Otto Versand"
+"Cart.Manufacturer" "OTTO Versand"
 "Cart.ModelNo" "311377"
 "Cart.Name" "Fox & Goat (Double-Game Package) (1983) (Otto Versand) (PAL)"
 "Cart.Note" "AKA Nuts"
@@ -12127,13 +12046,6 @@
 "Cart.Manufacturer" "M Network - INTV, David Akers, Patricia Lewis Du Long"
 "Cart.ModelNo" "MT4313"
 "Cart.Name" "Star Strike (1983) (M Network)"
-""
-
-"Cart.MD5" "79fcdee6d71f23f6cf3d01258236c3b9"
-"Cart.Manufacturer" "Atari - GCC, Michael Feinstein, Patricia Goodson, John Mracek"
-"Cart.ModelNo" "CX2673, CX2673P"
-"Cart.Name" "Phoenix (1983) (Atari) (PAL)"
-"Cart.Highscore" "{\"score_addresses\":[\"0xc9\",\"0xc8\",\"0xc7\"],\"score_digits\":6,\"variations_count\":1}"
 ""
 
 "Cart.MD5" "7a09299f473105ae1ef3ad6f9f2cd807"
@@ -12601,9 +12513,9 @@
 ""
 
 "Cart.MD5" "7e51a58de2c0db7d33715f518893b0db"
-"Cart.Manufacturer" "CBS Electronics, E.F. Dreyer, Ed Salvo"
+"Cart.Manufacturer" "CBS Electronics - E.F. Dreyer - VSS, Ed Salvo"
 "Cart.ModelNo" "4L 2738 0000"
-"Cart.Name" "Mountain King (1983) (CBS Electronics) [a]"
+"Cart.Name" "Mountain King (1983) (CBS Electronics)"
 "Display.Phosphor" "YES"
 ""
 
@@ -13040,7 +12952,7 @@
 ""
 
 "Cart.MD5" "822a950f27ff0122870558a89a49cad3"
-"Cart.Name" "Space Jockey (Unknown) (PAL) [a]"
+"Cart.Name" "Space Jockey (Unknown) (PAL) [a2]"
 ""
 
 "Cart.MD5" "82337e5fe0f418ca9484ca851dfc226a"
@@ -13479,6 +13391,12 @@
 "Display.Phosphor" "YES"
 ""
 
+"Cart.MD5" "8714319d4361345865a2bd1264c28cc5"
+"Cart.Manufacturer" "CBS Electronics"
+"Cart.ModelNo" "4L1784, 4L1785, 4L1786, 4L1787, 4L2277"
+"Cart.Name" "Zaxxon (1983) (CBS Electronics) (PAL) [different explosion]"
+""
+
 "Cart.MD5" "8726c17ee7b559cb7bf2330d20972ad0"
 "Cart.Name" "Cave Demo (21-04-2003) (Christopher Tumber)"
 ""
@@ -13586,6 +13504,13 @@
 "Cart.Name" "Worm War I (1982) (20th Century Fox)"
 ""
 
+"Cart.MD5" "87fa09bf6fa4121c3cf700efaa9d658f"
+"Cart.Manufacturer" "M Network, Mike Sanders, Jane Terjung - TSR"
+"Cart.ModelNo" "7175"
+"Cart.Name" "ADVANCED DUNGEONS & DRAGONS (01-16-1984) (M Network) (Prototype)"
+"Cart.Rarity" "Prototype"
+""
+
 "Cart.MD5" "883258dcd68cefc6cd4d40b1185116dc"
 "Cart.Manufacturer" "Activision, David Crane - Ariola"
 "Cart.ModelNo" "EAZ-030, EAZ-030-04B, EAZ-030-04I - 711 030-725"
@@ -13691,14 +13616,6 @@
 "Bezel.Name" "Synthcart (USA) (Unl)"
 ""
 
-"Cart.MD5" "8953bc11352d794431d3303e31d3b892"
-"Cart.Manufacturer" "Tigervision, Robert H. O'Neil"
-"Cart.ModelNo" "7-007"
-"Cart.Name" "Polaris (02-17-1983) (Tigervision) (Prototype) (4K)"
-"Cart.Rarity" "Prototype"
-"Cart.Url" "http://www.atariprotos.com/2600/software/polaris/polaris.htm"
-""
-
 "Cart.MD5" "896ec58f26e930e02f5e4f046602c3a1"
 "Cart.Name" "Synthcart (Beta) (2002) (Paul Slocum)"
 "Cart.Note" "Uses Keyboard Controllers"
@@ -13752,9 +13669,9 @@
 ""
 
 "Cart.MD5" "8a159ee58b2f0a54805162984b0f07e5"
-"Cart.Manufacturer" "Atari - Sculptured Software, Inc., Steve Aguirre"
+"Cart.Manufacturer" "Atari - Sculptured Software, Steve Aguirre"
 "Cart.ModelNo" "CX26162"
-"Cart.Name" "Fatal Run (1989) (Atari) (PAL) [a]"
+"Cart.Name" "Fatal Run (Ultimate Driving) (1990) (Atari) (PAL)"
 ""
 
 "Cart.MD5" "8a183b6357987db5170c5cf9f4a113e5"
@@ -14040,15 +13957,6 @@
 "Display.Phosphor" "YES"
 ""
 
-"Cart.MD5" "8cf0d333bbe85b9549b1e6b1e2390b8d"
-"Cart.Manufacturer" "Atari, Brad Stewart"
-"Cart.ModelNo" "CX2649, CX2649P"
-"Cart.Name" "Asteroids (1981) (Atari) (PAL)"
-"Cart.Rarity" "Common"
-"Cart.Highscore" "{\"notes\":\"Variations > 32 differ by 1\",\"score_addresses\":[\"0xbd\",\"0xbe\"],\"score_bcd\":false,\"score_digits\":5,\"score_inverted\":true,\"score_trailing_zeroes\":1,\"variations_address\":\"0x80\",\"variations_bcd\":false,\"variations_count\":66}"
-"Display.Phosphor" "YES"
-""
-
 "Cart.MD5" "8d00a38f4c8f8800f1c237215ac243fc"
 "Cart.Name" "3-D Corridor (Green) (30-03-2003) (Andrew Davie)"
 ""
@@ -14281,12 +14189,6 @@
 "Bezel.Name" "Racquetball (USA)"
 ""
 
-"Cart.MD5" "8febdd9142960d084ab6eeb1d3e88969"
-"Cart.Manufacturer" "Atari, Jerome Domurat, Howard Scott Warshaw"
-"Cart.ModelNo" "CX2674"
-"Cart.Name" "E.T. - The Extra-Terrestrial (1982) (Atari) (PAL)"
-""
-
 "Cart.MD5" "8fffc8f15bb2e6d24e211884a5479aa5"
 "Cart.Manufacturer" "Retroactive"
 "Cart.Name" "Qb (V1.00) (PAL) (2001) (Retroactive)"
@@ -14312,7 +14214,7 @@
 "Cart.MD5" "9048ccb7e0802cd8fa5bfc2609f292d8"
 "Cart.Manufacturer" "Tigervision, Robert H. O'Neil"
 "Cart.ModelNo" "7-007"
-"Cart.Name" "Polaris (1983) (Tigervision) (Prototype)"
+"Cart.Name" "Polaris (02-17-1983) (Tigervision) (Prototype)"
 "Cart.Rarity" "Prototype"
 "Cart.Url" "http://www.atariprotos.com/2600/software/polaris/polaris.htm"
 ""
@@ -14405,7 +14307,7 @@
 "Cart.MD5" "917d650b0e10d5d183f06a78661fda20"
 "Cart.Manufacturer" "Apollo - Games by Apollo, Ed Salvo, Byron Parks"
 "Cart.ModelNo" "AP-2001"
-"Cart.Name" "Spacechase - Monogrammed Edition (1982) (Apollo)"
+"Cart.Name" "Spacechase Monogrammed Edition (1982) (Apollo)"
 ""
 
 "Cart.MD5" "91925abce3a29e33b6a8b81482f4f5af"
@@ -14499,7 +14401,7 @@
 "Cart.MD5" "929e8a84ed50601d9af8c49b0425c7ea"
 "Cart.Manufacturer" "Bit Corporation"
 "Cart.ModelNo" "PG205"
-"Cart.Name" "Dancing Plate (1982) (BitCorp) (PAL)"
+"Cart.Name" "Dancing Plate (1982) (BitCorp) (PAL) [a]"
 "Cart.Note" "AKA Dishaster, Dancing Plates, Tanzende Teller"
 "Display.Phosphor" "YES"
 ""
@@ -14537,7 +14439,7 @@
 
 "Cart.MD5" "931b91a8ea2d39fe4dca1a23832b591a"
 "Cart.Manufacturer" "Activision, David Crane"
-"Cart.ModelNo" "AG-008"
+"Cart.ModelNo" "AG-008, CAG-008"
 "Cart.Name" "Laser Blast (1981) (Activision)"
 ""
 
@@ -14576,9 +14478,9 @@
 ""
 
 "Cart.MD5" "936f555b4b1a2cd061b659ff63f4f5f2"
-"Cart.Manufacturer" "HES, David Lubar"
+"Cart.Manufacturer" "HES - Imagineering, Dan Kitchen, David R. Lubar"
 "Cart.ModelNo" "535"
-"Cart.Name" "My Golf (1990) (HES) (PAL) [a1]"
+"Cart.Name" "My Golf (1990) (HES) (PAL)"
 ""
 
 "Cart.MD5" "937736d899337036de818391a87271e0"
@@ -14623,7 +14525,7 @@
 ""
 
 "Cart.MD5" "93c52141d3c4e1b5574d072f1afde6cd"
-"Cart.Manufacturer" "Imagic, Mark Klein"
+"Cart.Manufacturer" "Imagic, Mark D. Klein"
 "Cart.ModelNo" "720112-1A, 03213"
 "Cart.Name" "Subterranea (1983) (Imagic)"
 ""
@@ -14811,14 +14713,6 @@
 "Display.Phosphor" "YES"
 ""
 
-"Cart.MD5" "95e1d834c57cdd525dd0bd6048a57f7b"
-"Cart.Manufacturer" "Atari, Bill Aspromonte, Dave Joly, John Russell, Michael Sierchio, Robert Zdybel"
-"Cart.ModelNo" "CX26114"
-"Cart.Name" "Pigs in Space (1983) (Atari) (PAL)"
-"Cart.Note" "Starring Miss Piggy"
-"Bezel.Name" "Pigs in Space - Starring Miss Piggy (USA)"
-""
-
 "Cart.MD5" "95e542a7467c94b1e4ab24a3ebe907f1"
 "Cart.Manufacturer" "Suntek"
 "Cart.ModelNo" "SS-021"
@@ -14856,9 +14750,10 @@
 ""
 
 "Cart.MD5" "962ffd3eaf865230a7a312b80e6c5cfd"
-"Cart.Manufacturer" "Imagic, Wilfredo 'Willy' Aguilar, Michael Becker, Rob Fulop"
-"Cart.ModelNo" "13205"
-"Cart.Name" "Fathom (1983) (Imagic) (PAL) [a]"
+"Cart.Manufacturer" "Imagic, Wilfredo Aguilar, Michael Becker, Rob Fulop"
+"Cart.ModelNo" "720111-2A, 13205"
+"Cart.Name" "Fathom (1983) (Imagic) (PAL)"
+"Cart.Note" "AKA Scuba"
 "Display.Phosphor" "YES"
 ""
 
@@ -14958,6 +14853,7 @@
 
 "Cart.MD5" "9718b85ac5a55cbc7348963c63ffa35a"
 "Cart.Manufacturer" "Robby"
+"Cart.ModelNo" "28"
 "Cart.Name" "Demon Attack (Robby)"
 "Cart.Highscore" "{\"score_addresses\":[\"0x81\",\"0x83\",\"0x85\"],\"score_digits\":6,\"special_address\":\"0x80\",\"special_label\":\"Wave\",\"special_zero_based\":true,\"variations_address\":\"0xea\",\"variations_count\":10}"
 ""
@@ -15079,7 +14975,10 @@
 ""
 
 "Cart.MD5" "98555b95cb38e0e0b22b482b2b60a5b6"
-"Cart.Name" "Spinning Fireball (Unknown) (PAL)"
+"Cart.Manufacturer" "Suntek"
+"Cart.ModelNo" "SS-028"
+"Cart.Name" "Firebug (1983) (Suntek) (PAL)"
+"Cart.Note" "AKA Spinning Fireball"
 "Cart.Url" "http://www.atariprotos.com/2600/software/firespinner/firespinner.htm"
 "Display.Phosphor" "YES"
 ""
@@ -15163,17 +15062,6 @@
 "Cart.Manufacturer" "Activision, Dan Kitchen"
 "Cart.ModelNo" "EAX-039-04B, EAX-039-04I"
 "Cart.Name" "Kung-Fu Master (1987) (Activision) (PAL) [a]"
-""
-
-"Cart.MD5" "9947f1ebabb56fd075a96c6d37351efa"
-"Cart.Manufacturer" "CBS Electronics"
-"Cart.ModelNo" "4L 2737 0000"
-"Cart.Name" "Omega Race (1983) (CBS Electronics)"
-"Cart.Note" "Set right difficulty to 'A' for BoosterGrip in both ports"
-"Console.RightDiff" "A"
-"Controller.Left" "BOOSTERGRIP"
-"Controller.Right" "BOOSTERGRIP"
-"Display.Phosphor" "YES"
 ""
 
 "Cart.MD5" "9962034ea7b3d4a905d0991804670087"
@@ -15322,9 +15210,9 @@
 ""
 
 "Cart.MD5" "9bb136b62521c67ac893213e01dd338f"
-"Cart.Manufacturer" "Xonox - Beck-Tech"
+"Cart.Manufacturer" "Xonox - K-Tel Software - Beck-Tech, Steve Beck"
 "Cart.ModelNo" "6210, 7210, 06003. 99001"
-"Cart.Name" "Spike's Peak (1983) (Xonox) (PAL) [a]"
+"Cart.Name" "Spike's Peak (1983) (Xonox) (PAL)"
 "Controller.Left" "JOYSTICK"
 ""
 
@@ -15392,9 +15280,9 @@
 ""
 
 "Cart.MD5" "9d0befa555f003069a21d2f6847ad962"
-"Cart.Manufacturer" "Atari - GCC, Dave Payne"
-"Cart.ModelNo" "CX2669"
-"Cart.Name" "Vanguard (1982) (Atari) (PAL) [a]"
+"Cart.Manufacturer" "Atari - GCC, Patricia Goodson, David W. Payne"
+"Cart.ModelNo" "CX2669, CX2669P"
+"Cart.Name" "Vanguard (1983) (Atari) (PAL)"
 "Cart.Highscore" "{\"notes\":\"Score is for current player\",\"score_addresses\":[\"0x99\",\"0x98\",\"0x97\"],\"score_digits\":6,\"variations_count\":1}"
 ""
 
@@ -15492,6 +15380,13 @@
 "Cart.Name" "Xaxyrax Road (Charles Morgan) (Hack)"
 "Cart.Note" "Hack of Freeway"
 "Cart.Rarity" "Hack"
+""
+
+"Cart.MD5" "9e428a4a0554f93a59d9b44690d00e14"
+"Cart.Manufacturer" "Atari, Andrew Fuchs, Courtney Granner, Jeffrey Gusman, Mark R. Hahn"
+"Cart.ModelNo" "CX2690"
+"Cart.Name" "Pengo (12-06-1983) (Atari) (Prototype)"
+"Cart.Rarity" "Prototype"
 ""
 
 "Cart.MD5" "9e437229136f1c5e6ef4c5f36178ed18"
@@ -15592,7 +15487,7 @@
 ""
 
 "Cart.MD5" "9f5096a6f1a5049df87798eb59707583"
-"Cart.Manufacturer" "20th Century Fox Video Games, Mark Klein"
+"Cart.Manufacturer" "20th Century Fox Video Games, Mark D. Klein"
 "Cart.ModelNo" "11036"
 "Cart.Name" "Entity, The (1983) (20th Century Fox) (Prototype)"
 "Cart.Rarity" "Prototype"
@@ -15665,15 +15560,8 @@
 ""
 
 "Cart.MD5" "9fa61e79ac8ccf05103fc95bf415a7de"
-"Cart.Manufacturer" "Tron"
-"Cart.Name" "River Raid (Tron)"
-""
-
-"Cart.MD5" "9fc2d1627dcdd8925f4c042e38eb0bc9"
-"Cart.Manufacturer" "Atari - GCC, John Allred, Michael Feinstein, Patricia Goodson"
-"Cart.ModelNo" "CX2688, CX2688P"
-"Cart.Name" "Jungle Hunt (1983) (Atari) (PAL)"
-"Cart.Highscore" "{\"score_addresses\":[\"0x85\",\"0x84\",\"0x83\"],\"score_digits\":6,\"variations_address\":\"0x8b\",\"variations_count\":2,\"variations_zero_based\":true}"
+"Cart.Name" "River Raid (Unknown) (Hack)"
+"Cart.Rarity" "Hack"
 ""
 
 "Cart.MD5" "9fd4407fde3f87db6e8709dfd068d75f"
@@ -15694,13 +15582,6 @@
 "Cart.Name" "SCSIcide Pre-release 6 (Joe Grand)"
 "Cart.Rarity" "New Release"
 "Bezel.Name" "SCSIcide (USA) (Unl)"
-""
-
-"Cart.MD5" "a00ec89d22fcc0c1a85bb542ddcb1178"
-"Cart.Manufacturer" "CCE"
-"Cart.ModelNo" "C-1012"
-"Cart.Name" "Phoenix (1983) (CCE)"
-"Cart.Highscore" "{\"score_addresses\":[\"0xc9\",\"0xc8\",\"0xc7\"],\"score_digits\":6,\"variations_count\":1}"
 ""
 
 "Cart.MD5" "a00ee0aed5c8979add4c170f5322c706"
@@ -15836,8 +15717,8 @@
 ""
 
 "Cart.MD5" "a1f9159121142d42e63e6fb807d337aa"
-"Cart.Manufacturer" "Quelle - Otto Versand"
-"Cart.ModelNo" "700.223 1 - 781627"
+"Cart.Manufacturer" "Quelle"
+"Cart.ModelNo" "700.223 1"
 "Cart.Name" "Der moderne Ritter (1983) (Quelle) (PAL)"
 "Cart.Note" "AKA Fast Eddie"
 "Bezel.Name" "Fast Eddie (USA)"
@@ -15851,9 +15732,9 @@
 ""
 
 "Cart.MD5" "a20b7abbcdf90fbc29ac0fafa195bd12"
-"Cart.Manufacturer" "Quelle - Otto Versand"
-"Cart.ModelNo" "719.383 2 - 649635, 781393, 781784, 986404"
-"Cart.Name" "Motocross (1983) (Quelle) (PAL)"
+"Cart.Manufacturer" "OTTO Versand"
+"Cart.ModelNo" "781784, 986404"
+"Cart.Name" "Motocross (1983) (Otto Versand) (PAL)"
 "Cart.Note" "AKA Motorcross"
 ""
 
@@ -16062,7 +15943,7 @@
 ""
 
 "Cart.MD5" "a406d2f6d84e61d842f4cb13b2b1cfa7"
-"Cart.Manufacturer" "Tigervision, John Harris - Teldec"
+"Cart.Manufacturer" "Tigervision, John Harris - Teldec - Prism"
 "Cart.ModelNo" "7-002 - 3.60002 VE"
 "Cart.Name" "Jawbreaker (1982) (Tigervision) (PAL)"
 ""
@@ -16208,7 +16089,7 @@
 "Cart.MD5" "a511f7ee13e4b35512f9217a677b4028"
 "Cart.Manufacturer" "Atari, Jerome Domurat, Howard Scott Warshaw"
 "Cart.ModelNo" "CX2674"
-"Cart.Name" "E.T. - The Extra-Terrestrial (1982) (Atari) (PAL) [a]"
+"Cart.Name" "E.T. - The Extra-Terrestrial (1982) (Atari) (PAL)"
 ""
 
 "Cart.MD5" "a5262fe6d01d6a1253692682a47f79dd"
@@ -16438,7 +16319,7 @@
 ""
 
 "Cart.MD5" "a875f0a919129b4f1b5103ddd200d2fe"
-"Cart.Manufacturer" "Atari, Dan Hitchens. Mimi Nyden"
+"Cart.Manufacturer" "Atari, Dan Hitchens, Mimi Nyden"
 "Cart.ModelNo" "CX2656"
 "Cart.Name" "SwordQuest - EarthWorld (1982) (Atari) (PAL)"
 "Cart.Note" "AKA Adventure I, SwordQuest I - EarthWorld"
@@ -16540,7 +16421,8 @@
 "Cart.MD5" "a957dbe7d85ea89133346ad56fbda03f"
 "Cart.Manufacturer" "Atari, Brad Stewart"
 "Cart.ModelNo" "CX2649, CX2649P"
-"Cart.Name" "Asteroids (1981) (Atari) (PAL) [a1]"
+"Cart.Name" "Asteroids (1981) (Atari) (PAL)"
+"Cart.Rarity" "Common"
 "Cart.Highscore" "{\"notes\":\"Variations > 32 differ by 1\",\"score_addresses\":[\"0xbd\",\"0xbe\"],\"score_bcd\":false,\"score_digits\":5,\"score_inverted\":true,\"score_trailing_zeroes\":1,\"variations_address\":\"0x80\",\"variations_bcd\":false,\"variations_count\":66}"
 "Display.Phosphor" "YES"
 ""
@@ -16753,7 +16635,8 @@
 ""
 
 "Cart.MD5" "abb741c83f665d73c86d90a7d9292a9b"
-"Cart.Manufacturer" "Telegames"
+"Cart.Manufacturer" "Telegames USA"
+"Cart.ModelNo" "5659"
 "Cart.Name" "Space Attack (1988) (Telegames) (PAL)"
 ""
 
@@ -16918,8 +16801,8 @@
 ""
 
 "Cart.MD5" "adf1afac3bdd7b36d2eda5949f1a0fa3"
-"Cart.Manufacturer" "Quelle - Otto Versand"
-"Cart.ModelNo" "495.463 2 - 746381"
+"Cart.Manufacturer" "Quelle"
+"Cart.ModelNo" "495.463 2"
 "Cart.Name" "Angriff der Luftflotten (1983) (Quelle) (PAL)"
 "Cart.Note" "AKA Paris Attack, M.A.D."
 "Bezel.Name" "M.A.D. (Europe)"
@@ -17187,9 +17070,11 @@
 ""
 
 "Cart.MD5" "b0ba51723b9330797985808db598fc31"
-"Cart.Manufacturer" "Atari, Michael Callahan, Preston Stuart"
+"Cart.Manufacturer" "Atari - CCW, Michael Callahan, Preston Stuart"
 "Cart.ModelNo" "CX26103"
-"Cart.Name" "Alpha Beam with Ernie (1983) (Atari) (PAL) [a]"
+"Cart.Name" "Alpha Beam with Ernie (1983) (Atari) (PAL)"
+"Cart.Note" "Uses Keyboard Controllers"
+"Cart.Rarity" "Rare"
 ""
 
 "Cart.MD5" "b0c47e426c7f799aee2c40422df8f56a"
@@ -17309,15 +17194,6 @@
 "Cart.Rarity" "Hack"
 ""
 
-"Cart.MD5" "b1d1e083dc9e7d9a5dc1627869d2ade7"
-"Cart.Manufacturer" "CCE"
-"Cart.ModelNo" "C-1004"
-"Cart.Name" "Mario's Bros. (1983) (CCE)"
-"Cart.Note" "AKA Mario Bros."
-"Cart.Highscore" "{\"score_addresses\":[\"0x89\",\"0x8a\"],\"score_digits\":6,\"score_trailing_zeroes\":2,\"variations_address\":\"0x80\",\"variations_count\":8,\"variations_zero_based\":true}"
-"Bezel.Name" "Mario Bros. (USA)"
-""
-
 "Cart.MD5" "b1e2d5dc1353af6d56cd2fe7cfe75254"
 "Cart.Manufacturer" "Atari - Axlon, Steve DeFrisco"
 "Cart.ModelNo" "CX26171"
@@ -17365,12 +17241,6 @@
 "Cart.Name" "Hunt & Score (1978) (Atari) (PAL) (4K)"
 "Cart.Note" "Uses the Keyboard Controllers"
 "Bezel.Name" "Hunt & Score (USA)"
-""
-
-"Cart.MD5" "b2737034f974535f5c0c6431ab8caf73"
-"Cart.Manufacturer" "CBS Electronics, Richard K. Balaska Jr., Andy Frank, Stuart E. Ross"
-"Cart.ModelNo" "4L 2520 5000"
-"Cart.Name" "Tunnel Runner (1983) (CBS Electronics)"
 ""
 
 "Cart.MD5" "b2761efb8a11fc59b00a3b9d78022ad6"
@@ -17498,13 +17368,6 @@
 "Bezel.Name" "Pac-Man (Atari) (USA)"
 ""
 
-"Cart.MD5" "b37f0fe822b92ca8f5e330bf62d56ea9"
-"Cart.Manufacturer" "Xonox - K-Tel Software - Beck-Tech, Steve Beck"
-"Cart.ModelNo" "6210, 7210, 06003. 99001"
-"Cart.Name" "Spike's Peak (1983) (Xonox) (PAL)"
-"Controller.Left" "JOYSTICK"
-""
-
 "Cart.MD5" "b392964e8b1c9c2bed12246f228011b2"
 "Cart.Name" "Name This Game (Unknown) (PAL)"
 ""
@@ -17623,13 +17486,6 @@
 "Cart.Name" "Ghostbusters (HES) (PAL)"
 ""
 
-"Cart.MD5" "b56264f738b2eb2c8f7cf5a2a75e5fdc"
-"Cart.Manufacturer" "Atari - GCC, John Allred, Patricia Goodson, Alan Hodgkinson, Douglas B. Macrae"
-"Cart.ModelNo" "CX2694, CX2694P"
-"Cart.Name" "Pole Position (1983) (Atari) (PAL)"
-"Cart.Note" "AKA RealSports Driving"
-""
-
 "Cart.MD5" "b5657d4c1c732fbb6af150668464247f"
 "Cart.Manufacturer" "Arcadia Corporation, Stephen H. Landrum"
 "Cart.ModelNo" "AR-4400"
@@ -17670,6 +17526,12 @@
 "Cart.Name" "Mission Survive (1983) (Video Gems) (PAL) [louder sounds]"
 "Console.RightDiff" "A"
 "Display.Phosphor" "YES"
+""
+
+"Cart.MD5" "b5d47492bfe476817637bcc935942a5d"
+"Cart.Manufacturer" "CBS Electronics, Richard K. Balaska Jr., Andy Frank, Stuart E. Ross"
+"Cart.ModelNo" "4L 2520 5000"
+"Cart.Name" "Tunnel Runner (1983) (CBS Electronics)"
 ""
 
 "Cart.MD5" "b5efe0271d2214e4d5dc798881486884"
@@ -17797,8 +17659,8 @@
 
 "Cart.MD5" "b79fe32320388a197ac3a0b932cc2189"
 "Cart.Manufacturer" "Imagic, Bob Smith"
-"Cart.ModelNo" "13207, EIZ-001-04I"
-"Cart.Name" "Moonsweeper (1983) (Imagic) (PAL) [a]"
+"Cart.ModelNo" "720114-2A, 13207, EIZ-001-04I"
+"Cart.Name" "Moonsweeper (1983) (Imagic) (PAL)"
 "Display.Phosphor" "YES"
 ""
 
@@ -17927,13 +17789,6 @@
 "Cart.Note" "AKA River Raid"
 ""
 
-"Cart.MD5" "b9336ed6d94a5cc81a16483b0a946a73"
-"Cart.Manufacturer" "Atari, Jerome Domurat, Michael Sierchio"
-"Cart.ModelNo" "CX2667, CX2667P"
-"Cart.Name" "RealSports Soccer (1983) (Atari) (PAL)"
-"Display.Phosphor" "YES"
-""
-
 "Cart.MD5" "b9429824ab7ce3c1a83438f32af3f4e1"
 "Cart.Name" "Blackjack (Unknown) (PAL) [a]"
 "Cart.Note" "Uses the Paddle Controllers"
@@ -17958,6 +17813,11 @@
 "Cart.Manufacturer" "Paul Slocum"
 "Cart.Name" "3-D Corridor (29-03-2003) (Paul Slocum)"
 "Cart.Rarity" "Homebrew"
+""
+
+"Cart.MD5" "b96312b8ed9a4984d592110ea036882e"
+"Cart.Manufacturer" "Digimax"
+"Cart.Name" "River Raid (Digimax)"
 ""
 
 "Cart.MD5" "b966ad0c6252344162add8a3b1f8e3b4"
@@ -18162,7 +18022,7 @@
 ""
 
 "Cart.MD5" "bbe40e0a59628a35e9288fe8b3de7b9f"
-"Cart.Name" "Keystone Kapers (Unknown) (PAL) [a]"
+"Cart.Name" "Keystone Kapers (Unknown) (PAL)"
 ""
 
 "Cart.MD5" "bbf8c7c9ed280151934aabe138e41ba7"
@@ -18275,6 +18135,7 @@
 
 "Cart.MD5" "bd39598f067a1193ae81bd6182e756d1"
 "Cart.Manufacturer" "Telegames"
+"Cart.ModelNo" "4418"
 "Cart.Name" "Night Stalker (1988) (Telegames) (PAL)"
 "Cart.Note" "AKA Dark Cavern"
 "Bezel.Name" "Dark Cavern (USA)"
@@ -18295,9 +18156,9 @@
 ""
 
 "Cart.MD5" "bda1463e02ae3a6e1107ffe1b572efd2"
-"Cart.Manufacturer" "Atari, Nick 'Sandy Maiwald' Turner"
+"Cart.Manufacturer" "Atari, Edgar Noel Bogas, Sam Comstock, Richard Dobbis, Nick 'Sandy Maiwald' Turner"
 "Cart.ModelNo" "CX26111"
-"Cart.Name" "Snoopy and the Red Baron (1983) (Atari) (PAL) [a]"
+"Cart.Name" "Snoopy and the Red Baron (1983) (Atari) (PAL)"
 ""
 
 "Cart.MD5" "bdb4b584ddc90c9d2ec7e21632a236b6"
@@ -18347,8 +18208,7 @@
 ""
 
 "Cart.MD5" "bdf1996e2dd64baf8eff5511811ca6ca"
-"Cart.Manufacturer" "Tron"
-"Cart.Name" "H.E.R.O. (Tron)"
+"Cart.Name" "H.E.R.O. (Unknown)"
 "Cart.Highscore" "{\"score_addresses\":[\"0xb7\",\"0xb8\",\"0xb9\"],\"score_digits\":6,\"special_address\":\"0xf5\",\"special_bcd\":false,\"special_label\":\"Level\",\"special_zero_based\":true,\"variations_address\":\"0x80\",\"variations_count\":5,\"variations_zero_based\":true}"
 ""
 
@@ -18449,13 +18309,6 @@
 "Bezel.Name" "Activision Decathlon, The (USA)"
 ""
 
-"Cart.MD5" "bf976cf80bcf52c5f164c1d45f2b316b"
-"Cart.Manufacturer" "Atari, Tod Frye, Mimi Nyden"
-"Cart.ModelNo" "CX2657"
-"Cart.Name" "SwordQuest - FireWorld (1982) (Atari) (PAL)"
-"Cart.Note" "AKA Adventure II, SwordQuest II - FireWorld"
-""
-
 "Cart.MD5" "bfa58198c6b9cd8062ee76a2b38e9b33"
 "Cart.Name" "20 Sprites at Once Demo 4 (PD)"
 ""
@@ -18470,7 +18323,7 @@
 ""
 
 "Cart.MD5" "bfe14ea890d3a4e2293568c0fcce726f"
-"Cart.Name" "Challenge of.... Nexar, The (Unknown) (PAL) [a]"
+"Cart.Name" "Challenge of.... Nexar, The (Unknown) (PAL) [a1]"
 ""
 
 "Cart.MD5" "bff8f8f53a8aeb1ee804004ccbb08313"
@@ -18685,7 +18538,8 @@
 ""
 
 "Cart.MD5" "c1f209d80f0624dada5866ce05dd3399"
-"Cart.Manufacturer" "Telegames"
+"Cart.Manufacturer" "Telegames USA"
+"Cart.ModelNo" "5662"
 "Cart.Name" "Deadly Discs (1988) (Telegames) (PAL)"
 "Cart.Note" "AKA TRON - Deadly Discs"
 "Bezel.Name" "TRON - Deadly Discs (USA)"
@@ -18902,6 +18756,10 @@
 "Cart.Name" "Full Screen Bitmap Drawing System (12-02-2003) (Andrew Davie)"
 ""
 
+"Cart.MD5" "c3faa0e52204d336719fc067eb56ce18"
+"Cart.Name" "Worm War I (Unknown) [a]"
+""
+
 "Cart.MD5" "c405655354a9b674203b97f22fc31d8f"
 "Cart.Manufacturer" "Parker Brothers - On-Time Software, Joe Gaucher, Dan Kurczewski, Louis Marbel, Kathy Von"
 "Cart.ModelNo" "PB5110"
@@ -18955,9 +18813,9 @@
 ""
 
 "Cart.MD5" "c47244f5557ae12c61e8e01c140e2173"
-"Cart.Manufacturer" "Atari - GCC, Mike Feinstein, John Allred"
+"Cart.Manufacturer" "Atari - GCC, John Allred, Michael Feinstein, Patricia Goodson"
 "Cart.ModelNo" "CX2688, CX2688P"
-"Cart.Name" "Jungle Hunt (1983) (Atari) (PAL) [a1]"
+"Cart.Name" "Jungle Hunt (1983) (Atari) (PAL)"
 "Cart.Highscore" "{\"score_addresses\":[\"0x85\",\"0x84\",\"0x83\"],\"score_digits\":6,\"variations_address\":\"0x8b\",\"variations_count\":2,\"variations_zero_based\":true}"
 ""
 
@@ -18974,13 +18832,6 @@
 "Display.Phosphor" "YES"
 ""
 
-"Cart.MD5" "c49fe437800ad7fd9302f3a90a38fb7d"
-"Cart.Manufacturer" "Atari, Dan Hitchens, Mimi Nyden"
-"Cart.ModelNo" "CX2697, CX2697P"
-"Cart.Name" "Mario Bros. (1983) (Atari) (PAL)"
-"Cart.Highscore" "{\"score_addresses\":[\"0x89\",\"0x8a\"],\"score_digits\":6,\"score_trailing_zeroes\":2,\"variations_address\":\"0x80\",\"variations_count\":8,\"variations_zero_based\":true}"
-""
-
 "Cart.MD5" "c4b73c35bc2f54b66cd786f55b668a82"
 "Cart.Manufacturer" "Arcadia Corporation, Stephen Harland Landrum"
 "Cart.ModelNo" "AR-4101"
@@ -18988,7 +18839,7 @@
 ""
 
 "Cart.MD5" "c4bbbb0c8fe203cbd3be2e318e55bcc0"
-"Cart.Name" "Atlantis (Unknown) (PAL) (Hack) [a]"
+"Cart.Name" "Atlantis (Unknown) (PAL) (Hack) [a1]"
 "Cart.Rarity" "Hack"
 "Cart.Highscore" "{\"score_addresses\":[\"0xa3\",\"0xa2\"],\"score_digits\":6,\"score_trailing_zeroes\":2,\"variations_address\":\"0x8d\",\"variations_count\":4,\"variations_zero_based\":true}"
 ""
@@ -18996,6 +18847,12 @@
 "Cart.MD5" "c4bc8c2e130d76346ebf8eb544991b46"
 "Cart.Manufacturer" "Imagic"
 "Cart.Name" "Imagic Selector ROM (1982) (Imagic) [a]"
+""
+
+"Cart.MD5" "c4c215e17be57a1ae01bb618538c49ca"
+"Cart.Manufacturer" "Rentacom"
+"Cart.Name" "HERO (Rentacom)"
+"Cart.Note" "AKA H.E.R.O."
 ""
 
 "Cart.MD5" "c4cdd90fab655d3e91933289dd1d8753"
@@ -19030,7 +18887,7 @@
 ""
 
 "Cart.MD5" "c517144e3d3ac5c06f2f682ebf212dd7"
-"Cart.Manufacturer" "Tigervision - Teldec"
+"Cart.Manufacturer" "Tigervision - Teldec - Prism"
 "Cart.ModelNo" "7-008 - 3.60006 VG"
 "Cart.Name" "Miner 2049er (1983) (Tigervision) (PAL)"
 "Bezel.Name" "Miner 2049er - Starring Bounty Bob (USA)"
@@ -19166,7 +19023,7 @@
 "Cart.MD5" "c5c7cc66febf2d4e743b4459de7ed868"
 "Cart.Manufacturer" "Atari, Jerome Domurat, Steve Woita"
 "Cart.ModelNo" "CX2696"
-"Cart.Name" "Asterix (1983) (Atari) (PAL) [a]"
+"Cart.Name" "Asterix (1984) (Atari) (PAL)"
 "Cart.Note" "AKA Taz"
 "Cart.Rarity" "Extremely Rare"
 ""
@@ -19707,9 +19564,10 @@
 ""
 
 "Cart.MD5" "cc3d942c6958bd16b1c602623f59e6e1"
-"Cart.Manufacturer" "Atari, Bill Aspromonte, John Russell, Michael Sierchio, Robert Zdybel"
+"Cart.Manufacturer" "Atari, Bill Aspromonte, Dave Joly, John Russell, Michael Sierchio, Robert Zdybel"
 "Cart.ModelNo" "CX26114"
-"Cart.Name" "Pigs in Space (1983) (Atari) (PAL) [a]"
+"Cart.Name" "Pigs in Space (1983) (Atari) (PAL)"
+"Cart.Note" "Starring Miss Piggy"
 "Bezel.Name" "Pigs in Space - Starring Miss Piggy (USA)"
 ""
 
@@ -19782,7 +19640,7 @@
 ""
 
 "Cart.MD5" "ccd6ce508eee4b3fca67212833edcd85"
-"Cart.Manufacturer" "Otto Versand"
+"Cart.Manufacturer" "OTTO Versand"
 "Cart.ModelNo" "746422"
 "Cart.Name" "Hot Wave (Double-Game Package) (1983) (Otto Versand) (PAL)"
 "Cart.Note" "AKA Ram It"
@@ -19863,6 +19721,13 @@
 "Cart.Manufacturer" "Edu Games - Edu Juegos"
 "Cart.Name" "Enduro (Edu Games) (PAL)"
 "Display.Format" "NTSC50"
+""
+
+"Cart.MD5" "cd70eba450039ae524c55a8c9e13bd4d"
+"Cart.Manufacturer" "QDI, Mike Montana, Rich Montana - Selchow & Righter"
+"Cart.ModelNo" "87"
+"Cart.Name" "Glib (1983) (QDI) (Prototype)"
+"Cart.Rarity" "Prototype"
 ""
 
 "Cart.MD5" "cd7c5369104aeabbcefd7d32fe2b882d"
@@ -20019,7 +19884,8 @@
 "Cart.MD5" "ce904c0ae58d36d085cd506989116b0b"
 "Cart.Manufacturer" "Telegames"
 "Cart.ModelNo" "5687 A279"
-"Cart.Name" "International Soccer (1988) (Telegames) (PAL)"
+"Cart.Name" "Soccer (1988) (Telegames) (PAL)"
+"Cart.Note" "AKA International Soccer"
 ""
 
 "Cart.MD5" "cea9f72036dc6f7af5eff52459066290"
@@ -20066,13 +19932,15 @@
 ""
 
 "Cart.MD5" "cf3a9ada2692bb42f81192897752b912"
-"Cart.Name" "Air Raiders (Unknown) (PAL)"
+"Cart.Manufacturer" "Telegames USA"
+"Cart.ModelNo" "5861"
+"Cart.Name" "Air Raiders (1988) (Telegames) (PAL)"
 ""
 
 "Cart.MD5" "cf3c2725f736d4bcb84ad6f42de62a41"
-"Cart.Manufacturer" "Rainbow Vision - Suntek"
-"Cart.ModelNo" "SS-009"
-"Cart.Name" "Bermuda, The (1983) (Rainbow Vision) (PAL) [a]"
+"Cart.Manufacturer" "Quelle"
+"Cart.ModelNo" "322.913 5"
+"Cart.Name" "Bermuda (1983) (Quelle) (PAL)"
 "Cart.Note" "AKA River Raid"
 "Bezel.Name" "River Raid (USA)"
 ""
@@ -20288,7 +20156,8 @@
 ""
 
 "Cart.MD5" "d0af33865512e9b6900714c26db5fa23"
-"Cart.Manufacturer" "Telegames"
+"Cart.Manufacturer" "Telegames USA"
+"Cart.ModelNo" "5661"
 "Cart.Name" "Armor Ambush (1988) (Telegames) (PAL)"
 ""
 
@@ -20322,9 +20191,10 @@
 ""
 
 "Cart.MD5" "d0cdafcb000b9ae04ac465f17788ad11"
-"Cart.Manufacturer" "Quelle - Otto Versand"
-"Cart.ModelNo" "732.273 8 - 600273, 781644"
+"Cart.Manufacturer" "Quelle"
+"Cart.ModelNo" "732.273 8"
 "Cart.Name" "Lilly Adventure (1983) (Quelle) (PAL)"
+"Cart.Note" "AKA Lilly Adventure"
 ""
 
 "Cart.MD5" "d0e05ba5f10e3df3023c5ee787f760ef"
@@ -20474,8 +20344,18 @@
 "Cart.Name" "Spider Fighter (1983) (Activision) (8K)"
 ""
 
+"Cart.MD5" "d28061e8b9de39dafca2a8e563975d86"
+"Cart.Manufacturer" "Atari - Axlon, Steve DeFrisco"
+"Cart.ModelNo" "CX26171"
+"Cart.Name" "MotoRodeo (08-07-1989) (Atari) (Prototype)"
+"Cart.Rarity" "Prototype"
+""
+
 "Cart.MD5" "d28afe0517a046265c418181fa9dd9a1"
-"Cart.Name" "Dodge 'Em (Unknown) (PAL)"
+"Cart.Manufacturer" "Hertie"
+"Cart.ModelNo" "657644"
+"Cart.Name" "Fancy Car (1983) (Hertie) (PAL)"
+"Cart.Note" "AKA Dodge 'Em"
 ""
 
 "Cart.MD5" "d2901c34bb6496bb96c7bc78a9e6142a"
@@ -20547,9 +20427,9 @@
 ""
 
 "Cart.MD5" "d341d39774277cee6a1d378a013f92ac"
-"Cart.Manufacturer" "Xonox, John Perkins"
+"Cart.Manufacturer" "Xonox - K-Tel Software - Action Graphics, Michael Schwartz, David Thiel"
 "Cart.ModelNo" "6230, 7210, 06004, 99004"
-"Cart.Name" "Artillery Duel (1983) (Xonox) (PAL) [a]"
+"Cart.Name" "Artillery Duel (1983) (Xonox) (PAL-60)"
 ""
 
 "Cart.MD5" "d3423d7600879174c038f53e5ebbf9d3"
@@ -20632,7 +20512,7 @@
 "Cart.MD5" "d46a55662cbbab137dc81e724e385c9a"
 "Cart.Manufacturer" "Apollo - Games by Apollo, Steve Stringfellow"
 "Cart.ModelNo" "AP-2005"
-"Cart.Name" "Lochjaw (1982) (Apollo) [moving cloud]"
+"Cart.Name" "Lochjaw (1982) (Apollo) [moving cloud and static trees]"
 ""
 
 "Cart.MD5" "d47387658ed450db77c3f189b969cc00"
@@ -20658,9 +20538,9 @@
 ""
 
 "Cart.MD5" "d4942f4b55313ff269488527d84ce35c"
-"Cart.Manufacturer" "Atari - GCC, Mark Ackerman, Glenn Parker"
+"Cart.Manufacturer" "Atari - GCC, Mark S. Ackerman, Patricia Goodson, Josh Littlefield, Douglas B. Macrae, Glenn Parker"
 "Cart.ModelNo" "CX2675, CX2675P"
-"Cart.Name" "Ms. Pac-Man (1982) (Atari) (PAL) [a]"
+"Cart.Name" "Ms. Pac-Man (1983) (Atari) (PAL)"
 "Cart.Highscore" "{\"notes\":\"Vars valid at game over; cherries = var #4\",\"score_addresses\":[\"0xfa\",\"0xf9\",\"0xf8\"],\"score_digits\":6,\"special_bcd\":false,\"special_zero_based\":true,\"variations_address\":\"0xf7\",\"variations_count\":4,\"variations_zero_based\":true}"
 "Display.Phosphor" "YES"
 ""
@@ -20700,14 +20580,6 @@
 "Display.Phosphor" "YES"
 ""
 
-"Cart.MD5" "d5618464dbdc2981f6aa8b955828eeb4"
-"Cart.Manufacturer" "CCE"
-"Cart.ModelNo" "C-829"
-"Cart.Name" "Megamania (1983) (CCE)"
-"Cart.Highscore" "{\"score_addresses\":[\"0xdb\",\"0xdc\",\"0xdd\"],\"score_digits\":6,\"variations_address\":\"0x80\",\"variations_count\":4,\"variations_zero_based\":true}"
-"Bezel.Name" "MegaMania - A Space Nightmare (USA)"
-""
-
 "Cart.MD5" "d563ba38151b8204c9f5c9f58e781455"
 "Cart.Manufacturer" "Atari, Brad Stewart - Sears"
 "Cart.ModelNo" "CX2649, 49-75163"
@@ -20729,9 +20601,9 @@
 ""
 
 "Cart.MD5" "d57913088e0c49ac3a716bf9837b284f"
-"Cart.Manufacturer" "Activision, Garry Kitchen"
-"Cart.ModelNo" "EAZ-032"
-"Cart.Name" "Pressure Cooker (1983) (Activision) (PAL) [a]"
+"Cart.Manufacturer" "Activision, Garry Kitchen - Ariola"
+"Cart.ModelNo" "EAZ-032 - 771 032-712"
+"Cart.Name" "Pressure Cooker (1983) (Activision) (PAL)"
 ""
 
 "Cart.MD5" "d57eb282d7540051bc9b5427cf966f03"
@@ -20759,6 +20631,7 @@
 
 "Cart.MD5" "d5d2d44fb73785996ccc24ae3a0f5cef"
 "Cart.Manufacturer" "Robby"
+"Cart.ModelNo" "56"
 "Cart.Name" "Grand Prix (Robby)"
 "Cart.Highscore" "{\"notes\":\"Time/score shows extra digit\",\"score_addresses\":[\"0xeb\",\"0xec\",\"0xed\"],\"score_digits\":5,\"score_inverted\":true,\"variations_address\":\"0x80\",\"variations_count\":4,\"variations_zero_based\":true}"
 ""
@@ -20827,7 +20700,7 @@
 
 "Cart.MD5" "d69559f9c9dc6ef528d841bf9d91b275"
 "Cart.Manufacturer" "Activision, Alan Miller"
-"Cart.ModelNo" "AX-016"
+"Cart.ModelNo" "AX-016, CAX-016"
 "Cart.Name" "StarMaster (1982) (Activision)"
 "Cart.Note" "Use Color/BW switch to change between galactic chart and front views"
 "Cart.Highscore" "{\"notes\":\"Score only calculated when game is over\",\"score_addresses\":[\"0xc1\",\"0xc2\"],\"variations_address\":\"0x80\",\"variations_count\":4,\"variations_zero_based\":true}"
@@ -21009,9 +20882,9 @@
 ""
 
 "Cart.MD5" "d8e4c8e2d210270cd1e0f6d1b4582b91"
-"Cart.Manufacturer" "Imagic, Mark Klein"
+"Cart.Manufacturer" "Imagic, Mark D. Klein"
 "Cart.ModelNo" "EIZ-003-04I"
-"Cart.Name" "Subterranea (1983) (Imagic) (PAL) [a]"
+"Cart.Name" "Subterranea (1983) (Imagic) (PAL)"
 ""
 
 "Cart.MD5" "d90205e29bb73a4cdf28ea7662ba0c3c"
@@ -21063,13 +20936,6 @@
 "Cart.MD5" "d9ab6b67a17da51e5ad13717e93fa2e2"
 "Cart.Manufacturer" "Thomas Jentzsch"
 "Cart.Name" "Turbo (Coleco) Prototype Fake v0.1 (Thomas Jentzsch)"
-""
-
-"Cart.MD5" "d9b49f0678776e04916fa5478685a819"
-"Cart.Manufacturer" "Activision, John Van Ryzin - Ariola"
-"Cart.ModelNo" "EAZ-036-04, EAZ-036-04B, EAZ-036-04I - 711 036-720"
-"Cart.Name" "H.E.R.O. (1984) (Activision) (PAL)"
-"Cart.Highscore" "{\"score_addresses\":[\"0xb7\",\"0xb8\",\"0xb9\"],\"score_digits\":6,\"special_address\":\"0xf5\",\"special_bcd\":false,\"special_label\":\"Level\",\"special_zero_based\":true,\"variations_address\":\"0x80\",\"variations_count\":5,\"variations_zero_based\":true}"
 ""
 
 "Cart.MD5" "d9ba2f9041f0802cc2a7e657a18c6470"
@@ -21244,13 +21110,6 @@
 "Cart.Name" "Chronocolor Frame Demo 2 (10-01-2003) (Andrew Davie)"
 ""
 
-"Cart.MD5" "db4eb44bc5d652d9192451383d3249fc"
-"Cart.Manufacturer" "CBS Electronics - E.F. Dreyer - VSS, Ed Salvo"
-"Cart.ModelNo" "4L 2738 0000"
-"Cart.Name" "Mountain King (1983) (CBS Electronics)"
-"Display.Phosphor" "YES"
-""
-
 "Cart.MD5" "db5073bd75eb05f7d62a7268396d1e77"
 "Cart.Manufacturer" "Atari"
 "Cart.ModelNo" "CX26163P"
@@ -21258,9 +21117,9 @@
 ""
 
 "Cart.MD5" "db76f7a0819659d9e585f2cdde9175c7"
-"Cart.Manufacturer" "Xonox"
+"Cart.Manufacturer" "Xonox - K-Tel Software - Computer Magic"
 "Cart.ModelNo" "99005, 6220, 6250"
-"Cart.Name" "Robin Hood (1983) (Xonox) (PAL) [a]"
+"Cart.Name" "Robin Hood (1983) (Xonox) (PAL)"
 ""
 
 "Cart.MD5" "db80d8ef9087af4764236f7b5649fa12"
@@ -21289,13 +21148,6 @@
 "Cart.Name" "Sprite Demo 3 (PD)"
 ""
 
-"Cart.MD5" "dbb10b904242fcfb8428f372e00c01af"
-"Cart.Manufacturer" "Atari, John Francis Dunn"
-"Cart.ModelNo" "CX2631, CX2631P"
-"Cart.Name" "Superman (1979) (Atari) (PAL)"
-"Cart.Highscore" "{\"score_addresses\":[\"0xe3\",\"0xe2\"],\"variations_count\":1}"
-""
-
 "Cart.MD5" "dbba14a0f69f0e13fdccb3fde3baedca"
 "Cart.Manufacturer" "Thomas Jentzsch"
 "Cart.Name" "Reactor - Atari Trak-Ball Hack v1.3 (NTSC) (Full-Speed) (Thomas Jentzsch)"
@@ -21306,8 +21158,9 @@
 ""
 
 "Cart.MD5" "dbc5ea6b259b1419c26c71ddb051fab2"
-"Cart.Manufacturer" "Digivision"
-"Cart.Name" "Beamrider (1984) (Digivision)"
+"Cart.Manufacturer" "JVP"
+"Cart.Name" "Beam Rider (1984) (JVP)"
+"Cart.Note" "AKA Beamrider"
 "Cart.Type" "UASW"
 ""
 
@@ -21419,9 +21272,9 @@
 ""
 
 "Cart.MD5" "dd08e18cfee87a0e7fc19a684b36e124"
-"Cart.Manufacturer" "Atari - GCC, Kevin Osborn"
+"Cart.Manufacturer" "Atari - GCC, Patricia Goodson, Josh Littlefield, Kevin Osborn"
 "Cart.ModelNo" "CX2689, CX2689P"
-"Cart.Name" "Kangaroo (1983) (Atari) (PAL) [a]"
+"Cart.Name" "Kangaroo (1983) (Atari) (PAL)"
 "Display.Phosphor" "YES"
 ""
 
@@ -21478,12 +21331,6 @@
 "Cart.MD5" "dd4f4e0fbd81762533e39e6f5b55bb3a"
 "Cart.Manufacturer" "Thomas Jentzsch"
 "Cart.Name" "Turbo WIP (Thomas Jentzsch)"
-""
-
-"Cart.MD5" "dd7598b8bcb81590428900f71b720efb"
-"Cart.Manufacturer" "Xonox - K-Tel Software - Computer Magic"
-"Cart.ModelNo" "99005, 6220, 6250"
-"Cart.Name" "Robin Hood (1983) (Xonox) (PAL)"
 ""
 
 "Cart.MD5" "dd7884b4f93cab423ac471aa1935e3df"
@@ -21679,9 +21526,9 @@
 ""
 
 "Cart.MD5" "df753cb87d3af4d03f694ab848638108"
-"Cart.Manufacturer" "CBS Electronics, Bob Curtiss"
-"Cart.ModelNo" "4L1845, 4L1852, 4L1853, 4L1854"
-"Cart.Name" "Solar Fox (1983) (CBS Electronics) (PAL) [a]"
+"Cart.Manufacturer" "CBS Electronics, Tom DiDomenico"
+"Cart.ModelNo" "4L1852, 4L1853, 4L1854, 4L1855"
+"Cart.Name" "Solar Fox (1983) (CBS Electronics) (PAL)"
 ""
 
 "Cart.MD5" "df91277a3569344b89e6e8bd5bebc8d1"
@@ -21715,7 +21562,7 @@
 ""
 
 "Cart.MD5" "dfad86dd85a11c80259f3ddb6151f48f"
-"Cart.Manufacturer" "HES - Imagineering, David R. Lubar"
+"Cart.Manufacturer" "HES - Imagineering, Dan Kitchen, David R. Lubar"
 "Cart.ModelNo" "535"
 "Cart.Name" "My Golf (1990) (HES) (PAL) [fixed]"
 ""
@@ -21796,12 +21643,6 @@
 "Cart.Name" "Tomb Raider 2600 [REV 02] (Montezuma's Revenge Hack)"
 ""
 
-"Cart.MD5" "e03b0b091bea5bc9d3f14ee0221e714d"
-"Cart.Manufacturer" "CBS Electronics, Tom DiDomenico"
-"Cart.ModelNo" "4L1852, 4L1853, 4L1854, 4L1855"
-"Cart.Name" "Solar Fox (1983) (CBS Electronics) (PAL)"
-""
-
 "Cart.MD5" "e040df95a055b18ebdb094e904cb71b2"
 "Cart.Name" "Score Demo (B. Watson)"
 ""
@@ -21815,8 +21656,8 @@
 ""
 
 "Cart.MD5" "e0b24c3f40a46cda52e29835ab7ad660"
-"Cart.Manufacturer" "Quelle - Otto Versand"
-"Cart.ModelNo" "626.502 9 - 746381"
+"Cart.Manufacturer" "Quelle"
+"Cart.ModelNo" "626.502 9"
 "Cart.Name" "Top Gun (1983) (Quelle) (PAL)"
 "Cart.Note" "AKA Air Raiders"
 "Bezel.Name" "Air Raiders (USA)"
@@ -22022,6 +21863,7 @@
 
 "Cart.MD5" "e23890b02f34210fbefcc3d934adfde3"
 "Cart.Manufacturer" "CCE"
+"Cart.ModelNo" "C-332"
 "Cart.Name" "Glutton (CCE)"
 "Cart.Note" "AKA Fast Food"
 ""
@@ -22238,8 +22080,7 @@
 "Cart.MD5" "e4519d584bb1663ff2734f16c983fa2b"
 "Cart.Manufacturer" "Atari, Dave Joly, Peter C. Niday, Robert Vieira"
 "Cart.ModelNo" "CX26109"
-"Cart.Name" "Sorcerer's Apprentice (1983) (Atari) (Prototype) (PAL)"
-"Cart.Rarity" "Prototype"
+"Cart.Name" "Sorcerer's Apprentice (1983) (Atari) (PAL)"
 ""
 
 "Cart.MD5" "e48d3a4056ede9393586421996db1ae8"
@@ -22609,10 +22450,7 @@
 ""
 
 "Cart.MD5" "e784a9d26707cfcd170a4c1c60422a72"
-"Cart.Manufacturer" "Quelle"
-"Cart.ModelNo" "147.443 6"
-"Cart.Name" "Gefecht im All (1983) (Quelle) (PAL)"
-"Cart.Note" "AKA Space Jockey"
+"Cart.Name" "Space Jockey (Unknown) (PAL) [a1]"
 "Bezel.Name" "Space Jockey (USA)"
 ""
 
@@ -22795,8 +22633,7 @@
 ""
 
 "Cart.MD5" "e9e646f730b8400cd5da08c849ef3e3b"
-"Cart.Manufacturer" "Tron"
-"Cart.Name" "Enduro (Tron)"
+"Cart.Name" "Enduro (Unknown) [a4]"
 "Cart.Highscore" "{\"score_addresses\":[\"0xaa\",\"0xa9\",\"0xa8\"],\"score_digits\":6,\"special_address\":\"0xad\",\"special_label\":\"Day\",\"variations_count\":1}"
 ""
 
@@ -23245,12 +23082,6 @@
 "Cart.Name" "Skiing (1980) (Activision) (PAL)"
 ""
 
-"Cart.MD5" "eed9eaf1a0b6a2b9bc4c8032cb43e3fb"
-"Cart.Manufacturer" "Atari - Axlon, Steve DeFrisco"
-"Cart.ModelNo" "CX26192"
-"Cart.Name" "Klax (1991) (Atari) (PAL)"
-""
-
 "Cart.MD5" "eee7695ae3eea7818321df0b790b31f3"
 "Cart.Name" "Sound Paddle V2 (Dennis Caswell & Jim Nitchals) (PD)"
 "Cart.Note" "Uses the Paddle Controllers"
@@ -23304,7 +23135,7 @@
 ""
 
 "Cart.MD5" "efd387430a35a659ff569a9a0ec22209"
-"Cart.Manufacturer" "Atari - GCC, Josh Littlefield, Douglas B. Macrae"
+"Cart.Manufacturer" "Atari - GCC, Josh Littlefield, Douglas B. Macrae, Betty Ryan"
 "Cart.ModelNo" "CX26118"
 "Cart.Name" "Millipede (1984) (GCC) (Prototype)"
 "Cart.Rarity" "Prototype"
@@ -23436,6 +23267,13 @@
 "Cart.MD5" "f0daaa966199ef2b49403e9a29d12c50"
 "Cart.Name" "Mr. Postman (Unknown)"
 "Cart.Rarity" "Rare"
+""
+
+"Cart.MD5" "f0dd2a357749e27d7b62d8a391112b2b"
+"Cart.Manufacturer" "Atari - GCC, Michael Feinstein, Patricia Goodson, Kevin Osborn"
+"Cart.ModelNo" "CX2691"
+"Cart.Name" "Joust (07-07-1983) (Atari) (Prototype)"
+"Cart.Rarity" "Prototype"
 ""
 
 "Cart.MD5" "f0de4f49e95d529569e8788d5a7b4d30"
@@ -23645,10 +23483,8 @@
 ""
 
 "Cart.MD5" "f240ba9f8092d2e8a4c7d82c554bf509"
-"Cart.Manufacturer" "Quelle"
-"Cart.ModelNo" "463.860 7"
-"Cart.Name" "Strahlen der Teufelsvoegel (1983) (Quelle) (PAL)"
-"Cart.Note" "AKA Atlantis"
+"Cart.Name" "Atlantis (Unknown) (PAL) (Hack) [a2]"
+"Cart.Rarity" "Hack"
 "Cart.Highscore" "{\"score_addresses\":[\"0xa3\",\"0xa2\"],\"score_digits\":6,\"score_trailing_zeroes\":2,\"variations_address\":\"0x8d\",\"variations_count\":4,\"variations_zero_based\":true}"
 "Bezel.Name" "Atlantis (USA)"
 ""
@@ -23677,14 +23513,6 @@
 "Cart.ModelNo" "C 3014"
 "Cart.Name" "Keystone Kapers (Canal 3)"
 "Cart.Highscore" "{\"score_addresses\":[\"0x9a\",\"0x9b\",\"0x9c\"],\"score_digits\":6,\"variations_count\":1}"
-""
-
-"Cart.MD5" "f2d40c70cf3e1d03bc112796315888d9"
-"Cart.Manufacturer" "Atari - CCW, Michael Callahan, Preston Stuart"
-"Cart.ModelNo" "CX26103"
-"Cart.Name" "Alpha Beam with Ernie (1983) (Atari) (PAL)"
-"Cart.Note" "Uses Keyboard Controllers"
-"Cart.Rarity" "Rare"
 ""
 
 "Cart.MD5" "f2d4d6187903cac2d5ea8ed90dad120d"
@@ -23775,6 +23603,13 @@
 "Cart.Url" "https://atariage.com/store/index.php?l=product_detail&p=873"
 ""
 
+"Cart.MD5" "f3bc5ba10829f41a70a7a97304f45621"
+"Cart.Manufacturer" "CBS Electronics - Roklan, Joe Gaucher, Dan Kurczewski, Alex Leavens, Kathy Von"
+"Cart.ModelNo" "M8776, M8793"
+"Cart.Name" "Gorf (02-28-1982) (CBS Electronics) (Prototype)"
+"Cart.Rarity" "Prototype"
+""
+
 "Cart.MD5" "f3c431930e035a457fe370ed4d230659"
 "Cart.Name" "Crackpots (Unknown) (PAL)"
 ""
@@ -23788,7 +23623,7 @@
 ""
 
 "Cart.MD5" "f3dfae774f3bd005a026e29894db40d3"
-"Cart.Manufacturer" "Otto Versand"
+"Cart.Manufacturer" "OTTO Versand"
 "Cart.ModelNo" "649635"
 "Cart.Name" "See Saw (Double-Game Package) (1983) (Otto Versand) (PAL)"
 "Cart.Note" "AKA Circus Atari"
@@ -23955,6 +23790,7 @@
 
 "Cart.MD5" "f5a3e051730d45fea518f2e8b926565b"
 "Cart.Manufacturer" "Robby"
+"Cart.ModelNo" "39"
 "Cart.Name" "Keystone Kapers (Robby)"
 "Cart.Highscore" "{\"score_addresses\":[\"0x9a\",\"0x9b\",\"0x9c\"],\"score_digits\":6,\"variations_count\":1}"
 ""
@@ -24029,6 +23865,13 @@
 "Cart.Manufacturer" "Atari, Larry Kaplan"
 "Cart.ModelNo" "CX26163P"
 "Cart.Name" "Bowling (32 in 1) (1988) (Atari) (PAL)"
+""
+
+"Cart.MD5" "f69e0921fa006e64c4d9e3bc29595f6e"
+"Cart.Manufacturer" "Atari, Howard Scott Warshaw - Sears"
+"Cart.ModelNo" "CX2655 - 49-75167"
+"Cart.Name" "Yars' Revenge (08-12-1981) (Atari) (Prototype)"
+"Cart.Rarity" "Prototype"
 ""
 
 "Cart.MD5" "f6a282374441012b01714e19699fc62a"
@@ -24199,7 +24042,7 @@
 ""
 
 "Cart.MD5" "f7a138eed69665b5cd1bfa796a550b01"
-"Cart.Manufacturer" "Tigervision - Teldec"
+"Cart.Manufacturer" "Tigervision - Teldec - Prism"
 "Cart.ModelNo" "7-012 - 3.60016 VC"
 "Cart.Name" "Espial (1984) (Tigervision) (PAL)"
 ""
@@ -24209,6 +24052,10 @@
 "Cart.Name" "Homestar Runner Demo #2 (2004-03-29)"
 "Cart.Rarity" "Homebrew"
 "Display.Phosphor" "YES"
+""
+
+"Cart.MD5" "f7a9816f4a06d5b37a9f55cb46579289"
+"Cart.Name" "Mr. Postman (Unknown) [a]"
 ""
 
 "Cart.MD5" "f7af41a87533524d9a478575b0d873d0"
@@ -24225,17 +24072,8 @@
 "Cart.Name" "Chopper Command (1983) (Dactari)"
 ""
 
-"Cart.MD5" "f7d6592dcb773c81c278140ed4d01669"
-"Cart.Manufacturer" "Activision, David Crane, Dan Kitchen"
-"Cart.ModelNo" "EAG-108-04, EAZ-108-04B"
-"Cart.Name" "Ghostbusters (1985) (Activision) (PAL)"
-""
-
 "Cart.MD5" "f7e07080ed8396b68f2e5788a5c245e2"
-"Cart.Manufacturer" "Video Game Cartridge - Ariola"
-"Cart.ModelNo" "TP-617"
-"Cart.Name" "Farmyard Fun (Ariola)"
-"Cart.Note" "AKA Pumuckl at the Farm House"
+"Cart.Name" "Pumuckl at the Farm House (Unknown) [a]"
 ""
 
 "Cart.MD5" "f7e92eccb2bb0fc307f984b4f29ce6df"
@@ -24295,12 +24133,6 @@
 "Cart.Note" "AKA A Game of Cops 'n Robbers"
 "Display.Format" "NTSC"
 "Bezel.Name" "Maze Craze - A Game of Cops 'n Robbers (USA)"
-""
-
-"Cart.MD5" "f844f4c6f3baaaf5322657442d6f29eb"
-"Cart.Manufacturer" "Atari, Edgar Noel Bogas, Sam Comstock, Richard Dobbis, Nick 'Sandy Maiwald' Turner"
-"Cart.ModelNo" "CX26111"
-"Cart.Name" "Snoopy and the Red Baron (1983) (Atari) (PAL)"
 ""
 
 "Cart.MD5" "f847fb8dba6c6d66d13724dbe5d95c4d"
@@ -24591,14 +24423,6 @@
 "Display.Phosphor" "YES"
 ""
 
-"Cart.MD5" "faebcb2ef1f3831b2fc1dbd39d36517c"
-"Cart.Manufacturer" "Atari, Jerome Domurat, Steve Woita"
-"Cart.ModelNo" "CX2696"
-"Cart.Name" "Asterix (1984) (Atari) (PAL)"
-"Cart.Note" "AKA Taz"
-"Cart.Rarity" "Extremely Rare"
-""
-
 "Cart.MD5" "faff22ad7e9f240b7a2474e61695f04a"
 "Cart.Manufacturer" "JVP"
 "Cart.Name" "Miss Pac Man (1985) (JVP)"
@@ -24718,13 +24542,6 @@
 
 "Cart.MD5" "fbd7fdd9a81d82969f840e4ee79a2cb3"
 "Cart.Name" "Cross Force (Unknown) (PAL) [a]"
-""
-
-"Cart.MD5" "fbe554aa8f759226d251ba6b64a9cce4"
-"Cart.Manufacturer" "Atari - GCC, Michael Feinstein, Patricia Goodson, Brad Rice"
-"Cart.ModelNo" "CX2681, CX2681P"
-"Cart.Name" "Battlezone (1983) (Atari) (PAL)"
-"Cart.Rarity" "Uncommon"
 ""
 
 "Cart.MD5" "fbfebee9c14694719e3eda4854dc42ee"
@@ -24872,9 +24689,9 @@
 ""
 
 "Cart.MD5" "fd8b4ee0d57605b35e236e814f706ff1"
-"Cart.Manufacturer" "Atari - GCC, Mike Feinstein, John Mracek"
+"Cart.Manufacturer" "Atari - GCC, Michael Feinstein, Patricia Goodson, John Mracek"
 "Cart.ModelNo" "CX2673, CX2673P"
-"Cart.Name" "Phoenix (1982) (Atari) (PAL) [a]"
+"Cart.Name" "Phoenix (1983) (Atari) (PAL)"
 "Cart.Highscore" "{\"score_addresses\":[\"0xc9\",\"0xc8\",\"0xc7\"],\"score_digits\":6,\"variations_count\":1}"
 ""
 

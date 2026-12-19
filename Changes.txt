@@ -445,7 +445,7 @@
 
   * Updated bezel properties and bezel files.
 
-  * Updated internal ROM properties database to ROM-Hunter version 20
+  * Updated internal ROM properties database to ROM-Hunter version 21
     (thanks go to RomHunter for his tireless research in this area).
     Related to this, updated the snapshot collection, and added internal
     tools to handle future RomHunter releases.

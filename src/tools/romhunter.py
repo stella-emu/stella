@@ -54,7 +54,7 @@ TV = {"PAL", "PAL60", "SECAM", "NTSC"}
 STATUS = {"Prototype", "Hack"}
 SIZE = re.compile(r"^\d+K$")
 DATE = re.compile(r"^((19|20)\d\d|(19|20)\d\d ?- ?(19|20)\d\d|"
-                  r"\d\d-\d\d-(\d\d)?\d\d|\d\d-(19|20)\d\d)$")
+                  r"(\d\d|XX)-(\d\d|XX)-(\d\d)?\d\d|\d\d-(19|20)\d\d)$")
 CONTROLLERS = {"Paddle", "Kid's Controller", "Light Gun", "Keyboard Controller",
                "Joyboard", "Track & Field Controller", "Mindlink Controller",
                "Foot Craz", "Driving Controller", "Video Touch Pad",
@@ -212,7 +212,8 @@ class Conventions:
                 _, g, _, _ = split_name(pro[md5]["Cart.Name"])
                 known = {r["date"], r["tv"], r["size"], *r["status"], *r["keep"]}
                 rest = [x for x in g if x not in known]
-                if len(rest) == 1:
+                # An entry still named '(Unknown)' predates RomHunter's credit
+                if len(rest) == 1 and rest[0] != "Unknown":
                     for level, key in zip(self.short, self.short_keys(r["manu"])):
                         level[key][rest[0]] += 1
 
@@ -357,7 +358,7 @@ def hash_dir(path):
     """md5 -> sorted list of names (no extension) for every ROM in path."""
     roms = defaultdict(list)
     for f in sorted(Path(path).iterdir()):
-        if f.is_file() and f.suffix.lower() not in (".txt", ".nfo"):
+        if f.is_file() and f.suffix.lower() not in (".txt", ".nfo", ".ini"):
             roms[hashlib.md5(f.read_bytes()).hexdigest()].append(f.stem)
     return roms
 
