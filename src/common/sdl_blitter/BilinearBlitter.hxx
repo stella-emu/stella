@@ -68,11 +68,16 @@ class BilinearBlitter : public Blitter {
     // next blit must upload regardless of whether the pixels changed
     bool myUploadPending{true};
 
+    // The texel past the source's right/bottom edges must be cleared
+    bool myClearBorder{true};
+
   private:
 
     void free();
 
     void recreateTexturesIfNecessary();
+
+    void clearBorder(SDL_Texture* texture) const;
 
   private:
     BilinearBlitter(const BilinearBlitter&) = delete;

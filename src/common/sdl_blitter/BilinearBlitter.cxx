@@ -63,6 +63,10 @@ void BilinearBlitter::reinitialize(
   // textures yet
   myUploadPending = myUploadPending || !SDL_RectsEqual(&srcRect, &mySrcRect);
 
+  // The texel past a new source size may hold an earlier, larger source
+  myClearBorder = myClearBorder ||
+    srcRect.w != mySrcRect.w || srcRect.h != mySrcRect.h;
+
   myEnableBlend = enableBlend;
   myBlendLevel = blendLevel;
   myIsStatic = isStatic;
@@ -102,6 +106,13 @@ void BilinearBlitter::blit(SDL_Surface& surface, bool upload)
   ASSERT_MAIN_THREAD;
 
   recreateTexturesIfNecessary();
+
+  if(myClearBorder)
+  {
+    clearBorder(myTexture);
+    clearBorder(mySecondaryTexture);
+    myClearBorder = false;
+  }
 
   if(upload || myUploadPending)
   {
@@ -181,5 +192,31 @@ void BilinearBlitter::recreateTexturesIfNecessary()
   myRecreateTextures = false;
   myTexturesAreAllocated = true;
   // New textures are empty
-  myUploadPending = true;
+  myUploadPending = myClearBorder = true;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void BilinearBlitter::clearBorder(SDL_Texture* texture) const
+{
+  // Linear filtering samples one texel past the right/bottom edges, which a
+  // texture larger than the source still holds; zero it, as a new texture is
+  if(!texture || !myInterpolate || myIsStatic)
+    return;
+
+  const int bpp = SDL_BYTESPERPIXEL(myFB.pixelFormat().format);
+  const int right = mySrcRect.x + mySrcRect.w;
+  const int bottom = mySrcRect.y + mySrcRect.h;
+  const std::vector<uInt8> zeros((std::max(mySrcRect.w, mySrcRect.h) + 1) * bpp);
+
+  if(right < myTexW)
+  {
+    const SDL_Rect col{right, mySrcRect.y, 1, mySrcRect.h};
+    SDL_UpdateTexture(texture, &col, zeros.data(), bpp);
+  }
+  if(bottom < myTexH)
+  {
+    const SDL_Rect row{mySrcRect.x, bottom,
+                       std::min(mySrcRect.w + 1, myTexW - mySrcRect.x), 1};
+    SDL_UpdateTexture(texture, &row, zeros.data(), row.w * bpp);
+  }
 }
