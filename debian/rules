@@ -23,7 +23,10 @@ override_dh_auto_configure:
 
 override_dh_auto_install:
 	dh_auto_install
-	# This is also installed as the upstream changelog
+	# Installed as the upstream changelog by dh_installchangelogs below
 	rm $(CURDIR)/debian/stella/usr/share/doc/stella/Changes.txt
 	# This is overridden by the copyright file
 	rm $(CURDIR)/debian/stella/usr/share/doc/stella/License.txt
+
+override_dh_installchangelogs:
+	dh_installchangelogs Changes.txt
