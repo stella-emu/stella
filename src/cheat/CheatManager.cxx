@@ -245,7 +245,7 @@ void CheatManager::saveCheats(string_view md5sum)
   for(const auto& c : myCheatList)
   {
     if(!serialized.empty()) serialized += ',';
-    serialized += std::format("{}:{}:{}", c->name(), c->code(), c->enabled());
+    serialized += std::format("{}:{}:{:d}", c->name(), c->code(), c->enabled());
   }
 
   const bool changed = serialized != myCurrentCheat;
