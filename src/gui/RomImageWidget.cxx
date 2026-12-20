@@ -305,7 +305,12 @@ bool RomImageWidget::loadImage(const string& fileName)
 {
   mySurfaceErrorMsg.clear();
 
-  if(fileName.ends_with(".png"))
+  if(!FSNode(fileName).isFile())
+  {
+    mySurfaceIsValid = false;
+    mySurfaceErrorMsg = "No image found";
+  }
+  else if(fileName.ends_with(".png"))
     mySurfaceIsValid = loadPng(fileName);
   else
     mySurfaceIsValid = loadJpg(fileName);
