@@ -460,6 +460,10 @@ bool OSystem::openURL(string_view url)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool OSystem::checkUserPalette(bool outputError) const
 {
+  // A fresh node, since the file may have been added while running
+  if(!FSNode(paletteFile().getPath()).isFile())
+    return false;
+
   try
   {
     ByteArray palette;

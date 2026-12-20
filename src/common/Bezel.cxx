@@ -47,7 +47,7 @@ string Bezel::getName(const string& path, const Properties& props)
       // Note: JPG does not support transparency
       const string imagePath = path + imageName + ".png";
       const FSNode node(imagePath);
-      if(node.exists())
+      if(node.isFile())
         break;
     }
   } while(index != -1);
@@ -134,48 +134,51 @@ bool Bezel::load()
   {
     if(!mySurface)
       mySurface = FrameBuffer::allocateSurface(myFB.primaryWindow(), 1, 1); // dummy size
-    try
-    {
-      const string& path = myOSystem.bezelDir().getPath();
-      VariantList metaData;
-      int index = 0;
+    const string& path = myOSystem.bezelDir().getPath();
+    VariantList metaData;
+    int index = 0;
 
-      do
+    do
+    {
+      imageName = getName(index);
+      if(!imageName.empty())
       {
-        imageName = getName(index);
-        if(!imageName.empty())
+        // Note: JPG does not support transparency
+        const string imagePath = path + imageName + ".png";
+        const FSNode node(imagePath);
+        if(node.isFile())
         {
-          // Note: JPG does not support transparency
-          const string imagePath = path + imageName + ".png";
-          const FSNode node(imagePath);
-          if(node.exists())
+          try
           {
-            isValid = true;
             PNGLibrary::loadImage(imagePath, *mySurface, metaData);
+            isValid = true;
             break;
           }
+          catch(const std::runtime_error& e) {
+            // A bad image falls through to the next name
+            cerr << "ERROR: Bezel load: " << e.what() << '\n';
+          }
         }
-      } while(index != -1);
-    }
-    catch(const std::runtime_error& e) {
-      cerr << "ERROR: Bezel load: " << e.what() << '\n';
-    }
+      }
+    } while(index != -1);
   }
 #else
   const bool show = false;
 #endif
   if(isValid)
   {
-    const Int32 w = mySurface->width();
-    const Int32 h = mySurface->height();
+    // The image size, since the surface may be larger from an earlier load
+    const Int32 w = mySurface->srcRect().w();
+    const Int32 h = mySurface->srcRect().h();
+    const Int32 pitch = mySurface->readBasePtr().pitch;
     uInt32 top{0}, bottom{0}, left{0}, right{0};
 
     if(settings.getBool("bezel.win.auto"))
     {
       // Determine transparent window inside bezel image
       const uInt32 xCenter = w / 2;
-      top = borderSize(xCenter, 0, h, w);
-      bottom = h - 1 - borderSize(xCenter, h - 1, h, -w);
+      top = borderSize(xCenter, 0, h, pitch);
+      bottom = h - 1 - borderSize(xCenter, h - 1, h, -pitch);
       const uInt32 yCenter = (bottom + top) / 2;
       left = borderSize(0, yCenter, w, 1);
       right = w - 1 - borderSize(w - 1, yCenter, w, -1);

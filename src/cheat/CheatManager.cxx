@@ -184,6 +184,9 @@ void CheatManager::enable(string_view code, bool enable)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CheatManager::loadCheatDatabase()
 {
+  if(!myOSystem.cheatFile().isFile())
+    return;
+
   std::stringstream in;
   try         { myOSystem.cheatFile().read(in); }
   catch(...)  { return; }
