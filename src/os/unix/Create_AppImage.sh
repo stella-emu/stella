@@ -24,7 +24,8 @@
 #    schroot -c ubuntu_amd64_24.04 -- src/os/unix/Create_AppImage.sh
 #
 # Needs g++-13, cmake, patchelf, wget and the SDL3 build dependencies
-# (see SDL's docs/README-linux.md), including libusb-1.0-0-dev.
+# (see SDL's docs/README-linux.md), including libusb-1.0-0-dev. The .deb
+# also needs dpkg-dev, debhelper, autotools-dev and libgtest-dev.
 #
 # The version is STELLA_VERSION in HEAD's src/common/Version.hxx. If a git tag
 # of that name exists, the AppImage is built from the tag, else from HEAD; never
@@ -33,9 +34,12 @@
 # Optional environment variables:
 #    SDL_SRC  an unpacked SDL source tree to copy (default: download SDL3-$SDL_VER)
 #    WORKDIR  build and download cache (default: ~/src/SDL/stella-appimage)
-#    OUTDIR   where the AppImage goes (default: the current directory)
+#    OUTDIR   where the AppImage and .deb go (default: the current directory)
+#    DEB      set to 0 to skip the .deb
 #
-# The result is Stella-<version>-x86_64.AppImage, with no update information.
+# The result is Stella-<version>-x86_64.AppImage, with no update information,
+# and a .deb that ships the same SDL privately (debian/rules, build profile
+# pkg.stella.local-sdl).
 
 set -eu
 
@@ -77,8 +81,10 @@ BUILD="$WORKDIR/build-$VER"
 APPDIR="$BUILD/AppDir"
 OUT="$OUTDIR/Stella-$VER-$ARCH.AppImage"
 JOBS=$(nproc)
+DEB=${DEB:-1}
 
-for tool in git cmake gcc-13 g++-13 make patchelf readelf objdump sha256sum wget; do
+for tool in git cmake gcc-13 g++-13 make patchelf readelf objdump sha256sum wget \
+		$([ "$DEB" = 1 ] && echo dpkg-buildpackage); do
 	command -v "$tool" >/dev/null || die "'$tool' not found"
 done
 
@@ -156,11 +162,18 @@ for def in SDL_VIDEO_DRIVER_X11_DYNAMIC SDL_VIDEO_DRIVER_WAYLAND_DYNAMIC \
 	grep -q "^#define $def " "$sdl_config" || die "SDL was configured without $def"
 done
 
+# Export the Stella source to a directory; the exported tree has no .git, so
+# stamp the build number there
+export_stella()
+{
+	mkdir -p "$1"
+	git -C "$SRC" archive "$REF" | tar -x -C "$1"
+	printf '#define STELLA_BUILD_INCLUDED\nstatic constexpr std::string_view STELLA_BUILD_NUMBER = "%s";\n' \
+		"$(git -C "$SRC" rev-list --count "$REF")" > "$1/src/common/VersionBuild.hxx"
+}
+
 echo "Building Stella $VER ..."
-git -C "$SRC" archive "$REF" | tar -x -C "$BUILD/stella"
-# The exported tree has no .git, so stamp the build number here
-printf '#define STELLA_BUILD_INCLUDED\nstatic constexpr std::string_view STELLA_BUILD_NUMBER = "%s";\n' \
-	"$(git -C "$SRC" rev-list --count "$REF")" > "$BUILD/stella/src/common/VersionBuild.hxx"
+export_stella "$BUILD/stella"
 
 (
 	cd "$BUILD/stella"
@@ -204,6 +217,21 @@ fi
 rm -f "$OUT"
 ARCH=$ARCH "$tooldir/AppRun" --no-appstream --runtime-file "$runtime" "$APPDIR" "$OUT"
 
+if [ "$DEB" = 1 ]; then
+	echo "Building the deb ..."
+	debsrc="$BUILD/deb/stella-$VER"
+	export_stella "$debsrc"
+	debver=$(cd "$debsrc" && dpkg-parsechangelog -S Version)
+	(
+		cd "$debsrc"
+		STELLA_SDL_PREFIX="$BUILD/sdl-prefix" CC=gcc-13 CXX=g++-13 \
+			dpkg-buildpackage -b -us -uc -Ppkg.stella.local-sdl
+	)
+	! grep -q 'march=native' "$debsrc/config.mak" || die "the deb build uses -march=native"
+	DEBOUT="$OUTDIR/stella_${debver}_$(dpkg-architecture -q DEB_HOST_ARCH).deb"
+	cp "$BUILD/deb/$(basename "$DEBOUT")" "$DEBOUT"
+fi
+
 echo
 echo "Bundled:"
 echo "  stella        $(needed "$APPDIR/usr/bin/stella" | paste -sd' ')"
@@ -213,3 +241,9 @@ echo "  $(max_version "$APPDIR/usr/bin/stella" GLIBC_)" \
 	"(libSDL3: $(max_version "$APPDIR/usr/lib/libSDL3.so.0" GLIBC_)), " \
 	"$(max_version "$APPDIR/usr/bin/stella" GLIBCXX_)"
 ls -l "$OUT"
+if [ "$DEB" = 1 ]; then
+	echo
+	echo "Deb depends: $(dpkg-deb -f "$DEBOUT" Depends)"
+	[ "$debver" = "$VER" ] || echo "WARNING: debian/changelog is at $debver, not $VER"
+	ls -l "$DEBOUT"
+fi

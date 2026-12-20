@@ -6,9 +6,24 @@
 
 export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 
+# Keep the objects in the package tree, never in a developer's build root
+unexport STELLA_BUILD_ROOT
+
 include /usr/share/dpkg/architecture.mk
 DPKG_EXPORT_BUILDTOOLS=1
 -include /usr/share/dpkg/buildtools.mk
+
+# By default Stella links the system SDL3. The build profile
+# pkg.stella.local-sdl instead links the SDL3 installed at STELLA_SDL_PREFIX
+# and ships it privately in /usr/lib/stella:
+#   STELLA_SDL_PREFIX=<dir> dpkg-buildpackage -b -Ppkg.stella.local-sdl
+ifneq ($(filter pkg.stella.local-sdl,$(DEB_BUILD_PROFILES)),)
+  LOCAL_SDL := yes
+  ifeq ($(STELLA_SDL_PREFIX),)
+    $(error the pkg.stella.local-sdl profile needs STELLA_SDL_PREFIX)
+  endif
+  export PKG_CONFIG_PATH := $(STELLA_SDL_PREFIX)/lib/pkgconfig
+endif
 
 %:
 	dh $@ --with autotools_dev
@@ -19,7 +34,25 @@ override_dh_auto_clean:
 	dh_auto_clean
 
 override_dh_auto_configure:
+ifdef LOCAL_SDL
+# The private SDL must dlopen its display and audio libraries, so that the
+# package depends on none of them
+	@extra=$$(readelf -d $(STELLA_SDL_PREFIX)/lib/libSDL3.so.0 | \
+		sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p' | \
+		grep -v -x -E 'lib(c|m)\.so\.6|ld-linux.*\.so\.[0-9]'); \
+	if [ -n "$$extra" ]; then \
+		echo "ERROR: libSDL3.so.0 must be built with SDL_DEPS_SHARED=ON; it links:" $$extra; \
+		exit 1; \
+	fi
+endif
 	./configure --prefix=/usr $(if $(filter $(DEB_BUILD_ARCH),$(DEB_HOST_ARCH)),,--host=$(DEB_HOST_GNU_TYPE)) --enable-release
+
+override_dh_auto_test:
+ifdef LOCAL_SDL
+	LD_LIBRARY_PATH=$(STELLA_SDL_PREFIX)/lib dh_auto_test
+else
+	dh_auto_test
+endif
 
 override_dh_auto_install:
 	dh_auto_install
@@ -27,6 +60,18 @@ override_dh_auto_install:
 	rm $(CURDIR)/debian/stella/usr/share/doc/stella/Changes.txt
 	# This is overridden by the copyright file
 	rm $(CURDIR)/debian/stella/usr/share/doc/stella/License.txt
+ifdef LOCAL_SDL
+	mkdir -p $(CURDIR)/debian/stella/usr/lib/stella
+	cp -L $(STELLA_SDL_PREFIX)/lib/libSDL3.so.0 $(CURDIR)/debian/stella/usr/lib/stella/
+	patchelf --force-rpath --set-rpath '$$ORIGIN/../lib/stella' $(CURDIR)/debian/stella/usr/bin/stella
+endif
 
 override_dh_installchangelogs:
 	dh_installchangelogs Changes.txt
+
+override_dh_shlibdeps:
+	dh_shlibdeps $(if $(LOCAL_SDL),-l$(CURDIR)/debian/stella/usr/lib/stella)
+
+# The private SDL is not a public library, so it gets no shlibs file
+override_dh_makeshlibs:
+	dh_makeshlibs $(if $(LOCAL_SDL),-Xusr/lib/stella)

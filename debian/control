@@ -5,7 +5,8 @@ Priority: optional
 Build-Depends: debhelper (>= 10~),
                libgtest-dev,
                libpng-dev,
-               libsdl3-dev,
+               libsdl3-dev <!pkg.stella.local-sdl>,
+               patchelf <pkg.stella.local-sdl>,
                zlib1g-dev
 Standards-Version: 4.5.0
 Vcs-Browser: https://github.com/stella-emu/stella/
