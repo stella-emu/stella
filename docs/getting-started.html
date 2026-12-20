@@ -106,6 +106,17 @@
 
     <h3><b><u>Linux/UNIX</u></b></h3>
   <ul class="spaced">
+    <li><b>Binary AppImage</b> (Stella-<i>release</i>-x86_64.AppImage)
+      <ul>
+        <li>Runs on any 64-bit x86 distribution with glibc 2.38 or newer (e.g. Ubuntu 24.04,
+          Debian 13, Fedora 39), with nothing to install</li>
+        <li>Make the AppImage executable, then run it:
+          <pre>   chmod +x Stella-<i>release</i>-x86_64.AppImage
+   ./Stella-<i>release</i>-x86_64.AppImage</pre></li>
+        <li>If your system has no FUSE support, add <b>--appimage-extract-and-run</b>
+          to the command</li>
+      </ul>
+    </li>
     <li><b>Binary DEB</b> (stella_<i>release</i>_amd64.deb)
       <ul>
         <li>Install the binary DEB with the following command:
