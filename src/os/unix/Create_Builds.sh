@@ -214,12 +214,12 @@ rm -f "$OUT"
 ARCH=$ARCH "$tooldir/AppRun" --no-appstream --runtime-file "$runtime" "$APPDIR" "$OUT"
 
 echo
-echo "Bundled:"
+echo "Bundled, with the libraries each links:"
 echo "  stella        $(needed "$APPDIR/usr/bin/stella" | paste -sd' ')"
 echo "  libSDL3.so.0  $(needed "$APPDIR/usr/lib/stella/libSDL3.so.0" | paste -sd' ')"
 echo "Needs from the user's system:"
 echo "  $(max_version "$APPDIR/usr/bin/stella" GLIBC_)" \
-	"(libSDL3: $(max_version "$APPDIR/usr/lib/stella/libSDL3.so.0" GLIBC_)), " \
+	"(libSDL3: $(max_version "$APPDIR/usr/lib/stella/libSDL3.so.0" GLIBC_))," \
 	"$(max_version "$APPDIR/usr/bin/stella" GLIBCXX_)"
 echo "Deb depends: $(dpkg-deb -f "$DEBOUT" Depends)"
 [ "$debver" = "$VER" ] || echo "WARNING: debian/changelog is at $debver, not $VER"
