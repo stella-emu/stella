@@ -443,6 +443,40 @@ void Paddles::updateDigitalAxesB()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool Paddles::save(Serializer& out) const
+{
+  for(const float position: myPosition)
+    out.putDouble(position);
+  for(const float position: myLastPosition)
+    out.putDouble(position);
+  out.putInt(myLastAxisX);
+  out.putInt(myLastAxisY);
+  out.putBool(myKeyRepeatA);
+  out.putBool(myKeyRepeatB);
+  out.putDouble(myPaddleRepeatA);
+  out.putDouble(myPaddleRepeatB);
+
+  return Controller::save(out);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool Paddles::load(Serializer& in)
+{
+  for(float& position: myPosition)
+    position = FLT(in.getDouble());
+  for(float& position: myLastPosition)
+    position = FLT(in.getDouble());
+  myLastAxisX = I32(in.getInt());
+  myLastAxisY = I32(in.getInt());
+  myKeyRepeatA = in.getBool();
+  myKeyRepeatB = in.getBool();
+  myPaddleRepeatA = FLT(in.getDouble());
+  myPaddleRepeatB = FLT(in.getDouble());
+
+  return Controller::load(in);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool Paddles::setMouseControl(
     Controller::Type xtype, int xid, Controller::Type ytype, int yid)
 {

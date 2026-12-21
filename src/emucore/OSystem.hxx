@@ -26,7 +26,6 @@ class PropertiesSet;
 class Random;
 class Sound;
 class StateManager;
-class TimerManager;
 class HighScoresManager;
 class EmulationWorker;
 class AudioSettings;
@@ -196,13 +195,6 @@ class OSystem
       @return The statemanager object
     */
     StateManager& state() const { return *myStateManager; }
-
-    /**
-      Get the timer/callback manager of the system.
-
-      @return The timermanager object
-    */
-    TimerManager& timer() const { return *myTimerManager; }
 
     /**
       This method should be called to save the current settings. It first asks
@@ -621,9 +613,6 @@ class OSystem
 
     // Pointer to the StateManager object
     unique_ptr<StateManager> myStateManager;
-
-    // Pointer to the TimerManager object
-    unique_ptr<TimerManager> myTimerManager;
 
   #ifdef GUI_SUPPORT
     // Pointer to the HighScoresManager object

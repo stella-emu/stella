@@ -215,6 +215,33 @@ void Driving::updateStelladaptorAxes()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool Driving::save(Serializer& out) const
+{
+  out.putInt(myCounter);
+  out.putInt(myCounterHires);
+  out.putInt(myLastCCWEvent);
+  out.putInt(myLastCWEvent);
+  out.putInt(myGrayIndex);
+  out.putInt(myLastYaxis);
+
+  return Controller::save(out);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool Driving::load(Serializer& in)
+{
+  myCounter = I32(in.getInt());
+  myCounterHires = I32(in.getInt());
+  myLastCCWEvent = I32(in.getInt());
+  myLastCWEvent = I32(in.getInt());
+  // Indexes the gray code table, so keep it in range
+  myGrayIndex = in.getInt() & 0b11U;
+  myLastYaxis = I32(in.getInt());
+
+  return Controller::load(in);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool Driving::setMouseControl(
     Controller::Type xtype, int xid, Controller::Type ytype, int yid)
 {

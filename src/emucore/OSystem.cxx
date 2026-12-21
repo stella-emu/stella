@@ -175,7 +175,6 @@ bool OSystem::initialize(const Settings::Options& options)
   myEventHandler->initialize();
 
   myStateManager = std::make_unique<StateManager>(*this);
-  myTimerManager = std::make_unique<TimerManager>();
 
   myAudioSettings = std::make_unique<AudioSettings>(*mySettings);
 

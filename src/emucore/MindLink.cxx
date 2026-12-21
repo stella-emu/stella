@@ -66,6 +66,24 @@ void MindLink::nextMindlinkBit()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool MindLink::save(Serializer& out) const
+{
+  out.putInt(myMindlinkPos);
+  out.putInt(myMindlinkShift);
+
+  return Controller::save(out);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool MindLink::load(Serializer& in)
+{
+  myMindlinkPos = in.getInt();
+  myMindlinkShift = in.getInt();
+
+  return Controller::load(in);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool MindLink::setMouseControl(
     Controller::Type xtype, int xid, Controller::Type ytype, int yid)
 {

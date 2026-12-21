@@ -89,6 +89,10 @@ bool Controller::save(Serializer& out) const
     // Output the analog pins
     getPin(AnalogPin::Five).save(out);
     getPin(AnalogPin::Nine).save(out);
+
+    // Output the auto fire counters
+    out.putInt(myFireDelay);
+    out.putInt(myFireDelayP1);
   }
   catch(...)
   {
@@ -116,6 +120,10 @@ bool Controller::load(Serializer& in)
     setPin(AnalogPin::Five, conn);
     conn.load(in);
     setPin(AnalogPin::Nine, conn);
+
+    // Input the auto fire counters
+    myFireDelay = I32(in.getInt());
+    myFireDelayP1 = I32(in.getInt());
   }
   catch(...)
   {

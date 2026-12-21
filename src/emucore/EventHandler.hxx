@@ -82,6 +82,11 @@ class EventHandler
       the input window there too.
     */
     void pollInput() {
+      // Release any 'hold' events once the ROM has had time to see them
+      if(myClearEventsDelay > 0 && myState == EventHandlerState::EMULATION &&
+         --myClearEventsDelay == 0)
+        myEvent.clear();
+
       // The input window is measured on the system clock; pass the current
       // cycle (0 when no console is loaded, e.g. in the launcher, where no
       // controller reads occur)
@@ -623,6 +628,11 @@ class EventHandler
 
     // Indicates whether the virtual joystick emulates 'impossible' directions
     bool myAllowAllDirectionsFlag{false};
+
+    // Emulated frames that 'hold' events stay active (about 0.5s), and how many
+    // are left; counted in frames, so input never depends on real time
+    static constexpr uInt32 CLEAR_EVENTS_FRAMES = 30;
+    uInt32 myClearEventsDelay{0};
 
     // Indicates whether or not we're in frying mode
     bool myFryingFlag{false};
