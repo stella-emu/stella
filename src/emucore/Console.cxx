@@ -395,10 +395,11 @@ bool Console::save(Serializer& out) const
     if(!mySystem->save(out))
       return false;
 
-    // Now save the console controllers, as sections, and switches
+    // Now save the console controllers, as sections, switches and input window
     if(!(Controller::saveSection(out, *myLeftControl) &&
          Controller::saveSection(out, *myRightControl) &&
-         mySwitches->save(out)))
+         mySwitches->save(out) &&
+         myEvent.save(out)))
       return false;
   }
   catch(...)
@@ -419,12 +420,13 @@ bool Console::load(Serializer& in)
     if(!mySystem->load(in))
       return false;
 
-    // Then load the console controllers and switches; a controller saved as
-    // another type is skipped, so the current one stays as it is
+    // Then load the console controllers, switches and input window; a
+    // controller saved as another type is skipped, so the current one stays
     myControllersKept = false;
     if(!(Controller::loadSection(in, *myLeftControl, myControllersKept) &&
          Controller::loadSection(in, *myRightControl, myControllersKept) &&
-         mySwitches->load(in)))
+         mySwitches->load(in) &&
+         myEvent.load(in)))
       return false;
 
     // A skipped section, here or in a QuadTari, leaves the TIA's analog

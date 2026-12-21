@@ -21,8 +21,10 @@
 #include <atomic>
 #include <mutex>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
+#include "Serializable.hxx"
 #include "bspf.hxx"
 
 /**
@@ -42,9 +44,12 @@
   drain time, so true sub-window timing is unrecoverable and a lone change is
   placed mid-window.
 
+  The window, its transitions and the machine-input values are part of a
+  saved state, so a load followed by the same input replays exactly.
+
   @author  Stephen Anthony, Christian Speckner, Thomas Jentzsch
 */
-class Event
+class Event : public Serializable
 {
   public:
     /**
@@ -220,12 +225,17 @@ class Event
 
     using EventSet = std::unordered_set<Event::Type>;
 
+    // Most transitions a state saves, and the room they take in it
+    // (type, pos, value and pending flag: 2 + 8 + 4 + 1 bytes each)
+    static constexpr size_t MAX_SAVED_TRANSITIONS = 128;
+    static constexpr size_t TRANSITIONS_STATE_ROOM = MAX_SAVED_TRANSITIONS * 15;
+
   public:
     /**
       Create a new event object.
     */
     Event() { clear(); }  // NOLINT(cppcoreguidelines-pro-type-member-init,hicpp-member-init)
-    ~Event() = default;
+    ~Event() override = default;
 
   public:
     /**
@@ -277,20 +287,12 @@ class Event
     void set(Type type, Int32 value) {
       const std::scoped_lock lock(myMutex);
 
-      // Continuous inputs (analog axes, mouse motion) are read once per window
-      // as a whole value and never replayed, so they aren't recorded
-      if(myRecording && value != myValues[type] && !isContinuous(type))
-      {
-        // Seed a baseline so reads before the first transition see the prior value
-        if(std::ranges::none_of(myTransitions,
-            [type](const Transition& t){ return t.type == type; }))
-          myTransitions.push_back({type, 0, myValues[type], false});
+      // A new value replaces the live one a state load set aside
+      if(!myLiveAfterLoad.empty())
+        std::erase_if(myLiveAfterLoad,
+          [type](const auto& live){ return live.first == type; });
 
-        // 'pending' marks the position for finalizeInputWindow() to assign
-        myTransitions.push_back({type, 0, value, true});
-      }
-
-      myValues[type] = value;
+      update(type, value);
     }
 
     /**
@@ -343,13 +345,18 @@ class Event
     void finalizeInputWindow() {
       const std::scoped_lock lock(myMutex);
 
+      // Inputs left alone since a state load go back to their live values
+      for(const auto& [type, value]: std::exchange(myLiveAfterLoad, {}))
+        update(type, value);
+
       myRecording = false;
 
       uInt32 pending = 0;
       for(const auto& t: myTransitions)
         if(t.pending) ++pending;
 
-      myHasTransitions = (pending != 0);
+      // A load inside the window can restore transitions that are already placed
+      myHasTransitions = !myTransitions.empty();
       if(pending == 0)
         return;
 
@@ -371,8 +378,104 @@ class Event
 
       myValues.fill(Event::NoType);
       myTransitions.clear();
+      myLiveAfterLoad.clear();
       myRecording = false;
       myHasTransitions = false;
+    }
+
+    /**
+      Save the input window, its transitions and the machine-input values.
+    */
+    bool save(Serializer& out) const override {
+      const std::scoped_lock lock(myMutex);
+
+      try
+      {
+        out.putLong(myWindowStartCycle);
+        out.putLong(myCyclesLastWindow);
+        out.putBool(myHasTransitions);
+
+        // An oversized list is dropped; the values below still hold its result
+        const bool fits = myTransitions.size() <= MAX_SAVED_TRANSITIONS;
+        out.putShort(fits ? U16(myTransitions.size()) : 0);
+        if(fits)
+          for(const auto& t: myTransitions)
+          {
+            out.putShort(t.type);
+            out.putLong(t.pos);
+            out.putInt(t.value);
+            out.putBool(t.pending);
+          }
+
+        for(const auto& [first, last]: MachineInputRanges)
+          out.putIntArray(IntSpan{
+            reinterpret_cast<const uInt32*>(&myValues[first]), last - first + 1U});
+      }
+      catch(...)
+      {
+        cerr << "ERROR: Event::save() exception\n";
+        return false;
+      }
+      return true;
+    }
+
+    /**
+      Load the input window, its transitions and the machine-input values.  The
+      live value of an input the load changes is set aside, and returns as a
+      transition at finalizeInputWindow() unless a new value arrives first.
+    */
+    bool load(Serializer& in) override {
+      const std::scoped_lock lock(myMutex);
+
+      try
+      {
+        myWindowStartCycle = in.getLong();
+        myCyclesLastWindow = in.getLong();
+        myHasTransitions = in.getBool();
+
+        const uInt16 count = in.getShort();
+        if(count > MAX_SAVED_TRANSITIONS)
+          return false;
+        myTransitions.clear();
+        for(uInt16 i = 0; i < count; ++i)
+        {
+          Transition t;
+          t.type = static_cast<Type>(in.getShort());
+          t.pos = in.getLong();
+          t.value = I32(in.getInt());
+          t.pending = in.getBool();
+          if(t.type >= LastType)
+            return false;
+          myTransitions.push_back(t);
+        }
+
+        // Live input set aside by an earlier load is still the live input
+        for(const auto& [type, value]: std::exchange(myLiveAfterLoad, {}))
+          myValues[type] = value;
+
+        std::array<uInt32, LastType> saved{};
+        for(const auto& [first, last]: MachineInputRanges)
+          in.getIntArray(IntMSpan{&saved[first], last - first + 1U});
+
+        // Continuous inputs keep their live value; SDL resends them only on motion
+        for(const auto& [first, last]: MachineInputRanges)
+          for(size_t i = first; i <= last; ++i)
+          {
+            const auto type = static_cast<Type>(i);
+            const Int32 value = I32(saved[i]);
+            if(value != myValues[type] && !isContinuous(type))
+            {
+              myLiveAfterLoad.emplace_back(type, myValues[type]);
+              myValues[type] = value;
+            }
+          }
+      }
+      catch(...)
+      {
+        cerr << "ERROR: Event::load() exception\n";
+        return false;
+      }
+      return true;
     }
 
     /**
@@ -408,6 +511,25 @@ class Event
     }
 
   private:
+    // Store 'value' for 'type', recording a change as a transition while the
+    // input window is open.  Assumes myMutex held.
+    void update(Type type, Int32 value) {
+      // Continuous inputs (analog axes, mouse motion) are read once per window
+      // as a whole value and never replayed, so they aren't recorded
+      if(myRecording && value != myValues[type] && !isContinuous(type))
+      {
+        // Seed a baseline so reads before the first transition see the prior value
+        if(std::ranges::none_of(myTransitions,
+            [type](const Transition& t){ return t.type == type; }))
+          myTransitions.push_back({type, 0, myValues[type], false});
+
+        // 'pending' marks the position for finalizeInputWindow() to assign
+        myTransitions.push_back({type, 0, value, true});
+      }
+
+      myValues[type] = value;
+    }
+
     // A recorded input transition: 'type' took on 'value' at position 'pos'
     // (CPU cycles) within the input window
     struct Transition {
@@ -436,6 +558,10 @@ class Event
     // get(type, pos)
     std::vector<Transition> myTransitions;
 
+    // Live values of inputs a state load overwrote, held until a new value
+    // arrives or finalizeInputWindow() restores them as transitions
+    std::vector<std::pair<Type, Int32>> myLiveAfterLoad;
+
     // True while the input window is open and set() should record transitions
     bool myRecording{false};
 
@@ -450,6 +576,14 @@ class Event
     std::atomic<bool> myHasTransitions{false};
 
     mutable std::mutex myMutex;
+
+    // Event types a state saves: console switches and controllers (inclusive)
+    static constexpr std::array<std::pair<Type, Type>, 4> MachineInputRanges = {{
+      { ConsoleColor,         CompuMateSlash        },
+      { MouseButtonLeftValue, MouseButtonRightValue },
+      { QTJoystickThreeUp,    QTJoystickFourFire    },
+      { QTPaddle3AFire,       QTPaddle4BFire        },
+    }};
 
   private:
     // Following constructors and assignment operators not supported

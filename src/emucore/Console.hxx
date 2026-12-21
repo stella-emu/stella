@@ -501,7 +501,7 @@ class Console : public Serializable, public ConsoleIO
     OSystem& myOSystem;
 
     // Reference to the event object to use
-    const Event& myEvent;
+    Event& myEvent;
 
     // The audio settings
     AudioSettings& myAudioSettings;

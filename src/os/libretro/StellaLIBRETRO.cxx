@@ -126,7 +126,7 @@ bool StellaLIBRETRO::create(const SettingsLIBRETRO& cfg, bool logging)
 
   Serializer state;
   state_size = myOSystem->state().saveState(state)
-    ? state.size() + CONTROLLER_STATE_ROOM : 0;
+    ? state.size() + CONTROLLER_STATE_ROOM + Event::TRANSITIONS_STATE_ROOM : 0;
 
   // Direct call, since setVideoPhosphor() is a no-op until system_ready is set
   if(cfg.video_phosphor == "never")

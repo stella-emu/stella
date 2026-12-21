@@ -71,6 +71,7 @@ class EventHandler
       @return The event object
     */
     const Event& event() const { return myEvent; }
+    Event& event() { return myEvent; }
 
     /**
       Drain hardware input into a fresh input window: opens the window, calls
