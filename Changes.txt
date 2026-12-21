@@ -426,6 +426,11 @@
       (WizzardSK) (issue #1172, #1183)
     - New CI builds: Linux ARM64, Linux/Windows 32-bit, Android x86, Switch,
       Switch 2 (issue #1154, #1162, #1179, #1180, #1202)
+    - Fixed crash when changing the 'Console display' or PAL60/NTSC50
+      detection options while a game runs, or when loading another game
+    - Fixed core hanging on ROMs that crash or jam the CPU
+    - 'Phosphor mode: off' now applies at load, also for ROMs that enable
+      phosphor in their properties
 
   * Hardened ZIP handling, state file loading, the properties database
     and the debugger parser against malformed data (out-of-bounds reads,

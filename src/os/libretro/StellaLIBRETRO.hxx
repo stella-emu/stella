@@ -207,7 +207,6 @@ class StellaLIBRETRO
     static constexpr size_t CONTROLLER_STATE_ROOM = 2 * 1024;
     size_t state_size{0};
 
-    mutable uInt32* render_surface{nullptr};
     uInt32 render_width{0}, render_height{0};
 
     bool video_ready{false};
