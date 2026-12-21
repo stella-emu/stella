@@ -30,6 +30,7 @@
 #include "EventHandler.hxx"
 #include "M6532.hxx"
 #include "Paddles.hxx"
+#include "Serializer.hxx"
 #include "System.hxx"
 #include "TIA.hxx"
 #include "TIASurface.hxx"
@@ -206,6 +207,9 @@ class StellaLIBRETRO
     // two AtariVoxes with full speech buffers needs about 600 bytes
     static constexpr size_t CONTROLLER_STATE_ROOM = 2 * 1024;
     size_t state_size{0};
+
+    // Reused by every save and load, so runahead doesn't allocate each frame
+    mutable Serializer state_buffer;
 
     uInt32 render_width{0}, render_height{0};
 

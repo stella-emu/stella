@@ -221,7 +221,8 @@ Controller::Type StellaLIBRETRO::setController(Controller::Jack jack,
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool StellaLIBRETRO::loadState(const void* data, size_t size)
 {
-  Serializer state;
+  Serializer& state = state_buffer;
+  state.clear();
 
   state.putByteArray(std::span{reinterpret_cast<const uInt8*>(data), size});
   state.rewind();
@@ -232,7 +233,8 @@ bool StellaLIBRETRO::loadState(const void* data, size_t size)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool StellaLIBRETRO::saveState(void* data, size_t size) const
 {
-  Serializer state;
+  Serializer& state = state_buffer;
+  state.clear();
 
   if (!myOSystem->state().saveState(state))
     return false;
