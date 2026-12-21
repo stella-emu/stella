@@ -135,11 +135,8 @@ void EventHandler::reset(EventHandlerState state)
 #endif
   myFryingFlag = false;
 
-  // Reset events almost immediately after starting emulation mode
-  // We wait a little while, since 'hold' events may be present,
-  // and we want time for the ROM to process them
-  myClearEventsDelay = state == EventHandlerState::EMULATION
-    ? CLEAR_EVENTS_FRAMES : 0;
+  // Any 'hold' events are set after this
+  myClearEventsDelay = 0;
 
   // Toggle 7800 mode
   set7800Mode();
@@ -1924,36 +1921,42 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void EventHandler::handleConsoleStartupEvents()
 {
+  // Give the ROM time to process a 'hold' event before releasing it
+  const auto hold = [this](Event::Type event) {
+    handleEvent(event);
+    myClearEventsDelay = CLEAR_EVENTS_FRAMES;
+  };
+
   if(myOSystem.settings().getBool("holdreset"))
-    handleEvent(Event::ConsoleReset);
+    hold(Event::ConsoleReset);
 
   if(myOSystem.settings().getBool("holdselect"))
-    handleEvent(Event::ConsoleSelect);
+    hold(Event::ConsoleSelect);
 
   const string_view holdjoy0 = myOSystem.settings().getString("holdjoy0");
 
   if(BSPF::containsIgnoreCase(holdjoy0, "U"))
-    handleEvent(Event::LeftJoystickUp);
+    hold(Event::LeftJoystickUp);
   if(BSPF::containsIgnoreCase(holdjoy0, "D"))
-    handleEvent(Event::LeftJoystickDown);
+    hold(Event::LeftJoystickDown);
   if(BSPF::containsIgnoreCase(holdjoy0, "L"))
-    handleEvent(Event::LeftJoystickLeft);
+    hold(Event::LeftJoystickLeft);
   if(BSPF::containsIgnoreCase(holdjoy0, "R"))
-    handleEvent(Event::LeftJoystickRight);
+    hold(Event::LeftJoystickRight);
   if(BSPF::containsIgnoreCase(holdjoy0, "F"))
-    handleEvent(Event::LeftJoystickFire);
+    hold(Event::LeftJoystickFire);
 
   const string_view holdjoy1 = myOSystem.settings().getString("holdjoy1");
   if(BSPF::containsIgnoreCase(holdjoy1, "U"))
-    handleEvent(Event::RightJoystickUp);
+    hold(Event::RightJoystickUp);
   if(BSPF::containsIgnoreCase(holdjoy1, "D"))
-    handleEvent(Event::RightJoystickDown);
+    hold(Event::RightJoystickDown);
   if(BSPF::containsIgnoreCase(holdjoy1, "L"))
-    handleEvent(Event::RightJoystickLeft);
+    hold(Event::RightJoystickLeft);
   if(BSPF::containsIgnoreCase(holdjoy1, "R"))
-    handleEvent(Event::RightJoystickRight);
+    hold(Event::RightJoystickRight);
   if(BSPF::containsIgnoreCase(holdjoy1, "F"))
-    handleEvent(Event::RightJoystickFire);
+    hold(Event::RightJoystickFire);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
