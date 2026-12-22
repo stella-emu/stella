@@ -365,7 +365,7 @@ bool CartDetector::isProbablyBF(ByteSpan image, Bankswitch::Type& type)
 {
   // BF carts store strings 'BFBF' and 'BFSC' starting at address $FFF8
   // This signature is attributed to "RevEng" of AtariAge
-  // Also accept the NUL-padded mapper name 
+  // Also accept the NUL-padded mapper name
   static constexpr std::array<uInt8, 4> bf   = { 'B', 'F', 'B', 'F' };
   static constexpr std::array<uInt8, 4> bf00 = { 'B', 'F', 0, 0 };
   static constexpr std::array<uInt8, 4> bfsc = { 'B', 'F', 'S', 'C' };
@@ -442,7 +442,7 @@ bool CartDetector::isProbablyDF(ByteSpan image, Bankswitch::Type& type)
 {
   // DF carts store strings 'DFDF' and 'DFSC' starting at address $FFF8
   // This signature is attributed to "RevEng" of AtariAge
-  // Also accept the NUL-padded mapper name 
+  // Also accept the NUL-padded mapper name
   static constexpr std::array<uInt8, 4> df   = { 'D', 'F', 'D', 'F' };
   static constexpr std::array<uInt8, 4> df00 = { 'D', 'F', 0, 0 };
   static constexpr std::array<uInt8, 4> dfsc = { 'D', 'F', 'S', 'C' };
@@ -539,7 +539,7 @@ bool CartDetector::isProbablyEF(ByteSpan image, Bankswitch::Type& type)
 {
   // Newer EF carts store strings 'EFEF' and 'EFSC' starting at address $FFF8
   // This signature is attributed to "RevEng" of AtariAge
-  // Also accept the NUL-padded mapper name 
+  // Also accept the NUL-padded mapper name
   static constexpr std::array<uInt8, 4> efef = { 'E', 'F', 'E', 'F' };
   static constexpr std::array<uInt8, 4> ef00 = { 'E', 'F', 0, 0 };
   static constexpr std::array<uInt8, 4> efsc = { 'E', 'F', 'S', 'C' };
@@ -586,7 +586,7 @@ bool CartDetector::isProbablyEFF(ByteSpan image)
   if(searchForBytes(image.last(8), effb))
     return true;
 
-  // Also accept the NUL-padded mapper name 
+  // Also accept the NUL-padded mapper name
   static constexpr std::array<uInt8, 4> eff0 = { 'E', 'F', 'F', 0 };
   if(searchForBytes(image.last(8), eff0))
     return true;
