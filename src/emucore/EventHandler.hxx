@@ -83,9 +83,12 @@ class EventHandler
     */
     void pollInput() {
       // Release any 'hold' events once the ROM has had time to see them
-      if(myClearEventsDelay > 0 && myState == EventHandlerState::EMULATION &&
-         --myClearEventsDelay == 0)
-        myEvent.clear();
+      if(myClearEventsDelay > 0 && myState == EventHandlerState::EMULATION)
+      {
+        --myClearEventsDelay;
+        if(myClearEventsDelay == 0)
+          myEvent.clear();
+      }
 
       // The input window is measured on the system clock; pass the current
       // cycle (0 when no console is loaded, e.g. in the launcher, where no
