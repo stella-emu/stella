@@ -218,8 +218,8 @@ honest, and both have cost real debugging time:
    ```cpp
    // CartRamWidget: the RAM view grows with the tab but has a height of its own
    const Common::Size natural = myRam->naturalSize();
-   col->addStretch(widgetItem(myRam, static_cast<int>(natural.w)), 1,
-                   static_cast<int>(natural.h));
+   col->addStretch(widgetItem(myRam, I32(natural.w)), 1,
+                   I32(natural.h));
    ```
 
 2. **A `Fixed` cell is never squeezed, so `minSize()` must count it.**
@@ -803,8 +803,8 @@ void MyTabbedDialog::layout()
   const Common::Size tabSize = myTab->naturalSize();
 
   myTab->setPos(xpos, VGAP + _th);
-  myTab->setWidth(static_cast<int>(tabSize.w));
-  myTab->setHeight(static_cast<int>(tabSize.h));
+  myTab->setWidth(I32(tabSize.w));
+  myTab->setHeight(I32(tabSize.h));
 
   _w = myTab->getWidth() + 2 * xpos;
   _h = _th + VGAP + myTab->getHeight() + VBORDER + buttonHeight + VBORDER;
@@ -1079,8 +1079,8 @@ void ComboDialog::layout()
   // for the button row below it (which the content knows nothing about)
   const Common::Size natural = root->naturalSize();
 
-  _w = std::max(static_cast<int>(natural.w), Dialog::buttonGroupWidth());
-  _h = _th + static_cast<int>(natural.h) + buttonHeight + VBORDER;
+  _w = std::max(I32(natural.w), Dialog::buttonGroupWidth());
+  _h = _th + I32(natural.h) + buttonHeight + VBORDER;
 
   root->doLayout(0, _th, _w, _h - _th);
 

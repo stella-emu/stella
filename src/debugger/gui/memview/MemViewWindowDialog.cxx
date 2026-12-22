@@ -419,7 +419,7 @@ void MemViewWindowDialog::createViews()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void MemViewWindowDialog::calcViewSizes(int totalWidth, int totalHeight)
 {
-  const int areaCount = static_cast<int>(myMainAreaScopes.size());
+  const int areaCount = I32(myMainAreaScopes.size());
   // Calculate the available size without all the scroll bars, borders and gaps
   const int netWidth = totalWidth - areaCount * MemViewWidget::getHFrameSize(_font, true);
   const int netHeight = totalHeight - MemViewWidget::getVFrameSize(_font, true);
@@ -444,7 +444,7 @@ void MemViewWindowDialog::calcViewSizes(int totalWidth, int totalHeight)
     {
       const double ratio = DBL(entry.myBytes) / DBL(totalBytes);
 
-      const int width = static_cast<int>(round(DBL(netWidth) * ratio));
+      const int width = I32(round(DBL(netWidth) * ratio));
       const int clampedWidth = std::max(MIN_ROM_WIDTH, width);
       const int deltaWidth = clampedWidth - width;
       // Subtract extra needs from the largest area

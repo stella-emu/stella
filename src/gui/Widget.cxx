@@ -1238,7 +1238,7 @@ void SliderWidget::drawWidget(bool hilite)
 
   // Draw the value and unit
   const int alignmentOffset = _valueRightAligned ?
-    std::max(_valueLabelWidth - (static_cast<int>(_valueLabel.size() + _valueUnit.size())
+    std::max(_valueLabelWidth - (I32(_valueLabel.size() + _valueUnit.size())
     * _fontWidth), 0) : 0;
   if((_valueLabelWidth - alignmentOffset) > 0)
     s.drawString(_font, _valueLabel + _valueUnit, _x + _w - _valueLabelWidth +

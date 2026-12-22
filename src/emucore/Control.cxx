@@ -146,7 +146,7 @@ bool Controller::saveSection(Serializer& out, const Controller& controller)
 
   const size_t end = out.position();
   out.setPosition(sizePos);
-  out.putInt(static_cast<uInt32>(end - sizePos - sizeof(uInt32)));
+  out.putInt(U32(end - sizePos - sizeof(uInt32)));
   out.setPosition(end);
 
   return true;
@@ -174,14 +174,14 @@ bool Controller::loadSection(Serializer& in, Controller& controller, bool& skipp
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 string_view Controller::getName(const Type type)
 {
-  assert(static_cast<std::size_t>(type) < CONTROLLER_INFO.size());
+  assert(SZT(type) < CONTROLLER_INFO.size());
   return CONTROLLER_INFO[std::to_underlying(type)].name;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 string_view Controller::getPropName(const Type type)
 {
-  assert(static_cast<std::size_t>(type) < CONTROLLER_INFO.size());
+  assert(SZT(type) < CONTROLLER_INFO.size());
   return CONTROLLER_INFO[std::to_underlying(type)].propName;
 }
 
