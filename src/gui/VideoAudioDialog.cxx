@@ -139,11 +139,6 @@ void VideoAudioDialog::addDisplayTab()
 
   myRendererDetected = new LabelWidget(pane, ifont, "Direct3D 11 detected");
 
-  // TIA interpolation
-  myTIAInterpolate = new CheckboxWidget(pane, _font, "Interpolation");
-  myTIAInterpolate->setToolTip("Blur emulated display.", Event::ToggleInter);
-  wid.push_back(myTIAInterpolate);
-
   // TIA zoom levels (will be dynamically filled later).  The sliders take their
   // track width from the renderer pop-up beside them, in the layout below
   myTIAZoomLbl = new LabelWidget(pane, _font, "Zoom");
@@ -233,8 +228,6 @@ void VideoAudioDialog::addDisplayTab()
     rendererRow->addStretch(alignedItem(myRendererDetected, HAlign::Fill, VAlign::Center));
 
     col.addAuto(std::move(rendererRow));
-    col.addSpace(VGAP);
-    col.addAuto(anchoredItem(myTIAInterpolate));
     col.addSpace(VGAP * 4);
     col.addAuto(labeledRow(myTIAZoomLbl, myTIAZoom));
     col.addSpace(VGAP);
@@ -855,9 +848,6 @@ void VideoAudioDialog::loadConfig()
   myRenderer->setSelected(settings.getString("video"), "auto");
   handleRendererChanged();
 
-  // TIA interpolation
-  myTIAInterpolate->setState(settings.getBool("tia.inter"));
-
   // TIA zoom levels
   // These are dynamically loaded, since they depend on the size of
   // the desktop and which renderer we're using
@@ -1031,9 +1021,6 @@ void VideoAudioDialog::saveConfig()
   // Renderer setting
   settings.setValue("video", myRenderer->getSelectedTag().toString());
 
-  // TIA interpolation
-  settings.setValue("tia.inter", myTIAInterpolate->getState());
-
   // Fullscreen
   settings.setValue("fullscreen", myFullscreen->getState());
   // Fullscreen stretch setting
@@ -1120,9 +1107,6 @@ void VideoAudioDialog::saveConfig()
   // Finally, issue a complete framebuffer re-initialization...
   instance().createFrameBuffer();
 
-  // ... and apply potential setting changes to the TIA surface
-  instance().frameBuffer().tiaSurface().updateSurfaceSettings();
-
   /////////////////////////////////////////////////////////////////////////////
   // Audio tab
   AudioSettings& audioSettings = instance().audioSettings();
@@ -1179,7 +1163,6 @@ void VideoAudioDialog::setDefaults()
     {
       myRenderer->setSelectedIndex(0);
       handleRendererChanged();
-      myTIAInterpolate->setState(false);
       // screen size
       myFullscreen->setState(false);
       myUseStretch->setState(false);
@@ -1312,9 +1295,6 @@ void VideoAudioDialog::loadTVAdjustables(NTSCFilter::Preset preset)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void VideoAudioDialog::handleRendererChanged()
 {
-  const bool enable = myRenderer->getSelectedTag().toString() != "software";
-  myTIAInterpolate->setEnabled(enable);
-
   // Name what 'Auto' actually resolved to
   string label;
   if(myRenderer->getSelectedTag().toString() == "auto")

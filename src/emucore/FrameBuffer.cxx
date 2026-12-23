@@ -979,9 +979,9 @@ void FrameBuffer::setPauseDelay() const
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 shared_ptr<FBSurface> FrameBuffer::allocateSurface(
-    WindowState& win, int w, int h, ScalingInterpolation inter, const uInt32* data)
+    WindowState& win, int w, int h, const uInt32* data)
 {
-  win.surfaceList.push_back(win.backend->createSurface(w, h, inter, data));
+  win.surfaceList.push_back(win.backend->createSurface(w, h, data));
   return win.surfaceList.back();
 }
 
@@ -1191,36 +1191,6 @@ void FrameBuffer::saveWindowPosition(uInt32 windowId) const
       saveCurrentWindowPosition(win);
       return;
     }
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void FrameBuffer::handlePixelSizeChanged(uInt32 windowId)
-{
-  for(WindowState& win: myWindows)
-  {
-    if(!win.backend || win.backend->windowId() != windowId)
-      continue;
-
-    if(!win.backend->refreshPixelDensity())
-      return;
-
-    // Reloading rebuilds each surface's blitter at the new scale
-    if(&win == &myPrimaryWindow)
-    {
-      resetSurfaces(win);
-      return;
-    }
-
-    // update() only draws the primary window; a secondary window draws its
-    // own container (skipped while it is hidden)
-    for(const auto& surface: win.surfaceList)
-      surface->reload();
-  #ifdef GUI_SUPPORT
-    if(win.container)
-      renderSecondaryWindow(*win.container, UpdateMode::REDRAW);
-  #endif
-    return;
-  }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

@@ -87,7 +87,7 @@ class VideoAudioDialog : public Dialog
     // Loads the given preset's sharpness/resolution/artifacts/fringing/
     // bleed into the custom sliders
     void loadTVAdjustables(NTSCFilter::Preset preset);
-    // Disables interpolation when the software renderer is selected
+    // Handles label change
     void handleRendererChanged();
     // Enables the custom-palette adjustables only when the 'Custom'
     // palette is selected
@@ -138,7 +138,6 @@ class VideoAudioDialog : public Dialog
     LabelWidget* myRendererLbl{nullptr};
     PopUpWidget*    myRenderer{nullptr};
     LabelWidget*    myRendererDetected{nullptr};
-    CheckboxWidget* myTIAInterpolate{nullptr};
     CheckboxWidget* myFullscreen{nullptr};
     CheckboxWidget* myUseStretch{nullptr};
     LabelWidget*    myTVOverscanLbl{nullptr};

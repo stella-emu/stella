@@ -34,9 +34,7 @@ MODULE_OBJS := \
 	src/common/UpdateChecker.o \
 	src/common/VideoModeHandler.o \
 	src/common/ZipHandler.o \
-	src/common/sdl_blitter/BilinearBlitter.o \
-	src/common/sdl_blitter/QisBlitter.o \
-	src/common/sdl_blitter/BlitterFactory.o \
+	src/common/BlitterSDL.o \
 	src/common/repository/KeyValueRepositoryPropertyFile.o \
 	src/common/repository/KeyValueRepositoryJsonFile.o \
 	src/common/repository/KeyValueRepositoryConfigfile.o \

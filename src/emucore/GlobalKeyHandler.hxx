@@ -74,7 +74,6 @@ class GlobalKeyHandler
       PHOSPHOR,
       SCANLINES,
       SCANLINE_MASK,
-      INTERPOLATION,
       BEZEL,
       // *** Input group ***
       DIGITAL_DEADZONE,

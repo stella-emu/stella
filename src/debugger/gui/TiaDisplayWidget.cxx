@@ -278,8 +278,7 @@ void TiaDisplayWidget::drawWidget(bool hilite)
     // and so collapses to a zero-size texture (black) for any sub-1x fit, and
     // 'blur' is bilinear, which softens the pixels.
     myTiaSurface = FrameBuffer::allocateSurface(dialog().window(),
-      TIAConstants::frameBufferWidth, TIAConstants::frameBufferHeight,
-      ScalingInterpolation::none);
+      TIAConstants::frameBufferWidth, TIAConstants::frameBufferHeight);
     myTiaSurface->setVisible(true);
 
     // Pixel-locked overlay layer (electron-beam cursor, future TIA-aligned
@@ -287,8 +286,7 @@ void TiaDisplayWidget::drawWidget(bool hilite)
     // src/dst rectangles; blended so its transparent background lets the image
     // show through and only the drawn marks appear on top.
     myMarkSurface = FrameBuffer::allocateSurface(dialog().window(),
-      TIAConstants::frameBufferWidth, TIAConstants::frameBufferHeight,
-      ScalingInterpolation::none);
+      TIAConstants::frameBufferWidth, TIAConstants::frameBufferHeight);
     myMarkSurface->setVisible(true);
     myMarkSurface->enableBlend(true);
     myMarkSurface->setBlendLevel(100);

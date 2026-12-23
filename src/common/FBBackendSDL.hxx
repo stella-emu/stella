@@ -63,14 +63,6 @@ class FBBackendSDL : public FBBackend
     bool hasRenderTargetSupport() const { return myRenderTargetSupport; }
 
     /**
-      Is the window-to-renderer scale a non-integer (e.g. 1.25 or 1.5)?
-     */
-    bool hasFractionalScale() const {
-      return myWindowW > 0 && myWindowH > 0 &&
-             (myRenderW % myWindowW != 0 || myRenderH % myWindowH != 0);
-    }
-
-    /**
       Transform from window to renderer coordinates, x direction
      */
     int scaleX(int x) const override { return (x * myRenderW) / myWindowW; }
@@ -190,12 +182,6 @@ class FBBackendSDL : public FBBackend
       Refresh cached window/renderer dimensions after an external resize.
     */
     void refreshDimensions() override;
-
-    /**
-      Refresh cached window/renderer dimensions after a pixel density change.
-    */
-    bool refreshPixelDensity() override;
-
     void beginLiveResize() override;
     void endLiveResize() override;
     void setVSyncEnabled(bool enable) override;
@@ -215,14 +201,12 @@ class FBBackendSDL : public FBBackend
 
       @param w      The requested width of the new surface.
       @param h      The requested height of the new surface.
-      @param inter  Interpolation mode
       @param data   If non-null, use the given data values as a static surface
     */
     unique_ptr<FBSurface>
         createSurface(
           uInt32 w,
           uInt32 h,
-          ScalingInterpolation inter,
           const uInt32* data
         ) override;
 

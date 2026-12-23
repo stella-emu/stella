@@ -138,11 +138,8 @@ void RomImageWidget::parseProperties(const FSNode& node, bool full)
   // only draw certain parts of it
   if(mySurface == nullptr)
   {
-    mySurface = FrameBuffer::allocateSurface(dialog().window(),
-                                             _w, myImageHeight,
-                                             ScalingInterpolation::blur);
-    myFrameSurface = FrameBuffer::allocateSurface(dialog().window(), 1, 1,
-                                                  ScalingInterpolation::sharp);
+    mySurface = FrameBuffer::allocateSurface(dialog().window(), _w, myImageHeight);
+    myFrameSurface = FrameBuffer::allocateSurface(dialog().window(), 1, 1);
     myFrameSurface->setVisible(true);
 
     dialog().addRenderCallback([this] {

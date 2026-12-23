@@ -21,7 +21,7 @@
 #include "bspf.hxx"
 #include "FBSurface.hxx"
 #include "FBBackendSDL.hxx"
-#include "sdl_blitter/Blitter.hxx"
+#include "BlitterSDL.hxx"
 
 /**
   An FBSurface suitable for the SDL Render2D API, making use of hardware
@@ -32,10 +32,8 @@
 class FBSurfaceSDL : public FBSurface
 {
   public:
-    FBSurfaceSDL(FBBackendSDL& backend, uInt32 width, uInt32 height,
-                 ScalingInterpolation inter, const uInt32* staticData);
-    FBSurfaceSDL(FBBackendSDL& backend, SDL_Surface* surface,
-                 ScalingInterpolation inter);
+    FBSurfaceSDL(FBBackendSDL& backend, uInt32 width, uInt32 height, const uInt32* staticData);
+    FBSurfaceSDL(FBBackendSDL& backend, SDL_Surface* surface);
     ~FBSurfaceSDL() override;
 
     // Most of the surface drawing primitives are implemented in FBSurface;
@@ -67,7 +65,6 @@ class FBSurfaceSDL : public FBSurface
 
     void enableBlend(bool enable) override;
     void setBlendLevel(uInt32 percent) override;
-    void setScalingInterpolation(ScalingInterpolation) override;
 
   private:
     bool setSrcPosInternal(uInt32 x, uInt32 y) {
@@ -121,8 +118,7 @@ class FBSurfaceSDL : public FBSurface
   private:
     FBBackendSDL& myBackend;
 
-    unique_ptr<Blitter> myBlitter;
-    ScalingInterpolation myInterpolationMode{ScalingInterpolation::none};
+    unique_ptr<BlitterSDL> myBlitter;
 
     SDL_Surface* mySurface{nullptr};
     SDL_Rect mySrcR{-1, -1, -1, -1}, myDstR{-1, -1, -1, -1};
