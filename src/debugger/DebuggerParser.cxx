@@ -1189,7 +1189,7 @@ void DebuggerParser::executeCheat()
 
   for(const auto& cheat: argStrings)
   {
-    if(debugger.myOSystem.cheat().add("DBG", cheat))
+    if(debugger.myOSystem.cheat().add("DBG " + cheat, cheat))
       commandResult << "cheat code " << cheat << " enabled\n";
     else
       commandResult << error("invalid cheat code ") << cheat << '\n';

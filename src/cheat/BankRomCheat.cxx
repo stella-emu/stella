@@ -18,6 +18,7 @@
 #include "Console.hxx"
 #include "Cart.hxx"
 #include "OSystem.hxx"
+#include "System.hxx"
 #include "BankRomCheat.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -31,10 +32,16 @@ BankRomCheat::BankRomCheat(OSystem& os, string_view name, string_view code)
   address = 0xf000 + BSPF::stoi<16>(myCode.substr(2, 3));
   value = U8(BSPF::stoi<16>(myCode.substr(5, 2)));
   count = U8(BSPF::stoi<16>(myCode.substr(7, 1)) + 1);
+}
 
-  // Back up original data; we need this if the cheat is ever disabled
-  for(int i = 0; std::cmp_less(i, count); ++i)
-    savedRom[i] = myOSystem.console().cartridge().peekOob(address + i);
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+BankRomCheat::BankRomCheat(OSystem& os, string_view name, string_view code,
+                           uInt16 addr, uInt8 val, uInt8 cnt)
+  : Cheat(os, name, code),
+    address{addr},
+    value{val},
+    count{cnt}
+{
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -47,15 +54,14 @@ bool BankRomCheat::enable()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool BankRomCheat::disable()
 {
-  const int oldBank = myOSystem.console().cartridge().getBank(address);
-  myOSystem.console().cartridge().bank(bank);
-
-  for(int i = 0; std::cmp_less(i, count); ++i)
-    myOSystem.console().cartridge().patch(address + i, savedRom[i]);
-
-  myOSystem.console().cartridge().bank(oldBank);
-
-  return myEnabled = false;
+  if(myEnabled)
+  {
+    patchBank([this](uInt16 addr, uInt8& saved) {
+      myOSystem.console().cartridge().patch(addr, saved);
+    });
+    myEnabled = false;
+  }
+  return myEnabled;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -63,14 +69,42 @@ void BankRomCheat::evaluate()
 {
   if(!myEnabled)
   {
-    const int oldBank = myOSystem.console().cartridge().getBank(address);
-    myOSystem.console().cartridge().bank(bank);
-
-    for(int i = 0; std::cmp_less(i, count); ++i)
-      myOSystem.console().cartridge().patch(address + i, value);
-
-    myOSystem.console().cartridge().bank(oldBank);
-
+    patchBank([this](uInt16 addr, uInt8& saved) {
+      // Back up original data; we need this if the cheat is ever disabled
+      saved = myOSystem.console().system().peekOob(addr);
+      myOSystem.console().cartridge().patch(addr, value);
+    });
     myEnabled = true;
   }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void BankRomCheat::patchBank(const PatchFunc& patchByte)
+{
+  const System& system = myOSystem.console().system();
+  Cartridge& cart = myOSystem.console().cartridge();
+  const uInt16 segments = cart.segmentCount();
+  const auto segmentAddress = [segments](uInt16 segment) {
+    return U16(0xf000 + segment * (4_KB / segments));
+  };
+
+  std::vector<uInt16> oldBanks(segments);
+  for(uInt16 s = 0; s < segments; ++s)
+    oldBanks[s] = cart.getBank(segmentAddress(s));
+
+  cart.bank(bank, U16((address & 0x0fffU) / (4_KB / segments)));
+
+  for(uInt8 i = 0; i < count; ++i)
+  {
+    const auto addr = U16(0xf000 | (address + i));
+
+    // The write port of cart RAM can't be read, and hence not be restored
+    if(system.getPageAccessType(addr) != System::PageAccessType::WRITE)
+      patchByte(addr, savedRom[i]);
+  }
+
+  // Some carts always switch the same segment, so check all of them
+  for(uInt16 s = 0; s < segments; ++s)
+    if(cart.getBank(segmentAddress(s)) != oldBanks[s])
+      cart.bank(oldBanks[s], s);
 }

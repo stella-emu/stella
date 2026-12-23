@@ -438,19 +438,23 @@ bool CartridgeEnhanced::isRamBank(uInt16 address) const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeEnhanced::patch(uInt16 address, uInt8 value)
 {
-  if(isRamBank(address))
+  if(!(address & ROM_OFFSET))
+  {
+    // Not in the cart, e.g. code running in RIOT RAM
+    mySystem->pokeOob(address, value);
+  }
+  else if(isRamBank(address))
   {
     myRAM[ramAddressSegmentOffset(address) + (address & myRamMask)] = value;
   }
   else
   {
-    if(SZT(address & myBankMask) < myRamSize * 2)
+    if((address & ROM_MASK) < myRomOffset)
     {
       // Normally, a write to the read port won't do anything
       // However, the patch command is special in that ignores such
       // cart restrictions
       myRAM[address & myRamMask] = value;
-      mySystem->pokeOob(address, value); // keep RIOT RAM in sync
     }
     else
       myImage[romAddressSegmentOffset(address) + (address & myBankMask)] = value;

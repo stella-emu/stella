@@ -165,6 +165,8 @@
     - '-listrominfo' output in the wrong order
     - Potential memory corruption in DPC+ and CDF (issue #127)
     - Autodetection writing to SaveKey/AtariVox EEPROM (issue #1191)
+    - ROM cheats restoring wrong data when disabled, switching banks or
+      changing cart RAM, and crashing on 0840, MDM and CompuMate carts
     - TV jitter and player sprite state not surviving a state load
 
   * Fixed analog sticks being impossible to map in Input settings when
@@ -311,6 +313,8 @@
       breakpoints and traps, no longer disturbs the emulation (clearing
       timer flags, switching banks, advancing a MovieCart, etc.)
       (issue #299)
+    - 'rom' command can now patch code in RIOT RAM for more cart types
+      (issue #874)
     - Fixed 'saveRom' for 4K CommaVid ROMs writing the ROM twice and losing
       the saved RAM
     - Fixed breakpoints in bank 255
