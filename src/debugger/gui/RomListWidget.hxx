@@ -128,7 +128,7 @@ class RomListWidget : public EditableWidget
     unique_ptr<RomListSettings>    myMenu;
     unique_ptr<DisasmColorsDialog> myDisasmColorsDialog;
 
-    // Cached rendering colours, indexed by DisasmSegColor (0..14).
+    // Cached rendering colours, indexed by DisasmSegColor (0..21).
     CartDebug::DisasmColorMap myDisasmColorMap{};
     ScrollBarWidget* myScrollBar{nullptr};
 

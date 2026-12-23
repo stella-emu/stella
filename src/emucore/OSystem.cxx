@@ -438,6 +438,7 @@ string OSystem::manualURL(string_view anchor)
     { "M6532Search",             "debugger-widgets" },
     { "Disassembly",             "debugger-widgets" },
     { "DisassemblySettings",     "debugger-widgets" },
+    { "DisassemblyColors",       "debugger-widgets" },
     { "BankswitchInformation",   "debugger-widgets" },
     { "CartridgeRAMInformation", "debugger-widgets" },
     { "MemoryView",              "debugger-widgets" },

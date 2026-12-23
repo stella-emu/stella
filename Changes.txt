@@ -240,6 +240,10 @@
       RAM, self-modified code marked with '~', and code search seeded by
       access counts; currently doesn't support all bankswitch schemes, and
       needs further testing (issue #604)
+    - Added syntax colouring to the disassembly, with separate colours for
+      labels, instructions, operands and data types; several themes are
+      included, and each colour can be customized.  Off by default; select
+      'Disassembly colors' in the right-click menu (issue #924)
     - dbg.logexec; new option to log debugger script execution output
       to a file, also adds dbg.script command-line parameter (issue #1121)
     - CPU register address tracking improved; better display of addresses

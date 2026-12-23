@@ -63,6 +63,7 @@ class RomListSettings : public Dialog, public CommandSender
     CheckboxWidget* myShowAddresses{nullptr};
     CheckboxWidget* myShowGFXBinary{nullptr};
     CheckboxWidget* myUseRelocation{nullptr};
+    ButtonWidget*   myColors{nullptr};
 
   private:
     // Following constructors and assignment operators not supported
