@@ -102,7 +102,7 @@ CartridgeCDF::CartridgeCDF(ByteSpan image, string_view md5,
 
   this->setInitialState();  // NOLINT(clang-analyzer-optin.cplusplus.VirtualCall)
 
-  myPlusROM = std::make_unique<PlusROM>(mySettings, *this);
+  myPlusROM = std::make_unique<PlusROM>(mySettings);
 
   // Determine whether we have a PlusROM cart
   myPlusROM->initialize(myImage);

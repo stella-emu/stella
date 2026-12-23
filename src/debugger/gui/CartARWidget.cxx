@@ -181,9 +181,7 @@ void CartridgeARWidget::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
       (myWriteEnable->getState() ? 0b010U : 0U) |
       (myRomPower->getState() ? 0U : 0b001U));
 
-    myCart.unlockHotspots();
     myCart.bank(configuration);
-    myCart.lockHotspots();
     invalidate();
   }
 }

@@ -370,17 +370,6 @@ class Debugger : public DialogContainer
     bool patchROM(uInt16 addr, uInt8 value);
 
     /**
-      Normally, accessing RAM or ROM during emulation can possibly trigger
-      bankswitching or other inadvertent changes.  However, when we're in
-      the debugger, we'd like to inspect values without restriction.  The
-      read/write state must therefore be locked before accessing values,
-      and unlocked for normal emulation to occur.
-    */
-    void lockSystem();
-    void unlockSystem();
-    bool systemIsLocked() const { return mySystemIsLocked; }
-
-    /**
       Answers whether the debugger can be exited.  Currently this only
       happens when no other dialogs are active.
     */
@@ -463,7 +452,6 @@ class Debugger : public DialogContainer
 
     unique_ptr<DebuggerDialog> myDialog;
 
-    bool mySystemIsLocked{false};
     unique_ptr<DebuggerParser> myParser;
     unique_ptr<CartDebug>      myCartDebug;
     unique_ptr<CpuDebug>       myCpuDebug;

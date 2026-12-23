@@ -116,8 +116,6 @@ void CartridgeE7Widget::loadConfig()
 void CartridgeE7Widget::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
                                       int data, int id)
 {
-  myCart.unlockHotspots();
-
   switch(cmd)
   {
     case Cmd::LowerChanged:
@@ -130,7 +128,6 @@ void CartridgeE7Widget::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
       break;
   }
 
-  myCart.lockHotspots();
   invalidate();
 }
 

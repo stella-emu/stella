@@ -307,6 +307,10 @@
     - Fixed crash using the mouse wheel in the TIA zoom window (issue #1141)
     - Fixed false 'write to read port' breaks on E7 carts (issue #1105)
     - Out-of-band peek/poke no longer increase access counters (issue #1178)
+    - Inspecting memory in the debugger, including from conditional
+      breakpoints and traps, no longer disturbs the emulation (clearing
+      timer flags, switching banks, advancing a MovieCart, etc.)
+      (issue #299)
     - Fixed 'saveRom' for 4K CommaVid ROMs writing the ROM twice and losing
       the saved RAM
     - Fixed breakpoints in bank 255

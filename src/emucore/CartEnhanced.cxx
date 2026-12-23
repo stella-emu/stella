@@ -47,7 +47,7 @@ CartridgeEnhanced::CartridgeEnhanced(ByteSpan image, string_view md5,
   // Store full image scope to be accessible by getImage()
   myImageScopes[ImageScope::FULL] = myImage;
 
-  myPlusROM = std::make_unique<PlusROM>(mySettings, *this);
+  myPlusROM = std::make_unique<PlusROM>(mySettings);
 
   // Determine whether we have a PlusROM cart
   myPlusROM->initialize(myImage);

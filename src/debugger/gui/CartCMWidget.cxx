@@ -205,11 +205,9 @@ void CartridgeCMWidget::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
 {
   if(cmd == Cmd::BankChanged)
   {
-    myCart.unlockHotspots();
     myCart.mySWCHA &= 0xFCU;
     myCart.mySWCHA |= U32(myBank->getSelected());
     myCart.bank(myCart.mySWCHA & 0x03U);
-    myCart.lockHotspots();
     invalidate();
   }
 }

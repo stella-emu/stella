@@ -50,7 +50,7 @@ class PlusROMRequest;
 class PlusROM : public Serializable
 {
   public:
-    PlusROM(const Settings& settings, const Cartridge& cart);
+    explicit PlusROM(const Settings& settings);
     ~PlusROM() override = default;
 
   public:
@@ -180,7 +180,6 @@ class PlusROM : public Serializable
 
   private:
     const Settings& mySettings;
-    const Cartridge& myCart;
 
     bool myIsPlusROM{false};
     bool myIsEnabled{true};

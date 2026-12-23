@@ -468,9 +468,7 @@ void CartridgeBUSWidget::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
 {
   if(cmd == Cmd::BankChanged)
   {
-    myCart.unlockHotspots();
     myCart.bank(myBank->getSelected());
-    myCart.lockHotspots();
     invalidate();
   }
   else

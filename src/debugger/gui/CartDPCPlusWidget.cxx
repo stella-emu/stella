@@ -315,9 +315,7 @@ void CartridgeDPCPlusWidget::handleCommand(CommandSender* sender, GuiCmd::Code c
 {
   if(cmd == Cmd::BankChanged)
   {
-    myCart.unlockHotspots();
     myCart.bank(myBank->getSelected());
-    myCart.lockHotspots();
     invalidate();
   }
   else

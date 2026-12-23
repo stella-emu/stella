@@ -184,9 +184,8 @@ class PlusROMRequest {
 };
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-PlusROM::PlusROM(const Settings& settings, const Cartridge& cart)
-  : mySettings{settings},
-    myCart{cart}
+PlusROM::PlusROM(const Settings& settings)
+  : mySettings{settings}
 {
 }
 

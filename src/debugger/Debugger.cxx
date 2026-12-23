@@ -384,9 +384,7 @@ string Debugger::invIfChanged(int reg, int oldReg)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Debugger::reset()
 {
-  unlockSystem();
   mySystem->reset();
-  lockSystem();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -410,16 +408,12 @@ string Debugger::setRAM(const IntArray& args)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Debugger::saveState(int state)
 {
-  // Saving a state is implicitly a read-only operation, so we keep the
-  // system locked, so no changes can occur
   myOSystem.state().saveState(state);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Debugger::saveAllStates()
 {
-  // Saving states is implicitly a read-only operation, so we keep the
-  // system locked, so no changes can occur
   myOSystem.state().rewindManager().saveAllStates();
 }
 
@@ -428,11 +422,7 @@ void Debugger::loadState(int state)
 {
   // We're loading a new state, so we start with a clean slate
   mySystem->clearDirtyPages();
-
-  // State loading could initiate a bankswitch, so we allow it temporarily
-  unlockSystem();
   myOSystem.state().loadState(state);
-  lockSystem();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -440,11 +430,7 @@ void Debugger::loadAllStates()
 {
   // We're loading new states, so we start with a clean slate
   mySystem->clearDirtyPages();
-
-  // State loading could initiate a bankswitch, so we allow it temporarily
-  unlockSystem();
   myOSystem.state().rewindManager().loadAllStates();
-  lockSystem();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -456,7 +442,6 @@ int Debugger::step(bool save)
   const uInt64 startCycle = mySystem->cycles();
   auto& tia = myOSystem.console().tia();
 
-  unlockSystem();
   tia.updateScanlineByStep();
   // A break at the current cycle (breakpoint at PC, or a trap hit by the
   // previous step) stops the first attempt before anything executes; the
@@ -464,7 +449,6 @@ int Debugger::step(bool save)
   if(mySystem->cycles() == startCycle)
     tia.updateScanlineByStep();
   tia.flushLineCache();
-  lockSystem();
 
   if(save)
     addState("step");
@@ -504,13 +488,11 @@ int Debugger::trace(uInt32 count)
         setBreakPoint(targetPC, bank, BreakpointMap::ONE_SHOT);
       }
 
-      unlockSystem();
       mySystem->m6502().execute(11900000); // max. ~10 seconds
       // As in step(), a break at the current cycle blocks the first attempt
       if(mySystem->cycles() == jsrCycle)
         mySystem->m6502().execute(11900000);
       myOSystem.console().tia().flushLineCache();
-      lockSystem();
 
       // Execution can stop before the temporary breakpoint is hit (even at
       // the return address, e.g. by a stack read trap); a stale one would
@@ -804,12 +786,9 @@ void Debugger::nextScanline(int lines)
   const auto label = std::format("scanline + {}", lines);
 
   saveOldState();
-  unlockSystem();
 
   for(int i = 0; i < lines; ++i)
     myOSystem.console().tia().updateScanline();
-
-  lockSystem();
 
   addState(label);
   myOSystem.console().tia().flushLineCache();
@@ -821,7 +800,6 @@ void Debugger::nextFrame(int frames)
   string buf = std::format("frame + {}", frames);
 
   saveOldState();
-  unlockSystem();
 
   DispatchResult dispatchResult;
   auto& tia = myOSystem.console().tia();
@@ -836,7 +814,6 @@ void Debugger::nextFrame(int frames)
     --frames;
   }
 
-  lockSystem();
   addState(buf);
 }
 
@@ -853,13 +830,10 @@ uInt16 Debugger::windStates(uInt16 numStates, bool unwind, string& message)
   RewindManager& r = myOSystem.state().rewindManager();
 
   saveOldState();
-  unlockSystem();
 
   const uInt64 startCycles = myOSystem.console().system().cycles();
   const uInt16 winds = r.windStates(numStates, unwind);
   message = r.getUnitString(myOSystem.console().system().cycles() - startCycles);
-
-  lockSystem();
 
   updateRewindbuttons(r);
   return winds;
@@ -914,12 +888,10 @@ void Debugger::saveOldState(bool clearDirtyPages)
   if(clearDirtyPages)
     mySystem->clearDirtyPages();
 
-  lockSystem();
   myCartDebug->saveOldState();
   myCpuDebug->saveOldState();
   myRiotDebug->saveOldState();
   myTiaDebug->saveOldState();
-  unlockSystem();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -942,8 +914,6 @@ void Debugger::setStartState()
   if(myOSystem.settings().getBool("dbg.memview"))
     myMemViewWindowPending = true;
 
-  // Lock the bus each time the debugger is entered, so we don't disturb anything
-  lockSystem();
   myPendingExit = PendingExit::None;
 
   // Save initial state and add it to the rewind list (except when in currently rewinding)
@@ -969,9 +939,6 @@ void Debugger::setQuitState()
 
   myDialog->saveConfig();
   saveOldState();
-
-  // Bus must be unlocked for normal operation when leaving debugger mode
-  unlockSystem();
 
   // execute one instruction on quit. If we're
   // sitting at a breakpoint/trap, this will get us past it.
@@ -1347,20 +1314,6 @@ void Debugger::getCompletions(string_view in, StringList& list,
       if(compare[fuzziness](reg.name, in))
         list.emplace_back(reg.name);
   }
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void Debugger::lockSystem()
-{
-  myConsole->cartridge().lockHotspots();
-  mySystemIsLocked = true;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void Debugger::unlockSystem()
-{
-  myConsole->cartridge().unlockHotspots();
-  mySystemIsLocked = false;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

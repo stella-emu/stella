@@ -692,9 +692,6 @@ void MemViewWidget::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
         if (address.valid)
         {
           Debugger& debugger = instance().debugger();
-          const bool wasLocked = debugger.systemIsLocked();
-          if (!wasLocked)
-            debugger.lockSystem();
 
           // Build debugger command
           string command;
@@ -723,8 +720,6 @@ void MemViewWidget::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
 
           // Run
           message = debugger.parser().run(command);
-          if (!wasLocked)
-            debugger.unlockSystem();
         }
         else
         {

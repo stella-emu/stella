@@ -105,15 +105,6 @@ class Cartridge : public Device
     */
     bool saveROM(const FSNode& out) const;
 
-    /**
-      Lock/unlock bankswitching and other hotspot capabilities. The debugger
-      will lock the hotspots before querying the cart state, otherwise reading
-      values could inadvertantly cause e.g. a bankswitch to occur.
-    */
-    void lockHotspots()   { myHotspotsLocked = true;  }
-    void unlockHotspots() { myHotspotsLocked = false; }
-    bool hotspotsLocked() const { return myHotspotsLocked; }
-
     void enableRandomHotspots(bool enable) { myRandomHotspots = enable; }
 
     /**
@@ -665,10 +656,6 @@ class Cartridge : public Device
   private:
     // The startup bank to use (where to look for the reset vector address)
     uInt16 myStartBank{0};
-
-    // If myHotspotsLocked is true, ignore attempts at bankswitching. This is used
-    // by the debugger, when disassembling/dumping ROM.
-    bool myHotspotsLocked{false};
 
     // Contains various info about this cartridge
     // This needs to be stored separately from child classes, since

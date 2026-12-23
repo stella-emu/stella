@@ -73,9 +73,7 @@ string CartDisassemblyWriter::save(string path)
   vector<uInt16> bankOrigins(romBankCount);
   for(uInt16 b = 0; b < romBankCount; ++b)
   {
-    cart.unlockHotspots();
     cart.bank(b);
-    cart.lockHotspots();
     bankOrigins[b] = cart.bankOrigin(b);
   }
 
@@ -106,9 +104,7 @@ string CartDisassemblyWriter::save(string path)
 
   for(int bank = 0; std::cmp_less(bank, romBankCount); ++bank)
   {
-    cart.unlockHotspots();
     cart.bank(bank);
-    cart.lockHotspots();
 
     CartDebug::BankInfo& info = myCartDebug.myBankInfo[bank];
 
@@ -265,9 +261,7 @@ string CartDisassemblyWriter::save(string path)
       buf += '\n';
     }
   }
-  cart.unlockHotspots();
   cart.bank(oldBank);
-  cart.lockHotspots();
 
   // Some boilerplate, similar to what DiStella adds
   const auto timeinfo = BSPF::localTime();

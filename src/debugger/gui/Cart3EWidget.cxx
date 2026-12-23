@@ -176,9 +176,7 @@ void Cartridge3EWidget::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
       myBankWidgets[0]->setSelectedIndex(0);
     }
   }
-  myCart.unlockHotspots();
   myCart.bank(bank);
-  myCart.lockHotspots();
   invalidate();
 }
 
