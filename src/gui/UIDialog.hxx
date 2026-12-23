@@ -93,6 +93,9 @@ class UIDialog : public Dialog, public CommandSender
     CheckboxWidget* myAutoPalette{nullptr};
     LabelWidget*    myDialogFontLbl{nullptr};
     PopUpWidget*    myDialogFontPopup{nullptr};
+    LabelWidget*    myDebuggerFontLbl{nullptr};
+    PopUpWidget*    myDebuggerFontPopup{nullptr};
+    PopUpWidget*    myDebuggerFontStylePopup{nullptr};
     LabelWidget*    myHidpiLbl{nullptr};
     PopUpWidget*    myHidpiPopup{nullptr};
     LabelWidget*    myPositionLbl{nullptr};

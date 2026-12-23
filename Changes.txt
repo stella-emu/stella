@@ -120,6 +120,9 @@
     - Dialogs use a smaller font when the TIA window is too small for
       the selected one (setting is unchanged), and 'Dialog too large'
       suggests a fix (issue #1200)
+    - Removed the 'Debugger' tab from Developer settings; the debugger
+      font is now in User Interface settings, and 'Trap on ghost reads'
+      is in the 'Emulation' tab
 
   * Added 'sscrop' commandline argument and associated UI item that
     crops saved PNG snapshots, removing black borders (issue #1106).

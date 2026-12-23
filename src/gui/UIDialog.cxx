@@ -35,7 +35,7 @@
 #include "FontManager.hxx"
 #include "LauncherDialog.hxx"
 #ifdef DEBUGGER_SUPPORT
-  #include "DebuggerDialog.hxx"
+  #include "Debugger.hxx"
 #endif
 #include "UIDialog.hxx"
 
@@ -91,6 +91,30 @@ UIDialog::UIDialog(OSystem& osystem, DialogContainer& parent,
   myDialogFontLbl = new LabelWidget(lookPane, font, "Dialogs font");
   myDialogFontPopup = new PopUpWidget(lookPane, font, items);
   wid.push_back(myDialogFontPopup);
+
+  // Debugger font
+  items.clear();
+  for(const auto& entry: FontManager::debuggerFonts())
+    VarList::push_back(items, entry.label, entry.name);
+  myDebuggerFontLbl = new LabelWidget(lookPane, font, "Debugger font");
+  myDebuggerFontPopup = new PopUpWidget(lookPane, font, items);
+  wid.push_back(myDebuggerFontPopup);
+
+  // Debugger font style (bold labels vs. text, etc), beside the font itself
+  items.clear();
+  VarList::push_back(items, "Normal", "0");
+  VarList::push_back(items, "Bold labels", "1");
+  VarList::push_back(items, "Bold text", "2");
+  VarList::push_back(items, "All bold", "3");
+  myDebuggerFontStylePopup = new PopUpWidget(lookPane, font, items);
+  myDebuggerFontStylePopup->setToolTip("Use a bold font for the debugger's labels,\n"
+                                       "for its text, or for both.");
+  wid.push_back(myDebuggerFontStylePopup);
+#ifndef DEBUGGER_SUPPORT
+  myDebuggerFontLbl->setEnabled(false);
+  myDebuggerFontPopup->setEnabled(false);
+  myDebuggerFontStylePopup->setEnabled(false);
+#endif
 
   // Enable HiDPI mode
   items.clear();
@@ -174,8 +198,8 @@ UIDialog::UIDialog(OSystem& osystem, DialogContainer& parent,
 
   lookPane->setHelpAnchor("UserInterface");
 
-  // Described once, run on every resize: a grid, since three controls have a checkbox
-  // beside them sharing a column, and the other rows span across it
+  // Described once, run on every resize: a grid, since some controls have a second
+  // one beside them sharing a column, and the other rows span across it
   lookPane->setLayout([this](GUI::BoxLayout& col) {
     using GUI::GridLayout;
     using GUI::anchoredItem;
@@ -190,23 +214,24 @@ UIDialog::UIDialog(OSystem& osystem, DialogContainer& parent,
     // The sliders and the pop-ups each have a separate label beside them; all
     // share one label column so their value boxes and tracks line up down the tab
     GUI::alignLabels({{myPalette1Lbl}, {myPalette2Lbl}, {myDialogFontLbl},
-                      {myHidpiLbl}, {myPositionLbl}, {myListDelaySliderLbl},
-                      {myWheelLinesSliderLbl}, {myDoubleClickSliderLbl},
-                      {myControllerDelaySliderLbl}, {myControllerRateSliderLbl}});
+                      {myDebuggerFontLbl}, {myHidpiLbl}, {myPositionLbl},
+                      {myListDelaySliderLbl}, {myWheelLinesSliderLbl},
+                      {myDoubleClickSliderLbl}, {myControllerDelaySliderLbl},
+                      {myControllerRateSliderLbl}});
     // The pop-ups size their own boxes to their items; one shared width keeps
     // them flush, and the sliders' tracks then span box and arrow alike
     GUI::alignPopUps({myPalette1Popup, myPalette2Popup, myDialogFontPopup,
-                      myHidpiPopup, myPositionPopup});
+                      myDebuggerFontPopup, myHidpiPopup, myPositionPopup});
     GUI::alignTracks({myListDelaySlider, myWheelLinesSlider, myDoubleClickSlider,
                       myControllerDelaySlider, myControllerRateSlider},
                      myPalette1Popup);
 
     enum Col: uInt8 { MAIN, EXTRA, COLS };
     enum Row: uInt8 {
-      THEME1, THEME2, FONT, HIDPI, POSITION, GAP, LIST, WHEEL, CLICK, DELAY,
-      RATE, ROWS
+      THEME1, THEME2, FONT, DBG_FONT, HIDPI, POSITION, GAP, LIST, WHEEL, CLICK,
+      DELAY, RATE, ROWS
     };
-    auto grid = std::make_unique<GridLayout>(COLS, ROWS, fontWidth * 5, VGAP);
+    auto grid = std::make_unique<GridLayout>(COLS, ROWS, fontWidth * 2, VGAP);
     grid->columnAuto(MAIN).columnStretch(EXTRA);
     for(int r = 0; r < ROWS; ++r)
       grid->rowAuto(r);
@@ -215,12 +240,14 @@ UIDialog::UIDialog(OSystem& osystem, DialogContainer& parent,
     grid->place(MAIN, THEME1,   labeledRow(myPalette1Lbl, myPalette1Popup));
     grid->place(MAIN, THEME2,   labeledRow(myPalette2Lbl, myPalette2Popup));
     grid->place(MAIN, FONT,     labeledRow(myDialogFontLbl, myDialogFontPopup));
+    grid->place(MAIN, DBG_FONT, labeledRow(myDebuggerFontLbl, myDebuggerFontPopup));
     grid->place(MAIN, HIDPI,    labeledRow(myHidpiLbl, myHidpiPopup));
     grid->place(MAIN, POSITION, labeledRow(myPositionLbl, myPositionPopup));
 
     // The auto-theme box governs both theme rows, so it is centered across them
     grid->place(EXTRA, THEME1,
                 alignedItem(myAutoPalette, HAlign::Left, VAlign::Center), 1, 2);
+    grid->place(EXTRA, DBG_FONT, anchoredItem(myDebuggerFontStylePopup));
     grid->place(EXTRA, POSITION, anchoredItem(myCenter));
 
     // The sliders have nothing beside them, so they take the whole row
@@ -460,6 +487,13 @@ void UIDialog::loadConfig()
       FontManager::settingKey(FontManager::FontRole::Dialog));
   myDialogFontPopup->setSelected(dialogFont, "medium");
 
+  // Debugger font; one pop-up drives both the label and text roles.  They can still
+  // be set apart from the commandline, in which case the text font is shown here
+  const string& debuggerFont = settings.getString(
+      FontManager::settingKey(FontManager::FontRole::DebuggerText));
+  myDebuggerFontPopup->setSelected(debuggerFont, "low_medium");
+  myDebuggerFontStylePopup->setSelected(settings.getString("dbg.fontstyle"), "0");
+
   // Enable HiDPI mode
   if(!instance().frameBuffer().hidpiAllowed())
   {
@@ -550,6 +584,15 @@ void UIDialog::saveConfig()
   settings.setValue(FontManager::settingKey(FontManager::FontRole::Dialog),
                     myDialogFontPopup->getSelectedTag().toString());
 
+  // Debugger font
+  const string debuggerFont = myDebuggerFontPopup->getSelectedTag().toString();
+  settings.setValue(FontManager::settingKey(FontManager::FontRole::DebuggerLabel),
+                    debuggerFont);
+  settings.setValue(FontManager::settingKey(FontManager::FontRole::DebuggerText),
+                    debuggerFont);
+  settings.setValue("dbg.fontstyle",
+                    myDebuggerFontStylePopup->getSelectedTag().toString());
+
   // Enable HiDPI mode
   settings.setValue("hidpi", myHidpiPopup->getSelectedTag().toString());
 
@@ -594,6 +637,8 @@ void UIDialog::setDefaults()
       myPalette2Popup->setSelected("dark");
       myAutoPalette->setState(false);
       myDialogFontPopup->setSelected("medium", "");
+      myDebuggerFontPopup->setSelected("low_medium");
+      myDebuggerFontStylePopup->setSelected("0");
       myHidpiPopup->setSelected("auto");
       myPositionPopup->setSelected("0");
       myCenter->setState(false);
@@ -649,6 +694,16 @@ void UIDialog::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
       const bool informDialogFont =
         myDialogFontPopup->getSelectedTag().toString() != instance().settings().getString(
             FontManager::settingKey(FontManager::FontRole::Dialog));
+    #ifdef DEBUGGER_SUPPORT
+      // The debugger only exists while a ROM is loaded; otherwise it picks up
+      // the new font when it is created
+      const bool informDebuggerFont = instance().hasConsole() &&
+        (myDebuggerFontPopup->getSelectedTag().toString() !=
+             instance().settings().getString(
+                 FontManager::settingKey(FontManager::FontRole::DebuggerText))
+         || myDebuggerFontStylePopup->getSelectedTag().toString() !=
+             instance().settings().getString("dbg.fontstyle"));
+    #endif
       // The HiDPI scale factor is global too, for the same reason
       const bool informHiDPI =
         myHidpiPopup->getSelectedTag().toString() !=
@@ -673,6 +728,10 @@ void UIDialog::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
         // longer fits is reported when it next opens (see exceedsScreen)
         instance().refreshFonts();
       }
+    #ifdef DEBUGGER_SUPPORT
+      if(informDebuggerFont)
+        instance().debugger().changeFont();
+    #endif
       if(informHiDPI)
       {
         // Re-decide HiDPI mode for the new setting, rebuilding the window and

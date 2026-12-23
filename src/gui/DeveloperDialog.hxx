@@ -67,8 +67,7 @@ class DeveloperDialog : public Dialog, DevSettingsHandler
     // Cmd::PlayerSettings/Cmd::DeveloperSettings switch the active setting set; the TIA/
     // console/jitter/state-buffer ids dispatch to their handle*() methods;
     // the debug-colour ids keep the six swatches distinct; OK saves and
-    // exits (informing the debugger of a font change); Defaults resets
-    // the active tab
+    // exits; Defaults resets the active tab
     void handleCommand(CommandSender* sender, GuiCmd::Code cmd, int data, int id) override;
 
   private:
@@ -91,15 +90,13 @@ class DeveloperDialog : public Dialog, DevSettingsHandler
         Player1ColourChanged    = GuiCmd::of("DeveloperDialog.Player1ColourChanged"),
         Missile1ColourChanged   = GuiCmd::of("DeveloperDialog.Missile1ColourChanged"),
         PlayfieldColourChanged  = GuiCmd::of("DeveloperDialog.PlayfieldColourChanged"),
-        BallColourChanged       = GuiCmd::of("DeveloperDialog.BallColourChanged"),
-        DebuggerFontSizeChanged = GuiCmd::of("DeveloperDialog.DebuggerFontSizeChanged");
+        BallColourChanged       = GuiCmd::of("DeveloperDialog.BallColourChanged");
     };
 
     // Number of TIA objects that get a fixed debug color (P0/M0/P1/M1/PF/BL)
     static constexpr int DEBUG_COLORS = 6;
 
-    // Hosts the five settings tabs (Emulation, TIA, Video, Time Machine,
-    // Debugger)
+    // Hosts the four settings tabs (Emulation, TIA, Video, Time Machine)
     TabWidget* myTab{nullptr};
     // Per-tab "Player/Developer settings" radio pairs + bottom info labels
     // (promoted from anonymous locals so layout() can position them)
@@ -132,6 +129,7 @@ class DeveloperDialog : public Dialog, DevSettingsHandler
     CheckboxWidget*     myRWPortBreakWidget{nullptr};
     CheckboxWidget*     myWRPortBreakWidget{nullptr};
 #endif
+    CheckboxWidget*     myGhostReadsTrapWidget{nullptr};
     CheckboxWidget*     myThumbExceptionWidget{nullptr};
     LabelWidget*        myArmSpeedWidgetLbl{nullptr};
     SliderWidget*       myArmSpeedWidget{nullptr};
@@ -192,17 +190,6 @@ class DeveloperDialog : public Dialog, DevSettingsHandler
     LabelWidget*        myStateHorizonWidgetLbl{nullptr};
     PopUpWidget*        myStateHorizonWidget{nullptr};
 
-#ifdef DEBUGGER_SUPPORT
-    // Debugger UI widgets
-    LabelWidget*        myDebuggerFontSizeLbl{nullptr};
-    PopUpWidget*        myDebuggerFontSize{nullptr};
-    LabelWidget*        myDebuggerFontStyleLbl{nullptr};
-    PopUpWidget*        myDebuggerFontStyle{nullptr};
-    CheckboxWidget*     myGhostReadsTrapWidget{nullptr};
-#else
-    LabelWidget*        myDebuggerInfo{nullptr};
-#endif
-
     // True when the 'Developer settings' set is active (mirrors
     // mySettingsGroup*'s selection)
     bool mySettings{false};
@@ -214,7 +201,8 @@ class DeveloperDialog : public Dialog, DevSettingsHandler
 
   private:
     // Builds the 'Emulation' tab: console info/PlusROM, startup
-    // randomization, undriven-pin/port-break behaviour, ARM speed limit
+    // randomization, undriven-pin/port-break behaviour, ghost-reads trap,
+    // ARM speed limit
     void addEmulationTab(const GUI::Font& font);
     // Builds the 'Time Machine' tab: enable, buffer size/uncompressed
     // size, interval, horizon
@@ -225,9 +213,6 @@ class DeveloperDialog : public Dialog, DevSettingsHandler
     // Builds the 'Video' tab: TV jitter, PAL color-loss, and the six
     // fixed debug colors
     void addVideoTab(const GUI::Font& font);
-    // Builds the 'Debugger' tab: font size/style and the ghost-reads trap
-    // (or a placeholder message when built without debugger support)
-    void addDebuggerTab(const GUI::Font& font);
 
     // Copies every tab's current widget values into the given setting set
     void getWidgetStates(SettingsSet set);

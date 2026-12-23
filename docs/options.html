@@ -298,6 +298,8 @@
 		  <tr><td>Auto theme</td><td>Enable for automatic switching between light and dark themes in sync with OS.</td><td>-autouipalette</td></tr>
           <tr><td>Dialogs font</td><td>The font used in the dialogs.  If the emulation window is too
                   small for a dialog in this font, a smaller font is used for it (the setting is unchanged).</td><td>-ui.font.dialog</td></tr>
+          <tr><td>Debugger font</td><td>The font used in the debugger, for both labels and text.  The style beside it selects a bold font for
+                  the labels, the text (everything else), or both.</td><td>-ui.font.debuggerlabel,<br>-ui.font.debuggertext,<br>-dbg.fontstyle</td></tr>
           <tr><td>HiDPI mode</td><td>Scale the UI by a factor of two when enabled; 'Auto' enables it on very high resolution screens where the UI would otherwise be too small.  Changes take effect immediately.</td><td>-hidpi</td></tr>
           <tr><td>Dialogs position</td><td>Position of dialogs with Stella window</td><td>-dialogpos</td></tr>
           <tr><td>Center windows</td><td>Attempt to center application windows, else position at last position</td><td>-center</td></tr>
@@ -842,6 +844,12 @@
             <td><span style="white-space:nowrap">-dev.wrportbreak</span></td>
           </tr>
           <tr>
+            <td><a name="DeveloperDebugger"></a>Trap on 'ghost' reads</td>
+            <td>Defines whether the debugger should consider CPU 'ghost' reads for trap addresses.<br>
+              This is identical for player and developer settings.</td>
+            <td><span style="white-space:nowrap">-dbg.ghostreadstrap</span></td>
+          </tr>
+          <tr>
             <td>Strict ARM emulation ...</td>
             <td>Thumb ARM emulation throws an exception and enters the debugger on fatal errors.<br>
               For ELF ROMs, this option additionally checks for valid write accesses.</td>
@@ -974,25 +982,6 @@
       </td>
     </tr>
   </table>
-
-  <p><b>Developer Settings</b> dialog <a name="DeveloperDebugger">(Debugger)</a></p>
-  <table style="border:hidden">
-    <tr>
-      <td class="top"><img alt="Developer Settings dialog, Debugger tab" src="graphics/options_developer_debugger.png"></td>
-      <td style="border:hidden">&nbsp;&nbsp;&nbsp;&nbsp;</td>
-      <td class="top">
-        <table>
-          <tr><th>Item</th><th>Brief description</th><th>For more information,<br>see <a href="commandline.html#CommandLine">Command Line</a></th></tr>
-          <tr><td>Font size</td><td>Sets both the debugger label and text fonts</td><td>-ui.font.debuggerlabel,<br>-ui.font.debuggertext</td></tr>
-          <tr><td>Font style</td><td>Self-explanatory</td><td>-dbg.fontstyle</td></tr>
-          <tr><td>Trap on 'ghost' reads</td><td>Defines whether the debugger should consider CPU 'ghost' reads for trap addresses.</td><td><span style="white-space:nowrap">-dbg.ghostreadstrap</span></td></tr>
-        </table>
-        <p>The debugger window size is changed by dragging its edges, and is
-        remembered for the next session (see -dbg.res).</p>
-      </td>
-    </tr>
-  </table>
-  <br>
 
   <p>Many more options are available for ROM developers, which are described in
   different sections of this manual, as follows:</p>
