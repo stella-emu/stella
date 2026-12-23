@@ -133,14 +133,12 @@ class M6532 : public Device
      */
     void updateEmulation();
 
-  #if (defined __LIB_RETRO__) || (defined DEBUGGER_SUPPORT)
     /**
-      Get mutable RAM contents for direct external access (libretro cheat/memory interface).
+      Get mutable RAM contents for direct external access.
 
       @return  Mutable span over RAM array.
     */
     ByteMSpan getRAM() { return myRAM; }
-  #endif
 
   #ifdef DEBUGGER_SUPPORT
     /**
