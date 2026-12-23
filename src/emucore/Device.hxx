@@ -131,6 +131,14 @@ class Device : public Serializable
       @return The byte at the specified address
     */
     virtual uInt8 peek(uInt16 address) = 0;
+
+    /**
+      Get the byte at the specified address without disturbing the emulation
+      (e.g. for the debugger).  Devices whose peek() has side-effects must
+      override this.
+
+      @return The byte at the specified address
+    */
     virtual uInt8 peekOob(uInt16 address) { return peek(address); }
 
     /**
@@ -142,6 +150,17 @@ class Device : public Serializable
       @return  True if the poke changed the device address space, else false
     */
     virtual bool poke(uInt16 address, uInt8 value) { return false; }
+
+    /**
+      Change the byte at the specified address on behalf of the user (e.g. from
+      the debugger).  The write itself takes effect; anything the emulated
+      program would trigger just by using the address (hotspots) should not.
+
+      @param address The address where the value should be stored
+      @param value The value to be stored at the address
+
+      @return  True if the poke changed the device address space, else false
+    */
     virtual bool pokeOob(uInt16 address, uInt8 value) { return poke(address, value); }
 
   #ifdef DEBUGGER_SUPPORT

@@ -777,6 +777,25 @@ bool CartridgeBUS::poke(uInt16 address, uInt8 value)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 CartridgeBUS::peekOob(uInt16 address)
+{
+  // Skip the hotspots; the TIA and RIOT need out-of-band accesses too
+  if(!(address & 0x1000U))
+  {
+    const uInt16 lowAddress = address & 0x3ffU;
+
+    if(lowAddress & 0x80U)
+      return mySystem->m6532().peekOob(address);
+    else if(!(lowAddress & 0x200U))
+      return mySystem->tia().peekOob(address);
+
+    return 0;
+  }
+
+  return peek(address);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeBUS::bank(uInt16 bank, uInt16)
 {
   if(hotspotsLocked()) return false;

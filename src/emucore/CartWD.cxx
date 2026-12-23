@@ -101,6 +101,16 @@ bool CartridgeWD::poke(uInt16 address, uInt8 value)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 CartridgeWD::peekOob(uInt16 address)
+{
+  // Skip the hotspots; the TIA and RIOT need out-of-band accesses too
+  if(!(address & 0x1000U))
+    return mySystem->tia().peekOob(address);
+
+  return CartridgeEnhanced::peek(address);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeWD::bank(uInt16 bank, uInt16)
 {
   if(hotspotsLocked()) return false;

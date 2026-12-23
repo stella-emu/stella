@@ -109,3 +109,23 @@ bool CartridgeUA::poke(uInt16 address, uInt8 value)
 
   return false;
 }
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 CartridgeUA::peekOob(uInt16 address)
+{
+  // Skip the hotspots; the TIA and RIOT need out-of-band accesses too
+  address &= myBankMask;
+
+  return myHotSpotPageAccess[(address & 0x80U) >> 7U].device->peekOob(address);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool CartridgeUA::pokeOob(uInt16 address, uInt8 value)
+{
+  address &= myBankMask;
+
+  if(!(address & 0x1000U))
+    myHotSpotPageAccess[(address & 0x80U) >> 7U].device->pokeOob(address, value);
+
+  return false;
+}

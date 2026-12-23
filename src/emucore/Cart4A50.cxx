@@ -187,6 +187,25 @@ bool Cartridge4A50::poke(uInt16 address, uInt8 value)
   return myBankChanged;
 }
 
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 Cartridge4A50::peekOob(uInt16 address)
+{
+  // Skip the hotspots; the TIA and RIOT need out-of-band accesses too
+  if(!(address & 0x1000U))
+  {
+    const uInt16 lowAddress = address & 0x3ffU;
+
+    if(lowAddress & 0x80U)
+      return mySystem->m6532().peekOob(address);
+    else if(!(lowAddress & 0x200U))
+      return mySystem->tia().peekOob(address);
+
+    return 0;
+  }
+
+  return peek(address);
+}
+
 #ifdef DEBUGGER_SUPPORT
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Device::AccessType Cartridge4A50::getAccessFlags(uInt16 address) const

@@ -184,6 +184,7 @@ class TIA : public Device
       @return The byte at the specified address
     */
     uInt8 peek(uInt16 address) override;
+    uInt8 peekOob(uInt16 address) override;
 
     /**
       Change the byte at the specified address to the given value.
@@ -804,6 +805,12 @@ class TIA : public Device
      * Execute a delayed write. Called when the DelayQueue is pumped.
      */
     void delayedWrite(uInt8 address, uInt8 value);
+
+    /**
+      Shared by peek() and peekOob(); the out-of-band version has no side-effects.
+     */
+    template<bool oob>
+    uInt8 peekImpl(uInt16 address);
 
     /**
      * Update analog readout circuit to the current controller state.

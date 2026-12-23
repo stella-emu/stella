@@ -49,6 +49,14 @@ uInt8 LatchedInput::inpt(bool pinState)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 LatchedInput::inptOob(bool pinState) const
+{
+  const uInt8 value = pinState ? 0 : 0x80;
+
+  return myModeLatched ? myLatchedValue & value : value;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool LatchedInput::save(Serializer& out) const
 {
   try

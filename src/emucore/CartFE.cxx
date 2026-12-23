@@ -106,6 +106,25 @@ bool CartridgeFE::poke(uInt16 address, uInt8 value)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 CartridgeFE::peekOob(uInt16 address)
+{
+  // Skip the hotspots; the TIA and RIOT need out-of-band accesses too
+  return (address < 0x200)
+    ? mySystem->m6532().peekOob(address)
+    : myImage[myCurrentSegOffset[(U32(address) & myBankMask) >> myBankShift] +
+              (address & myBankMask)];
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool CartridgeFE::pokeOob(uInt16 address, uInt8 value)
+{
+  if(address < 0x200)
+    mySystem->m6532().pokeOob(address, value);
+
+  return false;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeFE::save(Serializer& out) const
 {
   if(!CartridgeEnhanced::save(out))

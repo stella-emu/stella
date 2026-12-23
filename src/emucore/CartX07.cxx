@@ -90,3 +90,30 @@ bool CartridgeX07::poke(uInt16 address, uInt8 value)
 
   return false;
 }
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 CartridgeX07::peekOob(uInt16 address)
+{
+  // Skip the hotspots; the TIA and RIOT need out-of-band accesses too
+  const uInt16 lowAddress = address & 0x3ffU;
+
+  if(lowAddress & 0x80U)
+    return mySystem->m6532().peekOob(address);
+  else if(!(lowAddress & 0x200U))
+    return mySystem->tia().peekOob(address);
+
+  return 0;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool CartridgeX07::pokeOob(uInt16 address, uInt8 value)
+{
+  const uInt16 lowAddress = address & 0x3ffU;
+
+  if(lowAddress & 0x80U)
+    mySystem->m6532().pokeOob(address, value);
+  else if(!(lowAddress & 0x200U))
+    mySystem->tia().pokeOob(address, value);
+
+  return false;
+}

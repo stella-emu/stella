@@ -84,3 +84,22 @@ bool Cartridge3E::poke(uInt16 address, uInt8 value)
 
   return CartridgeEnhanced::poke(address, value);
 }
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 Cartridge3E::peekOob(uInt16 address)
+{
+  // Skip the hotspots; the TIA and RIOT need out-of-band accesses too
+  if((address & ADDR_MASK) < 0x0040)
+    return mySystem->tia().peekOob(address);
+
+  return CartridgeEnhanced::peekOob(address);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool Cartridge3E::pokeOob(uInt16 address, uInt8 value)
+{
+  if((address & ADDR_MASK) < 0x0040)
+    return mySystem->tia().pokeOob(address, value);
+
+  return CartridgeEnhanced::pokeOob(address, value);
+}

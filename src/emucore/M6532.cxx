@@ -178,8 +178,6 @@ void M6532::updateEmulation()
     myWrappedThisCycle = myTimer == 0xFF;
   }
 
-  updatePA7EdgeDetect();
-
   myLastCycle = currentCycle;
 
 #ifdef DEBUGGER_SUPPORT
@@ -217,7 +215,24 @@ void M6532::installDelegate(System& system, Device& device)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 M6532::peek(uInt16 addr)
 {
+  return peekImpl<false>(addr);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 M6532::peekOob(uInt16 addr)
+{
+  return peekImpl<true>(addr);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+template<bool oob>
+FORCE_INLINE uInt8 M6532::peekImpl(uInt16 addr)
+{
   updateEmulation();
+
+  // Only accesses by the program clock the synchronizer
+  if constexpr(!oob)
+    updatePA7EdgeDetect();
 
   // A9 distinguishes I/O registers from ZP RAM
   // A9 = 1 is read from I/O
@@ -259,25 +274,31 @@ uInt8 M6532::peek(uInt16 addr)
     case 0x04:    // INTIM - Timer Output
     case 0x06:
     {
-      // Timer Flag is always cleared when accessing INTIM
-      if(!myWrappedThisCycle)
-        myInterruptFlag &= ~U32(TimerBit);
-  #ifdef DEBUGGER_SUPPORT
-      myTimWrappedOnRead = myWrappedThisCycle;
-      myTimReadCycles += 7;
-  #endif
+      if constexpr(!oob)
+      {
+        // Timer Flag is always cleared when accessing INTIM
+        if(!myWrappedThisCycle)
+          myInterruptFlag &= ~U32(TimerBit);
+      #ifdef DEBUGGER_SUPPORT
+        myTimWrappedOnRead = myWrappedThisCycle;
+        myTimReadCycles += 7;
+      #endif
+      }
       return myTimer;
     }
 
     case 0x05:    // TIMINT/INSTAT - Interrupt Flag
     case 0x07:
     {
-      // PA7 Flag is always cleared after accessing TIMINT
       const uInt8 result = myInterruptFlag;
-      myInterruptFlag &= ~U32(PA7Bit);
-    #ifdef DEBUGGER_SUPPORT
-      myTimReadCycles += 7;
-    #endif
+      if constexpr(!oob)
+      {
+        // PA7 Flag is always cleared after accessing TIMINT
+        myInterruptFlag &= ~U32(PA7Bit);
+      #ifdef DEBUGGER_SUPPORT
+        myTimReadCycles += 7;
+      #endif
+      }
       return result;
     }
 
@@ -287,9 +308,21 @@ uInt8 M6532::peek(uInt16 addr)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool M6532::pokeOob(uInt16 addr, uInt8 value)
+{
+  // I/O writes act as the program's would, but RAM can be changed silently
+  if((addr & 0x0200U) != 0x0000)
+    return poke(addr, value);
+
+  myRAM[addr & 0x007fU] = value;
+  return true;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool M6532::poke(uInt16 addr, uInt8 value)
 {
   updateEmulation();
+  updatePA7EdgeDetect();
 
   // A9 distinguishes I/O registers from ZP RAM
   // A9 = 1 is write to I/O

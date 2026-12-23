@@ -115,6 +115,7 @@ class M6532 : public Device
       @return The byte at the specified address
     */
     uInt8 peek(uInt16 address) override;
+    uInt8 peekOob(uInt16 address) override;
 
     /**
       Change the byte at the specified address to the given value
@@ -125,6 +126,7 @@ class M6532 : public Device
       @return  True if the poke changed the device address space, else false
     */
     bool poke(uInt16 address, uInt8 value) override;
+    bool pokeOob(uInt16 address, uInt8 value) override;
 
     /**
      * Update RIOT state to the current timestamp.
@@ -233,6 +235,9 @@ class M6532 : public Device
   #endif
 
   private:
+    template<bool oob>
+    uInt8 peekImpl(uInt16 address);
+
     void setTimerRegister(uInt8 value, uInt8 interval);
     void setPinState(bool swcha);
 

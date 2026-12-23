@@ -67,8 +67,12 @@ uInt8 CartridgeCM::peek(uInt16 address)
   // NOTE: This does not handle accessing cart ROM/RAM, however, this method
   // should never be called for ROM/RAM because of the way page accessing
   // has been setup (it will only ever be called for RIOT reads)
-  uInt8 value = mySystem->m6532().peek(address);
+  return injectCassette(address, mySystem->m6532().peek(address));
+}
 
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 CartridgeCM::injectCassette(uInt16 address, uInt8 value) const
+{
   // Inject cassette audio into SWCHA D7 (A9=1 selects I/O; offset 0 = SWCHA)
   if((address & 0x0200U) && !(address & 0x07U) && myCompuMate)
     value = (value & 0x7FU) | (U32(myCompuMate->cassetteBit()) << 7U);
@@ -104,6 +108,12 @@ bool CartridgeCM::poke(uInt16 address, uInt8 value)
     mySystem->m6532().poke(address, value);
   }
   return myBankChanged;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 CartridgeCM::peekOob(uInt16 address)
+{
+  return injectCassette(address, mySystem->m6532().peekOob(address));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

@@ -1352,7 +1352,6 @@ void Debugger::getCompletions(string_view in, StringList& list,
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Debugger::lockSystem()
 {
-  mySystem->lockDataBus();
   myConsole->cartridge().lockHotspots();
   mySystemIsLocked = true;
 }
@@ -1360,7 +1359,6 @@ void Debugger::lockSystem()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Debugger::unlockSystem()
 {
-  mySystem->unlockDataBus();
   myConsole->cartridge().unlockHotspots();
   mySystemIsLocked = false;
 }

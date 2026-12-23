@@ -212,6 +212,7 @@ class CartridgeCM : public Cartridge
       @return The byte at the specified address
     */
     uInt8 peek(uInt16 address) override;
+    uInt8 peekOob(uInt16 address) override;
 
     /**
       Change the byte at the specified address to the given value
@@ -233,6 +234,10 @@ class CartridgeCM : public Cartridge
       @return The column referenced by SWCHA D6 and D5
     */
     uInt8 column() const;
+
+  private:
+    // Inject the cassette audio bit into a SWCHA read
+    uInt8 injectCassette(uInt16 address, uInt8 value) const;
 
   private:
     // The CompuMate device which interacts with this cartridge
