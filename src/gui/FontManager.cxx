@@ -83,6 +83,7 @@ constexpr bool derivesFont(FontManager::FontRole role)
   return role == FontManager::FontRole::Info
       || role == FontManager::FontRole::Small
       || role == FontManager::FontRole::RomInfo
+      || role == FontManager::FontRole::DebuggerLabel
       || role == FontManager::FontRole::DebuggerDisasm;
 }
 
@@ -95,7 +96,6 @@ constexpr bool isDebuggerRole(FontManager::FontRole role)
       || role == FontManager::FontRole::DebuggerDisasm;
 }
 
-#ifdef DEBUGGER_SUPPORT
 // Get the regular or bold cut of a debugger font.  These cannot go through
 // fontDesc(), which answers one descriptor per name, because the debugger
 // needs the pair to choose from
@@ -108,7 +108,6 @@ const FontDesc& debuggerDesc(string_view name, bool bold)
 
   return bold ? GUI::consoleBDesc : GUI::consoleDesc;                // 8x13
 }
-#endif
 
 // The candidates for the ROM info panel, in descending size order
 const std::array<const FontDesc*, 7> ROMINFO_FONTS = {
@@ -180,6 +179,12 @@ bool FontManager::isDebuggerFont(string_view name)
 {
   return std::ranges::any_of(debuggerFonts(),
       [&](const FontEntry& entry) { return entry.name == name; });
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool FontManager::hasDebuggerStyles(string_view name)
+{
+  return &debuggerDesc(name, false) != &debuggerDesc(name, true);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -272,11 +277,14 @@ void FontManager::loadConfig(const Settings& settings)
   const bool boldLabel = style == 1 || style == 3;
   const bool boldText  = style == 2 || style == 3;
 
-  fontFor(FontRole::DebuggerLabel)
-      .changeDesc(debuggerDesc(value(FontRole::DebuggerLabel), boldLabel));
-
-  const FontDesc& text = debuggerDesc(value(FontRole::DebuggerText), boldText);
+  const string_view textName = value(FontRole::DebuggerText);
+  const FontDesc& text = debuggerDesc(textName, boldText);
   fontFor(FontRole::DebuggerText).changeDesc(text);
+
+  // On AUTO_FONT the labels follow the debugger's text, but in their own cut
+  const string_view label = value(FontRole::DebuggerLabel);
+  fontFor(FontRole::DebuggerLabel)
+      .changeDesc(debuggerDesc(label == AUTO_FONT ? textName : label, boldLabel));
 
   // The disassembly listing follows the debugger's text unless it names a
   // font of its own; either way it wears the same cut as that text

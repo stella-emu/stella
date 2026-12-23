@@ -939,10 +939,10 @@
     </tr>
 
     <tr>
-      <td><pre>-ui.font.debuggerlabel &lt;small|low_medium|medium&gt;</pre></td>
+      <td><pre>-ui.font.debuggerlabel &lt;small|low_medium|medium|auto&gt;</pre></td>
       <td>Set the font used for the debugger's labels.  These name the same
       fonts as <b>-ui.font.dialog</b> does, but the debugger offers only the
-      three smallest.</td>
+      three smallest.  With <b>auto</b>, it follows <b>-ui.font.debuggertext</b>.</td>
     </tr>
 
     <tr>
@@ -959,7 +959,8 @@
     <tr>
       <td><pre>-dbg.fontstyle &lt;0|1|2|3&gt;</pre></td>
       <td>How to use bold fonts in the debugger window. '0' means all normal font,
-      '1' is bold labels only, '2' is bold non-labels only, '3' is all bold font.</td>
+      '1' is bold labels only, '2' is bold non-labels only, '3' is all bold font.
+      This has no effect on the medium font, which has only one style.</td>
     </tr>
 
     <tr>

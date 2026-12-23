@@ -97,7 +97,7 @@ UIDialog::UIDialog(OSystem& osystem, DialogContainer& parent,
   for(const auto& entry: FontManager::debuggerFonts())
     VarList::push_back(items, entry.label, entry.name);
   myDebuggerFontLbl = new LabelWidget(lookPane, font, "Debugger font");
-  myDebuggerFontPopup = new PopUpWidget(lookPane, font, items);
+  myDebuggerFontPopup = new PopUpWidget(lookPane, font, items, Cmd::DebuggerFont);
   wid.push_back(myDebuggerFontPopup);
 
   // Debugger font style (bold labels vs. text, etc), beside the font itself
@@ -487,12 +487,12 @@ void UIDialog::loadConfig()
       FontManager::settingKey(FontManager::FontRole::Dialog));
   myDialogFontPopup->setSelected(dialogFont, "medium");
 
-  // Debugger font; one pop-up drives both the label and text roles.  They can still
-  // be set apart from the commandline, in which case the text font is shown here
+  // Debugger font; the labels and disassembly follow the text font by default
   const string& debuggerFont = settings.getString(
       FontManager::settingKey(FontManager::FontRole::DebuggerText));
   myDebuggerFontPopup->setSelected(debuggerFont, "low_medium");
   myDebuggerFontStylePopup->setSelected(settings.getString("dbg.fontstyle"), "0");
+  handleDebuggerFont();
 
   // Enable HiDPI mode
   if(!instance().frameBuffer().hidpiAllowed())
@@ -585,11 +585,8 @@ void UIDialog::saveConfig()
                     myDialogFontPopup->getSelectedTag().toString());
 
   // Debugger font
-  const string debuggerFont = myDebuggerFontPopup->getSelectedTag().toString();
-  settings.setValue(FontManager::settingKey(FontManager::FontRole::DebuggerLabel),
-                    debuggerFont);
   settings.setValue(FontManager::settingKey(FontManager::FontRole::DebuggerText),
-                    debuggerFont);
+                    myDebuggerFontPopup->getSelectedTag().toString());
   settings.setValue("dbg.fontstyle",
                     myDebuggerFontStylePopup->getSelectedTag().toString());
 
@@ -639,6 +636,7 @@ void UIDialog::setDefaults()
       myDialogFontPopup->setSelected("medium", "");
       myDebuggerFontPopup->setSelected("low_medium");
       myDebuggerFontStylePopup->setSelected("0");
+      handleDebuggerFont();
       myHidpiPopup->setSelected("auto");
       myPositionPopup->setSelected("0");
       myCenter->setState(false);
@@ -793,6 +791,10 @@ void UIDialog::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
       handleRomViewer();
       break;
 
+    case Cmd::DebuggerFont:
+      handleDebuggerFont();
+      break;
+
     case Cmd::ChooseSnapLoadDir:
       BrowserDialog::show(this, _font, "Select ROM Info Viewer Image Directory",
                           mySnapLoadPath->getText(),
@@ -826,4 +828,13 @@ void UIDialog::handleRomViewer()
   }
   myOpenBrowserButton->setEnabled(enable);
   mySnapLoadPath->setEnabled(enable);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void UIDialog::handleDebuggerFont()
+{
+#ifdef DEBUGGER_SUPPORT
+  myDebuggerFontStylePopup->setEnabled(FontManager::hasDebuggerStyles(
+      myDebuggerFontPopup->getSelectedTag().toString()));
+#endif
 }

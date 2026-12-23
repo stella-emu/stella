@@ -214,7 +214,7 @@ Settings::Settings()
   setPermanent("ui.font.small", "auto");
   setPermanent("ui.font.launcher", "medium");
   setPermanent("ui.font.rominfo", "auto");
-  setPermanent("ui.font.debuggerlabel", "low_medium");
+  setPermanent("ui.font.debuggerlabel", "auto");
   setPermanent("ui.font.debuggertext", "low_medium");
   setPermanent("ui.font.debuggerdisasm", "auto");
 
@@ -515,7 +515,7 @@ void Settings::validate()
   requireFont(FontRole::Small,          "auto");
   requireFont(FontRole::Launcher,       "medium");
   requireFont(FontRole::RomInfo,        "auto");
-  requireFont(FontRole::DebuggerLabel,  "low_medium");
+  requireFont(FontRole::DebuggerLabel,  "auto");
   requireFont(FontRole::DebuggerText,   "low_medium");
   requireFont(FontRole::DebuggerDisasm, "auto");
 #endif
