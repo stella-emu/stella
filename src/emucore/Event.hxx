@@ -144,7 +144,7 @@ class Event : public Serializable
       ScanlinesDecrease, ScanlinesIncrease,
       PreviousScanlineMask, NextScanlineMask,
       PhosphorDecrease, PhosphorIncrease, TogglePhosphor,
-      PhosphorModeDecrease, PhosphorModeIncrease, ToggleInter,
+      PhosphorModeDecrease, PhosphorModeIncrease,
       ToggleDeveloperSet, JitterRecDecrease, JitterRecIncrease,
       JitterSenseDecrease, JitterSenseIncrease, ToggleJitter,
 

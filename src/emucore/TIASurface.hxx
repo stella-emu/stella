@@ -178,11 +178,6 @@ class TIASurface
     void render(bool shade = false);
 
     /**
-      Update surface settings.
-     */
-    void updateSurfaceSettings();
-
-    /**
       Prepare the current frame for taking a snapshot.
       In phosphor modes, blends current and previous frames for a better image.
      */

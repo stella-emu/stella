@@ -741,7 +741,6 @@ PhysicalKeyboardHandler::DefaultCommonMapping = [] noexcept {
     { Event::SettingIncrease,          StellaKey::PAGEUP },
     { Event::SettingIncrease,          StellaKey::KP_9, StellaMod::CTRL },
 
-    { Event::ToggleInter,              StellaKey::I, StellaMod::CTRL },
     { Event::DecreaseSpeed,            StellaKey::S, StellaMod::SHIFT | StellaMod::CTRL },
     { Event::IncreaseSpeed,            StellaKey::S, StellaMod::CTRL },
     { Event::ToggleTurbo,              StellaKey::T, StellaMod::CTRL },

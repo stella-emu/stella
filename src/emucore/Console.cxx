@@ -570,30 +570,6 @@ void Console::enableColorLoss(bool state)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void Console::toggleInter(bool toggle)
-{
-  if(myOSystem.settings().getString("video.detected") != "software")
-  {
-    bool enabled = myOSystem.settings().getBool("tia.inter");
-
-    if(toggle)
-    {
-      enabled = !enabled;
-      myOSystem.settings().setValue("tia.inter", enabled);
-
-      // Apply potential setting changes to the TIA surface
-      myOSystem.frameBuffer().tiaSurface().updateSurfaceSettings();
-    }
-
-    myOSystem.frameBuffer().showTextMessage(
-      std::format("Interpolation {}", enabled ? "enabled" : "disabled"));
-  }
-  else
-    myOSystem.frameBuffer().showTextMessage(
-      "Interpolation not available for Software renderer");
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Console::toggleTurbo()
 {
   const bool enabled = myOSystem.settings().getBool("turbo");

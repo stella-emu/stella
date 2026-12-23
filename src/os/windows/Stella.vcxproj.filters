@@ -127,14 +127,8 @@
     <Filter Include="Header Files\common\repository\sqlite">
       <UniqueIdentifier>{21af5583-5f53-4c1d-96d1-05ceaa2d6bae}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Header Files\common\sdl_blitter">
-      <UniqueIdentifier>{ee0eac0c-bfb9-4009-bfe2-1da3c7392a3b}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Header Files\common\tv_filters">
       <UniqueIdentifier>{5825497d-8a3a-4d66-8f1a-b8f381d22204}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Source Files\common\sdl_blitter">
-      <UniqueIdentifier>{ea74c030-5085-43da-9800-64525764ad3b}</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files\common\tv_filters">
       <UniqueIdentifier>{30c7f8db-f036-4f42-8edf-88d7773a05b0}</UniqueIdentifier>
@@ -1074,15 +1068,6 @@
     <ClCompile Include="..\..\common\tv_filters\NTSCFilter.cxx">
       <Filter>Source Files\common\tv_filters</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\common\sdl_blitter\BilinearBlitter.cxx">
-      <Filter>Source Files\common\sdl_blitter</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\common\sdl_blitter\BlitterFactory.cxx">
-      <Filter>Source Files\common\sdl_blitter</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\common\sdl_blitter\QisBlitter.cxx">
-      <Filter>Source Files\common\sdl_blitter</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\debugger\TimerMap.cxx">
       <Filter>Source Files\debugger</Filter>
     </ClCompile>
@@ -1108,6 +1093,9 @@
       <Filter>Source Files\common</Filter>
     </ClCompile>
     <ClCompile Include="..\..\common\Bezel.cxx">
+      <Filter>Source Files\common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\common\BlitterSDL.cxx">
       <Filter>Source Files\common</Filter>
     </ClCompile>
     <ClCompile Include="..\..\common\DevSettingsHandler.cxx">
@@ -2411,18 +2399,6 @@
     <ClInclude Include="..\..\common\tv_filters\NTSCFilter.hxx">
       <Filter>Header Files\common\tv_filters</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\common\sdl_blitter\BilinearBlitter.hxx">
-      <Filter>Header Files\common\sdl_blitter</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\common\sdl_blitter\Blitter.hxx">
-      <Filter>Header Files\common\sdl_blitter</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\common\sdl_blitter\BlitterFactory.hxx">
-      <Filter>Header Files\common\sdl_blitter</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\common\sdl_blitter\QisBlitter.hxx">
-      <Filter>Header Files\common\sdl_blitter</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\debugger\TimerMap.hxx">
       <Filter>Header Files\debugger</Filter>
     </ClInclude>
@@ -2448,6 +2424,9 @@
       <Filter>Header Files\common</Filter>
     </ClInclude>
     <ClInclude Include="..\..\common\Bezel.hxx">
+      <Filter>Header Files\common</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\common\BlitterSDL.hxx">
       <Filter>Header Files\common</Filter>
     </ClInclude>
     <ClInclude Include="..\..\common\bspf.hxx">

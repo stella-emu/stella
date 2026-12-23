@@ -241,7 +241,6 @@ void Bezel::apply()
     mySurface->setDstSize(bezelW, bezelH);
     mySurface->setDstPos((FrameBuffer::screenSize(win).w - bezelW) / 2, // center
                          (FrameBuffer::screenSize(win).h - bezelH) / 2);
-    mySurface->setScalingInterpolation(ScalingInterpolation::sharp);
     // Note: Variable bezel window positions are handled in VideoModeHandler::Mode
 
     // Enable blending to allow overlaying the bezel over the TIA output

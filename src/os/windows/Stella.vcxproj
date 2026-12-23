@@ -782,6 +782,7 @@
     <ClCompile Include="..\..\common\audio\SimpleResampler.cxx" />
     <ClCompile Include="..\..\common\Base.cxx" />
     <ClCompile Include="..\..\common\Bezel.cxx" />
+    <ClCompile Include="..\..\common\BlitterSDL.cxx" />
     <ClCompile Include="..\..\common\DevSettingsHandler.cxx" />
     <ClCompile Include="..\..\common\EventHandlerSDL.cxx" />
     <ClCompile Include="..\..\common\FBBackendSDL.cxx" />
@@ -813,9 +814,6 @@
     <ClCompile Include="..\..\common\repository\sqlite\SqliteTransaction.cxx" />
     <ClCompile Include="..\..\common\repository\sqlite\StellaDb.cxx" />
     <ClCompile Include="..\..\common\RewindManager.cxx" />
-    <ClCompile Include="..\..\common\sdl_blitter\BilinearBlitter.cxx" />
-    <ClCompile Include="..\..\common\sdl_blitter\BlitterFactory.cxx" />
-    <ClCompile Include="..\..\common\sdl_blitter\QisBlitter.cxx" />
     <ClCompile Include="..\..\common\StaggeredLogger.cxx" />
     <ClCompile Include="..\..\common\StateManager.cxx" />
     <ClCompile Include="..\..\common\ThreadDebugging.cxx" />
@@ -2217,6 +2215,7 @@
     <ClInclude Include="..\..\common\audio\SimpleResampler.hxx" />
     <ClInclude Include="..\..\common\Base.hxx" />
     <ClInclude Include="..\..\common\Bezel.hxx" />
+    <ClInclude Include="..\..\common\BlitterSDL.hxx" />
     <ClInclude Include="..\..\common\BitmaskEnum.hxx" />
     <ClInclude Include="..\..\common\bspf.hxx" />
     <ClInclude Include="..\..\common\DevSettingsHandler.hxx" />
@@ -2259,10 +2258,6 @@
     <ClInclude Include="..\..\common\repository\sqlite\SqliteTransaction.hxx" />
     <ClInclude Include="..\..\common\repository\sqlite\StellaDb.hxx" />
     <ClInclude Include="..\..\common\RewindManager.hxx" />
-    <ClInclude Include="..\..\common\sdl_blitter\BilinearBlitter.hxx" />
-    <ClInclude Include="..\..\common\sdl_blitter\Blitter.hxx" />
-    <ClInclude Include="..\..\common\sdl_blitter\BlitterFactory.hxx" />
-    <ClInclude Include="..\..\common\sdl_blitter\QisBlitter.hxx" />
     <ClInclude Include="..\..\common\SDL_lib.hxx" />
     <ClInclude Include="..\..\common\smartmod.hxx" />
     <ClInclude Include="..\..\common\StaggeredLogger.hxx" />

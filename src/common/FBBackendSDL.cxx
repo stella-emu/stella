@@ -589,29 +589,6 @@ void FBBackendSDL::refreshDimensions()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool FBBackendSDL::refreshPixelDensity()
-{
-  ASSERT_MAIN_THREAD;
-
-  if(myWindow == nullptr)
-    return false;
-
-  int windowW = 0, windowH = 0, pixelW = 0, pixelH = 0;
-  SDL_GetWindowSize(myWindow, &windowW, &windowH);
-  SDL_GetWindowSizeInPixels(myWindow, &pixelW, &pixelH);
-
-  // A resize changes the pixel size too, but the resize path refreshes for
-  // it (deferred while a live resize re-flows); only a pixel size change at
-  // the same window size is a density change
-  if(windowW != myWindowW || windowH != myWindowH ||
-     (pixelW == myRenderW && pixelH == myRenderH))
-    return false;
-
-  determineDimensions();
-  return true;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 string_view FBBackendSDL::autoRenderer()
 {
 #ifdef BSPF_WINDOWS
@@ -823,12 +800,10 @@ void FBBackendSDL::setWindowIcon()
 unique_ptr<FBSurface> FBBackendSDL::createSurface(
   uInt32 w,
   uInt32 h,
-  ScalingInterpolation inter,
   const uInt32* data
 )
 {
-  unique_ptr<FBSurface> s = std::make_unique<FBSurfaceSDL>
-    (*this, w, h, inter, data);
+  unique_ptr<FBSurface> s = std::make_unique<FBSurfaceSDL>(*this, w, h, data);
   s->setBlendLevel(100);  // by default, disable shading (use full alpha)
 
   return s;
@@ -892,8 +867,7 @@ const FBSurface& FBBackendSDL::compositedSurface()
     for(uInt32 y = 0; y < h; ++y, row += pitch)
       std::ranges::transform(std::span{row, w}, row, applyGamma);
   }
-  myCompositedSurface = std::make_unique<FBSurfaceSDL>
-    (*this, sdlSurface, ScalingInterpolation::none);
+  myCompositedSurface = std::make_unique<FBSurfaceSDL>(*this, sdlSurface);
 
   return *myCompositedSurface;
 }

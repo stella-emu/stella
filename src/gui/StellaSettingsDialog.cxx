@@ -348,9 +348,6 @@ void StellaSettingsDialog::saveConfig()
 
   // Finally, issue a complete framebuffer re-initialization...
   instance().createFrameBuffer();
-
-  // ... and apply potential setting changes to the TIA surface
-  instance().frameBuffer().tiaSurface().updateSurfaceSettings();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

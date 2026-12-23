@@ -69,8 +69,7 @@ class FBBackendLIBRETRO : public FBBackend
       @param h     The requested height of the new surface.
     */
     unique_ptr<FBSurface>
-      createSurface(uInt32 w, uInt32 h, ScalingInterpolation,
-                    const uInt32*) override
+      createSurface(uInt32 w, uInt32 h, const uInt32*) override
     {
       return std::make_unique<FBSurfaceLIBRETRO>(w, h);
     }
