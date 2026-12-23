@@ -125,8 +125,6 @@ uInt8 CartridgeCM::column() const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeCM::bank(uInt16 bank, uInt16)
 {
-  if(hotspotsLocked()) return false;
-
   // Remember what bank we're in
   // Constrain to a valid bank so a corrupt bank value (e.g. from a
   // tampered save state) can never offset myImage[] out of bounds
@@ -211,7 +209,7 @@ bool CartridgeCM::patch(uInt16 address, uInt8 value)
   if((mySWCHA & 0x30U) == 0x20)
     myRAM[address & 0x7FFU] = value;
   else
-    myImage[myBankOffset + address] = value;
+    myImage[myBankOffset + (address & 0x0FFFU)] = value;
 
   return myBankChanged = true;
 }
