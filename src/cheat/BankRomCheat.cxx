@@ -34,7 +34,7 @@ BankRomCheat::BankRomCheat(OSystem& os, string_view name, string_view code)
 
   // Back up original data; we need this if the cheat is ever disabled
   for(int i = 0; std::cmp_less(i, count); ++i)
-    savedRom[i] = myOSystem.console().cartridge().peek(address + i);
+    savedRom[i] = myOSystem.console().cartridge().peekOob(address + i);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

@@ -165,38 +165,57 @@ void CartridgeEnhanced::reset()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 CartridgeEnhanced::peek(uInt16 address)
 {
+  return peekImpl<false>(address);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 CartridgeEnhanced::peekOob(uInt16 address)
+{
+  return peekImpl<true>(address);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+template<bool oob>
+uInt8 CartridgeEnhanced::peekImpl(uInt16 address)
+{
   const uInt16 peekAddress = address;
 
-  // Is this a PlusROM?
-  if(myPlusROM->isValid())
+  if constexpr(!oob)
   {
-    uInt8 value = 0;
-    if(myPlusROM->peekHotspot(address, value))
-      return value;
+    // Is this a PlusROM?
+    if(myPlusROM->isValid())
+    {
+      uInt8 value = 0;
+      if(myPlusROM->peekHotspot(address, value))
+        return value;
+    }
+
+    // hotspots in TIA range are reacting to pokes only
+    if(hotspot() >= 0x80 && checkSwitchBank(address & ADDR_MASK, 0) && myRandomHotspots)
+      return myRWPRandomValues[address & 0xFFU];
   }
 
-  // hotspots in TIA range are reacting to pokes only
-  if(hotspot() >= 0x80 && checkSwitchBank(address & ADDR_MASK, 0) && myRandomHotspots)
-    return myRWPRandomValues[address & 0xFFU];
+  // This is a read access to a write port!
+  // Reading from the write port triggers an unwanted write (not out-of-band)
+  const auto peekWritePort = [&](uInt8& dest) -> uInt8 {
+    if constexpr(oob)
+      return myRWPRandomValues[peekAddress & 0xFFU];
+    else
+      return peekRAM(dest, peekAddress);
+  };
 
   if(isRamBank(address))
   {
     address &= myRamMask;
 
-    // This is a read access to a write port!
-    // Reading from the write port triggers an unwanted write
     // The RAM banks follow the ROM banks and are half the size of a ROM bank
-    return peekRAM(myRAM[ramAddressSegmentOffset(peekAddress) + address], peekAddress);
+    return peekWritePort(myRAM[ramAddressSegmentOffset(peekAddress) + address]);
   }
   address &= ROM_MASK;
 
   // Write port is e.g. at 0xF000 - 0xF07F (128 bytes)
   if(!myRamBankCount && address >= myWriteOffset && address < myWriteOffset + myRamSize)
-  {
-    // This is a read access to a write port!
-    // Reading from the write port triggers an unwanted write
-    return peekRAM(myRAM[address - myWriteOffset], peekAddress);
-  }
+    return peekWritePort(myRAM[address - myWriteOffset]);
 
   // myCurrentSegOffset (the base romAddressSegmentOffset() reads) is restored
   // unvalidated from save states; a corrupted, non-bank-aligned entry can
@@ -208,18 +227,48 @@ uInt8 CartridgeEnhanced::peek(uInt16 address)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeEnhanced::poke(uInt16 address, uInt8 value)
 {
-  // Is this a PlusROM?
-  if(myPlusROM->isValid() && myPlusROM->pokeHotspot(address, value))
-    return true;
+  return pokeImpl<false>(address, value);
+}
 
-  // Switch banks if necessary
-  if (checkSwitchBank(address & ADDR_MASK, value))
-    return false;
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool CartridgeEnhanced::pokeOob(uInt16 address, uInt8 value)
+{
+  return pokeImpl<true>(address, value);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+template<bool oob>
+bool CartridgeEnhanced::pokeImpl(uInt16 address, uInt8 value)
+{
+  if constexpr(oob)
+  {
+    // Hotspots outside the cart's address space have no RAM behind them
+    if(!(address & ROM_OFFSET))
+      return false;
+  }
+  else
+  {
+    // Is this a PlusROM?
+    if(myPlusROM->isValid() && myPlusROM->pokeHotspot(address, value))
+      return true;
+
+    // Switch banks if necessary
+    if (checkSwitchBank(address & ADDR_MASK, value))
+      return false;
+  }
 
   if(myRamSize > 0)
   {
     // Code should never get here (System::PageAccess::directPoke() handles this)
     const uInt16 pokeAddress = address;
+
+    // Out-of-band writes don't count as RAM accesses by the program
+    const auto pokeWritePort = [&](uInt8& dest) {
+      if constexpr(oob)
+        dest = value;
+      else
+        pokeRAM(dest, pokeAddress, value);
+    };
 
     if(isRamBank(address))
     {
@@ -228,8 +277,7 @@ bool CartridgeEnhanced::poke(uInt16 address, uInt8 value)
       {
         address &= myRamMask;
         // The RAM banks follow the ROM banks and are half the size of a ROM bank
-        pokeRAM(myRAM[ramAddressSegmentOffset(pokeAddress) + address],
-                pokeAddress, value);
+        pokeWritePort(myRAM[ramAddressSegmentOffset(pokeAddress) + address]);
         return true;
       }
     }
@@ -238,15 +286,18 @@ bool CartridgeEnhanced::poke(uInt16 address, uInt8 value)
       //address &= myBankMask;
       if(static_cast<bool>(address & myRamSize) == myRamWpHigh)
       {
-        pokeRAM(myRAM[address & myRamMask], pokeAddress, value);
+        pokeWritePort(myRAM[address & myRamMask]);
         return true;
       }
     }
     // Writing to the read port should be ignored, but trigger a break if option enabled
-    uInt8 dummy{0};
+    if constexpr(!oob)
+    {
+      uInt8 dummy{0};
 
-    pokeRAM(dummy, pokeAddress, value);
-    myRamWriteAccess = pokeAddress;
+      pokeRAM(dummy, pokeAddress, value);
+      myRamWriteAccess = pokeAddress;
+    }
   }
   return false;
 }
@@ -254,8 +305,6 @@ bool CartridgeEnhanced::poke(uInt16 address, uInt8 value)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeEnhanced::bank(uInt16 bank, uInt16 segment)
 {
-  if(hotspotsLocked()) return false;
-
   const uInt16 segmentOffset = segment << myBankShift;
 
   if(myRamBankCount == 0 || bank < romBankCount())

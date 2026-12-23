@@ -29,7 +29,7 @@ CheetahCheat::CheetahCheat(OSystem& os, string_view name, string_view code)
 {
   // Back up original data; we need this if the cheat is ever disabled
   for(uInt8 i = 0; i < count; ++i)
-    savedRom[i] = myOSystem.console().cartridge().peek(address + i);
+    savedRom[i] = myOSystem.console().cartridge().peekOob(address + i);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

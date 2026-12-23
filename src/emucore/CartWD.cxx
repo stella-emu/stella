@@ -107,7 +107,16 @@ uInt8 CartridgeWD::peekOob(uInt16 address)
   if(!(address & 0x1000U))
     return mySystem->tia().peekOob(address);
 
-  return CartridgeEnhanced::peek(address);
+  return CartridgeEnhanced::peekOob(address);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool CartridgeWD::pokeOob(uInt16 address, uInt8 value)
+{
+  if(address < 0x40)
+    return mySystem->tia().pokeOob(address, value);
+
+  return CartridgeEnhanced::pokeOob(address, value);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

@@ -137,6 +137,16 @@ uInt8 CartridgeGL::peek(uInt16 address)
   return myRWPRandomValues[address & 0xFFU];
 }
 
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 CartridgeGL::peekOob(uInt16 address)
+{
+  // Same values as peek(), but skip the hotspots
+  if(myEnablePROM && ((address & ADDR_MASK) >= 0x1fc0) && ((address & ADDR_MASK) <= 0x1fdf))
+    return 0;
+
+  return myRWPRandomValues[address & 0xFFU];
+}
+
 #ifdef DEBUGGER_SUPPORT
 // Note: In theory a RAM bank could be mapped to multiple addresses at the
 // same time and we could return a vector. For now, I am keeping it simple

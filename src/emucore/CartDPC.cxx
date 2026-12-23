@@ -338,6 +338,15 @@ bool CartridgeDPC::poke(uInt16 address, uInt8 value)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool CartridgeDPC::pokeOob(uInt16 address, uInt8 value)
+{
+  // The registers can be changed by the user, but skip the hotspots
+  const uInt16 romAddress = address & 0x0FFFU;
+
+  return romAddress >= 0x0040 && romAddress < 0x0080 && poke(address, value);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeDPC::patch(uInt16 address, uInt8 value)
 {
   // For now, we ignore attempts to patch the DPC address space
