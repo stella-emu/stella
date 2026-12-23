@@ -17,6 +17,7 @@
 
 #include "FBBackendSDL.hxx"
 #include "ThreadDebugging.hxx"
+#include <array>
 #include <utility>
 #include "BlitterSDL.hxx"
 
@@ -228,8 +229,16 @@ void BlitterSDL::recreateTexturesIfNecessary()
       SDL_SetTextureScaleMode(mySecondaryIntermediateTexture,
                               SDL_SCALEMODE_LINEAR);
     }
+  }
 
-    for (SDL_Texture* texture: {myIntermediateTexture, mySecondaryIntermediateTexture}) {
+  std::array<SDL_Texture*, 2> textures;
+  if (myScalingMode == ScalingMode::Qis) {
+    textures = {myIntermediateTexture, mySecondaryIntermediateTexture};
+  } else {
+    textures = {mySrcTexture, mySecondarySrcTexture};
+  }
+
+  for (SDL_Texture* texture: textures) {
       if (!texture) continue;
 
       if (myEnableBlend) {
@@ -239,7 +248,6 @@ void BlitterSDL::recreateTexturesIfNecessary()
         SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_NONE);
       }
     }
-  }
 
   myRecreateTextures = false;
   myTexturesAreAllocated = true;
