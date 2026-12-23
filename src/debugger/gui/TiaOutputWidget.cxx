@@ -246,14 +246,16 @@ void TiaOutputWidget::drawWidget(bool hilite)
   {
     // 'none' (nearest-neighbour) scaling keeps the TIA pixels crisp at any size
     myTiaSurface = FrameBuffer::allocateSurface(dialog().window(),
-      TIAConstants::viewableWidth, TIAConstants::frameBufferHeight);
+      TIAConstants::viewableWidth, TIAConstants::frameBufferHeight,
+      ScalingInterpolation::none);
     myTiaSurface->setVisible(true);
 
     // Pixel-locked overlay for the electron-beam cursor: same size/scaling as
     // the image so it can share the image's src/dst rectangles; blended so its
     // transparent background lets the image show through
     myMarkSurface = FrameBuffer::allocateSurface(dialog().window(),
-      TIAConstants::viewableWidth, TIAConstants::frameBufferHeight);
+      TIAConstants::viewableWidth, TIAConstants::frameBufferHeight,
+      ScalingInterpolation::none);
     myMarkSurface->setVisible(true);
     myMarkSurface->enableBlend(true);
     myMarkSurface->setBlendLevel(100);

@@ -43,7 +43,8 @@ void MemViewLayer::allocateSurface()
     mySurface = FrameBuffer::allocateSurface(
       myDialog.window(),
       myParams.mySurfaceWidth,
-      myParams.mySurfaceHeight
+      myParams.mySurfaceHeight,
+      ScalingInterpolation::none
     );
     // myParams is in logical pixels; scale up to the window's HiDPI factor
     const uInt32 dpi = myDialog.instance().frameBuffer().hidpiScaleFactor(myDialog.window());

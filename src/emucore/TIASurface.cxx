@@ -24,6 +24,15 @@
 #include "PaletteHandler.hxx"
 #include "TIASurface.hxx"
 
+namespace {
+  ScalingInterpolation interpolationModeFromSettings(const Settings& settings)
+  {
+    return settings.getBool("tia.inter")
+      ? ScalingInterpolation::blur
+      : ScalingInterpolation::sharp;
+  }
+}  // namespace
+
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 TIASurface::TIASurface(OSystem& system)
   : myOSystem{system},
@@ -35,7 +44,10 @@ TIASurface::TIASurface(OSystem& system)
   // Create a surface for the TIA image and scanlines; we'll need them eventually
   myTiaSurface = FrameBuffer::allocateSurface(myFB.primaryWindow(),
     AtariNTSC::outWidth(TIAConstants::frameBufferWidth),
-    TIAConstants::frameBufferHeight
+    TIAConstants::frameBufferHeight,
+    !correctAspect()
+      ? ScalingInterpolation::none
+      : interpolationModeFromSettings(myOSystem.settings())
   );
 
   // Base TIA surface for use in taking snapshots in 1x mode
@@ -45,7 +57,8 @@ TIASurface::TIASurface(OSystem& system)
 
   // Create shading surface
   static constexpr uInt32 data = 0xff000000;
-  myShadeSurface = FrameBuffer::allocateSurface(myFB.primaryWindow(), 1, 1, &data);
+  myShadeSurface = FrameBuffer::allocateSurface(myFB.primaryWindow(), 1, 1,
+                                                ScalingInterpolation::sharp, &data);
   myShadeSurface->enableBlend(true);
   myShadeSurface->setBlendLevel(35); // darken stopped emulation by 35%
 
@@ -391,11 +404,12 @@ void TIASurface::createScanlineSurface()
 
   FrameBuffer::deallocateSurface(myFB.primaryWindow(), mySLineSurface);
   mySLineSurface = FrameBuffer::allocateSurface(myFB.primaryWindow(), width, height,
-    data.data());
+    interpolationModeFromSettings(myOSystem.settings()), data.data());
   mySLineSurface->enableBlend(true);
 
   //mySLineSurface->setSrcSize(mySLineSurface->width(), height);
   mySLineSurface->setDstRect(myTiaSurface->dstRect());
+  updateSurfaceSettings();
 
   enableNTSC(ntscEnabled());
 }
@@ -605,6 +619,18 @@ void TIASurface::renderForSnapshot()
     if(myScanlinesEnabled)
       mySLineSurface->render();
   }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void TIASurface::updateSurfaceSettings()
+{
+  if(myTiaSurface != nullptr)
+    myTiaSurface->setScalingInterpolation(
+      interpolationModeFromSettings(myOSystem.settings()));
+
+  if(mySLineSurface != nullptr)
+    mySLineSurface->setScalingInterpolation(
+      interpolationModeFromSettings(myOSystem.settings()));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

@@ -17,27 +17,34 @@
 
 #include "FBBackendSDL.hxx"
 #include "ThreadDebugging.hxx"
-#include <utility>
-#include "BlitterSDL.hxx"
+#include "QisBlitter.hxx"
 
 namespace {
   constexpr float ALPHA_SCALE = 255.F / 100.F;
 }  // namespace
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-BlitterSDL::BlitterSDL(FBBackendSDL& fb)
+QisBlitter::QisBlitter(FBBackendSDL& fb)
   : myFB{fb}
 {
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-BlitterSDL::~BlitterSDL()
+QisBlitter::~QisBlitter()
 {
   free();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void BlitterSDL::reinitialize(
+bool QisBlitter::isSupported(const FBBackendSDL& fb)
+{
+  if (!fb.isInitialized()) throw std::runtime_error("framebuffer not initialized");
+
+  return fb.hasRenderTargetSupport();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void QisBlitter::reinitialize(
   SDL_Rect srcRect, SDL_Rect destRect, bool enableBlend,
   uInt8 blendLevel, bool isStatic
 )
@@ -71,7 +78,7 @@ void BlitterSDL::reinitialize(
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void BlitterSDL::free()
+void QisBlitter::free()
 {
   if (!myTexturesAreAllocated) {
     return;
@@ -100,7 +107,7 @@ void BlitterSDL::free()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void BlitterSDL::blit(SDL_Surface& surface, bool upload)
+void QisBlitter::blit(SDL_Surface& surface, bool upload)
 {
   ASSERT_MAIN_THREAD;
 
@@ -109,14 +116,17 @@ void BlitterSDL::blit(SDL_Surface& surface, bool upload)
   if (myIsStatic) {
     if (upload || myUploadPending) {
       SDL_UpdateTexture(mySrcTexture, nullptr, surface.pixels, surface.pitch);
-      blitToIntermediateIfNecessary();
+      blitToIntermediate();
       myUploadPending = false;
     }
   } else {
+    // Render into the intermediate texture that wasn't drawn last, since that
+    // one may still be in use; myIntermediateTexture is then always the one
+    // to draw
+    std::swap(myIntermediateTexture, mySecondaryIntermediateTexture);
+
     if (upload || myUploadPending) {
-      // Render into the src texture that wasn't drawn last, since that
-      // one may still be in use; mySrcTexture is then always the one
-      // to draw
+      // Likewise for the source texture
       std::swap(mySrcTexture, mySecondarySrcTexture);
       SDL_UpdateTexture(mySrcTexture, &mySrcRect, surface.pixels, surface.pitch);
       myUploadPending = false;
@@ -125,36 +135,17 @@ void BlitterSDL::blit(SDL_Surface& surface, bool upload)
     // Redrawn every time, even from unchanged pixels: a render target can
     // lose its contents (e.g. Direct3D 9 recreates them empty whenever the
     // window size or vsync changes)
-    blitToIntermediateIfNecessary();
+    blitToIntermediate();
   }
 
-  if (myScalingMode == ScalingMode::Qis) {
-    SDL_RenderTexture(myFB.renderer(),
-      myIntermediateTexture,
-      &myIntermediateFRect, &myDstFRect
-    );
-  } else {
-    SDL_RenderTexture(myFB.renderer(),
-      mySrcTexture,
-      &mySrcFRect, &myDstFRect
-    );
-  }
-
+  SDL_RenderTexture(myFB.renderer(), myIntermediateTexture,
+                    &myIntermediateFRect, &myDstFRect);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void BlitterSDL::blitToIntermediateIfNecessary()
+void QisBlitter::blitToIntermediate()
 {
   ASSERT_MAIN_THREAD;
-
-  if (myScalingMode != ScalingMode::Qis) return;
-
-  // Render into the intermediate texture that wasn't drawn last, since that
-  // one may still be in use; myIntermediateTexture is then always the one
-  // to draw
-  if (mySecondaryIntermediateTexture != nullptr) {
-    std::swap(myIntermediateTexture, mySecondaryIntermediateTexture);
-  }
 
   SDL_FRect r{};
   SDL_RectToFRect(&mySrcRect, &r);
@@ -168,7 +159,7 @@ void BlitterSDL::blitToIntermediateIfNecessary()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void BlitterSDL::recreateTexturesIfNecessary()
+void QisBlitter::recreateTexturesIfNecessary()
 {
   if (myTexturesAreAllocated && !myRecreateTextures) {
     return;
@@ -184,60 +175,52 @@ void BlitterSDL::recreateTexturesIfNecessary()
                                         ? SDL_TEXTUREACCESS_STATIC
                                         : SDL_TEXTUREACCESS_STREAMING;
 
-  if (myDstRect.w % mySrcRect.w == 0 && myDstRect.h % mySrcRect.h == 0) {
-    myScalingMode = ScalingMode::NearestNeightbour;
-  } else if (myDstRect.w / mySrcRect.w <= 1 && myDstRect.h / mySrcRect.h <= 1) {
-    myScalingMode = ScalingMode::Bilinear;
-  } else {
-    myScalingMode = ScalingMode::Qis;
-  }
-
-  mySrcTexture = mySecondarySrcTexture =  mySecondaryIntermediateTexture = myIntermediateTexture = nullptr;
-
-
-  SDL_ScaleMode scaleModeSrc =
-    myScalingMode == ScalingMode::Bilinear ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST;
+  myIntermediateRect.w = (myDstRect.w / mySrcRect.w) * mySrcRect.w;
+  myIntermediateRect.h = (myDstRect.h / mySrcRect.h) * mySrcRect.h;
+  myIntermediateRect.x = 0;
+  myIntermediateRect.y = 0;
+  SDL_RectToFRect(&myIntermediateRect, &myIntermediateFRect);
 
   mySrcTexture = SDL_CreateTexture(myFB.renderer(), myFB.pixelFormat().format,
     texAccess, mySrcRect.w, mySrcRect.h);
-  SDL_SetTextureScaleMode(mySrcTexture, scaleModeSrc);
+  SDL_SetTextureScaleMode(mySrcTexture, SDL_SCALEMODE_NEAREST);
   SDL_SetTextureBlendMode(mySrcTexture, SDL_BLENDMODE_NONE);
 
   if (!myIsStatic) {
     mySecondarySrcTexture = SDL_CreateTexture(myFB.renderer(),
         myFB.pixelFormat().format, texAccess, mySrcRect.w, mySrcRect.h);
-    SDL_SetTextureScaleMode(mySecondarySrcTexture, scaleModeSrc);
+    SDL_SetTextureScaleMode(mySecondarySrcTexture, SDL_SCALEMODE_NEAREST);
     SDL_SetTextureBlendMode(mySecondarySrcTexture, SDL_BLENDMODE_NONE);
+  } else {
+    mySecondarySrcTexture = nullptr;
   }
 
-  if (myScalingMode == ScalingMode::Qis) {
-    myIntermediateRect.w = (myDstRect.w / mySrcRect.w) * mySrcRect.w;
-    myIntermediateRect.h = (myDstRect.h / mySrcRect.h) * mySrcRect.h;
-    myIntermediateRect.x = 0;
-    myIntermediateRect.y = 0;
-    SDL_RectToFRect(&myIntermediateRect, &myIntermediateFRect);
+  myIntermediateTexture = SDL_CreateTexture(myFB.renderer(), myFB.pixelFormat().format,
+      SDL_TEXTUREACCESS_TARGET, myIntermediateRect.w, myIntermediateRect.h);
+  SDL_SetTextureScaleMode(myIntermediateTexture, SDL_SCALEMODE_LINEAR);
 
-    myIntermediateTexture = SDL_CreateTexture(myFB.renderer(), myFB.pixelFormat().format,
-    SDL_TEXTUREACCESS_TARGET, myIntermediateRect.w, myIntermediateRect.h);
-    SDL_SetTextureScaleMode(myIntermediateTexture, SDL_SCALEMODE_LINEAR);
+  if (!myIsStatic) {
+    mySecondaryIntermediateTexture = SDL_CreateTexture(myFB.renderer(),
+        myFB.pixelFormat().format, SDL_TEXTUREACCESS_TARGET,
+        myIntermediateRect.w, myIntermediateRect.h);
+    SDL_SetTextureScaleMode(mySecondaryIntermediateTexture,
+                            SDL_SCALEMODE_LINEAR);
+  } else {
+    mySecondaryIntermediateTexture = nullptr;
+  }
 
-    if (!myIsStatic) {
-      mySecondaryIntermediateTexture = SDL_CreateTexture(myFB.renderer(),
-          myFB.pixelFormat().format, SDL_TEXTUREACCESS_TARGET,
-          myIntermediateRect.w, myIntermediateRect.h);
-      SDL_SetTextureScaleMode(mySecondaryIntermediateTexture,
-                              SDL_SCALEMODE_LINEAR);
-    }
+  const std::array<SDL_Texture*, 2> textures = {
+    myIntermediateTexture, mySecondaryIntermediateTexture
+  };
 
-    for (SDL_Texture* texture: {myIntermediateTexture, mySecondaryIntermediateTexture}) {
-      if (!texture) continue;
+  for (SDL_Texture* texture: textures) {
+    if (!texture) continue;
 
-      if (myEnableBlend) {
-        SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
-        SDL_SetTextureAlphaMod(texture, myBlendLevel * ALPHA_SCALE);
-      } else {
-        SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_NONE);
-      }
+    if (myEnableBlend) {
+      SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
+      SDL_SetTextureAlphaMod(texture, myBlendLevel * ALPHA_SCALE);
+    } else {
+      SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_NONE);
     }
   }
 

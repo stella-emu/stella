@@ -15,24 +15,46 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include "BlitterSDL.hxx"
 #include "Logger.hxx"
 #include "ThreadDebugging.hxx"
-#include <memory>
+#include "sdl_blitter/BlitterFactory.hxx"
 
 #include "FBSurfaceSDL.hxx"
 
+namespace {
+  BlitterFactory::ScalingAlgorithm scalingAlgorithm(ScalingInterpolation inter)
+  {
+    switch (inter) {
+      case ScalingInterpolation::none:
+        return BlitterFactory::ScalingAlgorithm::nearestNeighbour;
+
+      case ScalingInterpolation::blur:
+        return BlitterFactory::ScalingAlgorithm::bilinear;
+
+      case ScalingInterpolation::sharp:
+        return BlitterFactory::ScalingAlgorithm::quasiInteger;
+
+      default:
+        std::unreachable();
+    }
+  }
+} // namespace
+
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-FBSurfaceSDL::FBSurfaceSDL(FBBackendSDL& backend, uInt32 width, uInt32 height, const uInt32* staticData)
-  : myBackend{backend}
+FBSurfaceSDL::FBSurfaceSDL(FBBackendSDL& backend, uInt32 width, uInt32 height,
+                           ScalingInterpolation inter, const uInt32* staticData)
+  : myBackend{backend},
+    myInterpolationMode{inter}
 {
   createSurface(width, height, staticData);
   reinitializeBlitter(true);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-FBSurfaceSDL::FBSurfaceSDL(FBBackendSDL& backend, SDL_Surface* surface)
+FBSurfaceSDL::FBSurfaceSDL(FBBackendSDL& backend, SDL_Surface* surface,
+                           ScalingInterpolation inter)
   : myBackend{backend},
+    myInterpolationMode{inter},
     mySurface{surface}
 {
   const SDL_PixelFormatDetails& pf = myBackend.pixelFormat();
@@ -257,7 +279,15 @@ void FBSurfaceSDL::reinitializeBlitter(bool force)
     myBlitter.reset();
 
   if(!myBlitter && myBackend.isInitialized())
-    myBlitter = std::make_unique<BlitterSDL>(myBackend);
+  {
+    // Nearest-neighbour at a fractional scale draws one-pixel lines one or
+    // two pixels wide; QIS keeps them even
+    const ScalingInterpolation inter =
+      myInterpolationMode == ScalingInterpolation::none &&
+      myBackend.hasFractionalScale()
+        ? ScalingInterpolation::sharp : myInterpolationMode;
+    myBlitter = BlitterFactory::createBlitter(myBackend, scalingAlgorithm(inter));
+  }
 
   if(myBlitter)
     myBlitter->reinitialize(mySrcR, myDstR, myEnableBlend, myBlendLevel,
@@ -278,4 +308,22 @@ void FBSurfaceSDL::enableBlend(bool enableBlend)
   myEnableBlend = enableBlend;
 
   reinitializeBlitter();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void FBSurfaceSDL::setScalingInterpolation(ScalingInterpolation interpolation)
+{
+  if(interpolation == ScalingInterpolation::sharp &&
+      (
+        I32(mySrcGUIR.h()) >= myBackend.scaleY(myDstGUIR.h()) ||
+        I32(mySrcGUIR.w()) >= myBackend.scaleX(myDstGUIR.w())
+      )
+  )
+    interpolation = ScalingInterpolation::blur;
+
+  if(interpolation == myInterpolationMode)
+    return;
+
+  myInterpolationMode = interpolation;
+  reload();
 }

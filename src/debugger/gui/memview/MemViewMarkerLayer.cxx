@@ -46,6 +46,7 @@ void MemViewMarkerLayer::allocateSurface()
       myDialog.window(),
       MemViewParams::myMaxZoom * 8 + 2 * MARKER_THICKNESS,
       MemViewParams::myMaxZoom + 2 * MARKER_THICKNESS,
+      ScalingInterpolation::none,
       myDummyBuffer.data()  // just to go into static mode
     );
     mySurface->enableBlend(true);
@@ -71,7 +72,7 @@ bool MemViewMarkerLayer::set(bool enable, int byteOffset)
   myLastOffset = byteOffset;
   if (!myEnabled)
     return changed;
-
+  
   allocateSurface();
 
   if (myParams.myZoomLevel != myDrawnZoomLevel)

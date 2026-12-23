@@ -25,6 +25,7 @@ class FBSurface;
 
 #include "Rect.hxx"
 #include "Variant.hxx"
+#include "FrameBufferConstants.hxx"
 #include "VideoModeHandler.hxx"
 #include "bspf.hxx"
 
@@ -248,6 +249,15 @@ class FBBackend
     virtual void refreshDimensions() { }
 
     /**
+      Refresh cached window/renderer dimensions if the window's pixel density
+      has changed (e.g. it moved to a display with a different scale), which
+      changes its size in pixels but not its window size.
+
+      @return  True if the density changed, so surfaces must be reloaded
+    */
+    virtual bool refreshPixelDensity() { return false; }
+
+    /**
       An interactive resize of this window has started / has settled.  A
       backend may trade away whatever it must to keep up for the duration,
       since a re-flow and a present happen per dragged frame.
@@ -387,12 +397,14 @@ class FBBackend
 
       @param w      The requested width of the new surface.
       @param h      The requested height of the new surface.
+      @param inter  Interpolation mode
       @param data   If non-null, use the given data values as a static surface
     */
     virtual unique_ptr<FBSurface>
         createSurface(
           uInt32 w,
           uInt32 h,
+          ScalingInterpolation inter = ScalingInterpolation::none,
           const uInt32* data = nullptr
     ) = 0;
 

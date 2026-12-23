@@ -234,6 +234,11 @@ void EventHandlerSDL::pollEvent()
                           myEvent.window.data1, myEvent.window.data2,
                           I32(myEvent.window.windowID));
         break;
+      case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+        // Pass the window ID; each window has its own pixel density
+        handleSystemEvent(SystemEvent::WINDOW_PIXEL_SIZE_CHANGED,
+                          I32(myEvent.window.windowID));
+        break;
       case SDL_EVENT_WINDOW_MINIMIZED:
         handleSystemEvent(SystemEvent::WINDOW_MINIMIZED);
         break;

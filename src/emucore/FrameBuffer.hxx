@@ -315,6 +315,15 @@ class FrameBuffer
     void saveWindowPosition(uInt32 windowId) const;
 
     /**
+      A window's size in pixels has changed.  If its pixel density changed
+      (e.g. it moved to a display with a different scale), reload its surfaces
+      for the new scale and redraw it.  Ignored for a window we do not own.
+
+      @param windowId  The platform window ID reported by the event
+    */
+    void handlePixelSizeChanged(uInt32 windowId);
+
+    /**
       There is a dedicated update method for emulation mode.
     */
     void updateInEmulationMode(float framesPerSecond);
@@ -379,11 +388,13 @@ class FrameBuffer
                     or primaryWindow() for the main window)
       @param w      The requested width of the new surface
       @param h      The requested height of the new surface
+      @param inter  Interpolation mode
       @param data   If non-null, use the given data values as a static surface
 
       @return  A pointer to a valid surface object, or nullptr
     */
     static shared_ptr<FBSurface> allocateSurface(WindowState& win, int w, int h,
+      ScalingInterpolation inter = ScalingInterpolation::none,
       const uInt32* data = nullptr);
 
     /**

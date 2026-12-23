@@ -399,7 +399,7 @@ void Dialog::render()
       constexpr uInt32 data = 0xff000000;
 
       _shadeSurface = FrameBuffer::allocateSurface(
-        window(), 1, 1, &data);
+        window(), 1, 1, ScalingInterpolation::sharp, &data);
       _shadeSurface->enableBlend(true);
       _shadeSurface->setBlendLevel(25); // darken background dialogs by 25%
     }

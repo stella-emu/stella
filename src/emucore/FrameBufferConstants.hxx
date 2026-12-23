@@ -44,6 +44,12 @@ enum class BufferType: uInt8 {
   MemViewWindow   // the debugger's memory-view window (own window/backend)
 };
 
+enum class ScalingInterpolation: uInt8 {
+  none,
+  sharp,
+  blur
+};
+
 // Positions for onscreen/overlaid messages
 enum class MessagePosition: uInt8 {
   TopLeft,

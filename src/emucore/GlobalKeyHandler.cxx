@@ -208,6 +208,8 @@ bool GlobalKeyHandler::skipAVSetting() const
     myOSystem.settings().getInt("tv.filter") == I32(NTSCFilter::Preset::CUSTOM);
   const bool hasScanlines =
     myOSystem.settings().getInt("tv.scanlines") > 0;
+  const bool isSoftwareRenderer =
+    myOSystem.settings().getString("video.detected") == "software";
   const bool allowBezel =
     myOSystem.settings().getBool("bezel.windowed") || isFullScreen;
 
@@ -225,6 +227,7 @@ bool GlobalKeyHandler::skipAVSetting() const
       && mySetting <= Setting::NTSC_BLEEDING
       && !isCustomFilter)
     || (mySetting == Setting::SCANLINE_MASK && !hasScanlines)
+    || (mySetting == Setting::INTERPOLATION && isSoftwareRenderer)
     || (mySetting == Setting::BEZEL && !allowBezel);
 }
 
@@ -375,6 +378,7 @@ void GlobalKeyHandler::buildSettingMap()
     {Setting::PHOSPHOR,               {true,  [this](int d) { myOSystem.console().changePhosphor(d); }}},
     {Setting::SCANLINES,              {true,  [this](int d) { myOSystem.frameBuffer().tiaSurface().changeScanlineIntensity(d); }}},
     {Setting::SCANLINE_MASK,          {false, [this](int d) { myOSystem.frameBuffer().tiaSurface().cycleScanlineMask(d); }}},
+    {Setting::INTERPOLATION,          {false, [this](int d) { myOSystem.console().toggleInter(d); }}},
     {Setting::BEZEL,                  {false, [this](int d) { myOSystem.frameBuffer().toggleBezel(d); }}},
     // *** Input group ***
     {Setting::DIGITAL_DEADZONE,       {true,  [this](int d) { joyHandler().changeDigitalDeadZone(d); }}},

@@ -67,6 +67,7 @@ class FBSurfaceLIBRETRO : public FBSurface
     void invalidateRect(uInt32, uInt32, uInt32, uInt32) override { }
     void reload() override { }
     void resize(uInt32 width, uInt32 height) override { }
+    void setScalingInterpolation(ScalingInterpolation) override { }
     void enableBlend(bool) override { }
     void setBlendLevel(uInt32) override { }
 

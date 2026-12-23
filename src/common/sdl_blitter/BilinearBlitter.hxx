@@ -15,55 +15,50 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#ifndef QIS_BLITTER_HXX
-#define QIS_BLITTER_HXX
+#ifndef BILINEAR_BLITTER_HXX
+#define BILINEAR_BLITTER_HXX
 
 class FBBackendSDL;
 
+#include "Blitter.hxx"
 #include "SDL_lib.hxx"
 
-class BlitterSDL {
+class BilinearBlitter : public Blitter {
 
   public:
 
-    explicit BlitterSDL(FBBackendSDL& fb);
+    BilinearBlitter(FBBackendSDL& fb, bool interpolate);
 
-    ~BlitterSDL();
+    ~BilinearBlitter() override;
 
     void reinitialize(
       SDL_Rect srcRect, SDL_Rect destRect, bool enableBlend,
       uInt8 blendLevel, bool isStatic
-    );
+    ) override;
 
-    void blit(SDL_Surface& surface, bool upload);
-
-  private:
-
-    enum class ScalingMode {
-      Bilinear, NearestNeightbour, Qis
-    };
+    void blit(SDL_Surface& surface, bool upload) override;
 
   private:
-
     FBBackendSDL& myFB;
 
-    SDL_Texture* mySrcTexture{nullptr};
-    SDL_Texture* mySecondarySrcTexture{nullptr};
-    SDL_Texture* myIntermediateTexture{nullptr};
-    SDL_Texture* mySecondaryIntermediateTexture{nullptr};
-
-    SDL_Rect  mySrcRect{};
-    SDL_Rect  myIntermediateRect{};
-    SDL_Rect  myDstRect{};
+    SDL_Texture* myTexture{nullptr};
+    SDL_Texture* mySecondaryTexture{nullptr};
+    SDL_Rect mySrcRect{};
+    SDL_Rect myDstRect{};
     SDL_FRect mySrcFRect{};
-    SDL_FRect myIntermediateFRect{};
     SDL_FRect myDstFRect{};
 
-    uInt8 myBlendLevel{100};
+    // Allocated texture dimensions.  The textures are only recreated when the
+    // source grows beyond this; a shrinking source reuses the existing texture
+    // and renders a sub-rect, so a live window resize does not thrash textures.
+    int myTexW{0};
+    int myTexH{0};
+
     bool myEnableBlend{false};
+    uInt8 myBlendLevel{100};
+    bool myInterpolate{false};
     bool myTexturesAreAllocated{false};
     bool myRecreateTextures{false};
-    ScalingMode myScalingMode{ScalingMode::Qis};
 
     // Static data changes rarely, so it gets a single texture created as
     // SDL_TEXTUREACCESS_STATIC rather than a double-buffered streaming pair
@@ -73,19 +68,22 @@ class BlitterSDL {
     // next blit must upload regardless of whether the pixels changed
     bool myUploadPending{true};
 
+    // The texel past the source's right/bottom edges must be cleared
+    bool myClearBorder{true};
+
   private:
 
     void free();
 
     void recreateTexturesIfNecessary();
 
-    void blitToIntermediateIfNecessary();
+    void clearBorder(SDL_Texture* texture) const;
 
   private:
-    BlitterSDL(const BlitterSDL&) = delete;
-    BlitterSDL(BlitterSDL&&) = delete;
-    BlitterSDL& operator=(const BlitterSDL&) = delete;
-    BlitterSDL& operator=(BlitterSDL&&) = delete;
+    BilinearBlitter(const BilinearBlitter&) = delete;
+    BilinearBlitter(BilinearBlitter&&) = delete;
+    BilinearBlitter& operator=(const BilinearBlitter&) = delete;
+    BilinearBlitter& operator=(BilinearBlitter&&) = delete;
 };
 
-#endif  // QIS_BLITTER_HXX
+#endif  // BILINEAR_BLITTER_HXX

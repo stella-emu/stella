@@ -255,6 +255,11 @@ class Console : public Serializable, public ConsoleIO
     string getFormatString() const { return myDisplayFormat; }
 
     /**
+      Toggle interpolation on/off
+    */
+    void toggleInter(bool toggle = true);
+
+    /**
       Toggle turbo mode on/off
     */
     void toggleTurbo();

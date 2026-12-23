@@ -416,6 +416,10 @@ class FBSurface
      */
     virtual void setBlendLevel(uInt32 percent) = 0;
 
+    /**
+      Configure scaling interpolation.
+     */
+    virtual void setScalingInterpolation(ScalingInterpolation) = 0;
     //////////////////////////////////////////////////////////////////////////
 
     static void setPalette(const FullPaletteArray& palette) { myPalette = palette; }

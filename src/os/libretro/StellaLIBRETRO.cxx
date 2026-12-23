@@ -85,6 +85,7 @@ bool StellaLIBRETRO::create(const SettingsLIBRETRO& cfg, bool logging)
 
   settings.setValue("tia.zoom", 1);
   settings.setValue("tia.vsizeadjust", 0);
+  settings.setValue("tia.inter", false);
 
   //fastscbios
   // Fast loading of Supercharger BIOS

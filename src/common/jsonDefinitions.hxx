@@ -376,6 +376,7 @@ NLOHMANN_JSON_SERIALIZE_ENUM(Event::Type, {
   {Event::PhosphorModeDecrease, "PhosphorModeDecrease"},
   {Event::PhosphorModeIncrease, "PhosphorModeIncrease"},
   {Event::ToggleDeveloperSet, "ToggleDeveloperSet"},
+  {Event::ToggleInter, "ToggleInter"},
   {Event::JitterSenseDecrease, "JitterSenseDecrease"},
   {Event::JitterSenseIncrease, "JitterSenseIncrease"},
   {Event::JitterRecDecrease, "JitterRecDecrease"},

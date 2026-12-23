@@ -66,6 +66,7 @@ Settings::Settings()
   setPermanent("bezel.win.top", "0");
   setPermanent("bezel.win.bottom", "0");
   // TIA specific options
+  setPermanent("tia.inter", "false");
   setPermanent("tia.zoom", "3");
   setPermanent("fullscreen", "false");
   setPermanent("tia.fs_stretch", "false");
