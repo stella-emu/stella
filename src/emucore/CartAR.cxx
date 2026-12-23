@@ -142,11 +142,6 @@ void CartridgeAR::install(System& system)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 CartridgeAR::peek(uInt16 addr)
 {
-  // In debugger/bank-locked mode, we ignore all hotspots and in general
-  // anything that can change the internal state of the cart
-  if(hotspotsLocked())
-    return myImage[imageIndex(addr)];
-
   if(myIsSoundLoad)
   {
     // In sound-load mode, feed the current PCM bit to the real BIOS via $1FF9.
@@ -213,9 +208,22 @@ uInt8 CartridgeAR::peek(uInt16 addr)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 CartridgeAR::peekOob(uInt16 addr)
+{
+  return myImage[imageIndex(addr)];
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeAR::poke(uInt16 addr, uInt8)
 {
   return handleHotspot(addr);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool CartridgeAR::pokeOob(uInt16, uInt8)
+{
+  // The cart only reacts to the address, which is all hotspots
+  return false;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -485,10 +493,7 @@ void CartridgeAR::loadIntoRAM(uInt8 load)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeAR::bank(uInt16 bank, uInt16)
 {
-  if(!hotspotsLocked())
-    return bankConfiguration(U8(bank));
-  else
-    return false;
+  return bankConfiguration(U8(bank));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

@@ -246,8 +246,6 @@ bool PlusROM::initialize(ByteSpan image)
 bool PlusROM::peekHotspot(uInt16 address, uInt8& value)
 {
 #ifdef HTTP_LIB_SUPPORT
-  if(myCart.hotspotsLocked()) return false;
-
   switch(address & 0x1FFFU)
   {
     // invalid reads from write addresses
@@ -284,8 +282,6 @@ bool PlusROM::peekHotspot(uInt16 address, uInt8& value)
 bool PlusROM::pokeHotspot(uInt16 address, uInt8 value)
 {
 #ifdef HTTP_LIB_SUPPORT
-  if(myCart.hotspotsLocked()) return false;
-
   switch(address & 0x1FFFU)
   {
     // valid writes

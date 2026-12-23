@@ -89,6 +89,7 @@ class CartridgeMVC : public Cartridge
       @return The byte at the specified address
     */
     uInt8 peek(uInt16 address) override;
+    uInt8 peekOob(uInt16 address) override;
 
     /**
       Change the byte at the specified address to the given value
@@ -98,6 +99,7 @@ class CartridgeMVC : public Cartridge
       @return  True if the poke changed the device address space, else false
     */
     bool poke(uInt16 address, uInt8 value) override;
+    bool pokeOob(uInt16 address, uInt8 value) override;
 
     /**
       Get a descriptor for the device name (used in error checking).

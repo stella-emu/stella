@@ -113,7 +113,7 @@ uInt8 Cartridge::peekRAM(uInt8& dest, uInt16 address)
   // Reading from the write port triggers an unwanted write
   // But this only happens when in normal emulation mode
 #ifdef DEBUGGER_SUPPORT
-  if(!hotspotsLocked() && !mySystem->autodetectMode())
+  if(!mySystem->autodetectMode())
   {
     // Record access here; final determination will happen in ::pokeRAM()
     myRamReadAccesses.push_back(address);

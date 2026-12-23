@@ -107,7 +107,7 @@ bool CartridgeMDM::pokeOob(uInt16 address, uInt8 value)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeMDM::bank(uInt16 bank, uInt16)
 {
-  if(hotspotsLocked() || myBankingDisabled) return false;
+  if(myBankingDisabled) return false;
 
   CartridgeEnhanced::bank(bank);
 

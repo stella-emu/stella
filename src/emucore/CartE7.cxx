@@ -169,30 +169,55 @@ void CartridgeE7::checkSwitchBank(uInt16 address)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 CartridgeE7::peek(uInt16 address)
 {
+  return peekImpl<false>(address);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 CartridgeE7::peekOob(uInt16 address)
+{
+  return peekImpl<true>(address);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+template<bool oob>
+uInt8 CartridgeE7::peekImpl(uInt16 address)
+{
   const uInt16 peekAddress = address;
 
-  // Is this a PlusROM?
-  if (myPlusROM->isValid())
+  if constexpr(!oob)
   {
+    // Is this a PlusROM?
+    if(myPlusROM->isValid())
+    {
       uInt8 value = 0;
-      if (myPlusROM->peekHotspot(address, value))
-          return value;
+      if(myPlusROM->peekHotspot(address, value))
+        return value;
+    }
   }
 
   address &= 0x0FFFU;
 
   // Switch banks if necessary
-  checkSwitchBank(address);
+  if constexpr(!oob)
+    checkSwitchBank(address);
+
+  // Reading from the write port triggers an unwanted write (not out-of-band)
+  const auto peekWritePort = [&](uInt8& dest) -> uInt8 {
+    if constexpr(oob)
+      return myRWPRandomValues[peekAddress & 0xFFU];
+    else
+      return peekRAM(dest, peekAddress);
+  };
 
   if((myCurrentBank[0] == myRAMBank) && (address < BANK_SIZE / 2))
   {
-    // Reading from the 1K write port @ $1000 triggers an unwanted write
-    return peekRAM(myRAM[address & (BANK_SIZE / 2 - 1)], peekAddress);
+    // 1K write port @ $1000
+    return peekWritePort(myRAM[address & (BANK_SIZE / 2 - 1)]);
   }
   else if((address >= 0x0800) && (address <= 0x08FF))
   {
-    // Reading from the 256B write port @ $1800 triggers an unwanted write
-    return peekRAM(myRAM[0x0400 + (myCurrentRAM << 8U) + (address & 0x00FFU)], peekAddress);
+    // 256B write port @ $1800
+    return peekWritePort(myRAM[0x0400 + (myCurrentRAM << 8U) + (address & 0x00FFU)]);
   }
   else
     return myImage[(myCurrentBank[address >> 11U] << 11U) + (address & (BANK_SIZE - 1))];
@@ -201,15 +226,50 @@ uInt8 CartridgeE7::peek(uInt16 address)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeE7::poke(uInt16 address, uInt8 value)
 {
-  // Is this a PlusROM?
-  if (myPlusROM->isValid() && myPlusROM->pokeHotspot(address, value))
-    return true;
+  return pokeImpl<false>(address, value);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool CartridgeE7::pokeOob(uInt16 address, uInt8 value)
+{
+  return pokeImpl<true>(address, value);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+template<bool oob>
+bool CartridgeE7::pokeImpl(uInt16 address, uInt8 value)
+{
+  if constexpr(!oob)
+  {
+    // Is this a PlusROM?
+    if(myPlusROM->isValid() && myPlusROM->pokeHotspot(address, value))
+      return true;
+  }
 
   const uInt16 pokeAddress = address;
   address &= 0x0FFFU;
 
   // Switch banks if necessary
-  checkSwitchBank(address);
+  if constexpr(!oob)
+    checkSwitchBank(address);
+
+  // Out-of-band writes don't count as RAM accesses by the program
+  const auto pokeWritePort = [&](uInt8& dest) {
+    if constexpr(oob)
+      dest = value;
+    else
+      pokeRAM(dest, pokeAddress, value);
+  };
+  // Writing to the read port should be ignored, but trigger a break if option enabled
+  const auto pokeReadPort = [&] {
+    if constexpr(!oob)
+    {
+      uInt8 dummy{0};
+
+      pokeRAM(dummy, pokeAddress, value);
+      myRamWriteAccess = pokeAddress;
+    }
+  };
 
   // All RAM writes are mapped here
   if((myCurrentBank[0] == myRAMBank) && (address < BANK_SIZE / 2))
@@ -217,16 +277,12 @@ bool CartridgeE7::poke(uInt16 address, uInt8 value)
     // RAM banks
     if(!(address & 0x0400U))
     {
-      pokeRAM(myRAM[address & (BANK_SIZE / 2 - 1)], pokeAddress, value);
+      pokeWritePort(myRAM[address & (BANK_SIZE / 2 - 1)]);
       return true;
     }
     else
     {
-      // Writing to the read port should be ignored, but trigger a break if option enabled
-      uInt8 dummy{0};
-
-      pokeRAM(dummy, pokeAddress, value);
-      myRamWriteAccess = pokeAddress;
+      pokeReadPort();
       return false;
     }
   }
@@ -237,16 +293,12 @@ bool CartridgeE7::poke(uInt16 address, uInt8 value)
     {
       if(!(address & 0x100U))
       {
-        pokeRAM(myRAM[0x0400 + (myCurrentRAM << 8U) + (address & 0x00FFU)], pokeAddress, value);
+        pokeWritePort(myRAM[0x0400 + (myCurrentRAM << 8U) + (address & 0x00FFU)]);
         return true;
       }
       else
       {
-        // Writing to the read port should be ignored, but trigger a break if option enabled
-        uInt8 dummy{0};
-
-        pokeRAM(dummy, pokeAddress, value);
-        myRamWriteAccess = pokeAddress;
+        pokeReadPort();
         return false;
       }
     }
@@ -258,8 +310,6 @@ bool CartridgeE7::poke(uInt16 address, uInt8 value)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CartridgeE7::bankRAM(uInt16 bank)
 {
-  if(hotspotsLocked()) return;
-
   // Constrain to a valid RAM bank (there are 4, as in the 0x1800 hotspots)
   // so a corrupt value can't map page access outside myRAM
   bank &= 0x03U;
@@ -282,8 +332,6 @@ void CartridgeE7::bankRAM(uInt16 bank)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeE7::bank(uInt16 bank, uInt16)
 {
-  if(hotspotsLocked()) return false;
-
   // Constrain to a valid bank so a corrupt value (e.g. from a tampered save
   // state) can't map page access outside the ROM image
   bank %= romBankCount();

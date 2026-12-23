@@ -260,11 +260,6 @@ uInt8 CartridgeDPCPlus::peek(uInt16 address)
 
   const uInt8 peekvalue = myProgramImage[myBankOffset + address];
 
-  // In debugger/bank-locked mode, we ignore all hotspots and in general
-  // anything that can change the internal state of the cart
-  if(hotspotsLocked())
-    return peekvalue;
-
   // Check if we're in Fast Fetch mode and the prior byte was an A9 (LDA #value)
   if(myFastFetch && myLDAimmediate && peekvalue < 0x0028)
     // if #value is a read-register then we want to use that as the address
@@ -438,6 +433,12 @@ uInt8 CartridgeDPCPlus::peek(uInt16 address)
 
     return peekvalue;
   }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 CartridgeDPCPlus::peekOob(uInt16 address)
+{
+  return myProgramImage[myBankOffset + (address & 0x0FFFU)];
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -631,10 +632,17 @@ bool CartridgeDPCPlus::poke(uInt16 address, uInt8 value)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool CartridgeDPCPlus::pokeOob(uInt16 address, uInt8 value)
+{
+  // The registers can be changed by the user, but skip the hotspots
+  const uInt16 romAddress = address & 0x0FFFU;
+
+  return romAddress >= 0x0028 && romAddress < 0x0080 && poke(address, value);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeDPCPlus::bank(uInt16 bank, uInt16)
 {
-  if(hotspotsLocked()) return false;
-
   // Remember what bank we're in
   // Constrain to a valid bank so a corrupt bank value (e.g. from a
   // tampered save state) can never offset myProgramImage[] out of bounds

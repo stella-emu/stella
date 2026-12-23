@@ -218,11 +218,6 @@ uInt8 CartridgeCDF::peek(uInt16 address)
   address &= 0x0FFFU;
   uInt8 peekvalue = myProgramImage[myBankOffset + address];
 
-  // In debugger/bank-locked mode, we ignore all hotspots and in general
-  // anything that can change the internal state of the cart
-  if(hotspotsLocked())
-    return peekvalue;
-
   // implement JMP FASTJMP which fetches the destination address from stream 33
   if (myFastJumpActive
       && myJMPoperandAddress == address)
@@ -378,15 +373,43 @@ uInt8 CartridgeCDF::peek(uInt16 address)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 CartridgeCDF::peekOob(uInt16 address)
+{
+  return myProgramImage[myBankOffset + (address & 0x0FFFU)];
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeCDF::poke(uInt16 address, uInt8 value)
+{
+  return pokeImpl<false>(address, value);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool CartridgeCDF::pokeOob(uInt16 address, uInt8 value)
+{
+  return pokeImpl<true>(address, value);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+template<bool oob>
+bool CartridgeCDF::pokeImpl(uInt16 address, uInt8 value)
 {
   uInt32 pointer = 0;
 
-  // Is this a PlusROM?
-  if(myPlusROM->isValid() && myPlusROM->pokeHotspot(address, value))
-    return true;
+  if constexpr(!oob)
+  {
+    // Is this a PlusROM?
+    if(myPlusROM->isValid() && myPlusROM->pokeHotspot(address, value))
+      return true;
+  }
 
   address &= 0x0FFFU;
+
+  // The hotspots for bankswitching follow the registers
+  if constexpr(oob)
+    if(address >= 0x0FF4)
+      return false;
+
   switch(address)
   {
     case 0x0FF0:   // DSWRITE
@@ -466,8 +489,6 @@ bool CartridgeCDF::poke(uInt16 address, uInt8 value)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeCDF::bank(uInt16 bank, uInt16)
 {
-  if(hotspotsLocked()) return false;
-
   // Remember what bank we're in
   // Constrain to a valid bank so a corrupt bank value (e.g. from a
   // tampered save state) can never offset myProgramImage[] out of bounds

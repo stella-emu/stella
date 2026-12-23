@@ -1686,9 +1686,22 @@ uInt8 CartridgeMVC::peek(uInt16 address)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 CartridgeMVC::peekOob(uInt16 address)
+{
+  return myMovie->readROM(address);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeMVC::poke(uInt16 address, uInt8 value)
 {
   return myMovie->process(address);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool CartridgeMVC::pokeOob(uInt16, uInt8)
+{
+  // The cart only reacts to the address, which is all hotspots
+  return false;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

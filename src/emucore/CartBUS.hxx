@@ -195,6 +195,14 @@ class CartridgeBUS : public CartridgeARM
       @return  True if the poke changed the device address space, else false
     */
     bool poke(uInt16 address, uInt8 value) override;
+    bool pokeOob(uInt16 address, uInt8 value) override;
+
+  private:
+    /**
+      Shared implementation of the in-band and out-of-band writes. The
+      latter skip the hotspots, but still change the registers.
+    */
+    template<bool oob> bool pokeImpl(uInt16 address, uInt8 value);
 
   protected:
     /**
