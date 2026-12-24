@@ -682,7 +682,7 @@ bool CartDebug::getLabel(std::ostream& buf, uInt16 addr, bool isRead,
     }
 
     case AddrType::STACK:
-      buf << Base::HEX4 << addr;
+      buf << "$" << Base::HEX4 << addr;
       return true;
 
     case AddrType::ZPRAM:
@@ -1370,7 +1370,7 @@ string CartDebug::AccessFlagsAsString(Device::AccessType flags)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 const std::array<string_view, 16> CartDebug::ourTIAMnemonicR = {
   "CXM0P", "CXM1P", "CXP0FB", "CXP1FB", "CXM0FB", "CXM1FB", "CXBLPF", "CXPPMM",
-  "INPT0", "INPT1", "INPT2", "INPT3", "INPT4", "INPT5", "$1e", "$1f"
+  "INPT0", "INPT1", "INPT2", "INPT3", "INPT4", "INPT5", "$0e", "$0f"
 };
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
