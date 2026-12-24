@@ -256,7 +256,9 @@ void DiStella::disasm(uInt32 distart, DisasmPass pass)
 
       if(pass == DisasmPass::Output) {
         nextLine << ourLookup[opcode].mnemonic;
-        nextLineBytes << Base::HEX2 << I32(opcode) << " ";
+        nextLineBytes << Base::HEX2 << I32(opcode);
+        if(ourLookup[opcode].bytes > 1)
+          nextLineBytes << " ";
         myLine.mnemonicColor = mnemonicColorForOpcode(opcode);
       }
 
