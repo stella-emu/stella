@@ -106,6 +106,9 @@ class EventMappingWidget : public Widget, public CommandSender
     void eraseRemapping();
     void resetRemapping();
 
+    // Are we remapping, and can the given joystick be remapped?
+    bool isRemapping(int stick) const;
+
     // Refreshes the read-only mapping display for the selected action
     void drawKeyMapping();
     // Enables/disables the list and buttons together (false while remapping)

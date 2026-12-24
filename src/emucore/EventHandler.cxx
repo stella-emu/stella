@@ -165,6 +165,9 @@ void EventHandler::removePhysicalJoystick(int id)
 #ifdef JOYSTICK_SUPPORT
   myPJoyHandler->remove(id);
 
+  setActionMappings(EventMode::kEmulationMode);
+  setActionMappings(EventMode::kMenuMode);
+
 #ifdef GUI_SUPPORT
   if(myOverlay)
     myOverlay->handleEvent(Event::UIReload);
@@ -177,6 +180,9 @@ void EventHandler::mapStelladaptors(string_view saport)
 {
 #ifdef JOYSTICK_SUPPORT
   myPJoyHandler->mapStelladaptors(saport);
+
+  setActionMappings(EventMode::kEmulationMode);
+  setActionMappings(EventMode::kMenuMode);
 #endif
 }
 

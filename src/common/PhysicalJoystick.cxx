@@ -48,12 +48,23 @@ void PhysicalJoystick::initialize(int index, string_view desc,
   numHats    = hats;
   axisLastValue.resize(numAxes, 0);
 
-  // Erase the mappings
-  for(const auto mode: {
-    EventMode::kMenuMode, EventMode::kJoystickMode, EventMode::kPaddlesMode,
-    EventMode::kKeyboardMode, EventMode::kDrivingMode, EventMode::kCommonMode
-  })
-    eraseMap(mode);
+  eraseAllMaps();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void PhysicalJoystick::setAdaptorPort(bool left)
+{
+  const size_t pos = name.find(" (emulates ");
+  if(pos != string::npos)
+    name.erase(pos);
+
+  if(BSPF::containsIgnoreCase(name, "Stelladaptor"))
+    type = left ? Type::LEFT_STELLADAPTOR : Type::RIGHT_STELLADAPTOR;
+  else
+    type = left ? Type::LEFT_2600DAPTOR : Type::RIGHT_2600DAPTOR;
+
+  name += left ? " (emulates left joystick port)"
+               : " (emulates right joystick port)";
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -152,6 +163,16 @@ json PhysicalJoystick::convertLegacyMapping(string_view mapping, string_view nam
 void PhysicalJoystick::eraseMap(EventMode mode)
 {
   joyMap.eraseMode(mode);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void PhysicalJoystick::eraseAllMaps()
+{
+  for(const auto mode: {
+    EventMode::kMenuMode, EventMode::kJoystickMode, EventMode::kPaddlesMode,
+    EventMode::kKeyboardMode, EventMode::kDrivingMode, EventMode::kCommonMode
+  })
+    eraseMap(mode);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

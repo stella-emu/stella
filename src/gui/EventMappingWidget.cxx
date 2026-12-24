@@ -366,10 +366,17 @@ bool EventMappingWidget::handleKeyUp(StellaKey key, StellaMod mod)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool EventMappingWidget::isRemapping(int stick) const
+{
+  return myRemapStatus && myActionSelected >= 0 &&
+    instance().eventHandler().isPhysicalJoystickRemappable(stick);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void EventMappingWidget::handleJoyDown(int stick, int button, bool longPress)
 {
   // Remap joystick buttons in remap mode
-  if(myRemapStatus && myActionSelected >= 0)
+  if(isRemapping(stick))
   {
     myLastStick = stick;
     myLastButton = button;
@@ -380,7 +387,7 @@ void EventMappingWidget::handleJoyDown(int stick, int button, bool longPress)
 void EventMappingWidget::handleJoyUp(int stick, int button)
 {
   // Remap joystick buttons in remap mode
-  if(myRemapStatus && myActionSelected >= 0 &&
+  if(isRemapping(stick) &&
      myLastStick == stick && myLastButton == button)
   {
     EventHandler& eh = instance().eventHandler();
@@ -405,7 +412,7 @@ void EventMappingWidget::handleJoyAxis(int stick, JoyAxis axis, JoyDir adir, int
   // There are two phases to detection:
   //   First, detect an axis 'on' event
   //   Then, detect the same axis 'off' event
-  if(myRemapStatus && myActionSelected >= 0)
+  if(isRemapping(stick))
   {
     // Detect the first axis event that represents 'on'
     if((myLastStick == JOY_CTRL_NONE || myLastStick == stick) && myLastAxis == JoyAxis::NONE && adir != JoyDir::NONE)
@@ -435,7 +442,7 @@ bool EventMappingWidget::handleJoyHat(int stick, int hat, JoyHatDir hdir, int bu
   // There are two phases to detection:
   //   First, detect a hat direction event
   //   Then, detect the same hat 'center' event
-  if(myRemapStatus && myActionSelected >= 0)
+  if(isRemapping(stick))
   {
     // Detect the first hat event that represents a valid direction
     if((myLastStick == JOY_CTRL_NONE || myLastStick == stick) && myLastHat == JOY_CTRL_NONE && hdir != JoyHatDir::CENTER)

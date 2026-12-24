@@ -89,8 +89,10 @@ class PhysicalJoystickHandler
     bool remove(int id);
     bool remove(string_view name);
     void setPort(string_view name, PhysicalJoystick::Port port);
-    bool mapStelladaptors(string_view saport, int ID = -1);
+    void mapStelladaptors(string_view saport);
     bool hasStelladaptors() const;
+    /** Stelladaptor/2600-daptor devices always use the default mappings. */
+    bool isRemappable(int stick) const;
     void setDefaultMapping(Event::Type event, EventMode mode);
 
     /** define mappings for current controllers */
@@ -166,6 +168,9 @@ class PhysicalJoystickHandler
 
     // Add stick to stick database
     void addToDatabase(const PhysicalJoystickPtr& stick);
+
+    // Is a Stelladaptor/2600-daptor assigned to the given port?
+    bool hasAdaptor(bool left) const;
 
     // Set default mapping for given joystick when no mappings already exist
     void setStickDefaultMapping(int stick, Event::Type event, EventMode mode,

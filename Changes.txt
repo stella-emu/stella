@@ -177,6 +177,10 @@
     trigger (issue #797, #1147).  This requires more testing, since the actual
     report is for a PS3 controller, which I don't have.
 
+  * Fixed Stelladaptor/2600-daptor devices losing their port when
+    unplugged, replugged or swapped; they are now strictly plug-and-play
+    and can't be remapped (issue #1206).
+
   * Several fixes for ELF cartridges:
     - Fixed losing sync with the 6507 after a WSYNC halt, crashing into
       the debugger (e.g. Broomball)

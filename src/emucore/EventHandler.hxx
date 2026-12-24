@@ -408,6 +408,14 @@ class EventHandler
     }
 
     /**
+      Return whether the user can remap the given physical joystick;
+      Stelladaptor/2600-daptor devices always use the default mappings.
+    */
+    bool isPhysicalJoystickRemappable(int stick) const {
+      return myPJoyHandler->isRemappable(stick);
+    }
+
+    /**
       Remove the physical joystick identified by 'name' from the joystick
       database, only if it is not currently active.
     */

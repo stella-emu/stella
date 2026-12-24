@@ -61,7 +61,10 @@ PhysicalJoystickHandler::PhysicalJoystickHandler(
       continue;
     }
 
-    myDatabase.emplace(mapping.at("name").get<string>(), StickInfo(mapping));
+    // Stelladaptor/2600-daptor devices always use the default mappings
+    const string name = mapping.at("name").get<string>();
+    if(!PhysicalJoystick::isAdaptorName(name))
+      myDatabase.emplace(name, StickInfo(mapping));
   }
 }
 
@@ -105,12 +108,22 @@ int PhysicalJoystickHandler::add(const PhysicalJoystickPtr& stick)
     return -1;
 
   // Figure out what type of joystick this is
-  bool isAdaptor = false;
-
-  if(BSPF::containsIgnoreCase(stick->name, "Stelladaptor")
-     || BSPF::containsIgnoreCase(stick->name, "2600-daptor"))
+  if(PhysicalJoystick::isAdaptorName(stick->name))
   {
-    isAdaptor = true;
+    // Use the first free port in 'saport' order; adaptors already plugged in
+    // keep theirs
+    const bool leftFirst =
+      !BSPF::equalsIgnoreCase(myOSystem.settings().getString("saport"), "rl");
+    if(!hasAdaptor(leftFirst))
+      stick->setAdaptorPort(leftFirst);
+    else if(!hasAdaptor(!leftFirst))
+      stick->setAdaptorPort(!leftFirst);
+    else
+    {
+      Logger::info(std::format("Ignored joystick {}, both ports are in use:\n  {}\n",
+                               stick->ID, stick->about()));
+      return -1;
+    }
   }
   else
   {
@@ -127,27 +140,8 @@ int PhysicalJoystickHandler::add(const PhysicalJoystickPtr& stick)
 
     stick->type = PhysicalJoystick::Type::REGULAR;
   }
-  // The stick *must* be inserted here, since it may be used below
   mySticks[stick->ID] = stick;
-
-  bool erased = false;
-  if(isAdaptor)
-  {
-    // Map the Stelladaptors we've found according to the specified ports
-    // The 'type' is also set there
-    erased = mapStelladaptors(myOSystem.settings().getString("saport"), stick->ID);
-
-  }
-  if(erased)
-    // We have to add all Stelladaptors again, because they have changed
-    // name due to being reordered when mapping them
-    for(const auto& [_id, _stick]: mySticks)
-    {
-      if(_stick->name.contains(" (emulates "))
-        addToDatabase(_stick);
-    }
-  else
-    addToDatabase(stick);
+  addToDatabase(stick);
 
   // We're potentially swapping out an input device behind the back of
   // the Event system, so we make sure all Stelladaptor-generated events
@@ -200,9 +194,14 @@ bool PhysicalJoystickHandler::remove(int id)
       Logger::info(std::format("Removed joystick {}:\n  {}\n",
         mySticks[id]->ID, mySticks[id]->about()));
 
-      // Remove joystick, but remember mapping
-      it->second.mapping = stick->getMap();
-      it->second.joy = nullptr;
+      // Remove joystick, but remember mapping (adaptors have none to remember)
+      if(stick->isAdaptor())
+        myDatabase.erase(it);
+      else
+      {
+        it->second.mapping = stick->getMap();
+        it->second.joy = nullptr;
+      }
       mySticks.erase(id);
 
       return true;
@@ -239,86 +238,52 @@ void PhysicalJoystickHandler::setPort(string_view name, PhysicalJoystick::Port p
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool PhysicalJoystickHandler::mapStelladaptors(string_view saport, int ID)
+void PhysicalJoystickHandler::mapStelladaptors(string_view saport)
 {
-  bool erased = false;
   // saport will have two values:
   //   'lr' means treat first valid adaptor as left port, second as right port
   //   'rl' means treat first valid adaptor as right port, second as left port
-  // We know there will be only two such devices (at most), since the logic
-  // in setupJoysticks take care of that
-  int saCount = 0;
-  int saOrder[] = { 1, 2 };
+  const bool swapPorts = BSPF::equalsIgnoreCase(saport, "rl") !=
+    BSPF::equalsIgnoreCase(myOSystem.settings().getString("saport"), "rl");
 
-  if(BSPF::equalsIgnoreCase(saport, "rl"))
-  {
-    saOrder[0] = 2; saOrder[1] = 1;
-  }
+  myOSystem.settings().setValue("saport", saport);
+  if(!swapPorts)
+    return;
+
+  // Remove all entries first, since two adaptors can trade names
+  for(const auto& [_id, _stick]: mySticks)
+    if(_stick->isAdaptor())
+      myDatabase.erase(_stick->name);
 
   for(const auto& [_id, _stick]: mySticks)
-  {
-    bool found = false;
-    const size_t pos = _stick->name.find(" (emulates ");
-
-    if(pos != std::string::npos && ID != -1 && ID < _stick->ID)
+    if(_stick->isAdaptor())
     {
-      // Erase a previously added Stelladapter with a higher ID
-      Logger::info(std::format("Erased joystick {}:\n  {}\n",
-                               _stick->ID, _stick->about()));
-
-      _stick->name.erase(pos);
-      erased = true;
+      _stick->setAdaptorPort(!_stick->isLeftAdaptor());
+      _stick->eraseAllMaps();
+      addToDatabase(_stick);
     }
-
-    if(BSPF::containsIgnoreCase(_stick->name, "Stelladaptor"))
-    {
-      if(saOrder[saCount] == 1)
-        _stick->type = PhysicalJoystick::Type::LEFT_STELLADAPTOR;
-      else if(saOrder[saCount] == 2)
-        _stick->type = PhysicalJoystick::Type::RIGHT_STELLADAPTOR;
-      found = true;
-    }
-    else if(BSPF::containsIgnoreCase(_stick->name, "2600-daptor"))
-    {
-      if(saOrder[saCount] == 1)
-        _stick->type = PhysicalJoystick::Type::LEFT_2600DAPTOR;
-      else if(saOrder[saCount] == 2)
-        _stick->type = PhysicalJoystick::Type::RIGHT_2600DAPTOR;
-      found = true;
-    }
-    if(found)
-    {
-      if(saOrder[saCount] == 1)
-        _stick->name += " (emulates left joystick port)";
-      else if(saOrder[saCount] == 2)
-        _stick->name += " (emulates right joystick port)";
-
-      saCount++;
-      // always map Stelladaptor/2600-daptor to emulation mode defaults
-      setStickDefaultMapping(_stick->ID, Event::NoType, EventMode::kEmulationMode);
-    }
-  }
-  myOSystem.settings().setValue("saport", saport);
-  return erased;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool PhysicalJoystickHandler::hasStelladaptors() const
 {
-  // Note: this has side effect of changing joystick name; removes part of
-  //       name that starts with " (emulates " to end of string
-  return std::ranges::any_of(mySticks, [](const auto& stick) {
+  return hasAdaptor(true) || hasAdaptor(false);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool PhysicalJoystickHandler::hasAdaptor(bool left) const
+{
+  return std::ranges::any_of(mySticks, [left](const auto& stick) {
     const auto& [_id, _joyptr] = stick;
-
-    // remove previously added emulated ports
-    const size_t pos = _joyptr->name.find(" (emulates ");
-
-    if(pos != std::string::npos)
-      _joyptr->name.erase(pos);
-
-    return BSPF::containsIgnoreCase(_joyptr->name, "Stelladaptor") ||
-           BSPF::containsIgnoreCase(_joyptr->name, "2600-daptor");
+    return _joyptr->isAdaptor() && _joyptr->isLeftAdaptor() == left;
   });
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool PhysicalJoystickHandler::isRemappable(int stick) const
+{
+  const PhysicalJoystickPtr j = joy(stick);
+  return j && !j->isAdaptor();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -745,6 +710,9 @@ void PhysicalJoystickHandler::eraseMapping(Event::Type event, EventMode mode)
   {
     for(const auto& [_id, _joyptr]: mySticks)
     {
+      if(_joyptr->isAdaptor())
+        continue;
+
       _joyptr->eraseMap(mode);          // erase all events
       if(mode == EventMode::kEmulationMode)
       {
@@ -760,6 +728,9 @@ void PhysicalJoystickHandler::eraseMapping(Event::Type event, EventMode mode)
   {
     for(const auto& [_id, _joyptr]: mySticks)
     {
+      if(_joyptr->isAdaptor())
+        continue;
+
       _joyptr->eraseEvent(event, mode); // only reset the specific event
       _joyptr->eraseEvent(event, getEventMode(event, mode));
     }
@@ -775,6 +746,9 @@ void PhysicalJoystickHandler::saveMapping()
 
   for(const auto& [_name, _info]: myDatabase)
   {
+    if(_info.joy && _info.joy->isAdaptor())
+      continue;
+
     const json map = _info.joy ? _info.joy->getMap() : _info.mapping;
 
     if (!map.is_null()) mapping.emplace_back(map);
@@ -902,9 +876,13 @@ void PhysicalJoystickHandler::handleAxisEvent(int stick, int axis, int value)
         const bool isLeft = (j->type == LEFT_STELLADAPTOR ||
                              j->type == LEFT_2600DAPTOR);
         const auto port = isLeft ? 0UZ : 1UZ;
-        const auto& ctrl = isLeft ? myOSystem.console().leftController()
-                                  : myOSystem.console().rightController();
-        if(myOSystem.hasConsole() && ctrl.type() == Controller::Type::Driving)
+        // There's no console in the launcher
+        const auto isDriving = [&] {
+          const auto& ctrl = isLeft ? myOSystem.console().leftController()
+                                    : myOSystem.console().rightController();
+          return ctrl.type() == Controller::Type::Driving;
+        };
+        if(myOSystem.hasConsole() && isDriving())
         {
           if(std::cmp_less(axis, SA_Axis[port].size()))
             myEvent.set(SA_Axis[port][axis], value);

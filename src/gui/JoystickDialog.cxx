@@ -127,6 +127,7 @@ void JoystickDialog::layout()
 void JoystickDialog::loadConfig()
 {
   myJoyIDs.clear();
+  myJoyPorts.clear();
 
   StringList sticks;
   for(const auto& entry: instance().eventHandler().physicalJoystickList())
@@ -177,18 +178,18 @@ void JoystickDialog::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
     case ListWidget::Cmd::SelectionChanged:
     {
       const bool isPlugged = myJoyIDs[data] >= 0;
-      if(isPlugged)
-      {
-        myJoyText->setText(std::format("C{}", myJoyIDs[data]));
+      // The port of a Stelladaptor/2600-daptor is set by 'saport' only
+      const bool hasPort = isPlugged &&
+        instance().eventHandler().isPhysicalJoystickRemappable(myJoyIDs[data]);
+
+      myJoyText->setText(isPlugged ? std::format("C{}", myJoyIDs[data])
+                                   : "Unplugged");
+      if(hasPort)
         myJoyPort->setSelected(myJoyPorts[data]);
-      }
       else
-      {
-        myJoyText->setText("Unplugged");
         myJoyPort->setText("");
-      }
-      myJoyPortLbl->setEnabled(isPlugged);
-      myJoyPort->setEnabled(isPlugged);
+      myJoyPortLbl->setEnabled(hasPort);
+      myJoyPort->setEnabled(hasPort);
       myRemoveBtn->setEnabled(!isPlugged);
       break;
     }
