@@ -105,8 +105,8 @@ void DelayQueue<length, capacity>::push(uInt8 address, uInt8 value, uInt8 delay)
     throw std::runtime_error("delay exceeds queue length");
 
   const uInt8 index = smartmod<length>(myIndex + delay);
-  myMembers[index].push(address, value);
-  ++myPendingCount;
+  if (myMembers[index].push(address, value))
+    ++myPendingCount;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

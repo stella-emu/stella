@@ -52,6 +52,135 @@ using Common::Base;
 
 #include "DebuggerParser.hxx"
 
+namespace {
+  constexpr bool isBlank(char c) { return c == ' ' || c == '\t'; }
+
+  // Reads the arguments of a debugger command from left to right
+  class ArgReader
+  {
+    public:
+      explicit ArgReader(string_view text)
+        : myText{text}
+      {
+        skipBlanks();
+      }
+
+      bool atEnd() const { return myText.empty(); }
+      string_view error() const { return myError; }
+
+      // A file name or label, which can contain blanks inside "quotes"
+      string word()
+      {
+        string result;
+        bool quoted = false;
+        size_t i = 0;
+        for(; i < myText.size() && (quoted || !isBlank(myText[i])); ++i)
+        {
+          if(myText[i] == '"')
+            quoted = !quoted;
+          else
+            result += myText[i];
+        }
+        if(quoted)
+          myError = "unbalanced quotes";
+        advance(i);
+        return result;
+      }
+
+      // Part of an expression, which can contain blanks inside (parentheses)
+      string term()
+      {
+        string result;
+        int depth = 0;
+        size_t i = 0;
+        for(; i < myText.size() && (depth > 0 || !isBlank(myText[i])); ++i)
+        {
+          const char c = myText[i];
+          if(c == '(' || c == '[')
+            ++depth;
+          else if((c == ')' || c == ']') && --depth < 0)
+            break;
+
+          // Reduce multiple blanks to one, as between terms
+          if(!isBlank(c))
+            result += c;
+          else if(!result.ends_with(' '))
+            result += ' ';
+        }
+        if(depth != 0)
+          myError = "unbalanced parentheses";
+        advance(i);
+        return result;
+      }
+
+      // Terms belong together when one of them can't stand alone.
+      // '-', '*', '<' and '>' can also be a prefix, unless 'isLast' is set
+      string expression(bool isLast)
+      {
+        string result = term();
+        while(!atEnd() && myError.empty() &&
+              (string_view{"+-*/%&|^<>=!~@"}.contains(result.back()) ||
+               startsWithOperator(isLast)))
+          result += ' ' + term();
+        return result;
+      }
+
+    private:
+      // Whether the text starts with an operator that needs a left operand
+      bool startsWithOperator(bool isLast) const
+      {
+        const char c = myText[0], next = myText.size() > 1 ? myText[1] : ' ';
+        switch(c)
+        {
+          case '+': case '/': case '%': case '&':
+          case '|': case '^': case '=': case '[':
+            return true;
+          case '!':
+            return next == '=';
+          case '-': case '*':
+            return isLast || isBlank(next);
+          case '<': case '>':
+            return isLast || isBlank(next) || next == '=' || next == c;
+          default:
+            return false;
+        }
+      }
+
+      void advance(size_t count)
+      {
+        myText.remove_prefix(std::min(count, myText.size()));
+        skipBlanks();
+      }
+
+      void skipBlanks()
+      {
+        while(!myText.empty() && isBlank(myText.front()))
+          myText.remove_prefix(1);
+      }
+
+    private:
+      string_view myText;
+      string_view myError;
+  };
+
+  // Whether an expression contains the given function name
+  bool usesFunction(string_view expr, string_view name)
+  {
+    const auto isNameChar = [](char c) {
+      return std::isalnum(static_cast<unsigned char>(c)) || c == '.' || c == '_';
+    };
+    for(auto pos = expr.find(name); pos != string_view::npos;
+        pos = expr.find(name, pos + 1))
+    {
+      const auto end = pos + name.size();
+      if((pos == 0 || !isNameChar(expr[pos - 1])) &&
+         (end == expr.size() || !isNameChar(expr[end])))
+        return true;
+    }
+    return false;
+  }
+}  // namespace
+
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 DebuggerParser::DebuggerParser(Debugger& d, Settings& s)
   : debugger{d},
@@ -84,8 +213,9 @@ string DebuggerParser::run(string_view command)
   };
 
   // Leading blanks would otherwise make the verb empty
-  string verb;
-  getArgs(BSPF::trim(command), verb);
+  command = BSPF::trim(command);
+  const auto verbEnd = std::min(command.find_first_of(" \t"), command.size());
+  const string_view verb = command.substr(0, verbEnd);
 
   // NOLINTNEXTLINE(readability-qualified-auto)
   const auto it = std::ranges::find_if(commands,
@@ -99,12 +229,15 @@ string DebuggerParser::run(string_view command)
 
   const int i = I32(it - commands.begin());
   myCommand = i;
-  evalArgs(*it);
-  if(validateArgs(i))
+  if(getArgs(command.substr(verbEnd), *it))
   {
-    if(it->refreshRequired)
-      debugger.baseDialog()->saveConfig();
-    (this->*it->executor)();
+    evalArgs(*it);
+    if(validateArgs(i))
+    {
+      if(it->refreshRequired)
+        debugger.baseDialog()->saveConfig();
+      (this->*it->executor)();
+    }
   }
   if(it->refreshRequired)
     debugger.baseDialog()->loadConfig();
@@ -379,81 +512,50 @@ string DebuggerParser::showWatches()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void DebuggerParser::getArgs(string_view command, string& verb)
+bool DebuggerParser::getArgs(string_view text, const Command& cmd)
 {
   argStrings.clear();
-  args.clear();
-  argValid.clear();
-  verb.clear();
 
-  // Tokens are separated by spaces or tabs
-  const auto isBlank = [](char c) { return c == ' ' || c == '\t'; };
+  ArgReader reader{text};
 
-  // Extract verb as everything up to the first blank
-  const auto verbEnd = command.find_first_of(" \t");
-  if(verbEnd == string_view::npos)
+  size_t parm = 0;
+  while(!reader.atEnd() && reader.error().empty())
   {
-    verb = command;
-    argCount = 0;
-    return;
-  }
-
-  verb = command.substr(0, verbEnd);
-
-  // Walk the remainder parsing blank-separated tokens,
-  // with {brace} quoting for tokens containing blanks
-  const auto rest = command.substr(verbEnd + 1);
-  string curArg;
-  curArg.reserve(32);
-  ParseState state = ParseState::IN_SPACE;
-
-  for(const char c: rest)
-  {
-    switch(state)
+    const Parameters type = cmd.parms[parm];
+    switch(type)
     {
-      case ParseState::IN_SPACE:
-        if(c == '{')
-          state = ParseState::IN_BRACE;
-        else if(!isBlank(c))
-        {
-          state = ParseState::IN_ARG;
-          curArg += c;
-        }
+      case Parameters::ARG_LABEL:
+      case Parameters::ARG_MULTI_LABEL:
+      case Parameters::ARG_FILE:
+      case Parameters::ARG_END_ARGS:
+        argStrings.push_back(reader.word());
         break;
 
-      case ParseState::IN_BRACE:
-        if(c == '}')
-        {
-          state = ParseState::IN_SPACE;
-          argStrings.push_back(std::move(curArg));
-          curArg.clear();
-        }
-        else
-          curArg += c;
-        break;
-
-      case ParseState::IN_ARG:
-        if(isBlank(c))
-        {
-          state = ParseState::IN_SPACE;
-          argStrings.push_back(std::move(curArg));
-          curArg.clear();
-        }
-        else
-          curArg += c;
+      case Parameters::ARG_TIMER:
+        argStrings.push_back(reader.term());
         break;
 
       default:
+        argStrings.push_back(reader.expression(
+          type == Parameters::ARG_EXPR ||
+          (!isMulti(type) && cmd.parms[parm + 1] == Parameters::ARG_END_ARGS)));
         break;
     }
-  }
 
-  if(!curArg.empty())
-    argStrings.push_back(std::move(curArg));
+    if(type != Parameters::ARG_END_ARGS && !isMulti(type))
+      ++parm;
+  }
 
   argCount = U32(argStrings.size());
   args.assign(argCount, -1);
   argValid.assign(argCount, false);
+
+  if(!reader.error().empty())
+  {
+    outputCommandError(reader.error(), myCommand);
+    return false;
+  }
+  return true;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -558,12 +660,14 @@ bool DebuggerParser::validateArgs(int cmd)
       case Parameters::ARG_FILE:
       case Parameters::ARG_DWORD:
       case Parameters::ARG_MULTI_LABEL:
+      case Parameters::ARG_EXPR:
+      case Parameters::ARG_TIMER:
       case Parameters::ARG_END_ARGS:
       default:
         break;
     }
 
-    if(type != Parameters::ARG_MULTI_BYTE && type != Parameters::ARG_MULTI_LABEL)
+    if(!isMulti(type))
       ++parm;
   }
   return true;
@@ -621,19 +725,6 @@ string DebuggerParser::eval()
 string_view DebuggerParser::cartName() const
 {
   return debugger.myOSystem.console().properties().get(PropType::Cart_Name);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-string DebuggerParser::buildExprStr(uInt32 from, uInt32 end) const
-{
-  const uInt32 last = (end == ~0U) ? argCount : end;
-  string s;
-  for(uInt32 i = from; i < last; ++i)
-  {
-    if(i > from) s += ' ';
-    s += argStrings[i];
-  }
-  return s;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -867,49 +958,60 @@ string DebuggerParser::saveScriptFile(string file)
   string out;
   out.reserve(4096);
 
-  const auto& funcs = debugger.getFunctionDefMap();
-  for(const auto& [name, cmd]: funcs)
+  auto funcs = debugger.getFunctionDefMap();
+  std::erase_if(funcs, [](const auto& func) {
+    return Debugger::isBuiltinFunction(func.first);
+  });
+  while(!funcs.empty())
   {
-    if(!Debugger::isBuiltinFunction(name))
-    {
-      out += "function ";
-      out += name;
-      out += " {";
-      out += cmd;
-      out += "}\n";
-    }
+    // A function can only be loaded after the ones it uses
+    auto it = std::ranges::find_if(funcs, [&](const auto& func) {
+      return std::ranges::none_of(funcs, [&](const auto& other) {
+        return usesFunction(func.second, other.first);
+      });
+    });
+    // Functions using each other can't be ordered
+    if(it == funcs.end())
+      it = funcs.begin();
+
+    out += std::format("function {} {}\n", it->first, it->second);
+    funcs.erase(it);
   }
 
   for(const auto& w: myWatches)
   {
-    out += "watch {";
+    out += "watch ";
     out += w;
-    out += "}\n";
+    out += '\n';
   }
 
   for(const auto& bp: debugger.breakPoints().getBreakpoints())
   {
-    out += "break ";
+    const bool anyBank = bp.bank == BreakpointMap::ANY_BANK;
+    out += anyBank ? "breakLabel " : "break ";
     out += Base::toString(bp.addr);
-    out += ' ';
-    out += Base::toString(bp.bank);
+    if(!anyBank)
+    {
+      out += ' ';
+      out += Base::toString(bp.bank);
+    }
     out += '\n';
   }
 
   const auto& breakConds = debugger.m6502().getCondBreakNames();
   for(const auto& cond: breakConds)
   {
-    out += "breakIf {";
+    out += "breakIf ";
     out += cond;
-    out += "}\n";
+    out += '\n';
   }
 
   const auto& saveConds = debugger.m6502().getCondSaveStateNames();
   for(const auto& cond: saveConds)
   {
-    out += "saveStateIf {";
+    out += "saveStateIf ";
     out += cond;
-    out += "}\n";
+    out += '\n';
   }
 
   for(const auto& trap: debugger.m6502().getCondTraps())
@@ -920,9 +1022,8 @@ string DebuggerParser::saveScriptFile(string file)
 
     if(!trap.name.empty())
     {
-      out += "if {";
+      out += "If ";
       out += trap.name;
-      out += '}';
     }
 
     out += ' ';
@@ -1101,7 +1202,7 @@ void DebuggerParser::executeBreak()
 // "breakIf"
 void DebuggerParser::executeBreakIf()
 {
-  const string condition = buildExprStr();
+  const string& condition = argStrings[0];
 
   const auto& condNames = debugger.m6502().getCondBreakNames();
   const auto it = std::ranges::find(condNames, condition);
@@ -1628,7 +1729,7 @@ void DebuggerParser::executeFunction()
     return;
   }
 
-  const string exprStr = buildExprStr(1);
+  const string& exprStr = argStrings[1];
   auto expr = YaccParser::parse(exprStr);
   if(!expr)
   {
@@ -2396,7 +2497,7 @@ void DebuggerParser::executeSaveState()
 // "saveStateIf"
 void DebuggerParser::executeSaveStateIf()
 {
-  const string condition = buildExprStr();
+  const string& condition = argStrings[0];
 
   const auto& condNames = debugger.m6502().getCondSaveStateNames();
   const auto it = std::ranges::find(condNames, condition);
@@ -2449,7 +2550,7 @@ void DebuggerParser::executeStep()
 // "stepWhile"
 void DebuggerParser::executeStepWhile()
 {
-  auto expr = YaccParser::parse(buildExprStr());
+  auto expr = YaccParser::parse(argStrings[0]);
   if(!expr)
   {
     commandResult << error("invalid expression");
@@ -2671,73 +2772,18 @@ void DebuggerParser::executeTrapWriteIf()
 void DebuggerParser::executeTraps(bool read, bool write, string_view command,
                                   bool hasCond)
 {
-  // Determine the condition string and which argStrings slots are addresses.
-  // For conditional traps the condition may contain spaces (no braces needed),
-  // so we try taking the last 2 tokens as addresses first, then last 1, and
-  // validate by parsing whatever remains as the condition expression.
-  string condStr;
-  uInt32 addrFirst = 0;  // index of first address token in argStrings/args
-  uInt32 addrCount = 0;
-
-  if(hasCond)
+  // The addresses follow the condition, if there is one
+  const uInt32 addrFirst = hasCond ? 1 : 0;
+  if(argCount <= addrFirst)
   {
-    if(argCount < 2)
-    {
-      outputCommandError("missing required argument(s)", myCommand);
-      return;
-    }
-
-    bool found = false;
-    for(const uInt32 n: {2U, 1U})
-    {
-      if(argCount < n + 1)
-        continue;
-
-      // The address tokens must evaluate, else they belong to the condition
-      if(!argValid[argCount - 1] || (n == 2 && !argValid[argCount - 2]))
-        continue;
-
-      string candidate = buildExprStr(0, argCount - n);
-      if(YaccParser::parse(candidate))
-      {
-        condStr   = std::move(candidate);
-        addrFirst = argCount - n;
-        addrCount = n;
-        found = true;
-        break;
-      }
-    }
-
-    if(!found)
-    {
-      commandResult << error("invalid expression");
-      return;
-    }
-  }
-  else
-  {
-    if(argCount < 1)
-    {
-      outputCommandError("missing required argument(s)", myCommand);
-      return;
-    }
-    if(argCount > 2)
-    {
-      outputCommandError("too many arguments", myCommand);
-      return;
-    }
-    addrFirst = 0;
-    addrCount = argCount;
-  }
-
-  const uInt32 begin = args[addrFirst];
-  const uInt32 end   = (addrCount == 2) ? args[addrFirst + 1] : begin;
-
-  if(begin > 0xFFFF || end > 0xFFFF)
-  {
-    commandResult << error("invalid word argument(s) (must be 0-$ffff)");
+    outputCommandError("missing required argument(s)", myCommand);
     return;
   }
+
+  const string condStr = hasCond ? argStrings[0] : string{};
+  const uInt32 begin = args[addrFirst];
+  const uInt32 end   = argCount > addrFirst + 1 ? args[addrFirst + 1] : begin;
+
   if(begin > end)
   {
     commandResult << error("start address must be <= end address");
@@ -2819,7 +2865,7 @@ void DebuggerParser::executeTraps(bool read, bool write, string_view command,
   else
   {
     const auto ret = debugger.m6502().addCondTrap(
-      read, write, begin, end, condition, hasCond ? condStr : "", std::move(expr));
+      read, write, begin, end, condition, condStr, std::move(expr));
     commandResult << "added trap " << Base::toString(ret);
     executeTrapRW(begin, end, read, write, true);
   }
@@ -3081,7 +3127,7 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     true,
     true,
     true,
-    { Parameters::ARG_LABEL, Parameters::ARG_MULTI_LABEL },
+    { Parameters::ARG_EXPR, Parameters::ARG_END_ARGS },
     &DebuggerParser::executeBreakIf
   },
 
@@ -3423,7 +3469,7 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     "exec",
     "Execute script file <xx> [prefix]",
     "",
-    "exec script.dat, exec auto.txt",
+    "exec script.dat, exec \"my script.txt\"",
     true,
     true,
     false,
@@ -3463,7 +3509,7 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     true,
     false,
     false,
-    { Parameters::ARG_LABEL, Parameters::ARG_MULTI_LABEL },
+    { Parameters::ARG_LABEL, Parameters::ARG_EXPR, Parameters::ARG_END_ARGS },
     &DebuggerParser::executeFunction
   },
 
@@ -3855,7 +3901,7 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     "ram",
     "Show ZP RAM, or set address xx to yy1 [yy2 ...]",
     "",
-    "ram, ram 80 00 ...",
+    "ram, ram 80 00 ..., ram 80 a + 1",
     false,
     true,
     false,
@@ -4099,7 +4145,7 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     true,
     false,
     true,
-    { Parameters::ARG_LABEL, Parameters::ARG_MULTI_LABEL },
+    { Parameters::ARG_EXPR, Parameters::ARG_END_ARGS },
     &DebuggerParser::executeSaveStateIf
   },
 
@@ -4135,7 +4181,7 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     true,
     true,
     true,
-    { Parameters::ARG_LABEL, Parameters::ARG_MULTI_LABEL },
+    { Parameters::ARG_EXPR, Parameters::ARG_END_ARGS },
     &DebuggerParser::executeStepWhile
   },
 
@@ -4171,8 +4217,8 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     false,
     true,
     false,
-    { Parameters::ARG_LABEL, Parameters::ARG_LABEL, Parameters::ARG_LABEL,
-      Parameters::ARG_LABEL, Parameters::ARG_LABEL, Parameters::ARG_LABEL,
+    { Parameters::ARG_TIMER, Parameters::ARG_TIMER, Parameters::ARG_TIMER,
+      Parameters::ARG_TIMER, Parameters::ARG_TIMER, Parameters::ARG_TIMER,
       Parameters::ARG_END_ARGS },
     &DebuggerParser::executeTimer
   },
@@ -4209,7 +4255,8 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     true,
     false,
     false,
-    { Parameters::ARG_LABEL, Parameters::ARG_MULTI_LABEL },
+    { Parameters::ARG_EXPR, Parameters::ARG_WORD, Parameters::ARG_WORD,
+      Parameters::ARG_END_ARGS },
     &DebuggerParser::executeTrapIf
   },
 
@@ -4233,7 +4280,8 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     true,
     false,
     false,
-    { Parameters::ARG_LABEL, Parameters::ARG_MULTI_LABEL },
+    { Parameters::ARG_EXPR, Parameters::ARG_WORD, Parameters::ARG_WORD,
+      Parameters::ARG_END_ARGS },
     &DebuggerParser::executeTrapReadIf
   },
 
@@ -4257,7 +4305,8 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     true,
     false,
     false,
-    { Parameters::ARG_LABEL, Parameters::ARG_MULTI_LABEL },
+    { Parameters::ARG_EXPR, Parameters::ARG_WORD, Parameters::ARG_WORD,
+      Parameters::ARG_END_ARGS },
     &DebuggerParser::executeTrapWriteIf
   },
 
@@ -4325,7 +4374,7 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     "watch",
     "Print value of expression xx before every prompt",
     "",
-    "watch *ram_80",
+    "watch *ram_80, watch *ram_80 + 1",
     true,
     false,
     false,

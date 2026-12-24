@@ -323,7 +323,11 @@ class ShiftLeftExpression : public Expression
     ShiftLeftExpression(unique_ptr<Expression> left, unique_ptr<Expression> right)
       : Expression(std::move(left), std::move(right)) { }
     Int32 evaluate() const override
-      { return U32(myLHS->evaluate()) << U32(myRHS->evaluate()); }
+    {
+      // Shifting by the operand's width or more is undefined
+      const uInt32 shift = myRHS->evaluate();
+      return shift < 32 ? U32(myLHS->evaluate()) << shift : 0;
+    }
 };
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -335,8 +339,12 @@ class ShiftRightExpression : public Expression
     // must stay a signed arithmetic shift: user expressions expect sign-preserving
     // >> for negative values, unlike the fixed-shift byte extractors above
     Int32 evaluate() const override
+    {
+      // Shifting by the operand's width or more is undefined
+      const uInt32 shift = std::min(U32(myRHS->evaluate()), 31U);
       // NOLINTNEXTLINE(bugprone-signed-bitwise)
-      { return myLHS->evaluate() >> myRHS->evaluate(); }
+      return myLHS->evaluate() >> shift;
+    }
 };
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

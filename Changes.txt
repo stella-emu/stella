@@ -17,6 +17,9 @@
   * Note: because of major codebase changes, the state file format has
           changed, and old state files will not work with this release.
 
+  * Note: debugger scripts containing curly braces must be edited, since
+          these are no longer accepted (see below).
+
   * Ported Stella to SDL3, with all the improvements that the latest
     version of SDL provides (issue #978).
 
@@ -310,6 +313,11 @@
       savestates (issue #1116)
     - Fixed timers saved with 'save' not loading back correctly when they
       used mirrors ('+'), any bank ('*') or specific banks (issue #932, #1077)
+    - Fixed functions that use other functions, anything using a built-in
+      function, and 'breakLabel' breakpoints not loading from a saved
+      debugger script
+    - Fixed crash when writing to a TIA register many times while paused
+    - Fixed 'type' showing wrong directive and tentative flags
     - 'timer' now reports invalid arguments, instead of silently using
       an invalid bank
     - 'runTo' now reports the correct instruction count, and 'runTo' /
@@ -323,7 +331,7 @@
     - Fixed 'run' in the middle of a debugger script (or autoexec.script)
       leaving bankswitching disabled when later commands stepped the
       emulation; 'run' now takes effect once the script has finished
-    - Fixed watches on expressions (e.g. 'watch {a+1}') always showing
+    - Fixed watches on expressions (e.g. 'watch a+1') always showing
       'BAD WATCH', and watches containing spaces not loading from a
       saved debugger script
     - Fixed T1024 timer clocks display (issue #1057)
@@ -348,8 +356,11 @@
       run
     - 'help' is now case-insensitive
     - Added 'busyRate' command (Christian Hammers)
-    - Conditional expressions no longer need surrounding {}
-      (still accepted)
+    - Prompt commands now parse arguments like a terminal, so expressions
+      can contain spaces ('ram 80 a + 1'); use parentheses if grouping is
+      needed, and double quotes for file names with spaces.  Curly braces
+      are no longer accepted; scripts using them must be edited
+      (issue #1203)
     - Added MVC cart widget, and more hotspot info for UA carts
     - PlusROM area keeps the last sent/received data
     - Disassembly labels now honour the uppercase hex setting

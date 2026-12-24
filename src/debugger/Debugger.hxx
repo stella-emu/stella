@@ -43,6 +43,7 @@ class RewindManager;
 class TiaWindow;
 class MemViewWindow;
 
+#include <map>
 #include <unordered_map>
 
 #include "Base.hxx"
@@ -72,8 +73,7 @@ class Debugger : public DialogContainer
   public:
     using FunctionMap    = std::unordered_map<string, unique_ptr<Expression>,
                              BSPF::StringHash, std::equal_to<>>;
-    using FunctionDefMap = std::unordered_map<string, string,
-                             BSPF::StringHash, std::equal_to<>>;
+    using FunctionDefMap = std::map<string, string, std::less<>>;
 
     /**
       Create a new debugger parent object

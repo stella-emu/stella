@@ -23,7 +23,6 @@
 class Debugger;
 class Settings;
 class FSNode;
-struct Command;
 
 #include "bspf.hxx"
 #include "Device.hxx"
@@ -95,9 +94,12 @@ class DebuggerParser
     }
 
   private:
-    /** Tokenize command into verb (returned via ref) and argStrings/argCount members.
-        Tokens separated by spaces; {braces} allow spaces within a single token. */
-    void getArgs(string_view command, string& verb);
+    struct Command;
+
+    /** Split the text after the command name into the argStrings/argCount
+        members, as expected by cmd's parameters.
+        Writes an error to commandResult and returns false on failure. */
+    bool getArgs(string_view text, const Command& cmd);
 
     /** Validate argCount and arg values against commands[cmd].parms.
         Writes an error to commandResult and returns false on failure. */
@@ -106,10 +108,6 @@ class DebuggerParser
     /** Format all current args in hex, binary, and decimal with label lookups.
         Operates on the args/argStrings/argCount member state set by getArgs(). */
     string eval();
-
-    /** Join argStrings[from .. end) with spaces.
-        Used by skipEval executors that need to re-parse the full expression. */
-    string buildExprStr(uInt32 from = 0, uInt32 end = ~0U) const;
 
     /** Serialize the current session (functions, watches, breakpoints, traps,
         timers) to a .script file, creating or overwriting it. */
@@ -122,21 +120,26 @@ class DebuggerParser
     string_view cartName() const;
 
   private:
-    // Tokenizer state for getArgs(): between tokens, inside {braces}, inside a token
-    enum class ParseState: uInt8 { IN_SPACE, IN_BRACE, IN_ARG };
-
     enum class Parameters: uInt8 {
       ARG_WORD,        // single 16-bit value
       ARG_DWORD,       // single 32-bit value
       ARG_BYTE,        // single 8-bit value
       ARG_MULTI_BYTE,  // multiple 8-bit values (must occur last)
-      ARG_MULTI_LABEL, // multiple unchecked tokens, e.g. a split expression (must occur last)
+      ARG_MULTI_LABEL, // multiple unchecked labels (must occur last)
+      ARG_EXPR,        // unchecked expression, e.g. a condition
+      ARG_TIMER,       // expression without blanks outside parentheses, '+' or '*'
       ARG_BOOL,        // 0 or 1 only
       ARG_LABEL,       // label (need not be defined, treated as string)
       ARG_FILE,        // filename
       ARG_BASE_SPCL,   // base specifier: 2, 10, or 16 (or "bin" "dec" "hex")
       ARG_END_ARGS     // sentinel, occurs at end of list
     };
+
+    /** Whether a parameter covers all remaining arguments */
+    static constexpr bool isMulti(Parameters type) {
+      return type == Parameters::ARG_MULTI_BYTE ||
+             type == Parameters::ARG_MULTI_LABEL;
+    }
 
     // List of commands available
     struct Command {
@@ -152,7 +155,7 @@ class DebuggerParser
       bool parmsRequired{false};
       // True when the debugger UI must reload its config before and after execution
       bool refreshRequired{false};
-      // True when the executor re-parses all args itself via buildExprStr();
+      // True when the executor parses its expression itself;
       // suppresses the normal YaccParser evaluation pass in evalArgs()
       bool skipEval{false};
       // Expected argument types, in order, terminated by ARG_END_ARGS or a
@@ -168,8 +171,7 @@ class DebuggerParser
     static const CommandArray commands;
 
     /** Evaluate each argString through YaccParser and store results in
-        args[]. No-op when cmd.skipEval is true (executor will re-parse via
-        buildExprStr). */
+        args[]. No-op when cmd.skipEval is true (executor parses it). */
     void evalArgs(const Command& cmd);
 
     Debugger& debugger;

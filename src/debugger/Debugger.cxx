@@ -307,6 +307,16 @@ string Debugger::autoExec(StringList* history)
 {
   string output;
 
+  // Init builtins first, since the scripts can use them
+  for(const auto& func: ourBuiltinFunctions)
+  {
+    auto expr = YaccParser::parse(func.defn);
+    if(expr)
+      addFunction(func.name, func.defn, std::move(expr), true);
+    else
+      cerr << std::format("ERROR in builtin function {}!\n", func.name);
+  }
+
   // autoexec.script is always run
   const FSNode autoexec(myOSystem.baseDir().getPath() + "autoexec.script");
   output += std::format(
@@ -329,16 +339,6 @@ string Debugger::autoExec(StringList* history)
   {
     const FSNode script(scriptPath);
     output += std::format("{}\n", myParser->exec(script, history));
-  }
-
-  // Init builtins
-  for(const auto& func: ourBuiltinFunctions)
-  {
-    auto expr = YaccParser::parse(func.defn);
-    if(expr)
-      addFunction(func.name, func.defn, std::move(expr), true);
-    else
-      cerr << std::format("ERROR in builtin function {}!\n", func.name);
   }
 
   return output;
@@ -1266,9 +1266,9 @@ string Debugger::builtinHelp()
   for(const auto& func: ourBuiltinFunctions)
   {
     buf << std::setw(I32(c_maxlen)) << std::left << func.name
-        << std::setw(2) << std::right << "{"
+        << std::setw(2) << " "
         << std::setw(I32(i_maxlen)) << std::left << func.defn
-        << std::setw(4) << "}"
+        << std::setw(2) << " "
         << func.help
         << '\n';
   }

@@ -46,6 +46,7 @@
     <li><a href="#Expressions">Expressions</a>
       <ul>
         <li><a href="#Prefixes">Prefixes</a></li>
+        <li><a href="#Arguments">Spaces in Arguments</a></li>
       </ul>
     </li>
     <li><a href="#BreakpointsEtc">Breakpoints, watches and traps, oh my!</a>
@@ -243,6 +244,24 @@ to change the meaning of an expression. The prefixes are:</p>
 <p>Remember, you can use arbitrarily complex expressions with any
 command that takes arguments.</p>
 
+<h3><a name="Arguments">Spaces in Arguments</a></h3>
+
+<p>Arguments are separated by spaces, but an expression may contain spaces too:</p>
+
+<ul>
+  <li>An operator between two values joins them, so "ram 80 a + 1" writes one
+    value (a+1) to $80.</li>
+  <li>"-", "*", "&lt;" and "&gt;" are also prefixes. When a command takes several
+    values, they are a prefix directly in front of a value, and an operator with
+    a space on both sides. So "ram 80 *81 *82" writes two values, and
+    "ram 80 *81 * *82" writes one. They are always operators in a condition, or
+    when no other argument can follow, as in "print a -1".</li>
+  <li>Use parentheses for anything else, e.g. "ram 80 (a -1) (x -1)" writes two
+    values, and "trapIf a==1 (*80)" uses the address stored in $80.</li>
+  <li>File names and labels containing spaces must be enclosed in double quotes:
+    exec "my script.script"</li>
+</ul>
+
 <br>
 <h2><a name="BreakpointsEtc">Breakpoints, watches and traps, oh my!</a></h2>
 
@@ -307,12 +326,9 @@ we want to apply the ! to the result of the &amp;, not just the first term
 <p>"breakIf !(*SWCHB&amp;1)" will do the job for us. However, it's an ugly mess
 of letters, numbers, and punctuation. We can do a little better:</p>
 
-<p>"breakIf !(*SWCHB &amp; 1 )" is a lot more readable, isn't it?  Conditions
-and expressions may contain spaces in "breakIf", "trapIf" (and its read/write
-variants), "saveStateIf", "stepWhile" and "function".  Enclosing the expression
-in curly braces, as in "breakIf { !(*SWCHB &amp; 1 ) }", is still accepted.  Other
-commands, such as "watch", still need the curly braces for an expression with
-spaces in it.</p>
+<p>"breakIf !(*SWCHB &amp; 1 )" is a lot more readable, isn't it?  See
+<a href="#Arguments"><b>Spaces in Arguments</b></a> for how spaces are handled
+in expressions.</p>
 
 <p>Remember that Stella only checks for input once per frame, so a break
 condition that depends on input (like SWCHB) will always happen at the
@@ -338,7 +354,7 @@ if we wanted to use it again.</p>
 "breakIf function_name":</p>
 
 <pre>
-  function gameReset { !(*SWCHB &amp; 1 ) }
+  function gameReset !(*SWCHB &amp; 1 )
   breakIf gameReset
 </pre>
 
@@ -349,7 +365,7 @@ if the Game Select switch is pressed. We want to break when the user
 presses both Select and Reset:</p>
 
 <pre>
-  breakIf { gameReset &amp;&amp; gameSelect }
+  breakIf gameReset &amp;&amp; gameSelect
 </pre>
 
 <p>User-defined functions appear in "listFunctions", which shows the label
@@ -433,7 +449,7 @@ beginning of the 64th scanLine.</p>
 (non-bankswitched) ROMs, it will always contain 0. One useful use is:</p>
 
 <pre>
-    breakIf { pc==myLabel &amp;&amp; _bank==1 }
+    breakIf pc==myLabel &amp;&amp; _bank==1
 </pre>
 
 <p>This is similar to setting a regular breakpoint, but it will only trigger
@@ -449,8 +465,7 @@ memory location while stepping through code that modifies it.</p>
 Since the expression isn't evaluated until it's used, you can include
 registers: "watch *y" will show you the contents of the location
 pointed to by the Y register, even if the Y register changes.  Any
-expression can be watched, e.g. "watch {*$80 + *$81}"; enclose it in curly
-braces when it contains spaces.</p>
+expression can be watched, e.g. "watch *$80 + *$81".</p>
 
 <p>The watches are numbered. The numbers are printed along with the
 watches, so you can tell which is which. To delete a watch use the

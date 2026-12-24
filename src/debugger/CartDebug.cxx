@@ -1281,9 +1281,11 @@ string CartDebug::accessTypeAsString(uInt16 addr) const
   constexpr Device::AccessType valueTypeMask =
     Device::ROW | Device::DATA | Device::AUD | Device::BCOL | Device::PCOL | Device::COL;
 
-  const Device::AccessType directive = myDisDirectives[addr & mySystem.addressMask()] & valueTypeMask,
+  // The tables start at the beginning of the bank
+  const size_t offset = addr % myBankInfo[myConsole.cartridge().getBank(addr)].size;
+  const Device::AccessType directive = myDisDirectives[offset] & valueTypeMask,
                             debugger  = myDebugger.getAccessFlags(addr) & valueTypeMask,
-                            label     = myDisLabels[addr & mySystem.addressMask()];
+                            label     = myDisLabels[offset];
 
   string out;
   out.reserve(128);
