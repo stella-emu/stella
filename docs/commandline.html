@@ -433,21 +433,23 @@
     <tr>
       <td><pre>-joydeadzone &lt;0 - 29&gt;</pre></td>
       <td>Set the joystick axis dead zone area for analog joysticks/gamepads
-        emulating digital controllers.
+        emulating joysticks.
         All values within the dead zone are treated as zero-axis values,
         while only those values outside are registered as valid input.<br>
         Dead zone is calculated as 3200 + value * 1000. So the possible dead
-        zone values range from 3200 to 32200 (= 10% - 98%).</td>
+        zone values range from 3200 to 32200 (= 10% - 98%).
+        This only affects emulation, not menus.</td>
     </tr>
 
     <tr>
-      <td><pre>-adeadzone &lt;0 - 29&gt;</pre></td>
+      <td><pre>-paddledeadzone &lt;0 - 29&gt;</pre></td>
       <td>Set the joystick axis dead zone area for analog joysticks/gamepads
-        emulating analog controllers. All values within the dead zone are
+        emulating paddles and driving controllers. All values within the dead zone are
         treated as zero-axis values, while only those values outside are
         registered as valid input. <br>
         Dead zone is calculated as value * 565. So the possible dead zone
-        values range from 0 to 16384 (= 0% - 50%)</td>
+        values range from 0 to 16384 (= 0% - 50%). Driving controllers always
+        use at least 10%.</td>
     </tr>
 
     <tr>

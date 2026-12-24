@@ -44,6 +44,8 @@ class Driving : public Controller
   public:
     static constexpr int MIN_SENSE = 1;
     static constexpr int MAX_SENSE = 20;
+    // 10%; keeps a joystick that doesn't rest at its centre from steering
+    static constexpr int MIN_DEAD_ZONE = 3276;
 
   public:
     /**

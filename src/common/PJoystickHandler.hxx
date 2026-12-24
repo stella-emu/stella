@@ -53,10 +53,12 @@ class PhysicalJoystickHandler
     {
       string                 name;
       int                    ID;
+      int                    slot;
       PhysicalJoystick::Port port;
 
-      explicit MinStickInfo(string_view _name, int _id, PhysicalJoystick::Port _port)
-        : name{_name}, ID{_id}, port{_port} {}
+      explicit MinStickInfo(string_view _name, int _id, int _slot,
+                            PhysicalJoystick::Port _port)
+        : name{_name}, ID{_id}, slot{_slot}, port{_port} {}
     };
     using MinStickInfoList = std::vector<MinStickInfo>;
 
@@ -187,6 +189,11 @@ class PhysicalJoystickHandler
     // Handle regular axis events (besides special Stelladaptor handling)
     void handleRegularAxisEvent(const PhysicalJoystickPtr& j,
                                 int stick, int axis, int value);
+  #ifdef GUI_SUPPORT
+    // Track the axis direction held in the UI, and tell the UI about changes
+    void updateUIAxis(const PhysicalJoystickPtr& j,
+                      int stick, int axis, int value, bool notify);
+  #endif
 
     // Structures used for action menu items
     struct EventMapping {

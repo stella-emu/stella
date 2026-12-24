@@ -56,7 +56,7 @@ PhysicalJoystickHandler::PhysicalJoystickHandler(
   }
 
   for (const json& mapping: mappings) {
-    if (!mapping.contains("name")) {
+    if (!mapping.contains("name") || !mapping.at("name").is_string()) {
       Logger::error("ignoring bad joystick mapping");
       continue;
     }
@@ -128,18 +128,27 @@ int PhysicalJoystickHandler::add(const PhysicalJoystickPtr& stick)
   else
   {
     // We need unique names for mappable devices
-    // For non-unique names that already have a database entry,
-    // we append ' #x', where 'x' increases consecutively
-    int count = 0;
-    for(const auto& [_name, _info]: myDatabase)
-      if(BSPF::startsWithIgnoreCase(_name, stick->name) && _info.joy)
-        ++count;
-
-    if(count > 0)
-      stick->name = std::format("{} #{}", stick->name, count + 1);
+    // If a name is already in use, we append the first free ' #x'
+    const auto inUse = [&](string_view name) {
+      const auto it = myDatabase.find(name);
+      return it != myDatabase.end() && it->second.joy;
+    };
+    const string baseName = stick->name;
+    for(int i = 2; inUse(stick->name); ++i)
+      stick->name = std::format("{} #{}", baseName, i);
 
     stick->type = PhysicalJoystick::Type::REGULAR;
   }
+
+  // Use the lowest free slot
+  const auto slotInUse = [&](int slot) {
+    return std::ranges::any_of(mySticks,
+      [slot](const auto& s) { return s.second->slot == slot; });
+  };
+  stick->slot = 0;
+  while(slotInUse(stick->slot))
+    ++stick->slot;
+
   mySticks[stick->ID] = stick;
   addToDatabase(stick);
 
@@ -158,16 +167,24 @@ void PhysicalJoystickHandler::addToDatabase(const PhysicalJoystickPtr& stick)
 {
   // Add stick to database
   const auto it = myDatabase.find(stick->name);
+  bool hasMappings = false;
   if(it != myDatabase.end()) // already present
   {
     it->second.joy = stick;
-    stick->setMap(it->second.mapping);
-    enableEmulationMappings();
+    hasMappings = stick->setMap(it->second.mapping) && stick->joyMap.size() > 0;
   }
   else // adding for the first time
   {
     const StickInfo info("", stick);
     myDatabase.emplace(stick->name, info);
+  }
+
+  if(hasMappings)
+    enableEmulationMappings();
+  else
+  {
+    // New stick, or its saved mappings are invalid or completely empty
+    stick->eraseAllMaps();
     setStickDefaultMapping(stick->ID, Event::NoType, EventMode::kMenuMode);
     setStickDefaultMapping(stick->ID, Event::NoType, EventMode::kEmulationMode);
   }
@@ -345,13 +362,13 @@ void PhysicalJoystickHandler::setStickDefaultMapping(
       case EventMode::kEmulationMode:
       {
         // A regular joystick defaults to left or right based on
-        // the defined port or stick number being even or odd;
+        // the defined port or slot number being even or odd;
         // 'daptor' joysticks request a specific port
         bool useLeftMappings = true;
         if(j->type == PhysicalJoystick::Type::REGULAR)
         {
           useLeftMappings = j->port == PhysicalJoystick::Port::LEFT
-            || (j->port == PhysicalJoystick::Port::AUTO && (stick % 2) == 0);
+            || (j->port == PhysicalJoystick::Port::AUTO && (j->slot % 2) == 0);
         }
         else
           useLeftMappings =
@@ -398,12 +415,15 @@ void PhysicalJoystickHandler::setStickDefaultMapping(
           // such that each player gets the same mapping.
 
           // This mapping is:
-          // - stick 0: left paddle A
-          // - stick 1: left paddle B
-          // - stick 2: right paddle A
-          // - stick 3: right paddle B
-          const bool useLeftPaddleMappings = (stick % 4) < 2;
-          const bool useAPaddleMappings = (stick % 2) == 0;
+          // - slot 0: left paddle A
+          // - slot 1: left paddle B
+          // - slot 2: right paddle A
+          // - slot 3: right paddle B
+          // A defined port overrides left/right
+          const bool useLeftPaddleMappings = j->port == PhysicalJoystick::Port::AUTO
+            ? (j->slot % 4) < 2
+            : j->port == PhysicalJoystick::Port::LEFT;
+          const bool useAPaddleMappings = (j->slot % 2) == 0;
 
           const EventMappingSpan paddleMappings =
             useLeftPaddleMappings
@@ -754,7 +774,8 @@ void PhysicalJoystickHandler::saveMapping()
     if (!map.is_null()) mapping.emplace_back(map);
   }
 
-  myOSystem.settings().setValue("joymap", mapping.dump(2));
+  myOSystem.settings().setValue("joymap", mapping.dump(2, ' ', false,
+                                                 json::error_handler_t::replace));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -770,7 +791,7 @@ string PhysicalJoystickHandler::getMappingDesc(Event::Type event, EventMode mode
     {
       if(!desc.empty())
         desc += ", ";
-      desc += _joyptr->joyMap.getEventMappingDesc(_id, event, evMode);
+      desc += _joyptr->joyMap.getEventMappingDesc(_joyptr->slot, event, evMode);
     }
   }
   return desc;
@@ -803,15 +824,13 @@ bool PhysicalJoystickHandler::addJoyMapping(Event::Type event, EventMode mode,
       j->joyMap.erase(EventMode::kCompuMateMode, button, axis, adir);
       j->joyMap.erase(EventMode::kDrivingMode, button, axis, adir);
     }
-    else if (evMode != EventMode::kMenuMode)
+    else if (evMode != EventMode::kMenuMode && evMode != EventMode::kKeyboardMode)
     {
-      // erase identical mapping for kCommonMode
+      // erase identical mapping for kCommonMode; keyboard mode may share buttons
       j->joyMap.erase(EventMode::kCommonMode, button, axis, adir);
     }
 
     j->joyMap.add(event, evMode, button, axis, adir);
-    // update running emulation mapping too
-    j->joyMap.add(event, EventMode::kEmulationMode, button, axis, adir);
     return true;
   }
   return false;
@@ -846,8 +865,6 @@ bool PhysicalJoystickHandler::addJoyHatMapping(Event::Type event, EventMode mode
     }
 
     j->joyMap.add(event, evMode, button, hat, hdir);
-    // update running emulation mapping too
-    j->joyMap.add(event, EventMode::kEmulationMode, button, hat, hdir);
     return true;
   }
   return false;
@@ -903,6 +920,13 @@ void PhysicalJoystickHandler::handleRegularAxisEvent(const PhysicalJoystickPtr& 
 {
   const int button = j->buttonLast;
 
+#ifdef GUI_SUPPORT
+  // Always track the axis, but only tell the UI when it isn't remapping
+  const bool isUI = myHandler.state() != EventHandlerState::EMULATION
+    && myHandler.hasOverlay() && myHandler.overlay().repeatEnabled();
+  updateUIAxis(j, stick, axis, value, isUI);
+#endif
+
   if(myHandler.state() == EventHandlerState::EMULATION)
   {
     // Check for analog events, which are handled differently
@@ -947,6 +971,8 @@ void PhysicalJoystickHandler::handleRegularAxisEvent(const PhysicalJoystickPtr& 
     j->axisLastValue[axis] = value;
   }
 #ifdef GUI_SUPPORT
+  else if(isUI)
+    j->axisLastValue[axis] = value - j->axisRestValue(axis);
   else if(myHandler.hasOverlay())
   {
     // Fixed floor, not digitalDeadZone(), so incremental encoders (spinners) aren't silently blocked.
@@ -974,6 +1000,43 @@ void PhysicalJoystickHandler::handleRegularAxisEvent(const PhysicalJoystickPtr& 
   }
 #endif
 }
+
+#ifdef GUI_SUPPORT
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void PhysicalJoystickHandler::updateUIAxis(const PhysicalJoystickPtr& j,
+                                           int stick, int axis, int value,
+                                           bool notify)
+{
+  // Fixed, since the dead zone settings are meant for emulated controllers;
+  // releasing later than pressing prevents jitter from repeating the event
+  static constexpr int PRESS = 16384, RELEASE = 12288;
+
+  const auto send = [&](JoyDir dir) {
+    if(notify)
+      myHandler.overlay().handleJoyAxisEvent(stick, static_cast<JoyAxis>(axis),
+                                             dir, j->buttonLast);
+  };
+  value -= j->axisRestValue(axis);
+
+  if(j->uiAxis == axis && (j->uiAxisDir == JoyDir::POS ? value : -value) < RELEASE)
+  {
+    j->uiAxis = JOY_CTRL_NONE;
+    send(JoyDir::NONE);
+  }
+
+  // Adaptor joysticks are digital; slower changes come from a paddle
+  const bool isPaddle = j->isAdaptor() &&
+    abs(value - j->axisLastValue[axis]) < PRESS;
+
+  // Only one direction at a time, so diagonals don't navigate twice
+  if(j->uiAxis == JOY_CTRL_NONE && abs(value) > PRESS && !isPaddle)
+  {
+    j->uiAxis = axis;
+    j->uiAxisDir = convertAxisValue(value);
+    send(j->uiAxisDir);
+  }
+}
+#endif
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void PhysicalJoystickHandler::handleBtnEvent(int stick, int button, bool pressed)
@@ -1059,6 +1122,7 @@ PhysicalJoystickHandler::MinStickInfoList PhysicalJoystickHandler::minStickList(
       const auto& [_name, _info] = entry;
       return MinStickInfo(_name,
         _info.joy ? _info.joy->ID : -1,
+        _info.joy ? _info.joy->slot : -1,
         _info.joy ? _info.joy->port : PhysicalJoystick::Port::AUTO);
     });
   return list;
@@ -1093,7 +1157,7 @@ void PhysicalJoystickHandler::changeDigitalDeadZone(int direction)
   Controller::setDigitalDeadZone(deadZone);
 
   myOSystem.frameBuffer().showGaugeMessage(
-    "Digital controller dead zone",
+    "Joystick dead zone",
     std::format("{}%", I32(
       std::round(Controller::digitalDeadZoneValue(deadZone) * 100.F / 32768))),
     deadZone,
@@ -1104,14 +1168,14 @@ void PhysicalJoystickHandler::changeDigitalDeadZone(int direction)
 void PhysicalJoystickHandler::changeAnalogPaddleDeadZone(int direction)
 {
   const int deadZone =
-    BSPF::clamp(myOSystem.settings().getInt("adeadzone") + direction,
+    BSPF::clamp(myOSystem.settings().getInt("paddledeadzone") + direction,
                 Controller::MIN_ANALOG_DEADZONE, Controller::MAX_ANALOG_DEADZONE);
-  myOSystem.settings().setValue("adeadzone", deadZone);
+  myOSystem.settings().setValue("paddledeadzone", deadZone);
 
   Controller::setAnalogDeadZone(deadZone);
 
   myOSystem.frameBuffer().showGaugeMessage(
-    "Analog controller dead zone",
+    "Paddle/driving dead zone",
     std::format("{}%", I32(
       std::round(Controller::analogDeadZoneValue(deadZone) * 100.F / 32768))),
     deadZone,

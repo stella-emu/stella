@@ -32,7 +32,15 @@ NLOHMANN_JSON_SERIALIZE_ENUM(JoyAxis, {
   {JoyAxis::A4, "a4"},
   {JoyAxis::A5, "a5"},
   {JoyAxis::A6, "a6"},
-  {JoyAxis::A7, "a7"}
+  {JoyAxis::A7, "a7"},
+  {JoyAxis::A8, "a8"},
+  {JoyAxis::A9, "a9"},
+  {JoyAxis::A10, "a10"},
+  {JoyAxis::A11, "a11"},
+  {JoyAxis::A12, "a12"},
+  {JoyAxis::A13, "a13"},
+  {JoyAxis::A14, "a14"},
+  {JoyAxis::A15, "a15"}
 })
 
 NLOHMANN_JSON_SERIALIZE_ENUM(JoyDir, {

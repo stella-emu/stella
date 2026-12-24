@@ -134,7 +134,7 @@ void Driving::updateControllerAxes()
   // Analog events (from joystick axes)
   const int a_axis = myEvent.get(myAnalogEvent);
 
-  if(abs(a_axis) > Controller::analogDeadZone())
+  if(abs(a_axis) > std::max(Controller::analogDeadZone(), MIN_DEAD_ZONE))
   {
     /* a_axis is in -2^15 to +2^15-1; adding 1 when non-negative and
        dividing by 2^9 gives us -2^6 to +2^6, which gives us the same

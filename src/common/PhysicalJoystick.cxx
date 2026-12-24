@@ -93,7 +93,8 @@ bool PhysicalJoystick::setMap(const json& map)
       continue;
     if(entry.key() == "port")
     {
-      port = getPort(string{entry.value()});  // json doesn't support string_view
+      if(entry.value().is_string())
+        port = getPort(entry.value().get<string>());
       continue;
     }
 

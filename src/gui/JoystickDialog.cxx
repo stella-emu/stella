@@ -127,6 +127,7 @@ void JoystickDialog::layout()
 void JoystickDialog::loadConfig()
 {
   myJoyIDs.clear();
+  myJoySlots.clear();
   myJoyPorts.clear();
 
   StringList sticks;
@@ -134,6 +135,7 @@ void JoystickDialog::loadConfig()
   {
     sticks.push_back(entry.name);
     myJoyIDs.push_back(entry.ID);
+    myJoySlots.push_back(entry.slot);
     myJoyPorts.push_back(I32(entry.port));
   }
   myJoyList->setList(sticks);
@@ -141,6 +143,8 @@ void JoystickDialog::loadConfig()
   if(sticks.empty())
   {
     myRemoveBtn->setEnabled(false);
+    myJoyPortLbl->setEnabled(false);
+    myJoyPort->setEnabled(false);
     myJoyText->setText("");
   }
 }
@@ -182,7 +186,7 @@ void JoystickDialog::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
       const bool hasPort = isPlugged &&
         instance().eventHandler().isPhysicalJoystickRemappable(myJoyIDs[data]);
 
-      myJoyText->setText(isPlugged ? std::format("C{}", myJoyIDs[data])
+      myJoyText->setText(isPlugged ? std::format("C{}", myJoySlots[data])
                                    : "Unplugged");
       if(hasPort)
         myJoyPort->setSelected(myJoyPorts[data]);

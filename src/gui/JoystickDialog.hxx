@@ -63,6 +63,8 @@ class JoystickDialog : public Dialog
 
     // Numeric device ID if currently plugged in (else negative), parallel to myJoyList
     IntArray myJoyIDs;
+    // Controller number shown to the user, parallel to myJoyList
+    IntArray myJoySlots;
     // Default port assignment, parallel to myJoyList
     IntArray myJoyPorts;
 

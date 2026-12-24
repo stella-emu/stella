@@ -95,11 +95,16 @@ class PhysicalJoystick
 
     Type type{Type::REGULAR};
     int ID{-1};
+    // Selects the default port; IDs needn't start at 0 and can have gaps
+    int slot{0};
     string name{"None"};
     Port port{Port::AUTO};
     int numAxes{0}, numButtons{0}, numHats{0};
     IntArray axisLastValue;
     int buttonLast{JOY_CTRL_NONE};
+    // Axis direction currently held in the UI
+    int uiAxis{JOY_CTRL_NONE};
+    JoyDir uiAxisDir{JoyDir::NONE};
 
     // Hashmaps of controller events
     JoyMap joyMap;

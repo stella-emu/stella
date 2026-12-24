@@ -70,9 +70,6 @@
   * Paddle / Driving Controller; extra buttons added for both left and
     right paddle.
 
-  * Joystick axes beyond the first four can now be mapped and are saved
-    (issue #1063).
-
   * Fixed controller pins 5 and 9 being swapped in the code, debugger
     widgets and event names (issue #1159, #1164).
 
@@ -172,14 +169,25 @@
       changing cart RAM, and crashing on 0840, MDM and CompuMate carts
     - TV jitter and player sprite state not surviving a state load
 
-  * Fixed analog sticks being impossible to map in Input settings when
-    the controller has an axis that rests off-centre, such as an analog
-    trigger (issue #797, #1147).  This requires more testing, since the actual
-    report is for a PS3 controller, which I don't have.
+  * Fixed several controller handling problems:
+    - Analog sticks were impossible to map in Input settings when the
+      controller has an axis that rests off-centre, such as an analog
+      trigger (issue #797, #1147); this requires more testing, since the
+      actual report is for a PS3 controller, which I don't have
+    - Joystick axes beyond the first four can now be mapped and are saved
+      (issue #1063)
+    - Stelladaptor/2600-daptor devices lost their port when unplugged,
+      replugged or swapped; they are now strictly plug-and-play and can't
+      be remapped (issue #1206)
+    - Replugging one of several identical controllers could lose its
+      mappings, or give it those of another one
+    - Changing mappings while a game runs could break its controls
+    - 'Port' in the controller database was ignored for paddles
+    - Driving controllers no longer steer by themselves when an analog
+      stick rests off-centre
 
-  * Fixed Stelladaptor/2600-daptor devices losing their port when
-    unplugged, replugged or swapped; they are now strictly plug-and-play
-    and can't be remapped (issue #1206).
+  * Renamed the dead zone settings to 'Joystick' and 'Paddle/driving' in
+    the UI; 'adeadzone' is now 'paddledeadzone' (old value is kept).
 
   * Several fixes for ELF cartridges:
     - Fixed losing sync with the 6507 after a WSYNC halt, crashing into

@@ -59,6 +59,14 @@ enum class JoyAxis: uInt8 {
   A5   = 5,
   A6   = 6,
   A7   = 7,
+  A8   = 8,
+  A9   = 9,
+  A10  = 10,
+  A11  = 11,
+  A12  = 12,
+  A13  = 13,
+  A14  = 14,
+  A15  = 15,
   NONE = 0xFF
 };
 

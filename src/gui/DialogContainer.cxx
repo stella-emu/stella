@@ -165,6 +165,12 @@ bool DialogContainer::baseDialogIsActive() const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool DialogContainer::repeatEnabled() const
+{
+  return !myDialogStack.empty() && myDialogStack.top()->repeatEnabled();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 int DialogContainer::addDialog(Dialog* d)
 {
   const Common::Rect& r = FrameBuffer::imageRect(*myWindow);

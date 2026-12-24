@@ -94,7 +94,7 @@ void EventHandler::initialize()
   setActionMappings(EventMode::kMenuMode);
 
   Controller::setDigitalDeadZone(myOSystem.settings().getInt("joydeadzone"));
-  Controller::setAnalogDeadZone(myOSystem.settings().getInt("adeadzone"));
+  Controller::setAnalogDeadZone(myOSystem.settings().getInt("paddledeadzone"));
   Paddles::setAnalogLinearity(myOSystem.settings().getInt("plinear"));
   Paddles::setDejitterDiff(myOSystem.settings().getInt("dejitter.diff"));
   Paddles::setDejitterBase(myOSystem.settings().getInt("dejitter.base"));
@@ -2273,6 +2273,9 @@ bool EventHandler::addJoyMapping(Event::Type event, EventMode mode,
 {
 #ifdef JOYSTICK_SUPPORT
   const bool mapped = myPJoyHandler->addJoyMapping(event, mode, stick, button, axis, adir);
+  // update running emulation mapping too
+  if(mapped)
+    myPJoyHandler->enableEmulationMappings();
   if (mapped && updateMenus)
     setActionMappings(mode);
 
@@ -2289,6 +2292,9 @@ bool EventHandler::addJoyHatMapping(Event::Type event, EventMode mode,
 {
 #ifdef JOYSTICK_SUPPORT
   const bool mapped = myPJoyHandler->addJoyHatMapping(event, mode, stick, button, hat, dir);
+  // update running emulation mapping too
+  if(mapped)
+    myPJoyHandler->enableEmulationMappings();
   if (mapped && updateMenus)
     setActionMappings(mode);
 
@@ -2307,6 +2313,8 @@ void EventHandler::eraseMapping(Event::Type event, EventMode mode)
 #ifdef JOYSTICK_SUPPORT
   // Erase the joystick mapping arrays
   myPJoyHandler->eraseMapping(event, mode);
+  // update running emulation mapping too
+  myPJoyHandler->enableEmulationMappings();
 #endif
 
   setActionMappings(mode);
@@ -3177,10 +3185,10 @@ EventHandler::EmulActionList EventHandler::ourEmulActionList = { {
   { Event::VolumeIncrease,          "Increase volume"                       },
 
   // Devices & Ports:
-  { Event::DecreaseDeadzone,        "Decrease digital dead zone"            },
-  { Event::IncreaseDeadzone,        "Increase digital dead zone"            },
-  { Event::DecAnalogDeadzone,       "Decrease analog dead zone"             },
-  { Event::IncAnalogDeadzone,       "Increase analog dead zone"             },
+  { Event::DecreaseDeadzone,        "Decrease joystick dead zone"           },
+  { Event::IncreaseDeadzone,        "Increase joystick dead zone"           },
+  { Event::DecAnalogDeadzone,       "Decrease paddle/driving dead zone"     },
+  { Event::IncAnalogDeadzone,       "Increase paddle/driving dead zone"     },
   { Event::DecAnalogSense,          "Decrease analog paddle sensitivity"    },
   { Event::IncAnalogSense,          "Increase analog paddle sensitivity"    },
   { Event::DecAnalogLinear,         "Decrease analog paddle linearity"      },

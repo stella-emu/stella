@@ -256,9 +256,10 @@ bool GlobalKeyHandler::skipInputSetting() const
     || (!joystick
       && (mySetting == Setting::DIGITAL_DEADZONE
       || mySetting == Setting::FOUR_DIRECTIONS))
+    || (!paddle && !driving
+      && mySetting == Setting::ANALOG_DEADZONE)
     || (!paddle
-      && (mySetting == Setting::ANALOG_DEADZONE
-      || mySetting == Setting::ANALOG_SENSITIVITY
+      && (mySetting == Setting::ANALOG_SENSITIVITY
       || mySetting == Setting::ANALOG_LINEARITY
       || mySetting == Setting::DEJITTER_AVERAGING
       || mySetting == Setting::DEJITTER_REACTION
