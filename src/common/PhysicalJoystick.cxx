@@ -47,6 +47,9 @@ void PhysicalJoystick::initialize(int index, string_view desc,
   numButtons = buttons;
   numHats    = hats;
   axisLastValue.resize(numAxes, 0);
+  axisEvent.resize(numAxes, Event::NoType);
+  axisMapStart.resize(numAxes, 0);
+  hatEvent.resize(numHats);
 
   eraseAllMaps();
 }

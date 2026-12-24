@@ -537,6 +537,9 @@ void InputDialog::loadConfig()
   // Enable/disable modifier key-combos
   myModCombo->setState(settings.getBool("modcombo"));
 
+  // Event mappings are changed directly, and restored on 'Cancel'
+  instance().eventHandler().backupMapping();
+
   myTab->loadConfig();
 }
 
@@ -772,6 +775,13 @@ bool InputDialog::handleJoyHat(int stick, int hat, JoyHatDir hdir, int button)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void InputDialog::handleEvent(Event::Type event)
+{
+  if(event == Event::UIReload)
+    myEventMapper->handleEvent(event);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void InputDialog::eraseEEPROM()
 {
   // This method will only be callable if a console exists, so we don't
@@ -803,6 +813,7 @@ void InputDialog::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
 
     case GuiObject::Cmd::Close:
       // Revert changes made to event mapping
+      instance().eventHandler().restoreMapping();
       close();
       break;
 
@@ -855,6 +866,10 @@ void InputDialog::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
       if(!myJoyDialog)
         myJoyDialog = std::make_unique<JoystickDialog>(this, instance().frameBuffer().font());
       myJoyDialog->open();
+      break;
+
+    case JoystickDialog::Cmd::Changed:
+      myEventMapper->handleEvent(Event::UIReload);
       break;
 
     case Cmd::EraseEeprom:

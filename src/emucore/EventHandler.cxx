@@ -115,10 +115,10 @@ void EventHandler::initialize()
   DialogContainer::setDoubleClickDelay(myOSystem.settings().getInt("mdouble"));
 
   // Input delay
-  DialogContainer::setControllerDelay(myOSystem.settings().getInt("inpDelay"));
+  DialogContainer::setControllerDelay(myOSystem.settings().getInt("ctrldelay"));
 
   // Input rate
-  DialogContainer::setControllerRate(myOSystem.settings().getInt("inpRate"));
+  DialogContainer::setControllerRate(myOSystem.settings().getInt("ctrlrate"));
 #endif
 
   // Integer to string conversions (for HEX) use upper or lower-case
@@ -2253,6 +2253,7 @@ void EventHandler::setPhysicalJoystickPortInDatabase(string_view name,
 {
 #ifdef JOYSTICK_SUPPORT
   myPJoyHandler->setPort(name, port);
+  setActionMappings(EventMode::kEmulationMode);
 #endif
 }
 
@@ -2354,6 +2355,29 @@ void EventHandler::saveJoyMapping()
 #ifdef JOYSTICK_SUPPORT
   myPJoyHandler->saveMapping();
 #endif
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void EventHandler::backupMapping()
+{
+  myPKeyHandler->backupMapping();
+#ifdef JOYSTICK_SUPPORT
+  myPJoyHandler->backupMapping();
+#endif
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void EventHandler::restoreMapping()
+{
+  if(!myPKeyHandler->restoreMapping())
+    return;
+
+#ifdef JOYSTICK_SUPPORT
+  myPJoyHandler->restoreMapping();
+#endif
+
+  setActionMappings(EventMode::kEmulationMode);
+  setActionMappings(EventMode::kMenuMode);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -2815,6 +2839,9 @@ void EventHandler::enterPlayBackMode()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void EventHandler::setState(EventHandlerState state)
 {
+  // If the input settings are still open, this is the same as cancelling them
+  restoreMapping();
+
   myState = state;
 
   // Normally, the usage of modifier keys is determined by 'modcombo'
@@ -2887,6 +2914,9 @@ void EventHandler::setState(EventHandlerState state)
   // Erase any previously set events, since a state change implies
   // that old events are now invalid
   myEvent.clear();
+#ifdef JOYSTICK_SUPPORT
+  myPJoyHandler->clearEvents();
+#endif
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -2964,6 +2994,8 @@ void EventHandler::confirmExitEmulation(bool quitApp)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void EventHandler::doQuit()
 {
+  // Don't save changes when the input settings are still open
+  restoreMapping();
   saveKeyMapping();
   saveJoyMapping();
   if(myState != EventHandlerState::LAUNCHER)

@@ -90,6 +90,7 @@ class PhysicalJoystickHandler
     int add(const PhysicalJoystickPtr& stick);
     bool remove(int id);
     bool remove(string_view name);
+    /** Set the port, and move the mappings to the matching events. */
     void setPort(string_view name, PhysicalJoystick::Port port);
     void mapStelladaptors(string_view saport);
     bool hasStelladaptors() const;
@@ -107,6 +108,9 @@ class PhysicalJoystickHandler
 
     void eraseMapping(Event::Type event, EventMode mode);
     void saveMapping();
+    /** Remember the mappings; changes can be undone until they are saved. */
+    void backupMapping() { myBackup = getMapping(); }
+    void restoreMapping();
     string getMappingDesc(Event::Type, EventMode mode) const;
 
     /** Bind a physical joystick event to a virtual event/action. */
@@ -115,10 +119,21 @@ class PhysicalJoystickHandler
     bool addJoyHatMapping(Event::Type event, EventMode mode, int stick,
                           int button, int hat, JoyHatDir hdir);
 
+  #ifdef GUI_SUPPORT
+    /** Start detecting the axis to be remapped. */
+    void startAxisMapping();
+    /** Finish mapping an axis which doesn't return; call this regularly. */
+    void updateAxisMapping();
+    /** Stop detecting, even if an axis is still moved. */
+    void stopAxisMapping() { finishAxisMapping(false); }
+  #endif
+
     /** Handle a physical joystick event. */
     void handleAxisEvent(int stick, int axis, int value);
     void handleBtnEvent(int stick, int button, bool pressed);
     void handleHatEvent(int stick, int hat, JoyHatMask value);
+    /** Forget all activated events; required when they are cleared. */
+    void clearEvents();
 
     Event::Type eventForAxis(EventMode mode, int stick, JoyAxis axis, JoyDir adir, int button) const {
       const PhysicalJoystickPtr& j = joy(stick);
@@ -168,6 +183,9 @@ class PhysicalJoystickHandler
       return i != mySticks.cend() ? i->second : nullptr;
     }
 
+    // The mappings of all known joysticks, in the format they are saved
+    nlohmann::json getMapping() const;
+
     // Add stick to stick database
     void addToDatabase(const PhysicalJoystickPtr& stick);
 
@@ -189,10 +207,20 @@ class PhysicalJoystickHandler
     // Handle regular axis events (besides special Stelladaptor handling)
     void handleRegularAxisEvent(const PhysicalJoystickPtr& j,
                                 int stick, int axis, int value);
+    // Activate the event of an axis or hat direction, and release the one it
+    // activated before; they differ when a button was pressed or released
+    void activateEvent(Event::Type& active, Event::Type event);
+
   #ifdef GUI_SUPPORT
     // Track the axis direction held in the UI, and tell the UI about changes
     void updateUIAxis(const PhysicalJoystickPtr& j,
                       int stick, int axis, int value, bool notify);
+
+    // Detect the axis to be remapped, which is the one that moved furthest
+    void handleMappingAxis(const PhysicalJoystickPtr& j,
+                           int stick, int axis, int value);
+    // Map the detected axis, or drop it and tell the UI to forget it
+    void finishAxisMapping(bool map);
   #endif
 
     // Structures used for action menu items
@@ -235,6 +263,29 @@ class PhysicalJoystickHandler
     void enableMapping(Event::Type event, EventMode mode);
 
   private:
+  #ifdef GUI_SUPPORT
+    // The axis detected while remapping, with positions relative to its start
+    struct AxisMapping {
+      int stick{-1};
+      int axis{0};
+      JoyDir dir{JoyDir::NONE};
+      int peak{0};
+      int last{0};
+      uInt64 time{0};
+    };
+    AxisMapping myAxisMapping;
+    // The stick with a button pressed while remapping, or -1
+    int myMappingButtonStick{-1};
+
+    // 10% ignores drift and noise, but still detects slowly turned spinners
+    static constexpr int AXIS_MOVED = 3277;
+    // An axis moved this far was pushed intentionally
+    static constexpr int AXIS_PUSHED = 16384;
+  #endif
+
+    // The mappings to restore when changes are cancelled, or null
+    nlohmann::json myBackup;
+
     EventMode myLeftMode{EventMode::kEmulationMode};
     EventMode myRightMode{EventMode::kEmulationMode};
     // Additional modes for QuadTari controller

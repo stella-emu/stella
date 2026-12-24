@@ -28,7 +28,8 @@
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 JoystickDialog::JoystickDialog(GuiObject* boss, const GUI::Font& font)
-  : Dialog(boss->instance(), boss->parent(), font, "Controller database")
+  : Dialog(boss->instance(), boss->parent(), font, "Controller database"),
+    CommandSender(boss)
 {
   WidgetArray wid;
 
@@ -52,7 +53,7 @@ JoystickDialog::JoystickDialog(GuiObject* boss, const GUI::Font& font)
 
   myJoyPortLbl = new LabelWidget(this, font, "Port");
   myJoyPort = new PopUpWidget(this, font, ports, Cmd::Port);
-  myJoyPort->setToolTip("Define default mapping port.");
+  myJoyPort->setToolTip("Define the port this controller is mapped to.");
   wid.push_back(myJoyPort);
 
   // Buttons at bottom
@@ -153,7 +154,15 @@ void JoystickDialog::loadConfig()
 void JoystickDialog::handleEvent(Event::Type event)
 {
   if(event == Event::Type::UIReload)
+  {
+    // Keep the selected controller, if it still exists
+    const string selected = myJoyList->getSelectedString();
     loadConfig();
+
+    const auto it = std::ranges::find(myJoyList->getList(), selected);
+    if(it != myJoyList->getList().end())
+      myJoyList->setSelected(I32(it - myJoyList->getList().begin()));
+  }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -171,6 +180,7 @@ void JoystickDialog::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
       instance().eventHandler().setPhysicalJoystickPortInDatabase(
           myJoyList->getSelectedString(),
           static_cast<PhysicalJoystick::Port>(myJoyPort->getSelected()));
+      sendCommand(Cmd::Changed, 0, 0);
       break;
 
     case Cmd::Remove:

@@ -395,7 +395,7 @@ void DialogContainer::handleJoyBtnEvent(int stick, int button, bool pressed)
       myCurrentButtonDown.stick = stick;
       myCurrentButtonDown.button = button;
       myButtonRepeatTime = myTime + (activeDialog->repeatEnabled() ? S_REPEAT_INITIAL_DELAY : S_REPEAT_NONE);
-      myButtonLongPressTime = myTime + S_LONG_PRESS_DELAY;
+      myButtonLongPressTime = myTime + (activeDialog->repeatEnabled() ? S_LONG_PRESS_DELAY : S_REPEAT_NONE);
 
       activeDialog->handleJoyDown(stick, button);
     }
@@ -474,6 +474,8 @@ void DialogContainer::handleJoyHatEvent(int stick, int hat, JoyHatDir hdir, int 
     myCurrentHatDown.hdir = hdir;
     myHatRepeatTime = myTime + (activeDialog->repeatEnabled() ? S_REPEAT_INITIAL_DELAY : S_REPEAT_NONE);
   }
+  if(hdir != JoyHatDir::CENTER)
+    myIgnoreButtonUp = true; // prevent button released events
   activeDialog->handleJoyHat(stick, hat, hdir, button);
 }
 
@@ -482,6 +484,13 @@ void DialogContainer::handleEvent(Event::Type event)
 {
   if(myDialogStack.empty())
     return;
+
+  // A reload concerns all open dialogs
+  if(event == Event::UIReload)
+  {
+    myDialogStack.applyAll([event](Dialog*& d) { d->handleEvent(event); });
+    return;
+  }
 
   // Send the event to the dialog box on the top of the stack
   Dialog* activeDialog = myDialogStack.top();

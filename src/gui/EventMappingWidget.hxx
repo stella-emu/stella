@@ -73,6 +73,12 @@ class EventMappingWidget : public Widget, public CommandSender
     void handleJoyAxis(int stick, JoyAxis axis, JoyDir adir, int button) override;
     bool handleJoyHat(int stick, int hat, JoyHatDir hdir, int button) override;
 
+    // UIReload refreshes the mapping of the selected action
+    bool handleEvent(Event::Type event) override;
+
+    // Finishes mapping an axis which doesn't return by itself (e.g. a spinner)
+    void tick() override;
+
   protected:
     // Reacts to the filter pop-up, a list selection/double-click, the five
     // action buttons, and the combo dialog

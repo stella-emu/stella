@@ -182,7 +182,11 @@
     - Replugging one of several identical controllers could lose its
       mappings, or give it those of another one
     - Changing mappings while a game runs could break its controls
-    - 'Port' in the controller database was ignored for paddles
+    - 'Port' in the controller database was ignored for paddles, and now
+      takes effect immediately
+    - Remapping could pick the wrong axis, or ignore a long button press
+    - Button + direction combos could get stuck when released
+    - 'Cancel' in Input settings now discards mapping changes
     - Driving controllers no longer steer by themselves when an analog
       stick rests off-centre
 

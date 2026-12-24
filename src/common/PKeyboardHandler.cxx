@@ -512,6 +512,18 @@ void PhysicalKeyboardHandler::saveMapping()
   myOSystem.settings().setValue("keymap_key", myKeyMap.saveMapping(EventMode::kKeyboardMode).dump(2));
   myOSystem.settings().setValue("keymap_ui", myKeyMap.saveMapping(EventMode::kMenuMode).dump(2));
   enableEmulationMappings();
+  myBackup.reset();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool PhysicalKeyboardHandler::restoreMapping()
+{
+  if(!myBackup)
+    return false;
+
+  myKeyMap.setEntries(*myBackup);
+  myBackup.reset();
+  return true;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

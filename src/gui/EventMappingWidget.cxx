@@ -243,6 +243,9 @@ void EventMappingWidget::startRemapping()
   if(myActionSelected < 0 || myRemapStatus)
     return;
 
+  // Must be done first, since it releases an axis held in the UI
+  instance().eventHandler().startJoyAxisMapping();
+
   // Set the flags for the next event that arrives
   myRemapStatus = true;
 
@@ -291,6 +294,9 @@ void EventMappingWidget::resetRemapping()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void EventMappingWidget::stopRemapping()
 {
+  // Must be done first, since it releases the detected axis
+  instance().eventHandler().stopJoyAxisMapping();
+
   // Turn off remap mode
   myRemapStatus = false;
 
@@ -378,6 +384,9 @@ void EventMappingWidget::handleJoyDown(int stick, int button, bool longPress)
   // Remap joystick buttons in remap mode
   if(isRemapping(stick))
   {
+    // Don't combine a button with the axis or hat of another joystick
+    if(myLastStick != stick)
+      resetLastEvent();
     myLastStick = stick;
     myLastButton = button;
   }
@@ -410,16 +419,32 @@ void EventMappingWidget::handleJoyAxis(int stick, JoyAxis axis, JoyDir adir, int
 {
   // Remap joystick axes in remap mode
   // There are two phases to detection:
-  //   First, detect an axis 'on' event
+  //   First, detect axis 'on' events; the last one is for the axis which
+  //   moved furthest
   //   Then, detect the same axis 'off' event
   if(isRemapping(stick))
   {
-    // Detect the first axis event that represents 'on'
-    if((myLastStick == JOY_CTRL_NONE || myLastStick == stick) && myLastAxis == JoyAxis::NONE && adir != JoyDir::NONE)
+    const bool axisOnly = myLastButton == JOY_CTRL_NONE && myLastHat == JOY_CTRL_NONE;
+
+    if(axis == JoyAxis::NONE)
     {
-      myLastStick = stick;
-      myLastAxis = axis;
-      myLastDir = adir;
+      // The axis didn't move far enough, so forget it
+      if(myLastStick == stick)
+      {
+        myLastAxis = JoyAxis::NONE;
+        myLastDir = JoyDir::NONE;
+        if(axisOnly)
+          myLastStick = JOY_CTRL_NONE;
+      }
+    }
+    else if(adir != JoyDir::NONE)
+    {
+      if(myLastStick == stick || axisOnly)
+      {
+        myLastStick = stick;
+        myLastAxis = axis;
+        myLastDir = adir;
+      }
     }
     // Detect the first axis event that matches a previously set
     // stick and axis, but turns the axis 'off'
@@ -433,6 +458,26 @@ void EventMappingWidget::handleJoyAxis(int stick, JoyAxis axis, JoyDir adir, int
         stopRemapping();
     }
   }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool EventMappingWidget::handleEvent(Event::Type event)
+{
+  if(event != Event::UIReload)
+    return false;
+
+  if(!myRemapStatus)
+    drawKeyMapping();
+  return true;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void EventMappingWidget::tick()
+{
+  if(myRemapStatus)
+    instance().eventHandler().updateJoyAxisMapping();
+
+  Widget::tick();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

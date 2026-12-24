@@ -415,6 +415,16 @@ class EventHandler
       return myPJoyHandler->isRemappable(stick);
     }
 
+  #ifdef GUI_SUPPORT
+    /**
+      Detect the joystick axis to be remapped.  Call 'start' and 'stop' when
+      remapping starts and stops, and 'update' regularly in between.
+    */
+    void startJoyAxisMapping() { myPJoyHandler->startAxisMapping(); }
+    void updateJoyAxisMapping() { myPJoyHandler->updateAxisMapping(); }
+    void stopJoyAxisMapping() { myPJoyHandler->stopAxisMapping(); }
+  #endif
+
     /**
       Remove the physical joystick identified by 'name' from the joystick
       database, only if it is not currently active.
@@ -423,7 +433,8 @@ class EventHandler
 
     /**
       Change the port of the physical joystick identified by 'name' in
-      the joystick database, only if it is not currently active.
+      the joystick database, only if it is currently active.  This also
+      moves its mappings to the new port.
     */
     void setPhysicalJoystickPortInDatabase(string_view name, PhysicalJoystick::Port port);
 
@@ -454,6 +465,13 @@ class EventHandler
 
     void saveKeyMapping();
     void saveJoyMapping();
+
+    /**
+      Remember all key and joystick mappings.  Changes made after that are
+      undone by 'restoreMapping', which does nothing once they are saved.
+    */
+    void backupMapping();
+    void restoreMapping();
 
     void exitLauncher();
     void exitEmulation(bool checkLauncher = false);

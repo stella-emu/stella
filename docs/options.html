@@ -431,6 +431,7 @@
     	port events, depending on their ID (even/odd). But you can assign each controller to a
         fixed port in the 'Controller Database' dialog in the 'Devices & Ports' tab. </li>
   </ul>
+  <p>All mapping changes are discarded when you close the dialog with 'Cancel' instead of 'OK'.</p>
 
   <p>The following screenshots illustrate the event remapping process:<br><br>
   <img alt="Input Settings dialog, Emulation Events tab" src="graphics/eventmapping.png">
@@ -475,7 +476,7 @@
           <tr><td>Allow all 4 directions ...</td><td>Allow all 4 joystick directions to be pressed simultaneously</td><td>-joyallow4</td></tr>
           <tr><td>Use modifier key combos</td><td>Enable using modifier keys in keyboard actions</td><td>-modcombo</td></tr>
           <tr><td>Swap Stelladaptor ports</td><td>Swap the order of the detected Stelladaptors/2600-daptors (see <b><a href="features.html#Adaptor">Stelladaptor/2600-daptor Support</a></b>)</td><td>-saport</td></tr>
-          <tr><td>Controller Database</td><td>Show all controllers that Stella knows about and allow assigning them to a default mapping port and removing them</td><td>&nbsp;</td></tr>
+          <tr><td>Controller Database</td><td>Show all controllers that Stella knows about and allow assigning them to a port and removing them. Changing the port also moves the existing mappings of the controller, except for controller types which are already mapped to the new port.</td><td>&nbsp;</td></tr>
           <tr><td>Erase EEPROM</td><td>Erase the whole AtariVox/<a href="https://www.vectrex.biz/MemCard.htm">SaveKey</a> flash memory</td><td>&nbsp;</td></tr>
           <tr><td>AtariVox speech</td><td>Whether AtariVox speech is emulated, or comes from a real device on the serial port (falling back to emulated when it cannot be reached); takes effect the next time a ROM is loaded</td><td>-avoxmode</td></tr>
           <tr><td>(AtariVox speech) port</td><td>Described in further detail in <b><a href="features.html#AtariVox">AtariVox/SaveKey Support</a></b> </td><td>-avoxport</td></tr>
