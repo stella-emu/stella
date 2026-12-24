@@ -176,6 +176,10 @@ Bankswitch::Type CartDetector::autodetectType(ByteSpan image)
     else if(isProbably3E(image))     type = Bankswitch::Type::_3E;
     else if(isProbably3F(image))     type = Bankswitch::Type::_3F;
   }
+  else if(image.size() > 512_KB && isProbablyTVBoy(image))
+  {
+    type = Bankswitch::Type::TVBOY;
+  }
   else  // what else can we do?
   {
     if(     isProbably3EX(image))  type = Bankswitch::Type::_3EX;
@@ -724,7 +728,8 @@ bool CartDetector::isProbablySB(ByteSpan image)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartDetector::isProbablyTVBoy(ByteSpan image)
 {
-  // TV Boy cart bankswitching switches banks by accessing addresses 0x1800..$187F
+  // TV Boy cart bankswitching switches banks by accessing addresses $1800..$187F
+  // (or $1800..$18FF for the 208-in-1)
   static constexpr std::array<uInt8, 5> sig = { 0x91, 0x82, 0x6c, 0xfc, 0xff };  // STA ($82),Y; JMP ($FFFC)
   return searchForBytes(image, sig);
 }

@@ -67,7 +67,7 @@ class Cartridge : public Device
     using messageCallback = std::function<void(const string&)>;
 
     // Maximum size of a ROM cart that Stella can support
-    static constexpr size_t maxSize() { return 512_KB; }
+    static constexpr size_t maxSize() { return 1024_KB; }
 
     /**
       Scope types for querying ROM image data

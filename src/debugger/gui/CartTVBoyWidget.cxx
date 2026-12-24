@@ -40,12 +40,19 @@ CartridgeTVBoyWidget::CartridgeTVBoyWidget(
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+string CartridgeTVBoyWidget::manufacturer()
+{
+  return myCart.romBankCount() > 128 ? "Unknown (Taiwan)" : "Akor";
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 string CartridgeTVBoyWidget::description()
 {
   return std::format(
-    "TV Boy, {} 4K banks\n"
+    "{}, {} 4K banks\n"
     "Hotspots are from ${:X} to ${:X}\n"
     "{}",
+    myCart.romBankCount() > 128 ? "208 in 1" : "TV Boy",
     myCart.romBankCount(),
     0xf800,
     0xf800 + myCart.romBankCount() - 1,

@@ -33,6 +33,10 @@
   until the next hardware reset.  The lock prevents a running game from
   accidentally switching away from its own bank.
 
+  The Taiwanese '208 in 1' multicart uses the same menu code and scheme, but
+  with more games.  ROMs larger than 512K therefore have 256 banks, selected
+  by the low 8 bits of $F800-$F8FF.
+
   @author  Thomas Jentzsch
 */
 class CartridgeTVBoy : public CartridgeEnhanced
@@ -47,12 +51,18 @@ class CartridgeTVBoy : public CartridgeEnhanced
       @param md5       The md5sum of the ROM image
       @param settings  A reference to the various settings (read-only)
       @param bsSize    The size specified by the bankswitching scheme
+                       (where 0 means 512K or 1M, depending on the image)
     */
     CartridgeTVBoy(ByteSpan image, string_view md5,
-                   const Settings& settings, size_t bsSize = 512_KB);
+                   const Settings& settings, size_t bsSize = 0);
     ~CartridgeTVBoy() override = default;
 
   public:
+    /**
+      Reset device to its power-on state
+    */
+    void reset() override;
+
     /**
       Install pages for the specified bank in the system.
 
@@ -99,6 +109,13 @@ class CartridgeTVBoy : public CartridgeEnhanced
   #endif
 
     uInt16 hotspot() const override { return 0x1800; }
+
+  protected:
+    /**
+      Checks if startup bank randomization is enabled.  For this scheme,
+      randomization is not supported, since it would lock a random game.
+    */
+    bool randomStartBank() const override { return false; }
 
   private:
     bool checkSwitchBank(uInt16 address, uInt8 value) override;

@@ -129,7 +129,7 @@ class Bankswitch
       { 1024_KB,
         Bankswitch::any_KB }, // MVC
       {  128_KB, 256_KB },    // SB
-      {  512_KB, 512_KB },    // TVBOY
+      {  512_KB,1024_KB },    // TVBOY
       {    8_KB,   8_KB },    // UA
       {    8_KB,   8_KB },    // UASW
       {    8_KB,   8_KB },    // WD
@@ -203,7 +203,7 @@ class Bankswitch
       { "MDM"     , "MDM (Menu Driven Megacart)"  },
       { "MVC"     , "MVC (Movie Cart)"            },
       { "SB"      , "SB (128-256K SUPERbank)"     },
-      { "TVBOY"   , "TV Boy (512K)"               },
+      { "TVBOY"   , "TV Boy, 208in1 (512K/1M)"    },
       { "UA"      , "UA (8K UA Ltd.)"             },
       { "UASW"    , "UASW (8K UA swapped banks)"  },
       { "WD"      , "WD (Pink Panther)"           },
