@@ -175,7 +175,7 @@ void RomImageWidget::parseProperties(const FSNode& node, bool full)
     if(!mySurfaceIsValid)
     {
       // 2. If none exists, try to load first snapshot by ROM file name
-      fileName = path + node.getName();
+      fileName = path + node.getBaseName();
       tryImageFormats(fileName);
     }
     if(mySurfaceIsValid)
