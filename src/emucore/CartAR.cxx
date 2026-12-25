@@ -237,9 +237,9 @@ void CartridgeAR::finalizeLoad(uInt32 block)
 
   // Try to recover the bank-switch config and start address the real BIOS
   // stored in zero-page RAM; fall back to 0 if unavailable.
-  myHeader[0] = mySystem->peek(0x00fe);  // bank-switch byte
-  myHeader[1] = mySystem->peek(0x00ff);  // start address lo
-  myHeader[2] = mySystem->peek(0x00fd);  // start address hi (convention)
+  myHeader[0] = mySystem->peekOob(0x00fe);  // bank-switch byte
+  myHeader[1] = mySystem->peekOob(0x00ff);  // start address lo
+  myHeader[2] = mySystem->peekOob(0x00fd);  // start address hi (convention)
 
   static constexpr size_t NUM_PAGES = 24;  // 3 banks × 8 pages
   myHeader[3] = U8(NUM_PAGES);
