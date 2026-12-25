@@ -217,6 +217,7 @@
 		DC0EF94E2C59578C0007F3B5 /* BusTransactionQueue.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC0EF94A2C59578C0007F3B5 /* BusTransactionQueue.cxx */; };
 		DC0EF94F2C59578C0007F3B5 /* VcsLib.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC0EF94B2C59578C0007F3B5 /* VcsLib.cxx */; };
 		DC0EF9512C5D4B900007F3B5 /* json.hpp in Headers */ = {isa = PBXBuildFile; fileRef = DC0EF9502C5D4B900007F3B5 /* json.hpp */; };
+		DC1140F32EFD000100A1B2C3 /* LowPass.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC1140F12EFD000100A1B2C3 /* LowPass.hxx */; };
 		DC11F78E0DB36933003B505E /* MT24LC256.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC11F78C0DB36933003B505E /* MT24LC256.hxx */; };
 		DC13B53F176FF2F500B8B4BB /* RomListSettings.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC13B53D176FF2F500B8B4BB /* RomListSettings.cxx */; };
 		DC13B540176FF2F500B8B4BB /* RomListSettings.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC13B53E176FF2F500B8B4BB /* RomListSettings.hxx */; };
@@ -466,7 +467,6 @@
 		DC6D286F30793918009BF1F9 /* SpeakJetBackend.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC6D285C30793918009BF1F9 /* SpeakJetBackend.hxx */; };
 		DC6D287030793918009BF1F9 /* SpeakJetStream.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC6D286030793918009BF1F9 /* SpeakJetStream.hxx */; };
 		DC6D287130793918009BF1F9 /* SpeakJetMSA.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC6D285E30793918009BF1F9 /* SpeakJetMSA.hxx */; };
-		DC6D287D30793918009BF1F9 /* SpeakJetSCP.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC6D287C30793918009BF1F9 /* SpeakJetSCP.hxx */; };
 		DC6D287230793918009BF1F9 /* SpeakJetChip.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC6D285D30793918009BF1F9 /* SpeakJetChip.hxx */; };
 		DC6D287430793918009BF1F9 /* SpeakJet.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC6D285A30793918009BF1F9 /* SpeakJet.hxx */; };
 		DC6D287530793918009BF1F9 /* SpeakJetStream.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC6D286130793918009BF1F9 /* SpeakJetStream.cxx */; };
@@ -475,6 +475,7 @@
 		DC6D287930793918009BF1F9 /* SpeakJetSynth.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC6D286530793918009BF1F9 /* SpeakJetSynth.cxx */; };
 		DC6D287A30793918009BF1F9 /* SpeakJetSerial.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC6D286330793918009BF1F9 /* SpeakJetSerial.cxx */; };
 		DC6D287B30793918009BF1F9 /* SpeakJet.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC6D285B30793918009BF1F9 /* SpeakJet.cxx */; };
+		DC6D287D30793918009BF1F9 /* SpeakJetSCP.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC6D287C30793918009BF1F9 /* SpeakJetSCP.hxx */; };
 		DC6D39871A3CE65000171E71 /* CartWDWidget.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC6D39851A3CE65000171E71 /* CartWDWidget.cxx */; };
 		DC6D39881A3CE65000171E71 /* CartWDWidget.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC6D39861A3CE65000171E71 /* CartWDWidget.hxx */; };
 		DC6DC5E0273C2A5E00F64413 /* PlusRomsSetupDialog.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC6DC5DA273C2A5D00F64413 /* PlusRomsSetupDialog.hxx */; };
@@ -840,7 +841,6 @@
 		E07DF4472C0A81ED00E1FB07 /* CartWF8Widget.hxx in Headers */ = {isa = PBXBuildFile; fileRef = E07DF4452C0A81ED00E1FB07 /* CartWF8Widget.hxx */; };
 		E07DF4482C0A81ED00E1FB07 /* CartWF8Widget.cxx in Sources */ = {isa = PBXBuildFile; fileRef = E07DF4462C0A81ED00E1FB07 /* CartWF8Widget.cxx */; };
 		E0893AF3211B9842008B170D /* HighPass.hxx in Headers */ = {isa = PBXBuildFile; fileRef = E0893AF1211B9841008B170D /* HighPass.hxx */; };
-		DC1140F32EFD000100A1B2C3 /* LowPass.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC1140F12EFD000100A1B2C3 /* LowPass.hxx */; };
 		E08B1C18231FF97B00EEF922 /* BreakpointMap.cxx in Sources */ = {isa = PBXBuildFile; fileRef = E08B1C16231FF97B00EEF922 /* BreakpointMap.cxx */; };
 		E08B1C19231FF97B00EEF922 /* BreakpointMap.hxx in Headers */ = {isa = PBXBuildFile; fileRef = E08B1C17231FF97B00EEF922 /* BreakpointMap.hxx */; };
 		E08D2F3E23089B9B000BD709 /* JoyMap.cxx in Sources */ = {isa = PBXBuildFile; fileRef = E08D2F3C23089B9B000BD709 /* JoyMap.cxx */; };
@@ -1155,6 +1155,7 @@
 		DC0EF94A2C59578C0007F3B5 /* BusTransactionQueue.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = BusTransactionQueue.cxx; sourceTree = "<group>"; };
 		DC0EF94B2C59578C0007F3B5 /* VcsLib.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = VcsLib.cxx; sourceTree = "<group>"; };
 		DC0EF9502C5D4B900007F3B5 /* json.hpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = json.hpp; sourceTree = "<group>"; };
+		DC1140F12EFD000100A1B2C3 /* LowPass.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; name = LowPass.hxx; path = audio/LowPass.hxx; sourceTree = "<group>"; };
 		DC11F78C0DB36933003B505E /* MT24LC256.hxx */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.h; path = MT24LC256.hxx; sourceTree = "<group>"; };
 		DC13B53D176FF2F500B8B4BB /* RomListSettings.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = RomListSettings.cxx; sourceTree = "<group>"; };
 		DC13B53E176FF2F500B8B4BB /* RomListSettings.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = RomListSettings.hxx; sourceTree = "<group>"; };
@@ -1406,7 +1407,6 @@
 		DC6D285D30793918009BF1F9 /* SpeakJetChip.hxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = SpeakJetChip.hxx; sourceTree = "<group>"; };
 		DC6D285E30793918009BF1F9 /* SpeakJetMSA.hxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = SpeakJetMSA.hxx; sourceTree = "<group>"; };
 		DC6D285F30793918009BF1F9 /* SpeakJetMSA.cxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = SpeakJetMSA.cxx; sourceTree = "<group>"; };
-		DC6D287C30793918009BF1F9 /* SpeakJetSCP.hxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = SpeakJetSCP.hxx; sourceTree = "<group>"; };
 		DC6D286030793918009BF1F9 /* SpeakJetStream.hxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = SpeakJetStream.hxx; sourceTree = "<group>"; };
 		DC6D286130793918009BF1F9 /* SpeakJetStream.cxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = SpeakJetStream.cxx; sourceTree = "<group>"; };
 		DC6D286230793918009BF1F9 /* SpeakJetSerial.hxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = SpeakJetSerial.hxx; sourceTree = "<group>"; };
@@ -1415,6 +1415,7 @@
 		DC6D286530793918009BF1F9 /* SpeakJetSynth.cxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = SpeakJetSynth.cxx; sourceTree = "<group>"; };
 		DC6D286630793918009BF1F9 /* SpeakJetTables.hxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = SpeakJetTables.hxx; sourceTree = "<group>"; };
 		DC6D286730793918009BF1F9 /* SpeakJetTables.cxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = SpeakJetTables.cxx; sourceTree = "<group>"; };
+		DC6D287C30793918009BF1F9 /* SpeakJetSCP.hxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = SpeakJetSCP.hxx; sourceTree = "<group>"; };
 		DC6D39851A3CE65000171E71 /* CartWDWidget.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = CartWDWidget.cxx; sourceTree = "<group>"; };
 		DC6D39861A3CE65000171E71 /* CartWDWidget.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = CartWDWidget.hxx; sourceTree = "<group>"; };
 		DC6DC5DA273C2A5D00F64413 /* PlusRomsSetupDialog.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = PlusRomsSetupDialog.hxx; sourceTree = "<group>"; };
@@ -1781,7 +1782,6 @@
 		E07DF4452C0A81ED00E1FB07 /* CartWF8Widget.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = CartWF8Widget.hxx; sourceTree = "<group>"; };
 		E07DF4462C0A81ED00E1FB07 /* CartWF8Widget.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = CartWF8Widget.cxx; sourceTree = "<group>"; };
 		E0893AF1211B9841008B170D /* HighPass.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; name = HighPass.hxx; path = audio/HighPass.hxx; sourceTree = "<group>"; };
-		DC1140F12EFD000100A1B2C3 /* LowPass.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; name = LowPass.hxx; path = audio/LowPass.hxx; sourceTree = "<group>"; };
 		E08B1C16231FF97B00EEF922 /* BreakpointMap.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = BreakpointMap.cxx; sourceTree = "<group>"; };
 		E08B1C17231FF97B00EEF922 /* BreakpointMap.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = BreakpointMap.hxx; sourceTree = "<group>"; };
 		E08D2F3C23089B9B000BD709 /* JoyMap.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = JoyMap.cxx; sourceTree = "<group>"; };
@@ -2663,19 +2663,19 @@
 		DC1E89032C4033280033E15F /* elf */ = {
 			isa = PBXGroup;
 			children = (
-				DC0EF94A2C59578C0007F3B5 /* BusTransactionQueue.cxx */,
 				DC0EF9482C59578C0007F3B5 /* BusTransactionQueue.hxx */,
-				DC0932142C50017A00527D3C /* ElfEnvironment.cxx */,
+				DC0EF94A2C59578C0007F3B5 /* BusTransactionQueue.cxx */,
 				DC0932152C50017A00527D3C /* ElfEnvironment.hxx */,
+				DC0932142C50017A00527D3C /* ElfEnvironment.cxx */,
 				DC0932162C50017A00527D3C /* ElfFile.hxx */,
-				DC1E88FB2C4033280033E15F /* ElfLinker.cxx */,
 				DC1E88FC2C4033280033E15F /* ElfLinker.hxx */,
-				DC1E88FD2C4033280033E15F /* ElfParser.cxx */,
+				DC1E88FB2C4033280033E15F /* ElfLinker.cxx */,
 				DC1E88FE2C4033280033E15F /* ElfParser.hxx */,
-				DC1E88FF2C4033280033E15F /* ElfUtil.cxx */,
+				DC1E88FD2C4033280033E15F /* ElfParser.cxx */,
 				DC1E89002C4033280033E15F /* ElfUtil.hxx */,
-				DC0EF94B2C59578C0007F3B5 /* VcsLib.cxx */,
+				DC1E88FF2C4033280033E15F /* ElfUtil.cxx */,
 				DC0EF9492C59578C0007F3B5 /* VcsLib.hxx */,
+				DC0EF94B2C59578C0007F3B5 /* VcsLib.cxx */,
 			);
 			path = elf;
 			sourceTree = "<group>";
@@ -2828,12 +2828,12 @@
 			children = (
 				E0DCD3A520A64E96000B614E /* ConvolutionBuffer.hxx */,
 				E0893AF1211B9841008B170D /* HighPass.hxx */,
-				DC1140F12EFD000100A1B2C3 /* LowPass.hxx */,
-				E0DCD3A420A64E95000B614E /* LanczosResampler.cxx */,
 				E0DCD3A320A64E95000B614E /* LanczosResampler.hxx */,
+				E0DCD3A420A64E95000B614E /* LanczosResampler.cxx */,
+				DC1140F12EFD000100A1B2C3 /* LowPass.hxx */,
 				DCC6A4AE20A2622500863C59 /* Resampler.hxx */,
-				DCC6A4AF20A2622500863C59 /* SimpleResampler.cxx */,
 				DCC6A4B020A2622500863C59 /* SimpleResampler.hxx */,
+				DCC6A4AF20A2622500863C59 /* SimpleResampler.cxx */,
 			);
 			name = audio;
 			sourceTree = "<group>";
@@ -2889,34 +2889,34 @@
 		DCE903E31DF5DCD10080A7F3 /* tia */ = {
 			isa = PBXGroup;
 			children = (
-				DCF3A6DE1DFC75E3008A8AF3 /* AnalogReadout.cxx */,
 				DCF3A6DF1DFC75E3008A8AF3 /* AnalogReadout.hxx */,
-				E09F413E201E904F004A3391 /* Audio.cxx */,
+				DCF3A6DE1DFC75E3008A8AF3 /* AnalogReadout.cxx */,
 				E09F413D201E904F004A3391 /* Audio.hxx */,
-				E09F413F201E904F004A3391 /* AudioChannel.cxx */,
+				E09F413E201E904F004A3391 /* Audio.cxx */,
 				E09F4140201E904F004A3391 /* AudioChannel.hxx */,
-				DCF3A6CD1DFC75E3008A8AF3 /* Background.cxx */,
+				E09F413F201E904F004A3391 /* AudioChannel.cxx */,
 				DCF3A6CE1DFC75E3008A8AF3 /* Background.hxx */,
-				DCF3A6CF1DFC75E3008A8AF3 /* Ball.cxx */,
+				DCF3A6CD1DFC75E3008A8AF3 /* Background.cxx */,
 				DCF3A6D01DFC75E3008A8AF3 /* Ball.hxx */,
+				DCF3A6CF1DFC75E3008A8AF3 /* Ball.cxx */,
 				DCF3A6D21DFC75E3008A8AF3 /* DelayQueue.hxx */,
 				DCEC585B1E945175002F0246 /* DelayQueueIterator.hxx */,
 				DCFB9FAB1ECA2609004FD69B /* DelayQueueIteratorImpl.hxx */,
 				DCF3A6D41DFC75E3008A8AF3 /* DelayQueueMember.hxx */,
-				DCF3A6D51DFC75E3008A8AF3 /* DrawCounterDecodes.cxx */,
 				DCF3A6D61DFC75E3008A8AF3 /* DrawCounterDecodes.hxx */,
+				DCF3A6D51DFC75E3008A8AF3 /* DrawCounterDecodes.cxx */,
 				E0DFDD731F81A358000F3505 /* frame-manager */,
 				DCE8B1861E7E03B300189864 /* FrameLayout.hxx */,
-				DCF3A6D91DFC75E3008A8AF3 /* LatchedInput.cxx */,
 				DCF3A6DA1DFC75E3008A8AF3 /* LatchedInput.hxx */,
-				DCF3A6DB1DFC75E3008A8AF3 /* Missile.cxx */,
+				DCF3A6D91DFC75E3008A8AF3 /* LatchedInput.cxx */,
 				DCF3A6DC1DFC75E3008A8AF3 /* Missile.hxx */,
-				DCF3A6E01DFC75E3008A8AF3 /* Player.cxx */,
+				DCF3A6DB1DFC75E3008A8AF3 /* Missile.cxx */,
 				DCF3A6E11DFC75E3008A8AF3 /* Player.hxx */,
-				DCF3A6E21DFC75E3008A8AF3 /* Playfield.cxx */,
+				DCF3A6E01DFC75E3008A8AF3 /* Player.cxx */,
 				DCF3A6E31DFC75E3008A8AF3 /* Playfield.hxx */,
-				DCF3A6E41DFC75E3008A8AF3 /* TIA.cxx */,
+				DCF3A6E21DFC75E3008A8AF3 /* Playfield.cxx */,
 				DCF3A6E51DFC75E3008A8AF3 /* TIA.hxx */,
+				DCF3A6E41DFC75E3008A8AF3 /* TIA.cxx */,
 				DC68F88F1FA64C5300F4A2CC /* TIAConstants.hxx */,
 			);
 			path = tia;
@@ -3527,7 +3527,7 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
-				LastUpgradeCheck = 2700;
+				LastUpgradeCheck = 2720;
 				ORGANIZATIONNAME = "Stella-emu";
 			};
 			buildConfigurationList = 2D91752109BA903B0026E9FF /* Build configuration list for PBXProject "stella" */;
