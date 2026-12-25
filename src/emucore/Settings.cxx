@@ -169,6 +169,9 @@ Settings::Settings()
 
   // ROM browser options
   setPermanent("exitlauncher", "false");
+  setPermanent("updates", "ask");
+  setPermanent("updates.lastcheck", 0);
+  setPermanent("updates.skip", "");
   setPermanent("followlauncher", "false");
   setPermanent("launcherpos", Common::Point(50, 50));
   setPermanent("launcherdisplay", 0);

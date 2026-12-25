@@ -21,6 +21,9 @@
 #include "Widget.hxx"
 #include "Font.hxx"
 #include "Layout.hxx"
+#include "UpdateChecker.hxx"
+#include "UpdateDialog.hxx"
+#include "Version.hxx"
 
 #include "HelpDialog.hxx"
 
@@ -65,6 +68,9 @@ HelpDialog::HelpDialog(OSystem& osystem, DialogContainer& parent,
 
   addToFocusList(wid);
 }
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+HelpDialog::~HelpDialog() = default;
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void HelpDialog::layout()
@@ -237,6 +243,47 @@ void HelpDialog::displayInfo()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void HelpDialog::tick()
+{
+  Dialog::tick();
+
+  switch(instance().updateChecker().takeResult())
+  {
+    using State = UpdateChecker::State;
+
+    case State::Checking:
+      return;
+
+    case State::Available:
+      myUpdateDialog = std::make_unique<UpdateDialog>(instance(), parent());
+      myUpdateDialog->open();
+      break;
+
+    case State::UpToDate:
+      showTextMessage("You already have the latest version",
+                      MessagePosition::BottomCenter, true);
+      break;
+
+    case State::Failed:
+      openUpdatePage();
+      break;
+
+    default:
+      break;
+  }
+  // Only when needed, since this requests a redraw
+  if(!myUpdateButton->isEnabled())
+    myUpdateButton->setEnabled(true);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void HelpDialog::openUpdatePage()
+{
+  instance().openURL(std::format(
+      "https://stella-emu.github.io/downloads.html?version={}", STELLA_VERSION));
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void HelpDialog::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
                                int data, int id)
 {
@@ -263,8 +310,13 @@ void HelpDialog::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
       break;
 
     case Cmd::Update:
-      instance().openURL("https://stella-emu.github.io/downloads.html?version="
-                            + instance().settings().getString("stella.version"));
+      if(UpdateChecker::isSupported())
+      {
+        instance().updateChecker().start();
+        myUpdateButton->setEnabled(false);
+      }
+      else
+        openUpdatePage();
       break;
 
     case LabelWidget::Cmd::OpenUrl:

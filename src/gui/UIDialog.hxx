@@ -87,6 +87,7 @@ class UIDialog : public Dialog, public CommandSender
     ButtonWidget*   myOpenBrowserButton{nullptr};
     EditTextWidget* mySnapLoadPath{nullptr};
     CheckboxWidget* myLauncherExitWidget{nullptr};
+    CheckboxWidget* myUpdatesWidget{nullptr};
 
     // Misc options
     LabelWidget*    myPalette1Lbl{nullptr};

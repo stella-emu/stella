@@ -37,6 +37,7 @@
 #ifdef DEBUGGER_SUPPORT
   #include "Debugger.hxx"
 #endif
+#include "UpdateChecker.hxx"
 #include "UIDialog.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -323,6 +324,12 @@ UIDialog::UIDialog(OSystem& osystem, DialogContainer& parent,
   myLauncherExitWidget = new CheckboxWidget(launchPane, font, "Always exit to Launcher");
   wid.push_back(myLauncherExitWidget);
 
+  // Automatic update check
+  myUpdatesWidget = new CheckboxWidget(launchPane, font, "Check for updates");
+  myUpdatesWidget->setToolTip("Look for a new Stella release once a day.");
+  myUpdatesWidget->setEnabled(UpdateChecker::isSupported());
+  wid.push_back(myUpdatesWidget);
+
   // Add items for tab 1
   addToFocusList(wid, myTab, tabID);
 
@@ -363,7 +370,7 @@ UIDialog::UIDialog(OSystem& osystem, DialogContainer& parent,
     enum Col: uInt8 { MAIN, EXTRA, COLS };
     enum Row: uInt8 {
       ROM_PATH, GAP1, FOLLOW, FONT, EXTENSIONS, BUTTONS, GAP2, VIEWER, IMAGE_PATH,
-      GAP3, EXIT, ROWS
+      GAP3, EXIT, UPDATES, ROWS
     };
     auto grid = std::make_unique<GridLayout>(COLS, ROWS, fontWidth, VGAP);
     grid->columnStretch(MAIN).columnAuto(EXTRA);
@@ -387,6 +394,7 @@ UIDialog::UIDialog(OSystem& osystem, DialogContainer& parent,
                 pathRow(myOpenBrowserButton, mySnapLoadPath, INDENT),
                 COLS - MAIN);
     grid->place(MAIN, EXIT, anchoredItem(myLauncherExitWidget), COLS - MAIN);
+    grid->place(MAIN, UPDATES, anchoredItem(myUpdatesWidget), COLS - MAIN);
 
     col.addAuto(std::move(grid));
   });
@@ -474,6 +482,9 @@ void UIDialog::loadConfig()
   // Exit to launcher
   const bool exitlauncher = settings.getBool("exitlauncher");
   myLauncherExitWidget->setState(exitlauncher);
+
+  // Automatic update check
+  myUpdatesWidget->setState(settings.getBool(UpdateChecker::SETTING_ENABLED));
 
   // UI palette
   const string& pal1 = settings.getString("uipalette");
@@ -569,6 +580,10 @@ void UIDialog::saveConfig()
   // Exit to Launcher
   settings.setValue("exitlauncher", myLauncherExitWidget->getState());
 
+  // Automatic update check; left alone if unchanged, so 'ask' still asks
+  if(myUpdatesWidget->getState() != settings.getBool(UpdateChecker::SETTING_ENABLED))
+    instance().updateChecker().setEnabled(myUpdatesWidget->getState());
+
   // UI palette
   settings.setValue("uipalette",
                     myPalette1Popup->getSelectedTag().toString());
@@ -658,6 +673,7 @@ void UIDialog::setDefaults()
       myRomViewerSize->setValue(35);
       mySnapLoadPath->setText(instance().userDir().getShortPath());
       myLauncherExitWidget->setState(false);
+      myUpdatesWidget->setState(false);
       break;
     }
     default:

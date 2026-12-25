@@ -41,6 +41,7 @@ class RawStream;
   class Launcher;
   class OverlayMenu;
   class TimeMachine;
+  class UpdateChecker;
   class VideoAudioDialog;
 #endif
 #ifdef IMAGE_SUPPORT
@@ -159,6 +160,13 @@ class OSystem
       @return The highscore manager object
     */
     HighScoresManager& highScores() const { return *myHighScoresManager; }
+
+    /**
+      Get the object that checks for newer Stella releases.
+
+      @return The update checker object
+    */
+    UpdateChecker& updateChecker() const { return *myUpdateChecker; }
 
     /**
       Get the font manager of the system, which owns every UI font.
@@ -617,6 +625,9 @@ class OSystem
   #ifdef GUI_SUPPORT
     // Pointer to the HighScoresManager object
     unique_ptr<HighScoresManager> myHighScoresManager;
+
+    // Pointer to the UpdateChecker object
+    unique_ptr<UpdateChecker> myUpdateChecker;
 
     // Pointer to the FontManager object, which owns every UI font.  It is
     // created before the FrameBuffer, which asks it for the dialog font

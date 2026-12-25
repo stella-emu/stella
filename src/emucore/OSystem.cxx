@@ -58,6 +58,7 @@
 #ifdef GUI_SUPPORT
   #include "HighScoresManager.hxx"
   #include "FontManager.hxx"
+  #include "UpdateChecker.hxx"
 #endif
 #include "Version.hxx"
 #include "TIA.hxx"
@@ -195,6 +196,7 @@ bool OSystem::initialize(const Settings::Options& options)
 #ifdef GUI_SUPPORT
   // Create various subsystems (menu and launcher GUI objects, etc)
   myHighScoresManager = std::make_unique<HighScoresManager>(*this);
+  myUpdateChecker = std::make_unique<UpdateChecker>(settings());
   myOverlayMenu = std::make_unique<OverlayMenu>(*this);
   myTimeMachine = std::make_unique<TimeMachine>(*this);
   myLauncher = std::make_unique<Launcher>(*this);
