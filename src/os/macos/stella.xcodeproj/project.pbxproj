@@ -346,6 +346,14 @@
 		DC3EE86D1E2C0E6D00905161 /* zlib.h in Headers */ = {isa = PBXBuildFile; fileRef = DC3EE8531E2C0E6D00905161 /* zlib.h */; };
 		DC3EE86E1E2C0E6D00905161 /* zutil.c in Sources */ = {isa = PBXBuildFile; fileRef = DC3EE8541E2C0E6D00905161 /* zutil.c */; settings = {COMPILER_FLAGS = "-w"; }; };
 		DC3EE86F1E2C0E6D00905161 /* zutil.h in Headers */ = {isa = PBXBuildFile; fileRef = DC3EE8551E2C0E6D00905161 /* zutil.h */; };
+		DC4072EE5B00407407000002 /* HttpsClient.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC4072EE5B00407407000001 /* HttpsClient.hxx */; };
+		DC4072EE5B00407407000004 /* UpdateChecker.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC4072EE5B00407407000003 /* UpdateChecker.hxx */; };
+		DC4072EE5B00407407000006 /* UpdateChecker.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC4072EE5B00407407000005 /* UpdateChecker.cxx */; };
+		DC4072EE5B00407407000008 /* VersionCompare.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC4072EE5B00407407000007 /* VersionCompare.hxx */; };
+		DC4072EE5B0040740700000A /* UpdateDialog.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC4072EE5B00407407000009 /* UpdateDialog.hxx */; };
+		DC4072EE5B0040740700000C /* UpdateDialog.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DC4072EE5B0040740700000B /* UpdateDialog.cxx */; };
+		DC4072EE5B0040740700000E /* HttpsClientMACOS.mm in Sources */ = {isa = PBXBuildFile; fileRef = DC4072EE5B0040740700000D /* HttpsClientMACOS.mm */; };
+		DC4072EE5B00407407000010 /* HttpsClientMACOS.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC4072EE5B0040740700000F /* HttpsClientMACOS.hxx */; };
 		DC41309F2F435E4400E4DE9B /* MicroChip24LC.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC41309D2F435E4400E4DE9B /* MicroChip24LC.hxx */; };
 		DC4130A02F435E4400E4DE9B /* CartEFF.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC41309B2F435E4400E4DE9B /* CartEFF.hxx */; };
 		DC4130A12F435E4400E4DE9B /* MT24LC16B.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DC41309E2F435E4400E4DE9B /* MT24LC16B.hxx */; };
@@ -1284,6 +1292,14 @@
 		DC3EE8531E2C0E6D00905161 /* zlib.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = zlib.h; sourceTree = "<group>"; };
 		DC3EE8541E2C0E6D00905161 /* zutil.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = zutil.c; sourceTree = "<group>"; };
 		DC3EE8551E2C0E6D00905161 /* zutil.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = zutil.h; sourceTree = "<group>"; };
+		DC4072EE5B00407407000001 /* HttpsClient.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = HttpsClient.hxx; sourceTree = "<group>"; };
+		DC4072EE5B00407407000003 /* UpdateChecker.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = UpdateChecker.hxx; sourceTree = "<group>"; };
+		DC4072EE5B00407407000005 /* UpdateChecker.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = UpdateChecker.cxx; sourceTree = "<group>"; };
+		DC4072EE5B00407407000007 /* VersionCompare.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = VersionCompare.hxx; sourceTree = "<group>"; };
+		DC4072EE5B00407407000009 /* UpdateDialog.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = UpdateDialog.hxx; sourceTree = "<group>"; };
+		DC4072EE5B0040740700000B /* UpdateDialog.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = UpdateDialog.cxx; sourceTree = "<group>"; };
+		DC4072EE5B0040740700000D /* HttpsClientMACOS.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = HttpsClientMACOS.mm; sourceTree = "<group>"; };
+		DC4072EE5B0040740700000F /* HttpsClientMACOS.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = HttpsClientMACOS.hxx; sourceTree = "<group>"; };
 		DC41309B2F435E4400E4DE9B /* CartEFF.hxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = CartEFF.hxx; sourceTree = "<group>"; };
 		DC41309C2F435E4400E4DE9B /* CartEFF.cxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = CartEFF.cxx; sourceTree = "<group>"; };
 		DC41309D2F435E4400E4DE9B /* MicroChip24LC.hxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = MicroChip24LC.hxx; sourceTree = "<group>"; };
@@ -2150,6 +2166,7 @@
 				DCE395EB16CB0B5F008DB1E5 /* FSNodeZIP.cxx */,
 				DC816CF925757D9A00FBCCDA /* HighScoresManager.hxx */,
 				DC816CFA25757D9A00FBCCDA /* HighScoresManager.cxx */,
+				DC4072EE5B00407407000001 /* HttpsClient.hxx */,
 				E08D2F3D23089B9B000BD709 /* JoyMap.hxx */,
 				E08D2F3C23089B9B000BD709 /* JoyMap.cxx */,
 				DC564F7328C11C2B00177588 /* JPGLibrary.hxx */,
@@ -2200,9 +2217,12 @@
 				DC30924B212F74930020DAD0 /* TimerManager.hxx */,
 				DC30924A212F74930020DAD0 /* TimerManager.cxx */,
 				DCC467EA14FBEC9600E15508 /* tv_filters */,
+				DC4072EE5B00407407000003 /* UpdateChecker.hxx */,
+				DC4072EE5B00407407000005 /* UpdateChecker.cxx */,
 				DC7A24D4173B1CF600B20FE9 /* Variant.hxx */,
 				DCF490791A0ECE5B00A67AA9 /* Vec.hxx */,
 				DCF467BC0F9399F500B25D7A /* Version.hxx */,
+				DC4072EE5B00407407000007 /* VersionCompare.hxx */,
 				DCB60AC82535E30600A5C1D2 /* VideoModeHandler.hxx */,
 				DCB60AC72535E30500A5C1D2 /* VideoModeHandler.cxx */,
 				DCE395EE16CB0B5F008DB1E5 /* ZipHandler.hxx */,
@@ -2215,6 +2235,8 @@
 		2D6050C60898771C00C6DE89 /* macos */ = {
 			isa = PBXGroup;
 			children = (
+				DC4072EE5B0040740700000F /* HttpsClientMACOS.hxx */,
+				DC4072EE5B0040740700000D /* HttpsClientMACOS.mm */,
 				AA333333AA333333AA333333 /* MacOSUtils.hxx */,
 				AA444444AA444444AA444444 /* MacOSUtils.mm */,
 				DC21E5BA21CA903E007D0E1A /* OSystemMACOS.hxx */,
@@ -2600,6 +2622,8 @@
 				DC8078E60B4BD697005E9305 /* UIDialog.cxx */,
 				DCBA539725557E2700087DD7 /* UndoHandler.hxx */,
 				DCBA539825557E2800087DD7 /* UndoHandler.cxx */,
+				DC4072EE5B00407407000009 /* UpdateDialog.hxx */,
+				DC4072EE5B0040740700000B /* UpdateDialog.cxx */,
 				DC3C9BC92469C93D00CF2D47 /* VideoAudioDialog.hxx */,
 				DC3C9BC72469C93D00CF2D47 /* VideoAudioDialog.cxx */,
 				DC1E474D24D34F3A0047E61A /* WhatsNewDialog.hxx */,
@@ -3181,6 +3205,11 @@
 				DC39F2A72DC107F3006D74A8 /* SoundSDL.hxx in Headers */,
 				DC0932182C50017A00527D3C /* ElfEnvironment.hxx in Headers */,
 				DC1E474F24D34F3B0047E61A /* WhatsNewDialog.hxx in Headers */,
+				DC4072EE5B0040740700000A /* UpdateDialog.hxx in Headers */,
+				DC4072EE5B00407407000008 /* VersionCompare.hxx in Headers */,
+				DC4072EE5B00407407000004 /* UpdateChecker.hxx in Headers */,
+				DC4072EE5B00407407000002 /* HttpsClient.hxx in Headers */,
+				DC4072EE5B00407407000010 /* HttpsClientMACOS.hxx in Headers */,
 				2D91745509BA90380026E9FF /* CpuWidget.hxx in Headers */,
 				2D91745609BA90380026E9FF /* DataGridOpsWidget.hxx in Headers */,
 				2D91745709BA90380026E9FF /* DataGridWidget.hxx in Headers */,
@@ -3704,6 +3733,8 @@
 				2D9174B809BA90380026E9FF /* PopUpWidget.cxx in Sources */,
 				DCE9681527553F1000E99839 /* FavoritesManager.cxx in Sources */,
 				DC1E474E24D34F3B0047E61A /* WhatsNewDialog.cxx in Sources */,
+				DC4072EE5B0040740700000C /* UpdateDialog.cxx in Sources */,
+				DC4072EE5B00407407000006 /* UpdateChecker.cxx in Sources */,
 				DCBDDE9A1D6A5F0E009DF1E9 /* Cart3EPlusWidget.cxx in Sources */,
 				DCE9158B201543B900960CC0 /* TimeLineWidget.cxx in Sources */,
 				DCE5CDE31BA10024005CD08A /* RiotRamWidget.cxx in Sources */,
@@ -3937,6 +3968,7 @@
 				DCB5EA6F3010F1080080ED3E /* NullControlWidget.cxx in Sources */,
 				DCA6A9162C7E0ADD00EEB5FF /* CartELFStateWidget.cxx in Sources */,
 				AA222222AA222222AA222222 /* MacOSUtils.mm in Sources */,
+				DC4072EE5B0040740700000E /* HttpsClientMACOS.mm in Sources */,
 				DC21E5BF21CA903E007D0E1A /* OSystemMACOS.cxx in Sources */,
 				DC84397C247B294E00C6A4FC /* CartTVBoy.cxx in Sources */,
 				DCAAE5D91715887B0080BB82 /* Cart0840Widget.cxx in Sources */,

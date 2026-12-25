@@ -36,6 +36,7 @@
   #include "OSystemWINDOWS.hxx"
 #elifdef BSPF_MACOS
   #include "SerialPortPOSIX.hxx"
+  #include "HttpsClientMACOS.hxx"
   #include "OSystemMACOS.hxx"
 #elifdef __LIB_RETRO__
   #include "OSystemLIBRETRO.hxx"
@@ -114,6 +115,8 @@ class MediaFactory
     {
     #ifdef BSPF_UNIX
       return std::make_unique<HttpsClientUNIX>();
+    #elifdef BSPF_MACOS
+      return std::make_unique<HttpsClientMACOS>();
     #else
       return std::make_unique<HttpsClient>();
     #endif
