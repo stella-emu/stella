@@ -354,6 +354,7 @@
     - Fixed crash using '?' with 'saveDis'
     - Fixed reads of TIA addresses $0E/$0F shown as $1E/$1F in the
       disassembly, so files written by 'saveDis' reassemble correctly
+      (issue #1211)
     - Config, DASM list and symbol files now load before autoexec scripts
       run
     - 'help' is now case-insensitive
