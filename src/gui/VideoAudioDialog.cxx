@@ -765,6 +765,13 @@ void VideoAudioDialog::addAudioTab()
   myStereoSoundCheckbox = new CheckboxWidget(pane, _font, "Stereo for all ROMs");
   wid.push_back(myStereoSoundCheckbox);
 
+  // Low-pass filter
+  myLowPassCheckbox = new CheckboxWidget(pane, _font, "Filter high frequencies");
+  myLowPassCheckbox->setToolTip("Remove the high-pitched tone (about 15.7 kHz)\n"
+                                "some games produce, and soften the treble\n"
+                                "slightly.");
+  wid.push_back(myLowPassCheckbox);
+
   myDpcPitchLbl = new LabelWidget(pane, _font, "Pitfall II music pitch");
   myDpcPitch = new SliderWidget(pane, _font, 1,  GuiCmd::None, 5);
   myDpcPitch->setMinValue(10000);
@@ -831,6 +838,8 @@ void VideoAudioDialog::addAudioTab()
     col.addAuto(labeledRow(myBufferSizeSliderLbl, myBufferSizeSlider, 0, INDENT * 2));
     col.addSpace(VGAP);
     col.addAuto(anchoredItem(myStereoSoundCheckbox));
+    col.addSpace(VGAP);
+    col.addAuto(anchoredItem(myLowPassCheckbox));
     col.addSpace(VGAP);
     col.addAuto(labeledRow(myDpcPitchLbl, myDpcPitch, 0, INDENT));
   });
@@ -980,6 +989,9 @@ void VideoAudioDialog::loadConfig()
   // Stereo
   myStereoSoundCheckbox->setState(audioSettings.stereo());
 
+  // Low-pass filter
+  myLowPassCheckbox->setState(audioSettings.lowPass());
+
   // DPC Pitch
   myDpcPitch->setValue(audioSettings.dpcPitch());
 
@@ -1127,6 +1139,9 @@ void VideoAudioDialog::saveConfig()
   // Stereo
   audioSettings.setStereo(myStereoSoundCheckbox->getState());
 
+  // Low-pass filter
+  audioSettings.setLowPass(myLowPassCheckbox->getState());
+
   // DPC Pitch
   audioSettings.setDpcPitch(myDpcPitch->getValue());
   // update if current cart is Pitfall II
@@ -1240,6 +1255,7 @@ void VideoAudioDialog::setDefaults()
       myVolumeSlider->setValue(AudioSettings::DEFAULT_VOLUME);
       myTiaVolumeSlider->setValue(AudioSettings::DEFAULT_TIA_VOLUME);
       myStereoSoundCheckbox->setState(AudioSettings::DEFAULT_STEREO);
+      myLowPassCheckbox->setState(AudioSettings::DEFAULT_LOW_PASS);
       myDpcPitch->setValue(AudioSettings::DEFAULT_DPC_PITCH);
       myModePopup->setSelected(I32(AudioSettings::DEFAULT_PRESET));
 
@@ -1683,6 +1699,7 @@ void VideoAudioDialog::updateAudioEnabledState()
   myTiaVolumeSliderLbl->setEnabled(active);
   myTiaVolumeSlider->setEnabled(active);
   myStereoSoundCheckbox->setEnabled(active);
+  myLowPassCheckbox->setEnabled(active);
   myModePopupLbl->setEnabled(active);
   myModePopup->setEnabled(active);
   // enable only for Pitfall II cart

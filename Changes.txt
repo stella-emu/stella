@@ -68,6 +68,11 @@
     to the (now master) volume, so TIA sound can be set independently
     of AtariVox speech and KidVid audio.
 
+  * Added 'audio.low_pass' commandline argument and UI item, which
+    filters out the high-pitched tone in some games (notably Ms.
+    Pac-Man).  Off by default, since it alters the TIA sound
+    (issue #1140).
+
   * Changing the audio sample rate now takes effect immediately.
 
   * Paddle / Driving Controller; extra buttons added for both left and

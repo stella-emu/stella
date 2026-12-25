@@ -151,6 +151,12 @@ bool AudioSettings::stereo() const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool AudioSettings::lowPass() const
+{
+  return mySettings.getBool(SETTING_LOW_PASS);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt32 AudioSettings::volume() const
 {
   // 0 is a valid value -> keep it
@@ -263,6 +269,14 @@ void AudioSettings::setStereo(bool allROMs)
   if(!myIsPersistent) return;
 
   mySettings.setValue(SETTING_STEREO, allROMs);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void AudioSettings::setLowPass(bool enable)
+{
+  if(!myIsPersistent) return;
+
+  mySettings.setValue(SETTING_LOW_PASS, enable);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

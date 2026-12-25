@@ -1943,6 +1943,9 @@
     <ClInclude Include="..\..\common\audio\HighPass.hxx">
       <Filter>Header Files\common\audio</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\common\audio\LowPass.hxx">
+      <Filter>Header Files\common\audio</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\emucore\Bankswitch.hxx">
       <Filter>Header Files\emucore</Filter>
     </ClInclude>

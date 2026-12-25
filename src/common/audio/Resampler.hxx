@@ -21,6 +21,7 @@
 #include <functional>
 
 #include "bspf.hxx"
+#include "LowPass.hxx"
 #include "StaggeredLogger.hxx"
 
 class Resampler {
@@ -51,10 +52,14 @@ class Resampler {
   public:
 
     Resampler(Format formatFrom, Format formatTo,
-              const NextFragmentCallback& nextFragmentCallback)
+              const NextFragmentCallback& nextFragmentCallback,
+              bool lowPassEnabled)
       : myFormatFrom{formatFrom},
         myFormatTo{formatTo},
         myNextFragmentCallback{nextFragmentCallback},
+        myLowPassEnabled{lowPassEnabled},
+        myLowPassL{LOW_PASS_CUT_OFF, FLT(formatFrom.sampleRate)},
+        myLowPassR{LOW_PASS_CUT_OFF, FLT(formatFrom.sampleRate)},
         myUnderrunLogger{"audio buffer underrun", Logger::Level::INFO} { }
 
     virtual void fillFragment(float* fragment, uInt32 length) = 0;
@@ -68,7 +73,17 @@ class Resampler {
 
     NextFragmentCallback myNextFragmentCallback;
 
+    bool myLowPassEnabled{false};
+
+    // Applied to the incoming samples; mono uses only the left one
+    LowPass myLowPassL;
+    LowPass myLowPassR;
+
     StaggeredLogger myUnderrunLogger;
+
+  private:
+
+    static constexpr float LOW_PASS_CUT_OFF = 12000;
 
   private:
 

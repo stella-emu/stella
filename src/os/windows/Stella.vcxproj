@@ -2213,6 +2213,7 @@
     <ClInclude Include="..\..\common\audio\ConvolutionBuffer.hxx" />
     <ClInclude Include="..\..\common\audio\HighPass.hxx" />
     <ClInclude Include="..\..\common\audio\LanczosResampler.hxx" />
+    <ClInclude Include="..\..\common\audio\LowPass.hxx" />
     <ClInclude Include="..\..\common\audio\Resampler.hxx" />
     <ClInclude Include="..\..\common\audio\SimpleResampler.hxx" />
     <ClInclude Include="..\..\common\Base.hxx" />
