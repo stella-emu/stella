@@ -125,7 +125,9 @@ void CartridgeDPCPlus::setInitialState()
   myRandomNumber = 0x2B435044; // "DPC+"
 
   // Initialize various other parameters
-  myFastFetch = myLDAimmediate = false;
+  myFastFetch = false;
+  myLDAimmediateOperandAddress = LDA_OVERRIDE_INACTIVE;
+  myLDAarmCycle = 0;
   myAudioCycles = myARMCycles = 0;
   myFractionalClocks = 0.0;
 
@@ -260,11 +262,12 @@ uInt8 CartridgeDPCPlus::peek(uInt16 address)
 
   const uInt8 peekvalue = myProgramImage[myBankOffset + address];
 
-  // Check if we're in Fast Fetch mode and the prior byte was an A9 (LDA #value)
-  if(myFastFetch && myLDAimmediate && peekvalue < 0x0028)
+  // Check if we're in Fast Fetch mode and peeking the operand of an LDA #value
+  if(myFastFetch && myLDAimmediateOperandAddress == address
+     && mySystem->cycles() == myLDAarmCycle + 1 && peekvalue < 0x0028)
     // if #value is a read-register then we want to use that as the address
     address = peekvalue;
-  myLDAimmediate = false;
+  myLDAimmediateOperandAddress = LDA_OVERRIDE_INACTIVE;
 
   if(address < 0x0028)
   {
@@ -428,8 +431,11 @@ uInt8 CartridgeDPCPlus::peek(uInt16 address)
         break;
     }
 
-    if(myFastFetch)
-      myLDAimmediate = (peekvalue == 0xA9);
+    if(myFastFetch && peekvalue == 0xA9)
+    {
+      myLDAimmediateOperandAddress = address + 1;
+      myLDAarmCycle = mySystem->cycles();
+    }
 
     return peekvalue;
   }
@@ -727,7 +733,8 @@ bool CartridgeDPCPlus::save(Serializer& out) const
 
     // The Fast Fetcher Enabled flag
     out.putBool(myFastFetch);
-    out.putBool(myLDAimmediate);
+    out.putShort(myLDAimmediateOperandAddress);
+    out.putLong(myLDAarmCycle);
 
     // Control Byte to update
     out.putByteArray(myParameter);
@@ -798,7 +805,8 @@ bool CartridgeDPCPlus::load(Serializer& in)
 
     // The Fast Fetcher Enabled flag
     myFastFetch = in.getBool();
-    myLDAimmediate = in.getBool();
+    myLDAimmediateOperandAddress = in.getShort();
+    myLDAarmCycle = in.getLong();
 
     // Control Byte to update
     in.getByteArray(myParameter);

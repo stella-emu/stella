@@ -244,6 +244,7 @@
       Palomino), and Omicron's first phrase starting late
     - Fixed CDFJ+/CDF fast-fetch false trigger; thanks to Andrew Davie
       (issue #1190)
+    - Fixed similar DPC+ fast-fetch false trigger (issue #745)
     - Fixed zero page indexed reads (zp,X and zp,Y) not wrapping within
       page zero, as on a real 6502; this affected the debugger's data
       source address, and could cause false FE bank switches
