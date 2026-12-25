@@ -58,6 +58,7 @@ WhatsNewDialog::WhatsNewDialog(OSystem& osystem, DialogContainer& parent)
   add("greatly improved debugger prompt, scripts and disassembler");
   add("made state saving and loading much faster");
   add("added option to follow the OS light/dark theme");
+  add("added option to check for new Stella releases");
   add("added TIA volume, separate from speech and KidVid audio");
   add("made changing controllers while a game runs reliable");
   add("added the Josho palette, sampled from real consoles");

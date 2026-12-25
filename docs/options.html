@@ -532,8 +532,7 @@
           <tr><td>Always exit to Launcher</td><td>Always return to the ROM launcher when exiting a ROM, even when it
                   was started from the command line</td><td>-exitlauncher</td></tr>
           <tr><td>Check for updates</td><td>Look for a new Stella release once a day, when the ROM launcher is
-                  shown. This contacts GitHub. Stella asks about this the first time the launcher is
-                  shown.</td><td>-updates</td></tr>
+                  shown (see below)</td><td>-updates</td></tr>
         </table>
       </td>
     </tr>
@@ -543,6 +542,25 @@
   <p>The launcher window is resized by dragging its edges; the
   size is remembered for the next session.  Supercharger tapes
   (MP3/WAV files) are shown with a cassette icon in the file list.</p>
+
+  <h3><b><a name="Updates">Checking for Updates</a></b></h3>
+
+  <p>The first time the ROM launcher is shown, Stella asks whether it may look for
+  a new release once a day. This can be changed at any time with 'Check for
+  updates' in the dialog above. When a new release is found, the launcher
+  offers these choices:</p>
+  <ul>
+  <li><b>Download</b> opens Stella's download page in your web browser.</li>
+  <li><b>Later</b> closes the dialog; you will be reminded another day.</li>
+  <li><b>Skip Version</b> stops the reminders until an even newer release is
+  available.</li>
+  </ul>
+  <p>To check immediately, use the 'Check for Update...' button in the <b>Help</b>
+  dialog of the <b>Options Menu</b>. This also works when the daily check is disabled.
+  If Stella cannot check by itself, the button opens the download page instead.</p>
+
+  <p>The check only asks GitHub for the version of the latest release. Nothing is
+  downloaded or installed automatically.</p>
 
   <h3><b><a name="ROMInfoViewer">ROM Info Viewer</a></b></h3>
 

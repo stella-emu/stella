@@ -129,6 +129,12 @@
       font is now in User Interface settings, and 'Trap on ghost reads'
       is in the 'Emulation' tab
 
+  * Added 'updates' commandline argument and associated UI item, which
+    looks for a new Stella release once a day when the ROM launcher is
+    shown.  Stella asks before enabling this.  The 'Check for Update'
+    button in the Help dialog now also does the check itself
+    (issue #407).
+
   * Added 'sscrop' commandline argument and associated UI item that
     crops saved PNG snapshots, removing black borders (issue #1106).
 
