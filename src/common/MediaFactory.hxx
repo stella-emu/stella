@@ -26,8 +26,10 @@
 #include "OSystem.hxx"
 #include "Settings.hxx"
 #include "SerialPort.hxx"
+#include "HttpsClient.hxx"
 #ifdef BSPF_UNIX
   #include "SerialPortPOSIX.hxx"
+  #include "HttpsClientUNIX.hxx"
   #include "OSystemUNIX.hxx"
 #elifdef BSPF_WINDOWS
   #include "SerialPortWINDOWS.hxx"
@@ -105,6 +107,15 @@ class MediaFactory
       return std::make_unique<SerialPortPOSIX>();
     #else
       return std::make_unique<SerialPort>();
+    #endif
+    }
+
+    static unique_ptr<HttpsClient> createHttpsClient()
+    {
+    #ifdef BSPF_UNIX
+      return std::make_unique<HttpsClientUNIX>();
+    #else
+      return std::make_unique<HttpsClient>();
     #endif
     }
 

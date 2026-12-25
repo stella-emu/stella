@@ -21,28 +21,41 @@
 #include "bspf.hxx"
 
 /**
-  Minimal HTTPS client, implemented in src/os with whatever the platform
-  itself provides, so Stella needs no TLS library of its own.
+  This class provides an interface for making simple HTTPS requests.  Each
+  port uses whatever its system provides, so Stella needs no TLS library of
+  its own.  A port without an implementation gets this class, which does
+  nothing.
 
   @author  Stephen Anthony
 */
-namespace HttpsClient
+class HttpsClient
 {
-  /**
-    Can this system make HTTPS requests?  Call from the main thread before
-    the first get().
-  */
-  bool isSupported();
+  public:
+    HttpsClient() = default;
+    virtual ~HttpsClient() = default;
 
-  /**
-    Fetch a URL, blocking until it completes or times out.  Certificates are
-    always verified.
+    /**
+      Can this system make HTTPS requests?  Call from the main thread before
+      the first get().
+    */
+    virtual bool isSupported() const { return false; }
 
-    @param url  The URL to fetch
+    /**
+      Fetch a URL, blocking until it completes or times out.  Certificates
+      are always verified.  Can be called from any thread.
 
-    @return  The body of a successful (200) reply, else an empty string
-  */
-  string get(const string& url);
-}  // namespace HttpsClient
+      @param url  The URL to fetch
+
+      @return  The body of a successful (200) reply, else an empty string
+    */
+    virtual string get(const string& url) const { return {}; }
+
+  private:
+    // Following constructors and assignment operators not supported
+    HttpsClient(const HttpsClient&) = delete;
+    HttpsClient(HttpsClient&&) = delete;
+    HttpsClient& operator=(const HttpsClient&) = delete;
+    HttpsClient& operator=(HttpsClient&&) = delete;
+};
 
 #endif  // HTTPS_CLIENT_HXX

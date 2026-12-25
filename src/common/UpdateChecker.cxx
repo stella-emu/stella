@@ -18,8 +18,8 @@
 #include <chrono>
 #include <thread>
 
-#include "HttpsClient.hxx"
 #include "Logger.hxx"
+#include "MediaFactory.hxx"
 #include "Settings.hxx"
 #include "Version.hxx"
 #include "VersionCompare.hxx"
@@ -43,7 +43,8 @@ namespace {
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 UpdateChecker::UpdateChecker(Settings& settings)
-  : mySettings{settings}
+  : mySettings{settings},
+    myClient{MediaFactory::createHttpsClient()}
 {
 }
 
@@ -56,9 +57,9 @@ UpdateChecker::~UpdateChecker()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool UpdateChecker::isSupported()
+bool UpdateChecker::isSupported() const
 {
-  return HttpsClient::isSupported();
+  return myClient->isSupported();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -82,8 +83,8 @@ void UpdateChecker::start()
   // Detached, since std::async would make its future block on destruction
   std::promise<string> reply;
   myReply = reply.get_future();
-  std::thread([reply = std::move(reply)] mutable {
-    reply.set_value(HttpsClient::get(string{RELEASE_URL}));
+  std::thread([client = myClient, reply = std::move(reply)] mutable {
+    reply.set_value(client->get(string{RELEASE_URL}));
   }).detach();
 }
 

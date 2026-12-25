@@ -22,6 +22,7 @@
 
 #include "bspf.hxx"
 
+class HttpsClient;
 class Settings;
 
 /**
@@ -47,7 +48,7 @@ class UpdateChecker
     ~UpdateChecker();
 
     /** Can this system check for updates at all? */
-    static bool isSupported();
+    bool isSupported() const;
 
     /** Has the user yet to be asked about automatic checks? */
     bool needsConsent() const;
@@ -71,6 +72,9 @@ class UpdateChecker
 
   private:
     Settings& mySettings;
+
+    // Shared with the running check, which may outlive us
+    shared_ptr<HttpsClient> myClient;
 
     // The reply to the running check, if any
     std::future<string> myReply;

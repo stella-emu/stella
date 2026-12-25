@@ -17,10 +17,9 @@
 
 #include <dlfcn.h>
 
-#include "HttpsClient.hxx"
+#include "HttpsClientUNIX.hxx"
 
-// libcurl is loaded at runtime, so it is never a dependency of the binary.
-// These values are part of its stable ABI (see curl/curl.h)
+// These values are part of the stable ABI of libcurl (see curl/curl.h)
 namespace {
   constexpr long CURL_GLOBAL_DEFAULT = 3;
   constexpr int CURLOPT_TIMEOUT_MS        = 155,
@@ -87,13 +86,13 @@ namespace {
 }  // namespace
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool HttpsClient::isSupported()
+bool HttpsClientUNIX::isSupported() const
 {
   return curl().loaded;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-string HttpsClient::get(const string& url)
+string HttpsClientUNIX::get(const string& url) const
 {
   if(!isSupported())
     return {};

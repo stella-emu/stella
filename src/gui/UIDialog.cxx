@@ -327,7 +327,7 @@ UIDialog::UIDialog(OSystem& osystem, DialogContainer& parent,
   // Automatic update check
   myUpdatesWidget = new CheckboxWidget(launchPane, font, "Check for updates");
   myUpdatesWidget->setToolTip("Look for a new Stella release once a day.");
-  myUpdatesWidget->setEnabled(UpdateChecker::isSupported());
+  myUpdatesWidget->setEnabled(instance().updateChecker().isSupported());
   wid.push_back(myUpdatesWidget);
 
   // Add items for tab 1

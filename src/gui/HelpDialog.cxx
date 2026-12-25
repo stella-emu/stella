@@ -310,7 +310,7 @@ void HelpDialog::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
       break;
 
     case Cmd::Update:
-      if(UpdateChecker::isSupported())
+      if(instance().updateChecker().isSupported())
       {
         instance().updateChecker().start();
         myUpdateButton->setEnabled(false);
