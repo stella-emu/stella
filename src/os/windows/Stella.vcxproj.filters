@@ -744,6 +744,9 @@
     <ClCompile Include="..\..\gui\UndoHandler.cxx">
       <Filter>Source Files\gui</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\gui\UpdateDialog.cxx">
+      <Filter>Source Files\gui</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\gui\ToolTip.cxx">
       <Filter>Source Files\gui</Filter>
     </ClCompile>
@@ -1185,6 +1188,9 @@
     <ClCompile Include="..\..\common\TimerManager.cxx">
       <Filter>Source Files\common</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\common\UpdateChecker.cxx">
+      <Filter>Source Files\common</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\common\VideoModeHandler.cxx">
       <Filter>Source Files\common</Filter>
     </ClCompile>
@@ -1198,6 +1204,9 @@
       <Filter>Source Files\os</Filter>
     </ClCompile>
     <ClCompile Include="SerialPortWINDOWS.cxx">
+      <Filter>Source Files\os</Filter>
+    </ClCompile>
+    <ClCompile Include="HttpsClientWINDOWS.cxx">
       <Filter>Source Files\os</Filter>
     </ClCompile>
     <ClCompile Include="..\..\emucore\CartWF8.cxx">
@@ -2030,6 +2039,9 @@
     <ClInclude Include="..\..\gui\UndoHandler.hxx">
       <Filter>Header Files\gui</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\gui\UpdateDialog.hxx">
+      <Filter>Header Files\gui</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\gui\ToolTip.hxx">
       <Filter>Header Files\gui</Filter>
     </ClInclude>
@@ -2480,6 +2492,9 @@
     <ClInclude Include="..\..\common\HighScoresManager.hxx">
       <Filter>Header Files\common</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\common\HttpsClient.hxx">
+      <Filter>Header Files\common</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\common\JoyMap.hxx">
       <Filter>Header Files\common</Filter>
     </ClInclude>
@@ -2558,6 +2573,9 @@
     <ClInclude Include="..\..\common\TimerManager.hxx">
       <Filter>Header Files\common</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\common\UpdateChecker.hxx">
+      <Filter>Header Files\common</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\common\Variant.hxx">
       <Filter>Header Files\common</Filter>
     </ClInclude>
@@ -2565,6 +2583,9 @@
       <Filter>Header Files\common</Filter>
     </ClInclude>
     <ClInclude Include="..\..\common\Version.hxx">
+      <Filter>Header Files\common</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\common\VersionCompare.hxx">
       <Filter>Header Files\common</Filter>
     </ClInclude>
     <ClInclude Include="..\..\common\VideoModeHandler.hxx">
@@ -2583,6 +2604,9 @@
       <Filter>Header Files\os</Filter>
     </ClInclude>
     <ClInclude Include="SerialPortWINDOWS.hxx">
+      <Filter>Header Files\os</Filter>
+    </ClInclude>
+    <ClInclude Include="HttpsClientWINDOWS.hxx">
       <Filter>Header Files\os</Filter>
     </ClInclude>
     <ClInclude Include="Windows.hxx">
