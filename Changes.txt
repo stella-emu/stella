@@ -12,7 +12,7 @@
                               Release History
 ===========================================================================
 
-7.0 to 8.0 (Dec dd, 2026)
+7.0 to 8.0 (Jan. 15, 2027)
 
   * Note: because of major codebase changes, the state file format has
           changed, and old state files will not work with this release.
@@ -392,7 +392,7 @@
     - Props/PropsSet modernized; binary search, faster copy/move
     - Multiple internal maps converted from std::map to std::unordered_map
       (Debugger, CheatManager, FavoritesManager, GlobalKeyHandler, PropsSet,
-      FBBackend. Settings)
+      FBBackend, Settings)
     - Keymap and JoyMap switched from unordered_map to sorted vector with
       binary search (faster for sizes involved)
     - Fixed state save files being very large when they didn't need to be

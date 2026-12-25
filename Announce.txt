@@ -9,7 +9,7 @@
      SSSS     ttt  eeeee llll llll  aaaaa
 
 ===========================================================================
-                Release 7.0 for Linux, macOS and Windows
+                Release 8.0 for Linux, macOS and Windows
 ===========================================================================
 
 The Atari 2600 Video Computer System (VCS), introduced in 1977, was the
@@ -21,21 +21,24 @@ all of your favourite Atari 2600 games again!  Stella was originally
 developed for Linux by Bradford W. Mott, however, it has been ported to a
 number of other platforms and is currently maintained by Stephen Anthony.
 
-This is the 7.0 release of Stella for Linux, macOS and Windows.  The
+This is the 8.0 release of Stella for Linux, macOS and Windows.  The
 distributions currently available are:
 
-  * Binary for Windows 7/8/10/11 :
-      Stella-7.0-x64.exe     (64-bit EXE installer)
-      Stella-7.0-windows.zip (64 bit ZIP version)
+  * Binary for Windows 10/11 :
+      Stella-8.0-x64.exe     (64-bit EXE installer)
+      Stella-8.0-windows.zip (64-bit ZIP version)
 
-  * Binary distribution for macOS 10.13 and above :
-      Stella-7.0-macos.dmg (ARM M1 and 64-bit Intel)
+  * Binary distribution for macOS 26.0 and above :
+      Stella-8.0-macos.dmg (64-bit ARM and 64-bit Intel)
 
   * Binary distribution for 64-bit Ubuntu :
-      stella_7.0-1_amd64.deb
+      stella_8.0_amd64.deb
+
+  * Binary AppImage for other 64-bit Linux distributions :
+      Stella-8.0-x86_64.AppImage
 
   * Source code distribution for all platforms :
-      stella-7.0-src.tar.xz
+      stella-8.0-src.tar.xz
 
 
 Distribution Site
