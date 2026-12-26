@@ -181,7 +181,7 @@ void CartridgeARWidget::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
       (myWriteEnable->getState() ? 0b010U : 0U) |
       (myRomPower->getState() ? 0U : 0b001U));
 
-    myCart.bank(configuration);
+    myCart.bankConfiguration(configuration);
     invalidate();
   }
 }

@@ -34,6 +34,12 @@ namespace {
   constexpr uInt8 checksum(ByteSpan s) {
     return U8(std::accumulate(s.begin(), s.end(), 0));
   }
+
+  // Banks in the lower and upper 2K segment, for each value of D4-D2 of the
+  // configuration byte (see bankConfiguration())
+  constexpr BSPF::array2D<uInt8, 8, 2> SEGMENT_BANKS = {{
+    {2, 3}, {0, 3}, {2, 0}, {0, 2}, {2, 3}, {1, 3}, {2, 1}, {1, 2}
+  }};
 }  // namespace
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -58,7 +64,7 @@ CartridgeAR::CartridgeAR(ByteSpan image, string_view md5,
   //
   // Instead, access will be through the getAccessFlags and setAccessFlags
   // methods below
-  createRomAccessArrays(myLoadImages.size());
+  createRomAccessArrays(myImage.size());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -346,7 +352,8 @@ Device::AccessType CartridgeAR::getAccessFlags(uInt16 address) const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CartridgeAR::setAccessFlags(uInt16 address, Device::AccessType flags)
 {
-  myRomAccessBase[imageIndex(address)] |= flags;
+  // Include the address bits, which bankOrigin() needs
+  myRomAccessBase[imageIndex(address)] |= (flags | Device::addrBits(address));
 }
 #endif
 
@@ -370,15 +377,7 @@ bool CartridgeAR::bankConfiguration(uInt8 configuration)
   //    to happen.  0 = disabled, and the cart acts like ROM.)
   //  p = ROM Power (0 = enabled, 1 = off.)  Only power the ROM if you're
   //    wanting to access the ROM for multiloads.  Otherwise set to 1.
-  static constexpr uInt32 OFFSET_0[8] = {
-    2 * BANK_SIZE, 0 * BANK_SIZE, 2 * BANK_SIZE, 0 * BANK_SIZE,
-    2 * BANK_SIZE, 1 * BANK_SIZE, 2 * BANK_SIZE, 1 * BANK_SIZE
-  };
-  static constexpr uInt32 OFFSET_1[8] = {
-    3 * BANK_SIZE, 3 * BANK_SIZE, 0 * BANK_SIZE, 2 * BANK_SIZE,
-    3 * BANK_SIZE, 3 * BANK_SIZE, 1 * BANK_SIZE, 2 * BANK_SIZE
-  };
-  const int bankConfig = (configuration & 0b11100U) >> 2U;
+  const auto& banks = SEGMENT_BANKS[(configuration & 0b11100U) >> 2U];
 
   myCurrentBank = configuration & 0b11111U; // remember for the bank() method
 
@@ -387,8 +386,8 @@ bool CartridgeAR::bankConfiguration(uInt8 configuration)
 
   myWriteEnabled = configuration & 0b00010U;
 
-  myImageOffset[0] = OFFSET_0[bankConfig];
-  myImageOffset[1] = OFFSET_1[bankConfig];
+  myImageOffset[0] = U32(banks[0] * BANK_SIZE);
+  myImageOffset[1] = U32(banks[1] * BANK_SIZE);
 
   return myBankChanged = true;
 }
@@ -491,21 +490,35 @@ void CartridgeAR::loadIntoRAM(uInt8 load)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool CartridgeAR::bank(uInt16 bank, uInt16)
+bool CartridgeAR::bank(uInt16 bank, uInt16 segment)
 {
-  return bankConfiguration(U8(bank));
+  segment &= 1U;
+  if(getSegmentBank(segment) == bank)
+    return false;
+
+  // Find a pair with that bank, preferably one which keeps the other segment
+  const uInt16 other = segment ^ 1U, otherBank = getSegmentBank(other);
+  int found = -1;
+  for(int i = 0; std::cmp_less(i, SEGMENT_BANKS.size()); ++i)
+    if(SEGMENT_BANKS[i][segment] == bank &&
+       (found < 0 || SEGMENT_BANKS[i][other] == otherBank))
+      found = i;
+
+  // Write enable and ROM power stay the same
+  return found >= 0 &&
+    bankConfiguration(U8((U32(found) << 2U) | (myCurrentBank & 0b00011U)));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt16 CartridgeAR::getBank(uInt16) const
+uInt16 CartridgeAR::getBank(uInt16 address) const
 {
-  return myCurrentBank;
+  return getSegmentBank((address & 0x0800U) ? 1 : 0);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt16 CartridgeAR::romBankCount() const
+uInt16 CartridgeAR::getSegmentBank(uInt16 segment) const
 {
-  return 32;
+  return U16(myImageOffset[segment & 1U] / BANK_SIZE);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -518,6 +531,10 @@ bool CartridgeAR::patch(uInt16 address, uInt8 value)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 ByteSpan CartridgeAR::getImage(ImageScope scope) const
 {
+  // The four banks, as they currently are
+  if(scope == ImageScope::PROGRAM)
+    return myImage;
+
   // One 8448-byte load per tape (BIN file or sound-load).  For sound-load the
   // 2K BIOS area within each load is left blank, so the copyrighted BIOS is
   // never exposed; the BIN format itself may bundle a dummy, non-copyright BIOS.
@@ -527,14 +544,7 @@ ByteSpan CartridgeAR::getImage(ImageScope scope) const
   if(myIsSoundLoad && mySystem)
     const_cast<CartridgeAR*>(this)->finalizeLoad(myCurrentLoadBlock);
 
-  switch (scope)
-  {
-    case ImageScope::FULL:
-    case ImageScope::PROGRAM:
-      return myLoadImages;
-    default:
-      return {};
-  }
+  return scope == ImageScope::FULL ? ByteSpan{myLoadImages} : ByteSpan{};
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

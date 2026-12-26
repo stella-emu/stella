@@ -56,7 +56,7 @@
   4K        OK
   4KSC      OK
   0840      OK
-  AR        Unsure - what is RAM/ROM? No access data
+  AR        Addresses/breakpoints. Banks 0-2 are RAM. No access data
   BF        OK
   BFSC      OK
   BUS       OK

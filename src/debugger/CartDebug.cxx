@@ -961,6 +961,10 @@ string CartDebug::loadConfigFile()
       std::stringstream buf;
       buf << line;
 
+      // Ignore banks which the cart doesn't have (one more is for ZP RAM)
+      if(currentbank > romBankCount())
+        continue;
+
       string directive;
       uInt16 start = 0, end = 0;
       buf >> directive;

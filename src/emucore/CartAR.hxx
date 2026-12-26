@@ -79,6 +79,9 @@ class CartridgeAR : public Cartridge
     static constexpr size_t RAM_SIZE  = 3 * BANK_SIZE;
     static constexpr size_t LOAD_SIZE = 8448;
 
+    static constexpr uInt16 BANK_COUNT = 4;  // RAM banks 0-2, then the ROM
+    static constexpr uInt16 ROM_BANK   = 3;
+
   public:
     /**
       Create a new cartridge using the specified image and size
@@ -128,12 +131,14 @@ class CartridgeAR : public Cartridge
     void install(System& system) override;
 
     /**
-      Install pages for the specified bank in the system.
+      Install pages for the specified bank in the system.  The hardware only
+      supports some pairs of banks, so the other segment may change as well.
 
       @param bank     The bank that should be installed in the system
       @param segment  The segment the bank should be using
 
-      @return  true, if bank has changed
+      @return  true, if bank has changed; false if it is already installed, or
+               can't be used in that segment (ROM in the lower one)
     */
     bool bank(uInt16 bank, uInt16 segment = 0) override;
 
@@ -145,9 +150,27 @@ class CartridgeAR : public Cartridge
     uInt16 getBank(uInt16 address = 0) const override;
 
     /**
-      Query the number of banks supported by the cartridge.
+      Get the current bank for a bank segment.
+
+      @param segment  The segment to get the bank for
     */
-    uInt16 romBankCount() const override;
+    uInt16 getSegmentBank(uInt16 segment = 0) const override;
+
+    /**
+      Query the number of banks supported by the cartridge.  The RAM banks
+      are included, since that is where the code runs.
+    */
+    uInt16 romBankCount() const override { return BANK_COUNT; }
+
+    /**
+      Get the number of segments supported by the cartridge.
+    */
+    uInt16 segmentCount() const override { return 2; }
+
+    /**
+      Get the default startup bank; the BIOS always starts from ROM.
+    */
+    uInt16 startBank() const override { return ROM_BANK; }
 
     /**
       Get the size of a bank.
@@ -155,7 +178,7 @@ class CartridgeAR : public Cartridge
       @param bank  The bank to get the size for
       @return  The bank's size
     */
-    uInt16 bankSize(uInt16 bank) const override { return U16(4_KB); }
+    uInt16 bankSize(uInt16 bank) const override { return U16(BANK_SIZE); }
 
     /**
       Patch the cartridge ROM.
@@ -326,7 +349,7 @@ class CartridgeAR : public Cartridge
     // Indicates if a write is pending or not
     bool myWritePending{false};
 
-    // Indicates which bank is currently active
+    // The current 5-bit bank configuration (not a bank number)
     uInt16 myCurrentBank{0};
 
     // Sound-load mode: PCM samples streamed to the real BIOS via $1FF9

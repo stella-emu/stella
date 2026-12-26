@@ -134,7 +134,7 @@ class Cartridge : public Device
 
       @return  The startup bank
     */
-    uInt16 startBank() const { return myStartBank; }
+    virtual uInt16 startBank() const { return myStartBank; }
 
     /**
       Set the function to use when we want to query the 'Cartridge.StartBank'
