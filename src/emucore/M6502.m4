@@ -949,26 +949,42 @@ define(M6502_SEI, `{
 define(M6502_SHA, `{
   // NOTE: There are mixed reports on the actual operation
   // of this instruction!
-  poke(operandAddress, A & X & (((operandAddress >> 8) & 0xff) + 1), DISASM_WRITE);
+  const uInt16 base = operandAddress - Y;
+  const uInt8 value = A & X & (U8(base >> 8) + 1);
+  if(NOTSAMEPAGE(base, operandAddress))
+    operandAddress = (U16(value) << 8) | (operandAddress & 0xff);
+  poke(operandAddress, value, DISASM_WRITE);
 }')
 
 define(M6502_SHS, `{
   // NOTE: There are mixed reports on the actual operation
   // of this instruction!
   SP = A & X;
-  poke(operandAddress, A & X & (((operandAddress >> 8) & 0xff) + 1), DISASM_WRITE);
+  const uInt16 base = operandAddress - Y;
+  const uInt8 value = SP & (U8(base >> 8) + 1);
+  if(NOTSAMEPAGE(base, operandAddress))
+    operandAddress = (U16(value) << 8) | (operandAddress & 0xff);
+  poke(operandAddress, value, DISASM_WRITE);
 }')
 
 define(M6502_SHX, `{
   // NOTE: There are mixed reports on the actual operation
   // of this instruction!
-  poke(operandAddress, X & (((operandAddress >> 8) & 0xff) + 1), DISASM_WRITE);
+  const uInt16 base = operandAddress - Y;
+  const uInt8 value = X & (U8(base >> 8) + 1);
+  if(NOTSAMEPAGE(base, operandAddress))
+    operandAddress = (U16(value) << 8) | (operandAddress & 0xff);
+  poke(operandAddress, value, DISASM_WRITE);
 }')
 
 define(M6502_SHY, `{
   // NOTE: There are mixed reports on the actual operation
   // of this instruction!
-  poke(operandAddress, Y & (((operandAddress >> 8) & 0xff) + 1), DISASM_WRITE);
+  const uInt16 base = operandAddress - X;
+  const uInt8 value = Y & (U8(base >> 8) + 1);
+  if(NOTSAMEPAGE(base, operandAddress))
+    operandAddress = (U16(value) << 8) | (operandAddress & 0xff);
+  poke(operandAddress, value, DISASM_WRITE);
 }')
 
 define(M6502_SLO, `{
