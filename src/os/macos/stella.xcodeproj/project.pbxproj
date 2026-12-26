@@ -2839,10 +2839,10 @@
 		DCC467EA14FBEC9600E15508 /* tv_filters */ = {
 			isa = PBXGroup;
 			children = (
-				DC2B85E51EF5EF2300379EB9 /* AtariNTSC.cxx */,
 				DC2B85E61EF5EF2300379EB9 /* AtariNTSC.hxx */,
-				DC5EE7C014F7C165001C628C /* NTSCFilter.cxx */,
+				DC2B85E51EF5EF2300379EB9 /* AtariNTSC.cxx */,
 				DC5EE7C114F7C165001C628C /* NTSCFilter.hxx */,
+				DC5EE7C014F7C165001C628C /* NTSCFilter.cxx */,
 			);
 			path = tv_filters;
 			sourceTree = "<group>";
@@ -2964,20 +2964,20 @@
 		E06508B72272447200B341AC /* repository */ = {
 			isa = PBXGroup;
 			children = (
-				E0D7E6F325A271A0006991C7 /* CompositeKeyValueRepository.cxx */,
 				DC2ABA5B259BD544007E57D3 /* CompositeKeyValueRepository.hxx */,
+				E0D7E6F325A271A0006991C7 /* CompositeKeyValueRepository.cxx */,
 				DC2ABA66259D466C007E57D3 /* CompositeKeyValueRepositoryNoop.hxx */,
-				DC2ABA6B25A0C9B1007E57D3 /* CompositeKVRJsonAdapter.cxx */,
 				DC2ABA6D25A0C9B1007E57D3 /* CompositeKVRJsonAdapter.hxx */,
+				DC2ABA6B25A0C9B1007E57D3 /* CompositeKVRJsonAdapter.cxx */,
 				E06508B92272447200B341AC /* KeyValueRepository.hxx */,
-				E06508BB2272447200B341AC /* KeyValueRepositoryConfigfile.cxx */,
 				E06508BA2272447200B341AC /* KeyValueRepositoryConfigfile.hxx */,
+				E06508BB2272447200B341AC /* KeyValueRepositoryConfigfile.cxx */,
 				DC2ABA6C25A0C9B1007E57D3 /* KeyValueRepositoryFile.hxx */,
-				DC2ABA6E25A0C9B1007E57D3 /* KeyValueRepositoryJsonFile.cxx */,
 				DC2ABA6F25A0C9B1007E57D3 /* KeyValueRepositoryJsonFile.hxx */,
+				DC2ABA6E25A0C9B1007E57D3 /* KeyValueRepositoryJsonFile.cxx */,
 				E06508B82272447200B341AC /* KeyValueRepositoryNoop.hxx */,
-				DC2ABA65259D466C007E57D3 /* KeyValueRepositoryPropertyFile.cxx */,
 				DC2ABA67259D466C007E57D3 /* KeyValueRepositoryPropertyFile.hxx */,
+				DC2ABA65259D466C007E57D3 /* KeyValueRepositoryPropertyFile.cxx */,
 				E0A384012589741A0062AA93 /* sqlite */,
 			);
 			path = repository;
@@ -2986,13 +2986,13 @@
 		E08FCD4B23A037D80051F59B /* sdl_blitter */ = {
 			isa = PBXGroup;
 			children = (
-				E08FCD4F23A037EB0051F59B /* BilinearBlitter.cxx */,
 				E08FCD5023A037EB0051F59B /* BilinearBlitter.hxx */,
+				E08FCD4F23A037EB0051F59B /* BilinearBlitter.cxx */,
 				E08FCD4E23A037EB0051F59B /* Blitter.hxx */,
-				E08FCD4D23A037EB0051F59B /* BlitterFactory.cxx */,
 				E08FCD5223A037EB0051F59B /* BlitterFactory.hxx */,
-				E08FCD4C23A037EB0051F59B /* QisBlitter.cxx */,
+				E08FCD4D23A037EB0051F59B /* BlitterFactory.cxx */,
 				E08FCD5123A037EB0051F59B /* QisBlitter.hxx */,
+				E08FCD4C23A037EB0051F59B /* QisBlitter.cxx */,
 			);
 			name = sdl_blitter;
 			sourceTree = "<group>";
@@ -3022,14 +3022,14 @@
 		E0DFDD731F81A358000F3505 /* frame-manager */ = {
 			isa = PBXGroup;
 			children = (
-				E0DFDD781F81A358000F3505 /* AbstractFrameManager.cxx */,
 				DCCA26B11FA64D5E000EE4D8 /* AbstractFrameManager.hxx */,
-				E0306E0A1F93E916003DDD52 /* FrameLayoutDetector.cxx */,
+				E0DFDD781F81A358000F3505 /* AbstractFrameManager.cxx */,
 				E0306E071F93E915003DDD52 /* FrameLayoutDetector.hxx */,
-				E0DFDD7B1F81A358000F3505 /* FrameManager.cxx */,
+				E0306E0A1F93E916003DDD52 /* FrameLayoutDetector.cxx */,
 				DCCA26B21FA64D5E000EE4D8 /* FrameManager.hxx */,
-				E0306E091F93E915003DDD52 /* JitterEmulation.cxx */,
+				E0DFDD7B1F81A358000F3505 /* FrameManager.cxx */,
 				E0306E0B1F93E916003DDD52 /* JitterEmulation.hxx */,
+				E0306E091F93E915003DDD52 /* JitterEmulation.cxx */,
 			);
 			path = "frame-manager";
 			sourceTree = "<group>";
