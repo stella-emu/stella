@@ -827,8 +827,8 @@ label, if any:</p>
 <a href="commandline.html#DeveloperCommandLine">command line options</a>.</p>
 
 <p>Most bankswitching schemes are supported (MVC is not).  For 03E0, 3E, 3E+,
-3F and E0, the addresses shown in the tooltip (and therefore breakpoints and
-traps set from the context menu) may be wrong, and for E7 the unmapped pages of
+3F, AR (Supercharger) and E0, the addresses shown in the tooltip (and therefore
+breakpoints and traps set from the context menu) may be wrong, and for E7 the unmapped pages of
 the second 1K RAM section show invalid addresses.  For ELF carts the data shown
 for the 4K ROM space is not meaningful.</p>
 
@@ -852,6 +852,9 @@ directive listing. Upon opening the debugger for the first time, Stella attempts
 to load a configuration file from the 'cfg' folder of the base directory (see
 <a href="features.html#UserData">User Data</a>).  Assuming a ROM named "rr.a26"
 exists, the config file must be named <i>rr.cfg</i>.
+<p>For each bank, the file contains your directives, then the line "// Detected types,
+ignored by Stella" and the types which Stella has detected. When editing the file,
+add new directives above that line.</p>
 </li>
 </ol>
 

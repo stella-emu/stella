@@ -1037,11 +1037,7 @@ string CartDebug::loadConfigFile()
   }
   myDebugger.rom().invalidate();
 
-  string retVal;
-  if(myConsole.cartridge().romBankCount() > 1)
-    retVal = DebuggerParser::warning("config file for multi-bank ROM not fully supported\n");
-  retVal += std::format("config file '{}' loaded OK", cfg.getShortPath());
-  return retVal;
+  return std::format("config file '{}' loaded OK", cfg.getShortPath());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1090,13 +1086,7 @@ string CartDebug::saveConfigFile()
     if(cfg.write(out) == 0)
       return DebuggerParser::error("Unable to save directives to " + cfg.getShortPath());
 
-    string retVal;
-    if(myConsole.cartridge().romBankCount() > 1)
-      retVal += DebuggerParser::warning("config file for multi-bank ROM not fully supported\n");
-    retVal += "config file '";
-    retVal += cfg.getShortPath();
-    retVal += "' saved OK";
-    return retVal;
+    return std::format("config file '{}' saved OK", cfg.getShortPath());
   }
   catch(const std::runtime_error& e)
   {
@@ -1185,12 +1175,6 @@ string CartDebug::listConfig(int bank)
     }
     if(isROM)
       out += getBankDirectives(I32(b), false);
-  }
-
-  if(myConsole.cartridge().romBankCount() > 1)
-  {
-    out += DebuggerParser::warning("config file for multi-bank ROM not fully supported");
-    out += '\n';
   }
 
   return out;

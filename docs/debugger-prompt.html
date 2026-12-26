@@ -592,13 +592,12 @@ later re-use.</p>
   </li>
   <li>
     <b>saveConfig</b>: The "saveConfig" command creates a
-    <a href="debugger-widgets.html#DistellaConfiguration"><b>DiStella Configuration File</b></a> which is
-    based on Stella's dynamic and static analysis of the current ROM.
-    <p>This will be automatically loaded the next time your start the debugger.
-    From there on, you can continue analyzing the ROM and then use "saveConfig"
-    again to update the configuration. You can also use "loadConfig" to load it
-    manually.
-    <p>Note that this is not tested for multi-banked ROMs.</p>
+    <a href="debugger-widgets.html#DistellaConfiguration"><b>DiStella Configuration File</b></a> with
+    the directives you have set, followed by the types Stella has detected in the
+    current ROM.
+    <p>Your directives will be automatically loaded the next time you start the
+    debugger. You can also use "loadConfig" to load them manually. The detected
+    types are only saved for information, and are ignored when loading.</p>
   </li>
   <li>
     <b>saveDis</b>:
