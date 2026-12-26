@@ -461,11 +461,14 @@ bool CartDebug::addDirective(Device::AccessType type,
 
   if(bank < 0)  // Do we want the current bank or ZP RAM?
   {
-    // With multiple segments, the PC can be in another one
-    const uInt16 pc = myDebugger.cpuDebug().pc();
-    bank = (pc & 0x1000U)
-      ? getBank((start & 0x1000U) ? start : pc)
-      : I32(myBankInfo.size())-1;
+    // With multiple segments, the PC can be in another one; getBank() can't be
+    // used for them, since WD returns the configuration of all segments
+    const Cartridge& cart = myConsole.cartridge();
+    const uInt16 pc = myDebugger.cpuDebug().pc(), segments = cart.segmentCount();
+    const uInt16 addr = (start & 0x1000U) ? start : pc;
+    bank = !(pc & 0x1000U) ? I32(myBankInfo.size()) - 1
+      : segments > 1 ? cart.getSegmentBank((addr & 0x0FFFU) / (4_KB / segments))
+      : getBank(addr);
   }
 
   bank = std::min(bank, I32(myBankInfo.size()) - 1);
