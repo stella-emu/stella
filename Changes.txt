@@ -353,6 +353,7 @@
       instead of 32 virtual ones; fixes out-of-bounds reads and possible
       wrong addresses in the disassembly.  Bank numbers in existing scripts
       and config files must be changed
+    - Fixed access counters always being zero for Supercharger ROMs
     - Fixed disassembly directives (CODE, GFX, etc.) being ignored for
       addresses in another segment than the PC (E0, E7, 3F, 3E, etc.)
     - Fixed 'saveConfig' not saving user directives, and saving wrong data

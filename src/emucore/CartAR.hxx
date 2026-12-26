@@ -249,6 +249,14 @@ class CartridgeAR : public Cartridge
       @param flags    A bitfield of AccessType directives for the given address
     */
     void setAccessFlags(uInt16 address, Device::AccessType flags) override;
+    /**
+      Increase the given address's access counter.  Writes aren't counted here,
+      since the cart ignores them; see handleHotspot() for how it stores data.
+
+      @param address The address to modify
+      @param flag    One flag indicating the kind of access (e.g. CODE, DATA, WRITE)
+    */
+    void increaseAccessCounter(uInt16 address, AccessType flag = NONE) override;
   #endif
 
   public:

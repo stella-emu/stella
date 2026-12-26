@@ -56,7 +56,7 @@
   4K        OK
   4KSC      OK
   0840      OK
-  AR        Addresses/breakpoints. Banks 0-2 are RAM. No access data
+  AR        Addresses/breakpoints. Banks 0-2 are RAM
   BF        OK
   BFSC      OK
   BUS       OK

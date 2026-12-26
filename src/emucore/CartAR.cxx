@@ -323,6 +323,7 @@ bool CartridgeAR::handleHotspot(uInt16 addr)
     {
       const size_t offset = (addr & 0x07FFU) + myImageOffset[0];
       myImage[offset] = myDataHoldRegister;
+      ++myRomPokeCounter[offset];
       if(myIsSoundLoad && offset < RAM_SIZE)
         myLoadImages[myCurrentLoadBlock * LOAD_SIZE + offset] = myDataHoldRegister;
       written = true;
@@ -331,6 +332,7 @@ bool CartridgeAR::handleHotspot(uInt16 addr)
     {
       const size_t offset = (addr & 0x07FFU) + myImageOffset[1];
       myImage[offset] = myDataHoldRegister;
+      ++myRomPokeCounter[offset];
       if(myIsSoundLoad && offset < RAM_SIZE)
         myLoadImages[myCurrentLoadBlock * LOAD_SIZE + offset] = myDataHoldRegister;
       written = true;
@@ -354,6 +356,15 @@ void CartridgeAR::setAccessFlags(uInt16 address, Device::AccessType flags)
 {
   // Include the address bits, which bankOrigin() needs
   myRomAccessBase[imageIndex(address)] |= (flags | Device::addrBits(address));
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void CartridgeAR::increaseAccessCounter(uInt16 address, Device::AccessType flag)
+{
+  if(flag == Device::CODE)
+    ++myRomCodePeekCounter[imageIndex(address)];
+  else if(flag == Device::DATA)
+    ++myRomDataPeekCounter[imageIndex(address)];
 }
 #endif
 
