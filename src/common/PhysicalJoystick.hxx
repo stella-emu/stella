@@ -61,6 +61,7 @@ class PhysicalJoystick
                                                string_view name);
 
     void eraseMap(EventMode mode);
+    void eraseAllMaps();
     void eraseEvent(Event::Type event, EventMode mode);
     string about() const;
 
@@ -74,6 +75,11 @@ class PhysicalJoystick
     */
     virtual int axisRestValue(int axis) const { return 0; }
 
+    /**
+      Current position of the given axis.
+    */
+    virtual int axisValue(int axis) const { return 0; }
+
   private:
     enum class Type: uInt8 {
       REGULAR,
@@ -81,13 +87,46 @@ class PhysicalJoystick
       LEFT_2600DAPTOR, RIGHT_2600DAPTOR
     };
 
+    static bool isAdaptorName(string_view name) {
+      return BSPF::containsIgnoreCase(name, "Stelladaptor") ||
+             BSPF::containsIgnoreCase(name, "2600-daptor");
+    }
+    // The button which modifies axis and hat events
+    int buttonLast() const {
+      return buttonsHeld.empty() ? JOY_CTRL_NONE : buttonsHeld.back();
+    }
+    bool isAdaptor() const { return type != Type::REGULAR; }
+    bool isLeftAdaptor() const {
+      return type == Type::LEFT_STELLADAPTOR || type == Type::LEFT_2600DAPTOR;
+    }
+    // Is a regular joystick mapped to the left port by default?
+    // In 'Auto' mode the ports alternate, with two paddles on each
+    bool isLeftStick(bool paddles = false) const {
+      return port == Port::AUTO ? (slot / (paddles ? 2 : 1)) % 2 == 0
+                                : port == Port::LEFT;
+    }
+    // Set the port an adaptor emulates, and add it to the name
+    void setAdaptorPort(bool left);
+
     Type type{Type::REGULAR};
     int ID{-1};
+    // Selects the default port; IDs needn't start at 0 and can have gaps
+    int slot{0};
     string name{"None"};
     Port port{Port::AUTO};
     int numAxes{0}, numButtons{0}, numHats{0};
     IntArray axisLastValue;
-    int buttonLast{JOY_CTRL_NONE};
+    // Digital events currently activated by each axis and hat direction
+    std::vector<Event::Type> axisEvent;
+    using HatEvents = std::array<Event::Type, 4>;
+    std::vector<HatEvents> hatEvent;
+    // Buttons currently held, in the order they were pressed
+    IntArray buttonsHeld;
+    // Axis direction currently held in the UI
+    int uiAxis{JOY_CTRL_NONE};
+    JoyDir uiAxisDir{JoyDir::NONE};
+    // Axis positions when remapping started, relative to the resting position
+    IntArray axisMapStart;
 
     // Hashmaps of controller events
     JoyMap joyMap;

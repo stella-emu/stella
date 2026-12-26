@@ -12,10 +12,13 @@
                               Release History
 ===========================================================================
 
-7.0 to 8.0 (Dec dd, 2026)
+7.0 to 8.0 (Jan. 15, 2027)
 
   * Note: because of major codebase changes, the state file format has
           changed, and old state files will not work with this release.
+
+  * Note: debugger scripts containing curly braces must be edited, since
+          these are no longer accepted (see below).
 
   * Ported Stella to SDL3, with all the improvements that the latest
     version of SDL provides (issue #978).
@@ -65,13 +68,15 @@
     to the (now master) volume, so TIA sound can be set independently
     of AtariVox speech and KidVid audio.
 
+  * Added 'audio.low_pass' commandline argument and UI item, which
+    filters out the high-pitched tone in some games (notably Ms.
+    Pac-Man).  Off by default, since it alters the TIA sound
+    (issue #1140).
+
   * Changing the audio sample rate now takes effect immediately.
 
   * Paddle / Driving Controller; extra buttons added for both left and
     right paddle.
-
-  * Joystick axes beyond the first four can now be mapped and are saved
-    (issue #1063).
 
   * Fixed controller pins 5 and 9 being swapped in the code, debugger
     widgets and event names (issue #1159, #1164).
@@ -120,6 +125,15 @@
     - Dialogs use a smaller font when the TIA window is too small for
       the selected one (setting is unchanged), and 'Dialog too large'
       suggests a fix (issue #1200)
+    - Removed the 'Debugger' tab from Developer settings; the debugger
+      font is now in User Interface settings, and 'Trap on ghost reads'
+      is in the 'Emulation' tab
+
+  * Added 'updates' commandline argument and associated UI item, which
+    looks for a new Stella release once a day when the ROM launcher is
+    shown.  Stella asks before enabling this.  The 'Check for Update'
+    button in the Help dialog now also does the check itself
+    (issue #407).
 
   * Added 'sscrop' commandline argument and associated UI item that
     crops saved PNG snapshots, removing black borders (issue #1106).
@@ -160,17 +174,39 @@
     - Crash in favorites handling (issue #1118)
     - Possible crash from onscreen messages sent by PlusROM/Supercharger
       loads (race condition)
+    - Crash in '-profile' mode with Supercharger ROMs
     - KidVid leaking an audio stream for every song played or skipped
     - Small memory leaks in the UI
     - '-listrominfo' output in the wrong order
     - Potential memory corruption in DPC+ and CDF (issue #127)
     - Autodetection writing to SaveKey/AtariVox EEPROM (issue #1191)
+    - ROM cheats restoring wrong data when disabled, switching banks or
+      changing cart RAM, and crashing on 0840, MDM and CompuMate carts
     - TV jitter and player sprite state not surviving a state load
 
-  * Fixed analog sticks being impossible to map in Input settings when
-    the controller has an axis that rests off-centre, such as an analog
-    trigger (issue #797, #1147).  This requires more testing, since the actual
-    report is for a PS3 controller, which I don't have.
+  * Fixed several controller handling problems:
+    - Analog sticks were impossible to map in Input settings when the
+      controller has an axis that rests off-centre, such as an analog
+      trigger (issue #797, #1147); this requires more testing, since the
+      actual report is for a PS3 controller, which I don't have
+    - Joystick axes beyond the first four can now be mapped and are saved
+      (issue #1063)
+    - Stelladaptor/2600-daptor devices lost their port when unplugged,
+      replugged or swapped; they are now strictly plug-and-play and can't
+      be remapped (issue #1206)
+    - Replugging one of several identical controllers could lose its
+      mappings, or give it those of another one
+    - Changing mappings while a game runs could break its controls
+    - 'Port' in the controller database was ignored for paddles, and now
+      takes effect immediately
+    - Remapping could pick the wrong axis, or ignore a long button press
+    - Button + direction combos could get stuck when released
+    - 'Cancel' in Input settings now discards mapping changes
+    - Driving controllers no longer steer by themselves when an analog
+      stick rests off-centre
+
+  * Renamed the dead zone settings to 'Joystick' and 'Paddle/driving' in
+    the UI; 'adeadzone' is now 'paddledeadzone' (old value is kept).
 
   * Several fixes for ELF cartridges:
     - Fixed losing sync with the 6507 after a WSYNC halt, crashing into
@@ -220,6 +256,7 @@
       Palomino), and Omicron's first phrase starting late
     - Fixed CDFJ+/CDF fast-fetch false trigger; thanks to Andrew Davie
       (issue #1190)
+    - Fixed similar DPC+ fast-fetch false trigger (issue #745)
     - Fixed zero page indexed reads (zp,X and zp,Y) not wrapping within
       page zero, as on a real 6502; this affected the debugger's data
       source address, and could cause false FE bank switches
@@ -238,6 +275,10 @@
       RAM, self-modified code marked with '~', and code search seeded by
       access counts; currently doesn't support all bankswitch schemes, and
       needs further testing (issue #604)
+    - Added syntax colouring to the disassembly, with separate colours for
+      labels, instructions, operands and data types; several themes are
+      included, and each colour can be customized.  Off by default; select
+      'Disassembly colors' in the right-click menu (issue #924)
     - dbg.logexec; new option to log debugger script execution output
       to a file, also adds dbg.script command-line parameter (issue #1121)
     - CPU register address tracking improved; better display of addresses
@@ -285,6 +326,11 @@
       savestates (issue #1116)
     - Fixed timers saved with 'save' not loading back correctly when they
       used mirrors ('+'), any bank ('*') or specific banks (issue #932, #1077)
+    - Fixed functions that use other functions, anything using a built-in
+      function, and 'breakLabel' breakpoints not loading from a saved
+      debugger script
+    - Fixed crash when writing to a TIA register many times while paused
+    - Fixed 'type' showing wrong directive and tentative flags
     - 'timer' now reports invalid arguments, instead of silently using
       an invalid bank
     - 'runTo' now reports the correct instruction count, and 'runTo' /
@@ -298,27 +344,48 @@
     - Fixed 'run' in the middle of a debugger script (or autoexec.script)
       leaving bankswitching disabled when later commands stepped the
       emulation; 'run' now takes effect once the script has finished
-    - Fixed watches on expressions (e.g. 'watch {a+1}') always showing
+    - Fixed watches on expressions (e.g. 'watch a+1') always showing
       'BAD WATCH', and watches containing spaces not loading from a
       saved debugger script
     - Fixed T1024 timer clocks display (issue #1057)
     - Fixed Starpath/Supercharger disassembly, broken since 6.7 (issue #1075)
+    - Supercharger ROMs now use their real banks (0-2 for RAM, 3 for ROM)
+      instead of 32 virtual ones; fixes out-of-bounds reads and possible
+      wrong addresses in the disassembly.  Bank numbers in existing scripts
+      and config files must be changed
+    - Fixed access counters always being zero for Supercharger ROMs
+    - Fixed disassembly directives (CODE, GFX, etc.) being ignored for
+      addresses in another segment than the PC (E0, E7, 3F, 3E, etc.)
+    - Fixed 'saveConfig' not saving user directives, and saving wrong data
+      for unmapped banks; detected types are no longer loaded as directives
     - Fixed Carry flag display not updating when stepping (issue #1131)
     - Fixed crash using the mouse wheel in the TIA zoom window (issue #1141)
     - Fixed false 'write to read port' breaks on E7 carts (issue #1105)
     - Out-of-band peek/poke no longer increase access counters (issue #1178)
+    - Inspecting memory in the debugger, including from conditional
+      breakpoints and traps, no longer disturbs the emulation (clearing
+      timer flags, switching banks, advancing a MovieCart, etc.)
+      (issue #299)
+    - 'rom' command can now patch code in RIOT RAM for more cart types
+      (issue #874)
     - Fixed 'saveRom' for 4K CommaVid ROMs writing the ROM twice and losing
       the saved RAM
     - Fixed breakpoints in bank 255
     - Fixed Cart RAM labels for banked RAM beyond bank 0 (3E, 3E+, 3EX,
       GL), and 3EX page headings wrapping at 64K
     - Fixed crash using '?' with 'saveDis'
+    - Fixed reads of TIA addresses $0E/$0F shown as $1E/$1F in the
+      disassembly, so files written by 'saveDis' reassemble correctly
+      (issue #1211)
     - Config, DASM list and symbol files now load before autoexec scripts
       run
     - 'help' is now case-insensitive
     - Added 'busyRate' command (Christian Hammers)
-    - Conditional expressions no longer need surrounding {}
-      (still accepted)
+    - Prompt commands now parse arguments like a terminal, so expressions
+      can contain spaces ('ram 80 a + 1'); use parentheses if grouping is
+      needed, and double quotes for file names with spaces.  Curly braces
+      are no longer accepted; scripts using them must be edited
+      (issue #1203)
     - Added MVC cart widget, and more hotspot info for UA carts
     - PlusROM area keeps the last sent/received data
     - Disassembly labels now honour the uppercase hex setting
@@ -346,7 +413,7 @@
     - Props/PropsSet modernized; binary search, faster copy/move
     - Multiple internal maps converted from std::map to std::unordered_map
       (Debugger, CheatManager, FavoritesManager, GlobalKeyHandler, PropsSet,
-      FBBackend. Settings)
+      FBBackend, Settings)
     - Keymap and JoyMap switched from unordered_map to sorted vector with
       binary search (faster for sizes involved)
     - Fixed state save files being very large when they didn't need to be
@@ -426,6 +493,11 @@
       (WizzardSK) (issue #1172, #1183)
     - New CI builds: Linux ARM64, Linux/Windows 32-bit, Android x86, Switch,
       Switch 2 (issue #1154, #1162, #1179, #1180, #1202)
+    - Fixed crash when changing the 'Console display' or PAL60/NTSC50
+      detection options while a game runs, or when loading another game
+    - Fixed core hanging on ROMs that crash or jam the CPU
+    - 'Phosphor mode: off' now applies at load, also for ROMs that enable
+      phosphor in their properties
 
   * Hardened ZIP handling, state file loading, the properties database
     and the debugger parser against malformed data (out-of-bounds reads,

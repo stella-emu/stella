@@ -106,6 +106,17 @@
 
     <h3><b><u>Linux/UNIX</u></b></h3>
   <ul class="spaced">
+    <li><b>Binary AppImage</b> (Stella-<i>release</i>-x86_64.AppImage)
+      <ul>
+        <li>Runs on any 64-bit x86 distribution with glibc 2.38 or newer (e.g. Ubuntu 24.04,
+          Debian 13, Fedora 39), with nothing to install</li>
+        <li>Make the AppImage executable, then run it:
+          <pre>   chmod +x Stella-<i>release</i>-x86_64.AppImage
+   ./Stella-<i>release</i>-x86_64.AppImage</pre></li>
+        <li>If your system has no FUSE support, add <b>--appimage-extract-and-run</b>
+          to the command</li>
+      </ul>
+    </li>
     <li><b>Binary DEB</b> (stella_<i>release</i>_amd64.deb)
       <ul>
         <li>Install the binary DEB with the following command:
@@ -282,7 +293,9 @@
 
   <p>If this is your first time starting Stella, you may have to navigate to your ROMs.
   The path of the first ROM you play automatically defines the default ROM path. You
-  can change it later in the <b><a href="options.html#ROMInfo">ROM Launcher</a></b> dialog.</p>
+  can change it later in the <b><a href="options.html#ROMInfo">ROM Launcher</a></b> dialog.
+  Stella also asks once whether it may <b><a href="options.html#Updates">check for
+  updates</a></b>.</p>
 
   <p>At this point, you may want to set the locations for snapshot images. This
   is described in more detail in <b><a href="options.html#ROMInfo">ROM Launcher</a></b>.
@@ -337,7 +350,7 @@
       <a href="http://www.bradfordmott.com">Bradford W. Mott</a>,
       <a href="http://minbar.org">Stephen Anthony</a> and
       <a href="https://stella-emu.github.io/theteam.html">The Stella Team</a>
-      <br>User's Guide for Stella 8.0, December 2026</p>
+      <br>User's Guide for Stella 8.0, January 2027</p>
     </div>
   </div>
 </body>

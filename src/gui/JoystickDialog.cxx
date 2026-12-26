@@ -28,7 +28,8 @@
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 JoystickDialog::JoystickDialog(GuiObject* boss, const GUI::Font& font)
-  : Dialog(boss->instance(), boss->parent(), font, "Controller database")
+  : Dialog(boss->instance(), boss->parent(), font, "Controller database"),
+    CommandSender(boss)
 {
   WidgetArray wid;
 
@@ -52,7 +53,7 @@ JoystickDialog::JoystickDialog(GuiObject* boss, const GUI::Font& font)
 
   myJoyPortLbl = new LabelWidget(this, font, "Port");
   myJoyPort = new PopUpWidget(this, font, ports, Cmd::Port);
-  myJoyPort->setToolTip("Define default mapping port.");
+  myJoyPort->setToolTip("Define the port this controller is mapped to.");
   wid.push_back(myJoyPort);
 
   // Buttons at bottom
@@ -127,12 +128,15 @@ void JoystickDialog::layout()
 void JoystickDialog::loadConfig()
 {
   myJoyIDs.clear();
+  myJoySlots.clear();
+  myJoyPorts.clear();
 
   StringList sticks;
   for(const auto& entry: instance().eventHandler().physicalJoystickList())
   {
     sticks.push_back(entry.name);
     myJoyIDs.push_back(entry.ID);
+    myJoySlots.push_back(entry.slot);
     myJoyPorts.push_back(I32(entry.port));
   }
   myJoyList->setList(sticks);
@@ -140,6 +144,8 @@ void JoystickDialog::loadConfig()
   if(sticks.empty())
   {
     myRemoveBtn->setEnabled(false);
+    myJoyPortLbl->setEnabled(false);
+    myJoyPort->setEnabled(false);
     myJoyText->setText("");
   }
 }
@@ -148,7 +154,15 @@ void JoystickDialog::loadConfig()
 void JoystickDialog::handleEvent(Event::Type event)
 {
   if(event == Event::Type::UIReload)
+  {
+    // Keep the selected controller, if it still exists
+    const string selected = myJoyList->getSelectedString();
     loadConfig();
+
+    const auto it = std::ranges::find(myJoyList->getList(), selected);
+    if(it != myJoyList->getList().end())
+      myJoyList->setSelected(I32(it - myJoyList->getList().begin()));
+  }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -166,6 +180,7 @@ void JoystickDialog::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
       instance().eventHandler().setPhysicalJoystickPortInDatabase(
           myJoyList->getSelectedString(),
           static_cast<PhysicalJoystick::Port>(myJoyPort->getSelected()));
+      sendCommand(Cmd::Changed, 0, 0);
       break;
 
     case Cmd::Remove:
@@ -177,18 +192,18 @@ void JoystickDialog::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
     case ListWidget::Cmd::SelectionChanged:
     {
       const bool isPlugged = myJoyIDs[data] >= 0;
-      if(isPlugged)
-      {
-        myJoyText->setText(std::format("C{}", myJoyIDs[data]));
+      // The port of a Stelladaptor/2600-daptor is set by 'saport' only
+      const bool hasPort = isPlugged &&
+        instance().eventHandler().isPhysicalJoystickRemappable(myJoyIDs[data]);
+
+      myJoyText->setText(isPlugged ? std::format("C{}", myJoySlots[data])
+                                   : "Unplugged");
+      if(hasPort)
         myJoyPort->setSelected(myJoyPorts[data]);
-      }
       else
-      {
-        myJoyText->setText("Unplugged");
         myJoyPort->setText("");
-      }
-      myJoyPortLbl->setEnabled(isPlugged);
-      myJoyPort->setEnabled(isPlugged);
+      myJoyPortLbl->setEnabled(hasPort);
+      myJoyPort->setEnabled(hasPort);
       myRemoveBtn->setEnabled(!isPlugged);
       break;
     }

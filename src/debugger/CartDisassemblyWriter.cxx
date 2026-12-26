@@ -61,23 +61,54 @@ string CartDisassemblyWriter::save(string path)
   disasm.list.reserve(2048);
   Cartridge& cart = myCartDebug.myConsole.cartridge();
   const uInt16 romBankCount = cart.romBankCount();
-  const uInt16 oldBank = cart.getBank();
+  const uInt16 segments = cart.segmentCount();
   const bool multiBank = romBankCount > 1;
+
+  const auto segmentAddress = [segments](uInt16 segment) {
+    return U16(0xF000 + segment * (4_KB / segments));
+  };
+  vector<uInt16> oldBanks(segments);
+  for(uInt16 s = 0; s < segments; ++s)
+    oldBanks[s] = cart.getBank(segmentAddress(s));
+
+  // Map in a bank, since DiStella reads it from there, and return its origin
+  const auto showBank = [&](uInt16 bank) -> uInt16
+  {
+    if(segments > 1)
+    {
+      // Prefer the segment where the bank was last seen; some banks can't be
+      // used in every segment
+      uInt16& offset = myCartDebug.myBankInfo[bank].offset;
+      const uInt16 bankSize = cart.bankSize(bank);
+      const uInt16 lastSegment = (offset & 0x0FFFU) / bankSize;
+
+      for(uInt16 i = 0; i < segments; ++i)
+      {
+        const uInt16 segment = (lastSegment + i) % segments;
+        if(cart.getSegmentBank(segment) != bank)
+          cart.bank(bank, segment);
+        // WD switches all segments at once, so another 'bank' may be needed
+        for(uInt16 b = 0; b < romBankCount && cart.getSegmentBank(segment) != bank; ++b)
+          cart.bank(b, segment);
+        if(cart.getSegmentBank(segment) == bank)
+          return offset = U16((offset ? offset & 0xF000U : 0xF000U) + segment * bankSize);
+      }
+    }
+    else
+      cart.bank(bank);
+
+    return cart.bankOrigin(bank);
+  };
 
   // prepare for switching banks
   uInt32 origin = 0;
 
-  // Use cart.bankOrigin() to get each bank's true RORG base regardless of
-  // whether that bank has been visited during emulation (info.offset is only
-  // reliable for visited banks; unvisited banks leave it as 0).
+  // Get each bank's true RORG base regardless of whether that bank has been
+  // visited during emulation (info.offset is only reliable for visited banks;
+  // unvisited banks leave it as 0).
   vector<uInt16> bankOrigins(romBankCount);
   for(uInt16 b = 0; b < romBankCount; ++b)
-  {
-    cart.unlockHotspots();
-    cart.bank(b);
-    cart.lockHotspots();
-    bankOrigins[b] = cart.bankOrigin(b);
-  }
+    bankOrigins[b] = showBank(b);
 
   // Detect whether any two banks have overlapping RORG ranges.  When they do,
   // plain RORG-relative labels (e.g. LF103) would collide across banks, so we
@@ -106,9 +137,7 @@ string CartDisassemblyWriter::save(string path)
 
   for(int bank = 0; std::cmp_less(bank, romBankCount); ++bank)
   {
-    cart.unlockHotspots();
-    cart.bank(bank);
-    cart.lockHotspots();
+    showBank(U16(bank));
 
     CartDebug::BankInfo& info = myCartDebug.myBankInfo[bank];
 
@@ -265,9 +294,10 @@ string CartDisassemblyWriter::save(string path)
       buf += '\n';
     }
   }
-  cart.unlockHotspots();
-  cart.bank(oldBank);
-  cart.lockHotspots();
+  // Some carts always switch the same segment, so check all of them
+  for(uInt16 s = 0; s < segments; ++s)
+    if(cart.getBank(segmentAddress(s)) != oldBanks[s])
+      cart.bank(oldBanks[s], s);
 
   // Some boilerplate, similar to what DiStella adds
   const auto timeinfo = BSPF::localTime();

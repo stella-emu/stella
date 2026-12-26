@@ -41,10 +41,14 @@ bool CheatManager::add(string_view name, string_view code,
   if(!cheat)
     return false;
 
-  // Delete duplicate entries
-  std::erase_if(myCheatList, [&](const auto& c) {
+  // Delete duplicate entries, restoring what they have changed
+  const auto isDuplicate = [&](const auto& c) {
     return c->name() == name || c->code() == code;
-  });
+  };
+  for(const auto& c: myCheatList)
+    if(isDuplicate(c))
+      c->disable();
+  std::erase_if(myCheatList, isDuplicate);
 
   // Add the cheat to the main cheat list
   if(idx == -1)

@@ -46,6 +46,7 @@ class AudioSettings
     static constexpr string_view SETTING_HEADROOM            = "audio.headroom";
     static constexpr string_view SETTING_RESAMPLING_QUALITY  = "audio.resampling_quality";
     static constexpr string_view SETTING_STEREO              = "audio.stereo";
+    static constexpr string_view SETTING_LOW_PASS            = "audio.low_pass";
     static constexpr string_view SETTING_VOLUME              = "audio.volume";
     static constexpr string_view SETTING_TIA_VOLUME          = "audio.tia_volume";
     static constexpr string_view SETTING_ENABLED             = "audio.enabled";
@@ -58,6 +59,7 @@ class AudioSettings
     static constexpr uInt32 DEFAULT_HEADROOM                        = 2;
     static constexpr ResamplingQuality DEFAULT_RESAMPLING_QUALITY   = ResamplingQuality::lanczos_2;
     static constexpr bool DEFAULT_STEREO                            = false;
+    static constexpr bool DEFAULT_LOW_PASS                          = false;
     static constexpr uInt32 DEFAULT_VOLUME                          = 80;
     static constexpr uInt32 DEFAULT_TIA_VOLUME                      = 100;
     static constexpr bool DEFAULT_ENABLED                           = true;
@@ -88,6 +90,8 @@ class AudioSettings
 
     bool stereo() const;
 
+    bool lowPass() const;
+
     uInt32 volume() const;
 
     uInt32 tiaVolume() const;
@@ -109,6 +113,8 @@ class AudioSettings
     void setResamplingQuality(ResamplingQuality resamplingQuality);
 
     void setStereo(bool allROMs);
+
+    void setLowPass(bool enable);
 
     void setDpcPitch(uInt32 pitch);
 

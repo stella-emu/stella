@@ -60,8 +60,8 @@ namespace {
         return mySymbols;
       }
 
-      optional<vector<Relocation>> getRelocations(size_t section) const override {
-        return myRelocations.contains(section) ? myRelocations.at(section) : optional<vector<Relocation>>();
+      std::optional<vector<Relocation>> getRelocations(size_t section) const override {
+        return myRelocations.contains(section) ? myRelocations.at(section) : std::optional<vector<Relocation>>();
       }
 
       ElfFixture& addSection(string_view name, uInt32 type, uInt32 offset, uInt32 size, uInt32 align = 4) {
@@ -97,7 +97,7 @@ namespace {
       }
 
       ElfFixture& addRelocation(uInt32 section, uInt32 symbol, uInt32 offset,
-                                uInt8 type, optional<uInt32> addend = std::nullopt)
+                                uInt8 type, std::optional<uInt32> addend = std::nullopt)
       {
         if (!myRelocations.contains(section))
           myRelocations[section] = vector<ElfFile::Relocation>();

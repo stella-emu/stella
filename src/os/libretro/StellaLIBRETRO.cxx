@@ -126,9 +126,11 @@ bool StellaLIBRETRO::create(const SettingsLIBRETRO& cfg, bool logging)
 
   Serializer state;
   state_size = myOSystem->state().saveState(state)
-    ? state.size() + CONTROLLER_STATE_ROOM : 0;
+    ? state.size() + CONTROLLER_STATE_ROOM + Event::TRANSITIONS_STATE_ROOM : 0;
 
-  if(cfg.video_phosphor == "never") setVideoPhosphor("never", cfg.video_phosphor_blend);
+  // Direct call, since setVideoPhosphor() is a no-op until system_ready is set
+  if(cfg.video_phosphor == "never")
+    myOSystem->frameBuffer().tiaSurface().enablePhosphor(false, cfg.video_phosphor_blend);
 
   // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
@@ -176,11 +178,14 @@ void StellaLIBRETRO::updateVideo()
 {
   TIA& tia = myOSystem->console().tia();
 
+  // Stop on any wrap, not just line 0: one instruction can cross a frame
+  // boundary, and a jammed CPU never advances the line at all
   while (true)
   {
+    const uInt32 line = tia.scanlines();
     tia.updateScanline();
 
-    if(tia.scanlines() == 0) break;
+    if(tia.scanlines() <= line) break;
   }
 
   video_ready = tia.newFramePending();
@@ -216,7 +221,8 @@ Controller::Type StellaLIBRETRO::setController(Controller::Jack jack,
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool StellaLIBRETRO::loadState(const void* data, size_t size)
 {
-  Serializer state;
+  Serializer& state = state_buffer;
+  state.clear();
 
   state.putByteArray(std::span{reinterpret_cast<const uInt8*>(data), size});
   state.rewind();
@@ -227,7 +233,8 @@ bool StellaLIBRETRO::loadState(const void* data, size_t size)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool StellaLIBRETRO::saveState(void* data, size_t size) const
 {
-  Serializer state;
+  Serializer& state = state_buffer;
+  state.clear();
 
   if (!myOSystem->state().saveState(state))
     return false;
@@ -269,15 +276,8 @@ float StellaLIBRETRO::getVideoAspectPar(uInt32 aspect_ntsc, uInt32 aspect_pal) c
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void* StellaLIBRETRO::getVideoBuffer() const
 {
-  if (!render_surface)
-  {
-    FBSurface& surface =
-        myOSystem->frameBuffer().tiaSurface().surface();
-
-    render_surface = surface.basePtr().pixels;
-  }
-
-  return render_surface;
+  // Not cached: the surface is freed whenever the system is recreated
+  return myOSystem->frameBuffer().tiaSurface().surface().basePtr().pixels;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

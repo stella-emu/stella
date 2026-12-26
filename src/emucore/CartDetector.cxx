@@ -365,10 +365,12 @@ bool CartDetector::isProbablyBF(ByteSpan image, Bankswitch::Type& type)
 {
   // BF carts store strings 'BFBF' and 'BFSC' starting at address $FFF8
   // This signature is attributed to "RevEng" of AtariAge
+  // Also accept the NUL-padded mapper name
   static constexpr std::array<uInt8, 4> bf   = { 'B', 'F', 'B', 'F' };
+  static constexpr std::array<uInt8, 4> bf00 = { 'B', 'F', 0, 0 };
   static constexpr std::array<uInt8, 4> bfsc = { 'B', 'F', 'S', 'C' };
   const auto tail = image.last(8);
-  if(searchForBytes(tail, bf))
+  if(searchForBytes(tail, bf) || searchForBytes(tail, bf00))
   {
     type = Bankswitch::Type::BF;
     return true;
@@ -440,10 +442,12 @@ bool CartDetector::isProbablyDF(ByteSpan image, Bankswitch::Type& type)
 {
   // DF carts store strings 'DFDF' and 'DFSC' starting at address $FFF8
   // This signature is attributed to "RevEng" of AtariAge
+  // Also accept the NUL-padded mapper name
   static constexpr std::array<uInt8, 4> df   = { 'D', 'F', 'D', 'F' };
+  static constexpr std::array<uInt8, 4> df00 = { 'D', 'F', 0, 0 };
   static constexpr std::array<uInt8, 4> dfsc = { 'D', 'F', 'S', 'C' };
   const auto tail = image.last(8);
-  if(searchForBytes(tail, df))
+  if(searchForBytes(tail, df) || searchForBytes(tail, df00))
   {
     type = Bankswitch::Type::DF;
     return true;
@@ -535,10 +539,12 @@ bool CartDetector::isProbablyEF(ByteSpan image, Bankswitch::Type& type)
 {
   // Newer EF carts store strings 'EFEF' and 'EFSC' starting at address $FFF8
   // This signature is attributed to "RevEng" of AtariAge
+  // Also accept the NUL-padded mapper name
   static constexpr std::array<uInt8, 4> efef = { 'E', 'F', 'E', 'F' };
+  static constexpr std::array<uInt8, 4> ef00 = { 'E', 'F', 0, 0 };
   static constexpr std::array<uInt8, 4> efsc = { 'E', 'F', 'S', 'C' };
   const auto tail = image.last(8);
-  if(searchForBytes(tail, efef))
+  if(searchForBytes(tail, efef) || searchForBytes(tail, ef00))
   {
     type = Bankswitch::Type::EF;
     return true;
@@ -578,6 +584,11 @@ bool CartDetector::isProbablyEFF(ByteSpan image)
 {
   static constexpr std::array<uInt8, 4> effb = { 'E', 'F', 'F', 'B' };
   if(searchForBytes(image.last(8), effb))
+    return true;
+
+  // Also accept the NUL-padded mapper name
+  static constexpr std::array<uInt8, 4> eff0 = { 'E', 'F', 'F', 0 };
+  if(searchForBytes(image.last(8), eff0))
     return true;
 
   // Otherwise, EFF cart bankswitching switches banks by accessing

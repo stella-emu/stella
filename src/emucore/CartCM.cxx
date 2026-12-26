@@ -67,8 +67,12 @@ uInt8 CartridgeCM::peek(uInt16 address)
   // NOTE: This does not handle accessing cart ROM/RAM, however, this method
   // should never be called for ROM/RAM because of the way page accessing
   // has been setup (it will only ever be called for RIOT reads)
-  uInt8 value = mySystem->m6532().peek(address);
+  return injectCassette(address, mySystem->m6532().peek(address));
+}
 
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 CartridgeCM::injectCassette(uInt16 address, uInt8 value) const
+{
   // Inject cassette audio into SWCHA D7 (A9=1 selects I/O; offset 0 = SWCHA)
   if((address & 0x0200U) && !(address & 0x07U) && myCompuMate)
     value = (value & 0x7FU) | (U32(myCompuMate->cassetteBit()) << 7U);
@@ -107,6 +111,12 @@ bool CartridgeCM::poke(uInt16 address, uInt8 value)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 CartridgeCM::peekOob(uInt16 address)
+{
+  return injectCassette(address, mySystem->m6532().peekOob(address));
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 CartridgeCM::column() const
 {
   return myCompuMate ? myCompuMate->column() : 0;
@@ -115,8 +125,6 @@ uInt8 CartridgeCM::column() const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeCM::bank(uInt16 bank, uInt16)
 {
-  if(hotspotsLocked()) return false;
-
   // Remember what bank we're in
   // Constrain to a valid bank so a corrupt bank value (e.g. from a
   // tampered save state) can never offset myImage[] out of bounds
@@ -201,7 +209,7 @@ bool CartridgeCM::patch(uInt16 address, uInt8 value)
   if((mySWCHA & 0x30U) == 0x20)
     myRAM[address & 0x7FFU] = value;
   else
-    myImage[myBankOffset + address] = value;
+    myImage[myBankOffset + (address & 0x0FFFU)] = value;
 
   return myBankChanged = true;
 }

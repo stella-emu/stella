@@ -72,6 +72,7 @@ class EventHandlerSDL : public EventHandler
 
       protected:
         int axisRestValue(int axis) const override;
+        int axisValue(int axis) const override;
 
       private:
         SDL_Joystick* myStick{nullptr};

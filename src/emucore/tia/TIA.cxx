@@ -261,6 +261,10 @@ void TIA::reset()
     cycle(76 * 3); // just to be sure :)
     myTimestamp = 0;
   }
+
+  // The readouts were reset to 'disconnected'; get the actual connections
+  for(uInt8 i = 0; i < 4; ++i)
+    updateAnalogReadout(i);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -522,6 +526,19 @@ void TIA::bindToControllers()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 TIA::peek(uInt16 address)
 {
+  return peekImpl<false>(address);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 TIA::peekOob(uInt16 address)
+{
+  return peekImpl<true>(address);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+template<bool oob>
+FORCE_INLINE uInt8 TIA::peekImpl(uInt16 address)
+{
   // Catch the TIA simulation up to the current system clock so the read
   // observes correct collision/INPT state.
   updateEmulation();
@@ -530,6 +547,17 @@ uInt8 TIA::peek(uInt16 address)
   // (INPT0-5). Most CX* registers use both D7 and D6 (two pairs encoded in
   // one register); CXBLPF and INPT* only use D7.
   uInt8 result = 0b0000000;
+
+  // The controllers report any change of connection themselves, so there is
+  // nothing to update for an out-of-band read
+  const auto readAnalog = [this](uInt8 idx) {
+    if constexpr(oob)
+      return myAnalogReadouts[idx].inptOob(myTimestamp);
+    else {
+      updateAnalogReadout(idx);
+      return myAnalogReadouts[idx].inpt(myTimestamp);
+    }
+  };
 
   switch (address & 0x0FU) {
     case CXM0P:
@@ -565,34 +593,34 @@ uInt8 TIA::peek(uInt16 address)
       break;
 
     case INPT0:
-      updateAnalogReadout(0);
-      result = myAnalogReadouts[0].inpt(myTimestamp) & 0b10000000U;
+      result = readAnalog(0) & 0b10000000U;
       break;
 
     case INPT1:
-      updateAnalogReadout(1);
-      result = myAnalogReadouts[1].inpt(myTimestamp) & 0b10000000U;
+      result = readAnalog(1) & 0b10000000U;
       break;
 
     case INPT2:
-      updateAnalogReadout(2);
-      result = myAnalogReadouts[2].inpt(myTimestamp) & 0b10000000U;
+      result = readAnalog(2) & 0b10000000U;
       break;
 
     case INPT3:
-      updateAnalogReadout(3);
-      result = myAnalogReadouts[3].inpt(myTimestamp) & 0b10000000U;
+      result = readAnalog(3) & 0b10000000U;
       break;
 
     case INPT4:
-      result = myInput0.inpt(!myConsole.leftController().read(Controller::DigitalPin::Six))
-          & 0b10000000U;
+    {
+      const bool pinState = !myConsole.leftController().read(Controller::DigitalPin::Six);
+      result = (oob ? myInput0.inptOob(pinState) : myInput0.inpt(pinState)) & 0b10000000U;
       break;
+    }
 
     case INPT5:
-      result = myInput1.inpt(!myConsole.rightController().read(Controller::DigitalPin::Six))
-          & 0b10000000U;
+    {
+      const bool pinState = !myConsole.rightController().read(Controller::DigitalPin::Six);
+      result = (oob ? myInput1.inptOob(pinState) : myInput1.inpt(pinState)) & 0b10000000U;
       break;
+    }
 
     default:
       break;
@@ -602,7 +630,8 @@ uInt8 TIA::peek(uInt16 address)
   // them so whatever the CPU put on the bus last cycle (or random noise
   // on real chips with weaker pull-downs) shows up. The 'tiapinsdriven'
   // setting picks random noise to surface games that read these bits.
-  return result | ((!myTIAPinsDriven ? mySystem->getDataBusState() :
+  // Out-of-band reads must not advance the random number generator.
+  return result | ((oob || !myTIAPinsDriven ? mySystem->getDataBusState() :
     mySystem->randGenerator().next()) & 0b00111111U);
 }
 

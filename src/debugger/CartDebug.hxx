@@ -63,23 +63,31 @@ class CartDebug : public DebuggerSystem
       Jump,          // JMP / JSR / RTS / RTI / BRK
       LoadStore,     // LDA / LDX / LDY / STA / STX / STY
       ALU,           // everything else (arithmetic, logic, stack, flags…)
+      Illegal,       // undocumented opcodes (SLO, LAX, .JAM…)
       // Operand column
       TIAEquate,     // TIA register reference (built-in or user name)
       RIOTEquate,    // RIOT / I-O register reference
       UserEquate,    // user-defined equate or label as operand
       AutoEquate,    // auto-generated Lxxxx label as operand
       Immediate,     // immediate constant (#$xx)
-      ZeroPage,      // zero-page RAM with no named equate
+      ZeroPage,      // zero-page RAM with no user-defined label
       ROM,           // bare ROM address with no label
+      // Data lines
+      PlayerGfx,     // player graphics (GFX)
+      PlayfieldGfx,  // playfield graphics (PGFX)
+      Colors,        // color values (COL / PCOL / BCOL)
+      Audio,         // audio register values (AUD)
+      Data,          // other data read by the code (DATA)
+      Unused,        // bytes not accessed so far (ROW)
     };
 
     // Number of configurable roles (all DisasmSegColor values except Default)
-    static constexpr int NUM_DISASM_ROLES = 14;
+    static constexpr int NUM_DISASM_ROLES = 21;
 
     // Sentinel stored in DisasmColorMap meaning "use kTextColor" (no highlighting)
     static constexpr uInt8 DISASM_COLOR_TEXT = 0xFF;
 
-    // Maps DisasmSegColor (index 0..14) → DisasmPaletteArray index (0..15),
+    // Maps DisasmSegColor (index 0..21) → DisasmPaletteArray index (0..15),
     // or DISASM_COLOR_TEXT to use the UI text colour with no special highlighting.
     // Index 0 (Default role) is reserved and not used by themes.
     using DisasmColorMap = std::array<uInt8, NUM_DISASM_ROLES + 1>;
@@ -97,15 +105,16 @@ class CartDebug : public DebuggerSystem
       // clang-format off
       // Default: no highlighting, as before syntax colouring; AddressLabel (role 3) keeps
       // the gray (kColor) that raw address labels always used
-      {"Default",    {0, 0xFF, 0xFF,  14, 0xFF, 0xFF, 0xFF, 0xFF,
-                         0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF}},
+      {"Default",    {0, 0xFF, 0xFF,  14, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+                         0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+                         0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF}},
       // Colorful: full syntax highlighting
-      //              UL   AL   Ad   Br   Jm   LS   AL   TI   RI   UE   AE   Im   ZP  ROM
-      {"Colorful",  {0,  5,   6,  14,   3,   2,   8,   8,   1,  11,   5,   6,   7,  10,  9}},
-      // Reduced: labels and control flow coloured; operands mostly neutral
-      {"Reduced",   {0,  5,   6,  14,   3,   2,   8,  14,   1,   1,   5,   6,  14,  14, 14}},
+      //              UL   AL   Ad   Br   Jm   LS   AL   Il   TI   RI   UE   AE   Im   ZP  ROM   PG   PF   Co   Au   Da   Un
+      {"Colorful",  {0,  5,   6,  14,   3,   2,   8,   8,  12,   1,  11,   5,   6,   7,  10,   9,   4,   6,  11,   2,  13,  14}},
+      // Reduced: labels, control flow and graphics coloured; the rest mostly neutral
+      {"Reduced",   {0,  5,   6,  14,   3,   2,   8,  14,  12,   1,   1,   5,   6,  14,  14,  14,   4,   6,  14,  14,  14,  14}},
       // Monochrome: everything in gray
-      {"Monochrome",{0, 14,  14,  14,  14,  14,  14,  14,  14,  14,  14,  14,  14,  14, 14}},
+      {"Monochrome",{0, 14,  14,  14,  14,  14,  14,  14,  14,  14,  14,  14,  14,  14,  14,  14,  14,  14,  14,  14,  14,  14}},
       // clang-format on
     }};
 
@@ -119,6 +128,7 @@ class CartDebug : public DebuggerSystem
       string bytes;
       DisasmSegColor labelColor{DisasmSegColor::Default};
       DisasmSegColor mnemonicColor{DisasmSegColor::Default};
+      // For data, this applies to the entire disassembly text
       DisasmSegColor operandColor{DisasmSegColor::Default};
     };
     using DisassemblyList = vector<DisassemblyTag>;
@@ -393,7 +403,13 @@ class CartDebug : public DebuggerSystem
 
     // Analyze of bank of ROM, generating a list of Distella directives
     // based on its disassembly
-    string getBankDirectives(const BankInfo& info) const;
+    string getBankDirectives(int bank, bool withUser) const;
+
+    // Move a directive to where its bank is currently shown
+    void rebaseDirective(DirectiveTag& tag, const BankInfo& info) const;
+
+    // Get the recorded access flags of a ROM bank, even when it isn't mapped
+    Device::AccessType getBankAccessFlags(int bank, uInt16 offset) const;
 
     // Get access enum type from 'flags', taking precendence into account
     static Device::AccessType accessTypeAbsolute(Device::AccessType flags);

@@ -338,26 +338,32 @@ void Console::redetectFrameLayout()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 string Console::formatFromFilename() const
 {
-  static const BSPF::array2D<string, 8, 2> Pattern = {{
-    { R"([ _\-(\[<]+NTSC[ _-]?50)",          "NTSC50"  },
-    { R"([ _\-(\[<]+PAL[ _-]?N[ _\-)\]>.])", "NTSC50"  }, // PAL-N == NTSC50
-    { R"([ _\-(\[<]+PAL[ _-]?60)",           "PAL60"   },
-    { R"([ _\-(\[<]+SECAM[ _-]?60)",         "SECAM60" },
-    { R"([ _\-(\[<]+NTSC[ _\-)\]>.])",       "NTSC"    },
-    { R"([ _\-(\[<]+PAL[ _-]?M[ _\-)\]>.])", "NTSC"    }, // PAL-M == NTSC
-    { R"([ _\-(\[<]+PAL[ _\-)\]>.])",        "PAL"     },
-    { R"([ _\-(\[<]+SECAM[ _\-)\]>.])",      "SECAM"   }
+  struct Pattern {
+    std::regex rgx;
+    string_view format;
+  };
+  static constexpr auto icase = std::regex_constants::icase;
+
+  // Compiling a regex is much slower than searching with it, so do it only once
+  static const std::array<Pattern, 8> Patterns = {{
+    { std::regex{R"([ _\-(\[<]+NTSC[ _-]?50)", icase},          "NTSC50"  },
+    { std::regex{R"([ _\-(\[<]+PAL[ _-]?N[ _\-)\]>.])", icase}, "NTSC50"  }, // PAL-N == NTSC50
+    { std::regex{R"([ _\-(\[<]+PAL[ _-]?60)", icase},           "PAL60"   },
+    { std::regex{R"([ _\-(\[<]+SECAM[ _-]?60)", icase},         "SECAM60" },
+    { std::regex{R"([ _\-(\[<]+NTSC[ _\-)\]>.])", icase},       "NTSC"    },
+    { std::regex{R"([ _\-(\[<]+PAL[ _-]?M[ _\-)\]>.])", icase}, "NTSC"    }, // PAL-M == NTSC
+    { std::regex{R"([ _\-(\[<]+PAL[ _\-)\]>.])", icase},        "PAL"     },
+    { std::regex{R"([ _\-(\[<]+SECAM[ _\-)\]>.])", icase},      "SECAM"   }
   }};
 
   // Get filename, and search using regex's above
   const string_view filename = myOSystem.romFile().getName();
-  for(const auto& pat: Pattern)
+  for(const auto& pat: Patterns)
   {
     try
     {
-      const std::regex rgx(pat[0], std::regex_constants::icase);
-      if(std::regex_search(filename.cbegin(), filename.cend(), rgx))
-        return pat[1];
+      if(std::regex_search(filename.cbegin(), filename.cend(), pat.rgx))
+        return string{pat.format};
     }
     catch(...)
     {
@@ -395,10 +401,11 @@ bool Console::save(Serializer& out) const
     if(!mySystem->save(out))
       return false;
 
-    // Now save the console controllers, as sections, and switches
+    // Now save the console controllers, as sections, switches and input window
     if(!(Controller::saveSection(out, *myLeftControl) &&
          Controller::saveSection(out, *myRightControl) &&
-         mySwitches->save(out)))
+         mySwitches->save(out) &&
+         myEvent.save(out)))
       return false;
   }
   catch(...)
@@ -419,12 +426,13 @@ bool Console::load(Serializer& in)
     if(!mySystem->load(in))
       return false;
 
-    // Then load the console controllers and switches; a controller saved as
-    // another type is skipped, so the current one stays as it is
+    // Then load the console controllers, switches and input window; a
+    // controller saved as another type is skipped, so the current one stays
     myControllersKept = false;
     if(!(Controller::loadSection(in, *myLeftControl, myControllersKept) &&
          Controller::loadSection(in, *myRightControl, myControllersKept) &&
-         mySwitches->load(in)))
+         mySwitches->load(in) &&
+         myEvent.load(in)))
       return false;
 
     // A skipped section, here or in a QuadTari, leaves the TIA's analog

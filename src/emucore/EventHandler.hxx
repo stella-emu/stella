@@ -71,6 +71,7 @@ class EventHandler
       @return The event object
     */
     const Event& event() const { return myEvent; }
+    Event& event() { return myEvent; }
 
     /**
       Drain hardware input into a fresh input window: opens the window, calls
@@ -81,6 +82,14 @@ class EventHandler
       the input window there too.
     */
     void pollInput() {
+      // Release any 'hold' events once the ROM has had time to see them
+      if(myClearEventsDelay > 0 && myState == EventHandlerState::EMULATION)
+      {
+        --myClearEventsDelay;
+        if(myClearEventsDelay == 0)
+          myEvent.clear();
+      }
+
       // The input window is measured on the system clock; pass the current
       // cycle (0 when no console is loaded, e.g. in the launcher, where no
       // controller reads occur)
@@ -399,6 +408,24 @@ class EventHandler
     }
 
     /**
+      Return whether the user can remap the given physical joystick;
+      Stelladaptor/2600-daptor devices always use the default mappings.
+    */
+    bool isPhysicalJoystickRemappable(int stick) const {
+      return myPJoyHandler->isRemappable(stick);
+    }
+
+  #ifdef GUI_SUPPORT
+    /**
+      Detect the joystick axis to be remapped.  Call 'start' and 'stop' when
+      remapping starts and stops, and 'update' regularly in between.
+    */
+    void startJoyAxisMapping() { myPJoyHandler->startAxisMapping(); }
+    void updateJoyAxisMapping() { myPJoyHandler->updateAxisMapping(); }
+    void stopJoyAxisMapping() { myPJoyHandler->stopAxisMapping(); }
+  #endif
+
+    /**
       Remove the physical joystick identified by 'name' from the joystick
       database, only if it is not currently active.
     */
@@ -406,7 +433,8 @@ class EventHandler
 
     /**
       Change the port of the physical joystick identified by 'name' in
-      the joystick database, only if it is not currently active.
+      the joystick database, only if it is currently active.  This also
+      moves its mappings to the new port.
     */
     void setPhysicalJoystickPortInDatabase(string_view name, PhysicalJoystick::Port port);
 
@@ -437,6 +465,13 @@ class EventHandler
 
     void saveKeyMapping();
     void saveJoyMapping();
+
+    /**
+      Remember all key and joystick mappings.  Changes made after that are
+      undone by 'restoreMapping', which does nothing once they are saved.
+    */
+    void backupMapping();
+    void restoreMapping();
 
     void exitLauncher();
     void exitEmulation(bool checkLauncher = false);
@@ -622,6 +657,11 @@ class EventHandler
 
     // Indicates whether the virtual joystick emulates 'impossible' directions
     bool myAllowAllDirectionsFlag{false};
+
+    // Emulated frames that 'hold' events stay active (about 0.5s), and how many
+    // are left; counted in frames, so input never depends on real time
+    static constexpr uInt32 CLEAR_EVENTS_FRAMES = 30;
+    uInt32 myClearEventsDelay{0};
 
     // Indicates whether or not we're in frying mode
     bool myFryingFlag{false};

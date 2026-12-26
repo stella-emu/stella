@@ -25,8 +25,9 @@ namespace {
 SimpleResampler::SimpleResampler(
   Resampler::Format formatFrom,
   Resampler::Format formatTo,
-  const Resampler::NextFragmentCallback& nextFragmentCallback)
-  : Resampler(formatFrom, formatTo, nextFragmentCallback)
+  const Resampler::NextFragmentCallback& nextFragmentCallback,
+  bool lowPassEnabled)
+  : Resampler(formatFrom, formatTo, nextFragmentCallback, lowPassEnabled)
 {
 }
 
@@ -40,6 +41,8 @@ void SimpleResampler::fillFragment(float* fragment, uInt32 length)
       myCurrentFragment = nextFragment;
       myFragmentIndex = 0;
       myIsUnderrun = false;
+
+      if (myLowPassEnabled) filterCurrentSample();
     }
   }
 
@@ -48,17 +51,32 @@ void SimpleResampler::fillFragment(float* fragment, uInt32 length)
     return;
   }
 
+  if (myLowPassEnabled)
+    resample<true>(fragment, length);
+  else
+    resample<false>(fragment, length);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+template<bool lowPass>
+void SimpleResampler::resample(float* fragment, uInt32 length)
+{
   const bool stereoIn  = myFormatFrom.stereo;
   const bool stereoOut = myFormatTo.stereo;
   const size_t outputSamples = stereoOut ? (length >> 1U) : length;
 
+  const auto input = [this](float filtered, size_t index) -> float {
+    if constexpr (lowPass)
+      return filtered;
+    else
+      return FLT(myCurrentFragment[index]) * SAMPLE_SCALE;
+  };
+
   // For the following math, remember that myTimeIndex = time * myFormatFrom.sampleRate * myFormatTo.sampleRate
   for (auto i = 0UZ; i < outputSamples; ++i) {
     if (stereoIn) {
-      const float sampleL = FLT(
-          myCurrentFragment[2*SZT(myFragmentIndex)]) * SAMPLE_SCALE;
-      const float sampleR = FLT(
-          myCurrentFragment[2*SZT(myFragmentIndex) + 1]) * SAMPLE_SCALE;
+      const float sampleL = input(myFilteredL, 2*SZT(myFragmentIndex));
+      const float sampleR = input(myFilteredR, 2*SZT(myFragmentIndex) + 1);
 
       if (stereoOut) {
         fragment[2*i] = sampleL;
@@ -67,7 +85,7 @@ void SimpleResampler::fillFragment(float* fragment, uInt32 length)
       else
         fragment[i] = (sampleL + sampleR) / 2.F;
     } else {
-      const auto sample = FLT(myCurrentFragment[myFragmentIndex]) * SAMPLE_SCALE;
+      const float sample = input(myFilteredL, myFragmentIndex);
 
       if (stereoOut)
         fragment[2*i] = fragment[2*i + 1] = sample;
@@ -80,21 +98,50 @@ void SimpleResampler::fillFragment(float* fragment, uInt32 length)
 
     // time >= 1 / myFormatFrom.sampleRate
     if (myTimeIndex >= myFormatTo.sampleRate) {
-      // myFragmentIndex += time * myFormatFrom.sampleRate
-      myFragmentIndex += myTimeIndex / myFormatTo.sampleRate;
+      uInt32 samplesToShift = myTimeIndex / myFormatTo.sampleRate;
       myTimeIndex %= myFormatTo.sampleRate;
-    }
 
-    if (myFragmentIndex >= myFormatFrom.fragmentSize) {
-      myFragmentIndex %= myFormatFrom.fragmentSize;
-
-      Int16* nextFragment = myNextFragmentCallback();
-      if (nextFragment)
-        myCurrentFragment = nextFragment;
-      else {
-        myUnderrunLogger.log();
-        myIsUnderrun = true;
+      if constexpr (lowPass) {
+        // The filter has to see every sample, including any skipped ones
+        while (samplesToShift-- > 0) {
+          if (++myFragmentIndex >= myFormatFrom.fragmentSize)
+            loadNextFragment();
+          filterCurrentSample();
+        }
+      } else {
+        // myFragmentIndex += time * myFormatFrom.sampleRate
+        myFragmentIndex += samplesToShift;
+        if (myFragmentIndex >= myFormatFrom.fragmentSize)
+          loadNextFragment();
       }
     }
   }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void SimpleResampler::loadNextFragment()
+{
+  myFragmentIndex %= myFormatFrom.fragmentSize;
+
+  Int16* nextFragment = myNextFragmentCallback();
+  if (nextFragment)
+    myCurrentFragment = nextFragment;
+  else {
+    myUnderrunLogger.log();
+    myIsUnderrun = true;
+  }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void SimpleResampler::filterCurrentSample()
+{
+  if (myFormatFrom.stereo) {
+    myFilteredL = myLowPassL.apply(
+        myCurrentFragment[2*SZT(myFragmentIndex)] * SAMPLE_SCALE);
+    myFilteredR = myLowPassR.apply(
+        myCurrentFragment[2*SZT(myFragmentIndex) + 1] * SAMPLE_SCALE);
+  }
+  else
+    myFilteredL = myLowPassL.apply(
+        myCurrentFragment[myFragmentIndex] * SAMPLE_SCALE);
 }

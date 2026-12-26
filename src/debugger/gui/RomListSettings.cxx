@@ -67,6 +67,10 @@ RomListSettings::RomListSettings(GuiObject* boss, const GUI::Font& font)
                                        RomListWidget::Cmd::AddressRelocation);
   myUseRelocation->setToolTip("Check to relocate calls out of address range.");
   wid.push_back(myUseRelocation);
+
+  myColors = new ButtonWidget(this, font, "Disassembly colors" + ELLIPSIS,
+                              RomListWidget::Cmd::DisasmColors);
+  wid.push_back(myColors);
   // NOLINTEND(cppcoreguidelines-prefer-member-initializer)
 
   addToFocusList(wid);
@@ -90,8 +94,8 @@ void RomListSettings::layout()
             HBORDER = Dialog::hBorder(),
             VGAP    = Dialog::vGap();
 
-  // The four action buttons form one column, so they share the widest one's width
-  GUI::alignButtons({mySetPC, myRuntoPC, mySetTimer, myDisassemble});
+  // The buttons form one column, so they share the widest one's width
+  GUI::alignButtons({mySetPC, myRuntoPC, mySetTimer, myDisassemble, myColors});
 
   auto root = std::make_unique<BoxLayout>(Dir::Vertical, 0, HBORDER, VBORDER);
   root->addAuto(anchoredItem(mySetPC));       root->addSpace(VGAP);
@@ -103,6 +107,8 @@ void RomListSettings::layout()
   root->addAuto(indentedItem(myShowAddresses, indent() / 2)); root->addSpace(VGAP);
   root->addAuto(indentedItem(myShowGFXBinary, indent() / 2)); root->addSpace(VGAP);
   root->addAuto(indentedItem(myUseRelocation, indent() / 2));
+  root->addSpace(VGAP * 3);
+  root->addAuto(anchoredItem(myColors));
 
   // No title bar (_th == 0); the dialog is exactly as large as its content
   const Common::Size natural = root->naturalSize();
@@ -199,6 +205,11 @@ void RomListSettings::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
     case RomListWidget::Cmd::AddressRelocation:
     {
       sendCommand(cmd, myUseRelocation->getState(), -1);
+      break;
+    }
+    case RomListWidget::Cmd::DisasmColors:
+    {
+      sendCommand(cmd, 0, -1);
       break;
     }
     default:

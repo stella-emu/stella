@@ -106,11 +106,6 @@ uInt8 CartridgeCTY::peek(uInt16 address)
   address &= 0x0FFFU;
   const uInt8 peekValue = myImage[myBankOffset + address];
 
-  // In debugger/bank-locked mode, we ignore all hotspots and in general
-  // anything that can change the internal state of the cart
-  if(hotspotsLocked())
-    return peekValue;
-
   // Check for aliasing to 'LDA #$F2'
   if(myLDAimmediate && peekValue == 0xF2)
   {
@@ -193,6 +188,12 @@ uInt8 CartridgeCTY::peek(uInt16 address)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 CartridgeCTY::peekOob(uInt16 address)
+{
+  return myImage[myBankOffset + (address & 0x0FFFU)];
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeCTY::poke(uInt16 address, uInt8 value)
 {
   const uInt16 pokeAddress = address;
@@ -251,10 +252,15 @@ bool CartridgeCTY::poke(uInt16 address, uInt8 value)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool CartridgeCTY::pokeOob(uInt16 address, uInt8 value)
+{
+  // The registers and RAM can be changed by the user, but skip the hotspots
+  return (address & 0x0FFFU) < 0x0040 && poke(address, value);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeCTY::bank(uInt16 bank, uInt16)
 {
-  if(hotspotsLocked()) return false;
-
   // Remember what bank we're in
   // Constrain to a valid bank so a corrupt bank value (e.g. from a
   // tampered save state) can never offset myImage[] out of bounds
@@ -393,8 +399,6 @@ uInt8 CartridgeCTY::ramReadWrite()
        passed to complete the operation on a real system (0.5 s for read,
        1 s for write).
   */
-
-  if(hotspotsLocked()) return 0xff;
 
   // First access sets the timer
   if(myRamAccessTimeout == 0)

@@ -105,15 +105,6 @@ class Cartridge : public Device
     */
     bool saveROM(const FSNode& out) const;
 
-    /**
-      Lock/unlock bankswitching and other hotspot capabilities. The debugger
-      will lock the hotspots before querying the cart state, otherwise reading
-      values could inadvertantly cause e.g. a bankswitch to occur.
-    */
-    void lockHotspots()   { myHotspotsLocked = true;  }
-    void unlockHotspots() { myHotspotsLocked = false; }
-    bool hotspotsLocked() const { return myHotspotsLocked; }
-
     void enableRandomHotspots(bool enable) { myRandomHotspots = enable; }
 
     /**
@@ -143,7 +134,7 @@ class Cartridge : public Device
 
       @return  The startup bank
     */
-    uInt16 startBank() const { return myStartBank; }
+    virtual uInt16 startBank() const { return myStartBank; }
 
     /**
       Set the function to use when we want to query the 'Cartridge.StartBank'
@@ -267,6 +258,16 @@ class Cartridge : public Device
       @return  The origin of the bank
     */
     virtual uInt16 bankOrigin(uInt16 bank, uInt16 PC = 0) const;
+
+    /**
+      Query the access flags recorded for a ROM bank, which doesn't have to
+      be mapped.
+
+      @param bank    The bank to query
+      @param offset  The offset within the bank
+      @return  The access flags, or NONE if there is no such address
+    */
+    Device::AccessType getBankAccessFlags(uInt16 bank, uInt16 offset) const;
 
     /**
       Get back the code read (program counter) access counters for a specific ROM scope
@@ -665,10 +666,6 @@ class Cartridge : public Device
   private:
     // The startup bank to use (where to look for the reset vector address)
     uInt16 myStartBank{0};
-
-    // If myHotspotsLocked is true, ignore attempts at bankswitching. This is used
-    // by the debugger, when disassembling/dumping ROM.
-    bool myHotspotsLocked{false};
 
     // Contains various info about this cartridge
     // This needs to be stored separately from child classes, since

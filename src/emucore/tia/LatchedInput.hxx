@@ -62,6 +62,11 @@ class LatchedInput : public Serializable
     uInt8 inpt(bool pinState);
 
     /**
+      Same as inpt(), but without capturing a low signal.
+     */
+    uInt8 inptOob(bool pinState) const;
+
+    /**
       Serializable methods (see that class for more information).
     */
     bool save(Serializer& out) const override;

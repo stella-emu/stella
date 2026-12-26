@@ -209,6 +209,7 @@ class CartridgeCDF : public CartridgeARM
       @return The byte at the specified address
     */
     uInt8 peek(uInt16 address) override;
+    uInt8 peekOob(uInt16 address) override;
 
     /**
       Change the byte at the specified address to the given value
@@ -218,6 +219,7 @@ class CartridgeCDF : public CartridgeARM
       @return  True if the poke changed the device address space, else false
     */
     bool poke(uInt16 address, uInt8 value) override;
+    bool pokeOob(uInt16 address, uInt8 value) override;
 
     /**
       Answer whether this is a PlusROM cart.  Note that until the
@@ -233,6 +235,13 @@ class CartridgeCDF : public CartridgeARM
       @param enable  Whether to enable the PlusROM support
     */
     void enablePlusROM(bool enable) override { myPlusROM->enable(enable); }
+
+  private:
+    /**
+      Shared implementation of the in-band and out-of-band writes. The
+      latter skip the hotspots, but still change the registers.
+    */
+    template<bool oob> bool pokeImpl(uInt16 address, uInt8 value);
 
   protected:
     /**

@@ -111,7 +111,7 @@ CartridgeBUS::CartridgeBUS(ByteSpan image, string_view md5,
 
   this->setInitialState();  // NOLINT(clang-analyzer-optin.cplusplus.VirtualCall)
 
-  myPlusROM = std::make_unique<PlusROM>(mySettings, *this);
+  myPlusROM = std::make_unique<PlusROM>(mySettings);
 
   // Determine whether we have a PlusROM cart
   myPlusROM->initialize(ByteSpan{myImage}.first(size));
@@ -254,11 +254,6 @@ uInt8 CartridgeBUS::peek(uInt16 address)
     address &= 0x0FFFU;
 
     uInt8 peekvalue = myProgramImage[myBankOffset + address];
-
-    // In debugger/bank-locked mode, we ignore all hotspots and in general
-    // anything that can change the internal state of the cart
-    if(hotspotsLocked())
-      return peekvalue;
 
     if (myBUSSubtype == BUSSubtype::BUS3)
     {
@@ -510,24 +505,48 @@ uInt8 CartridgeBUS::peek(uInt16 address)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeBUS::poke(uInt16 address, uInt8 value)
 {
-  // Is this a PlusROM?
-  if(myPlusROM->isValid() && myPlusROM->pokeHotspot(address, value))
-    return true;
+  return pokeImpl<false>(address, value);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool CartridgeBUS::pokeOob(uInt16 address, uInt8 value)
+{
+  return pokeImpl<true>(address, value);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+template<bool oob>
+bool CartridgeBUS::pokeImpl(uInt16 address, uInt8 value)
+{
+  if constexpr(!oob)
+  {
+    // Is this a PlusROM?
+    if(myPlusROM->isValid() && myPlusROM->pokeHotspot(address, value))
+      return true;
+  }
 
   if (!(address & 0x1000U))
   {
-    value &= busOverdrive(address);
+    if constexpr(!oob)
+      value &= busOverdrive(address);
 
     // Check for RAM or TIA mirroring
     const uInt16 lowAddress = address & 0x3ffU;
     if(lowAddress & 0x80U)
-      mySystem->m6532().poke(address, value);
+      oob ? mySystem->m6532().pokeOob(address, value)
+          : mySystem->m6532().poke(address, value);
     else if(!(lowAddress & 0x200U))
-      mySystem->tia().poke(address, value);
+      oob ? mySystem->tia().pokeOob(address, value)
+          : mySystem->tia().poke(address, value);
   }
   else
   {
     address &= 0x0FFFU;
+
+    // The hotspots for bankswitching follow the registers
+    if constexpr(oob)
+      if(address >= 0x0FF5)
+        return false;
 
     if (myBUSSubtype == BUSSubtype::BUS0)
     {
@@ -777,10 +796,27 @@ bool CartridgeBUS::poke(uInt16 address, uInt8 value)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 CartridgeBUS::peekOob(uInt16 address)
+{
+  // Skip the hotspots; the TIA and RIOT need out-of-band accesses too
+  if(!(address & 0x1000U))
+  {
+    const uInt16 lowAddress = address & 0x3ffU;
+
+    if(lowAddress & 0x80U)
+      return mySystem->m6532().peekOob(address);
+    else if(!(lowAddress & 0x200U))
+      return mySystem->tia().peekOob(address);
+
+    return 0;
+  }
+
+  return myProgramImage[myBankOffset + (address & 0x0FFFU)];
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeBUS::bank(uInt16 bank, uInt16)
 {
-  if(hotspotsLocked()) return false;
-
   // Remember what bank we're in
   // Constrain to a valid bank so a corrupt bank value (e.g. from a
   // tampered save state) can never offset myProgramImage[] out of bounds

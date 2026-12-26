@@ -820,6 +820,7 @@
     <ClCompile Include="..\..\common\StateManager.cxx" />
     <ClCompile Include="..\..\common\ThreadDebugging.cxx" />
     <ClCompile Include="..\..\common\TimerManager.cxx" />
+    <ClCompile Include="..\..\common\UpdateChecker.cxx" />
     <ClCompile Include="..\..\common\tv_filters\AtariNTSC.cxx" />
     <ClCompile Include="..\..\common\tv_filters\NTSCFilter.cxx" />
     <ClCompile Include="..\..\common\VideoModeHandler.cxx" />
@@ -1217,6 +1218,7 @@
     <ClCompile Include="..\..\gui\TimeMachineDialog.cxx" />
     <ClCompile Include="..\..\gui\ToolTip.cxx" />
     <ClCompile Include="..\..\gui\UndoHandler.cxx" />
+    <ClCompile Include="..\..\gui\UpdateDialog.cxx" />
     <ClCompile Include="..\..\gui\WhatsNewDialog.cxx" />
     <ClCompile Include="..\..\gui\WrappedTextWidget.cxx" />
     <ClCompile Include="..\..\lib\sqlite\source\sqlite3.c">
@@ -1238,6 +1240,7 @@
     <ClCompile Include="OSystemWINDOWS.cxx" />
     <ClCompile Include="..\..\common\PNGLibrary.cxx" />
     <ClCompile Include="SerialPortWINDOWS.cxx" />
+    <ClCompile Include="HttpsClientWINDOWS.cxx" />
     <ClCompile Include="..\..\common\SoundSDL.cxx" />
     <ClCompile Include="..\..\emucore\AtariVox.cxx" />
     <ClCompile Include="..\..\emucore\Booster.cxx" />
@@ -2213,6 +2216,7 @@
     <ClInclude Include="..\..\common\audio\ConvolutionBuffer.hxx" />
     <ClInclude Include="..\..\common\audio\HighPass.hxx" />
     <ClInclude Include="..\..\common\audio\LanczosResampler.hxx" />
+    <ClInclude Include="..\..\common\audio\LowPass.hxx" />
     <ClInclude Include="..\..\common\audio\Resampler.hxx" />
     <ClInclude Include="..\..\common\audio\SimpleResampler.hxx" />
     <ClInclude Include="..\..\common\Base.hxx" />
@@ -2227,6 +2231,7 @@
     <ClInclude Include="..\..\common\FSNodeFactory.hxx" />
     <ClInclude Include="..\..\common\FSNodeZIP.hxx" />
     <ClInclude Include="..\..\common\HighScoresManager.hxx" />
+    <ClInclude Include="..\..\common\HttpsClient.hxx" />
     <ClInclude Include="..\..\common\JoyMap.hxx" />
     <ClInclude Include="..\..\common\JPGLibrary.hxx" />
     <ClInclude Include="..\..\common\jsonDefinitions.hxx" />
@@ -2271,6 +2276,7 @@
     <ClInclude Include="..\..\common\StringParser.hxx" />
     <ClInclude Include="..\..\common\ThreadDebugging.hxx" />
     <ClInclude Include="..\..\common\TimerManager.hxx" />
+    <ClInclude Include="..\..\common\UpdateChecker.hxx" />
     <ClInclude Include="..\..\common\tv_filters\AtariNTSC.hxx" />
     <ClInclude Include="..\..\common\tv_filters\NTSCFilter.hxx" />
     <ClInclude Include="..\..\common\Variant.hxx" />
@@ -2706,6 +2712,7 @@
     <ClInclude Include="..\..\gui\TimeMachineDialog.hxx" />
     <ClInclude Include="..\..\gui\ToolTip.hxx" />
     <ClInclude Include="..\..\gui\UndoHandler.hxx" />
+    <ClInclude Include="..\..\gui\UpdateDialog.hxx" />
     <ClInclude Include="..\..\gui\WhatsNewDialog.hxx" />
     <ClInclude Include="..\..\gui\WrappedTextWidget.hxx" />
     <ClInclude Include="..\..\lib\dr_libs\dr_mp3.h" />
@@ -2730,9 +2737,11 @@
     <ClInclude Include="OSystemWINDOWS.hxx" />
     <ClInclude Include="..\..\common\PNGLibrary.hxx" />
     <ClInclude Include="SerialPortWINDOWS.hxx" />
+    <ClInclude Include="HttpsClientWINDOWS.hxx" />
     <ClInclude Include="..\..\common\SoundSDL.hxx" />
     <ClInclude Include="..\..\common\Stack.hxx" />
     <ClInclude Include="..\..\common\Version.hxx" />
+    <ClInclude Include="..\..\common\VersionCompare.hxx" />
     <ClInclude Include="..\..\emucore\AtariVox.hxx" />
     <ClInclude Include="..\..\emucore\Booster.hxx" />
     <ClInclude Include="..\..\emucore\Cart.hxx" />

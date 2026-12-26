@@ -207,9 +207,10 @@ class System : public Serializable
 
     /**
       Read the byte at the specified address out-of-band (e.g. from the
-      debugger or high-score manager).  Skips bus-stuffing overdrive and
-      calls the device's peekOob() so it can suppress emulation side-effects.
-      Access flags are still recorded, but access counters are not increased.
+      debugger or high-score manager).  Skips bus-stuffing overdrive, leaves
+      the data bus state alone and calls the device's peekOob() so it can
+      suppress emulation side-effects.  Access flags are still recorded, but
+      access counters are not increased.
 
       @param address  The address to read
       @param flags    Access type hint for the debugger (CODE, DATA, GFX, etc.)
@@ -236,9 +237,10 @@ class System : public Serializable
 
     /**
       Write a byte to the specified address out-of-band (e.g. from the
-      debugger).  Skips bus-stuffing overdrive and calls the device's
-      pokeOob() so it can suppress emulation side-effects.  Access flags
-      are still recorded, but access counters are not increased.
+      debugger).  Skips bus-stuffing overdrive, leaves the data bus state
+      alone and calls the device's pokeOob() so it can suppress emulation
+      side-effects.  Access flags are still recorded, but access counters
+      are not increased.
 
       @param address  The address to write
       @param value    The byte to write
@@ -248,18 +250,6 @@ class System : public Serializable
     {
       pokeImpl<true>(address, value, flags);
     }
-
-    /**
-      Lock/unlock the data bus. When the bus is locked, peek() and
-      poke() don't update the bus state. The bus should be unlocked
-      while the CPU is running (normal emulation, or when the debugger
-      is stepping/advancing). It should be locked while the debugger
-      is active but not running the CPU. This is so the debugger can
-      use System.peek() to examine memory/registers without changing
-      the state of the system.
-    */
-    void lockDataBus()   { myDataBusLocked = true;  }
-    void unlockDataBus() { myDataBusLocked = false; }
 
   #ifdef DEBUGGER_SUPPORT
     /**
@@ -517,11 +507,6 @@ class System : public Serializable
     // The current state of the Data Bus
     uInt8 myDataBusState{0};
 
-    // Whether or not peek() updates the data bus state. This
-    // is true during normal emulation, and false when the
-    // debugger is active.
-    bool myDataBusLocked{false};
-
     // Whether autodetection is currently running (ie, the emulation
     // core is attempting to autodetect display settings, cart modes, etc)
     // Some parts of the codebase need to act differently in such a case
@@ -580,9 +565,7 @@ inline uInt8 System::peekImpl(uInt16 addr, Device::AccessType flags)
     return val;
   }();
 
-#ifdef DEBUGGER_SUPPORT
-  if(!myDataBusLocked)
-#endif
+  if constexpr(!oob)
     myDataBusState = result;
 
   return result;
@@ -632,9 +615,7 @@ inline void System::pokeImpl(uInt16 addr, uInt8 value, Device::AccessType flags)
       myPageIsDirtyTable[page] = access.device->poke(addr, value);
   }
 
-#ifdef DEBUGGER_SUPPORT
-  if(!myDataBusLocked)
-#endif
+  if constexpr(!oob)
     myDataBusState = value;
 }
 

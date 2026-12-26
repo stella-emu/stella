@@ -47,7 +47,7 @@ bool CartridgeFA2::checkSwitchBank(uInt16 address, uInt8)
 uInt8 CartridgeFA2::peek(uInt16 address)
 {
   // Load/save RAM to/from Harmony cart flash
-  if((address & ROM_MASK) == 0x0FF4 && myImage.size() == 28_KB && !hotspotsLocked())
+  if((address & ROM_MASK) == 0x0FF4 && myImage.size() == 28_KB)
     return ramReadWrite();
 
   return CartridgeEnhanced::peek(address);
@@ -59,7 +59,7 @@ bool CartridgeFA2::poke(uInt16 address, uInt8 value)
   if((address & ROM_MASK) == 0x0FF4)
   {
     // Load/save RAM to/from Harmony cart flash
-    if(myImage.size() == 28_KB && !hotspotsLocked())
+    if(myImage.size() == 28_KB)
       ramReadWrite();
     return false;
   }

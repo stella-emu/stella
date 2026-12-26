@@ -134,7 +134,7 @@ void Driving::updateControllerAxes()
   // Analog events (from joystick axes)
   const int a_axis = myEvent.get(myAnalogEvent);
 
-  if(abs(a_axis) > Controller::analogDeadZone())
+  if(abs(a_axis) > std::max(Controller::analogDeadZone(), MIN_DEAD_ZONE))
   {
     /* a_axis is in -2^15 to +2^15-1; adding 1 when non-negative and
        dividing by 2^9 gives us -2^6 to +2^6, which gives us the same
@@ -212,6 +212,33 @@ void Driving::updateStelladaptorAxes()
     myCounter = (myGrayIndex + 0.5F) * 4.F / SENSITIVITY;
     myCounterHires = myCounter * 64;
   }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool Driving::save(Serializer& out) const
+{
+  out.putInt(myCounter);
+  out.putInt(myCounterHires);
+  out.putInt(myLastCCWEvent);
+  out.putInt(myLastCWEvent);
+  out.putInt(myGrayIndex);
+  out.putInt(myLastYaxis);
+
+  return Controller::save(out);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool Driving::load(Serializer& in)
+{
+  myCounter = I32(in.getInt());
+  myCounterHires = I32(in.getInt());
+  myLastCCWEvent = I32(in.getInt());
+  myLastCWEvent = I32(in.getInt());
+  // Indexes the gray code table, so keep it in range
+  myGrayIndex = in.getInt() & 0b11U;
+  myLastYaxis = I32(in.getInt());
+
+  return Controller::load(in);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

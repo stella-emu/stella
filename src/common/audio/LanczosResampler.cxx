@@ -48,8 +48,9 @@ LanczosResampler::LanczosResampler(
     Resampler::Format formatFrom,
     Resampler::Format formatTo,
     const Resampler::NextFragmentCallback& nextFragmentCallback,
-    uInt32 kernelParameter)
-  : Resampler(formatFrom, formatTo, nextFragmentCallback),
+    uInt32 kernelParameter,
+    bool lowPassEnabled)
+  : Resampler(formatFrom, formatTo, nextFragmentCallback, lowPassEnabled),
     // In order to find the number of kernels we need to precompute, we need to
     // find N minimal such that
     //
@@ -131,6 +132,16 @@ void LanczosResampler::fillFragment(float* fragment, uInt32 length)
     return;
   }
 
+  if (myLowPassEnabled)
+    resample<true>(fragment, length);
+  else
+    resample<false>(fragment, length);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+template<bool lowPass>
+void LanczosResampler::resample(float* fragment, uInt32 length)
+{
   const bool stereoIn  = myFormatFrom.stereo;
   const bool stereoOut = myFormatTo.stereo;
   const size_t outputSamples = stereoOut ? (length >> 1U) : length;
@@ -166,24 +177,35 @@ void LanczosResampler::fillFragment(float* fragment, uInt32 length)
     if (samplesToShift == 0) continue;
 
     myTimeIndex %= myFormatTo.sampleRate;
-    shiftSamples(samplesToShift);
+    shiftSamples<lowPass>(samplesToShift);
   }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+template<bool lowPass>
 FORCE_INLINE void LanczosResampler::shiftSamples(uInt32 samplesToShift)
 {
   const bool stereoIn  = myFormatFrom.stereo;
 
+  const auto input = [](LowPass& filter, Int16 value) -> float {
+    const float sample = value * SAMPLE_SCALE;
+
+    if constexpr (lowPass)
+      return filter.apply(sample);
+    else
+      return sample;
+  };
+
   while (samplesToShift-- > 0) {
     if (stereoIn) {
       myBufferL->shift(myHighPassL.apply(
-        myCurrentFragment[2 * SZT(myFragmentIndex)] * SAMPLE_SCALE));
+        input(myLowPassL, myCurrentFragment[2 * SZT(myFragmentIndex)])));
       myBufferR->shift(myHighPassR.apply(
-        myCurrentFragment[2 * SZT(myFragmentIndex) + 1] * SAMPLE_SCALE));
+        input(myLowPassR, myCurrentFragment[2 * SZT(myFragmentIndex) + 1])));
     }
     else
-      myBuffer->shift(myHighPass.apply(myCurrentFragment[myFragmentIndex] * SAMPLE_SCALE));
+      myBuffer->shift(myHighPass.apply(
+        input(myLowPassL, myCurrentFragment[myFragmentIndex])));
 
     ++myFragmentIndex;
 

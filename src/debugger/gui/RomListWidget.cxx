@@ -59,9 +59,8 @@ RomListWidget::RomListWidget(GuiObject* boss, const GUI::Font& lfont,
   // Add settings menu
   myMenu = std::make_unique<RomListSettings>(this, lfont);
 
-  // Initial disassembly colour map
-  // TODO: re-enable the disassembly colour dialog once it is complete
-  // myDisasmColorsDialog = std::make_unique<DisasmColorsDialog>(this, lfont);
+  // Add disassembly colour dialog, and load the initial colour map
+  myDisasmColorsDialog = std::make_unique<DisasmColorsDialog>(this, lfont);
   loadDisasmColorMap();
 
   // rowheight is determined by largest item on a line, so the row count that
@@ -603,38 +602,7 @@ bool RomListWidget::changedToolTip(const Common::Point& oldPos,
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void RomListWidget::loadDisasmColorMap()
 {
-  // Index 0 (Default role) always uses the UI text colour, never the palette
-  myDisasmColorMap[0] = CartDebug::DISASM_COLOR_TEXT;
-
-  const string raw = instance().settings().getString("dis.color");
-  if(raw.empty())
-  {
-    for(int i = 1; i <= CartDebug::NUM_DISASM_ROLES; ++i)
-      myDisasmColorMap[i] = CartDebug::ourDisasmThemes[0].map[i];
-    return;
-  }
-
-  std::istringstream ss(raw);
-  string token;
-  int i = 1;
-  while(i <= CartDebug::NUM_DISASM_ROLES && std::getline(ss, token, ','))
-  {
-    try
-    {
-      const auto v = U8(std::stoi(token));
-      myDisasmColorMap[i] = (v == CartDebug::DISASM_COLOR_TEXT || v <= 15)
-                            ? v
-                            : CartDebug::ourDisasmThemes[0].map[i];
-    }
-    catch(...)
-    {
-      myDisasmColorMap[i] = CartDebug::ourDisasmThemes[0].map[i];
-    }
-    ++i;
-  }
-  // Fill any roles not covered by a short/malformed string
-  for(; i <= CartDebug::NUM_DISASM_ROLES; ++i)
-    myDisasmColorMap[i] = CartDebug::ourDisasmThemes[0].map[i];
+  myDisasmColorMap = DisasmColorsDialog::colorMap(instance().settings());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -725,7 +693,7 @@ void RomListWidget::drawWidget(bool hilite)
       {
         // Draw disassembly only
         s.drawString(_font, dlist[pos].disasm, xpos + _labelWidth, ypos,
-                      noCodeDisasmW - 4, kTextColor);
+                      noCodeDisasmW - 4, segColor(dlist[pos].operandColor));
       }
 
       // Draw separator
@@ -751,7 +719,7 @@ void RomListWidget::drawWidget(bool hilite)
     {
       // Draw disassembly, giving it all remaining horizontal space
       s.drawString(_font, dlist[pos].disasm, xpos + _labelWidth, ypos,
-                    noTypeDisasmW, textColor);
+                    noTypeDisasmW, segColor(dlist[pos].operandColor));
     }
   }
 }

@@ -100,30 +100,13 @@ uInt8 Cartridge4A50::peek(uInt16 address)
   }
   else
   {
-    if((address & 0x1800U) == 0x1000)           // 2K region from 0x1000 - 0x17ff
-    {
-      value = myIsRomLow ? myImage[(address & 0x7ffU) + mySliceLow]
-                         : myRAM[(address & 0x7ffU) + mySliceLow];
-    }
-    else if(((address & 0x1fffU) >= 0x1800) &&  // 1.5K region from 0x1800 - 0x1dff
-            ((address & 0x1fffU) <= 0x1dff))
-    {
-      value = myIsRomMiddle ? myImage[(address & 0x7ffU) + mySliceMiddle + 0x10000]
-                            : myRAM[(address & 0x7ffU) + mySliceMiddle];
-    }
-    else if((address & 0x1f00U) == 0x1e00)      // 256B region from 0x1e00 - 0x1eff
-    {
-      value = myIsRomHigh ? myImage[(address & 0xffU) + mySliceHigh + 0x10000]
-                          : myRAM[(address & 0xffU) + mySliceHigh];
-    }
-    else if((address & 0x1f00U) == 0x1f00)      // 256B region from 0x1f00 - 0x1fff
-    {
-      value = myImage[(address & 0xffU) + 0x1ff00];
-      if(!hotspotsLocked() && ((myLastData & 0xe0U) == 0x60) &&
-         ((myLastAddress >= 0x1000) || (myLastAddress < 0x200)))
-        mySliceHigh = (mySliceHigh & 0xf0ffU) | ((address & 0x8U) << 8U) |
-                      ((address & 0x70U) << 4U);
-    }
+    value = readCart(address);
+
+    if((address & 0x1f00U) == 0x1f00 &&         // 256B region from 0x1f00 - 0x1fff
+       ((myLastData & 0xe0U) == 0x60) &&
+       ((myLastAddress >= 0x1000) || (myLastAddress < 0x200)))
+      mySliceHigh = (mySliceHigh & 0xf0ffU) | ((address & 0x8U) << 8U) |
+                    ((address & 0x70U) << 4U);
   }
   myLastData = value;
   myLastAddress = address & 0x1fffU;
@@ -147,34 +130,11 @@ bool Cartridge4A50::poke(uInt16 address, uInt8 value)
   }
   else
   {
-    if((address & 0x1800U) == 0x1000)           // 2K region at 0x1000 - 0x17ff
-    {
-      if(!myIsRomLow)
-      {
-        myRAM[(address & 0x7ffU) + mySliceLow] = value;
-        myBankChanged = true;
-      }
-    }
-    else if(((address & 0x1fffU) >= 0x1800) &&  // 1.5K region at 0x1800 - 0x1dff
-            ((address & 0x1fffU) <= 0x1dff))
-    {
-      if(!myIsRomMiddle)
-      {
-        myRAM[(address & 0x7ffU) + mySliceMiddle] = value;
-        myBankChanged = true;
-      }
-    }
-    else if((address & 0x1f00U) == 0x1e00)      // 256B region at 0x1e00 - 0x1eff
-    {
-      if(!myIsRomHigh)
-      {
-        myRAM[(address & 0xffU) + mySliceHigh] = value;
-        myBankChanged = true;
-      }
-    }
-    else if((address & 0x1f00U) == 0x1f00 &&    // 256B region at 0x1f00 - 0x1fff
-            !hotspotsLocked() && ((myLastData & 0xe0U) == 0x60) &&
-            ((myLastAddress >= 0x1000) || (myLastAddress < 0x200)))
+    writeCart(address, value);
+
+    if((address & 0x1f00U) == 0x1f00 &&         // 256B region at 0x1f00 - 0x1fff
+       ((myLastData & 0xe0U) == 0x60) &&
+       ((myLastAddress >= 0x1000) || (myLastAddress < 0x200)))
     {
       mySliceHigh = (mySliceHigh & 0xf0ffU) | ((address & 0x8U) << 8U) |
                     ((address & 0x70U) << 4U);
@@ -185,6 +145,86 @@ bool Cartridge4A50::poke(uInt16 address, uInt8 value)
   myLastAddress = address & 0x1fffU;
 
   return myBankChanged;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 Cartridge4A50::peekOob(uInt16 address)
+{
+  // Skip the hotspots; the TIA and RIOT need out-of-band accesses too
+  if(!(address & 0x1000U))
+  {
+    const uInt16 lowAddress = address & 0x3ffU;
+
+    if(lowAddress & 0x80U)
+      return mySystem->m6532().peekOob(address);
+    else if(!(lowAddress & 0x200U))
+      return mySystem->tia().peekOob(address);
+
+    return 0;
+  }
+
+  return readCart(address);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool Cartridge4A50::pokeOob(uInt16 address, uInt8 value)
+{
+  if(!(address & 0x1000U))
+  {
+    const uInt16 lowAddress = address & 0x3ffU;
+
+    if(lowAddress & 0x80U)
+      return mySystem->m6532().pokeOob(address, value);
+    else if(!(lowAddress & 0x200U))
+      return mySystem->tia().pokeOob(address, value);
+
+    return false;
+  }
+
+  return writeCart(address, value);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 Cartridge4A50::readCart(uInt16 address) const
+{
+  if((address & 0x1800U) == 0x1000)           // 2K region from 0x1000 - 0x17ff
+    return myIsRomLow ? myImage[(address & 0x7ffU) + mySliceLow]
+                      : myRAM[(address & 0x7ffU) + mySliceLow];
+  else if((address & 0x1fffU) <= 0x1dff)      // 1.5K region from 0x1800 - 0x1dff
+    return myIsRomMiddle ? myImage[(address & 0x7ffU) + mySliceMiddle + 0x10000]
+                         : myRAM[(address & 0x7ffU) + mySliceMiddle];
+  else if((address & 0x1f00U) == 0x1e00)      // 256B region from 0x1e00 - 0x1eff
+    return myIsRomHigh ? myImage[(address & 0xffU) + mySliceHigh + 0x10000]
+                       : myRAM[(address & 0xffU) + mySliceHigh];
+  else                                        // 256B region from 0x1f00 - 0x1fff
+    return myImage[(address & 0xffU) + 0x1ff00];
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool Cartridge4A50::writeCart(uInt16 address, uInt8 value)
+{
+  if((address & 0x1800U) == 0x1000)           // 2K region at 0x1000 - 0x17ff
+  {
+    if(myIsRomLow)
+      return false;
+    myRAM[(address & 0x7ffU) + mySliceLow] = value;
+  }
+  else if((address & 0x1fffU) <= 0x1dff)      // 1.5K region at 0x1800 - 0x1dff
+  {
+    if(myIsRomMiddle)
+      return false;
+    myRAM[(address & 0x7ffU) + mySliceMiddle] = value;
+  }
+  else if((address & 0x1f00U) == 0x1e00)      // 256B region at 0x1e00 - 0x1eff
+  {
+    if(myIsRomHigh)
+      return false;
+    myRAM[(address & 0xffU) + mySliceHigh] = value;
+  }
+  else                                        // 256B region at 0x1f00 - 0x1fff
+    return false;
+
+  return myBankChanged = true;
 }
 
 #ifdef DEBUGGER_SUPPORT
@@ -255,8 +295,6 @@ void Cartridge4A50::setAccessFlags(uInt16 address, Device::AccessType flags)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Cartridge4A50::checkBankSwitch(uInt16 address, uInt8 value)
 {
-  if(hotspotsLocked()) return;
-
   // This scheme contains so many hotspots that it's easier to just check
   // all of them
   if(((myLastData & 0xe0U) == 0x60) &&      // Switch lower/middle/upper bank

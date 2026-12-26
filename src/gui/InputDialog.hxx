@@ -64,6 +64,8 @@ class InputDialog : public Dialog
     void handleJoyUp(int stick, int button) override;
     void handleJoyAxis(int stick, JoyAxis axis, JoyDir adir, int button) override;
     bool handleJoyHat(int stick, int hat, JoyHatDir hdir, int button) override;
+    // UIReload (e.g. a device plugged/unplugged) refreshes the event mapper
+    void handleEvent(Event::Type event) override;
     void handleCommand(CommandSender* sender, GuiCmd::Code cmd, int data, int id) override;
 
   private:

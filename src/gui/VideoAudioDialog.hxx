@@ -240,6 +240,7 @@ class VideoAudioDialog : public Dialog
     LabelWidget*    myTiaVolumeSliderLbl{nullptr};
     SliderWidget*   myTiaVolumeSlider{nullptr};
     CheckboxWidget* myStereoSoundCheckbox{nullptr};
+    CheckboxWidget* myLowPassCheckbox{nullptr};
     LabelWidget*    myModePopupLbl{nullptr};
     PopUpWidget*    myModePopup{nullptr};
     LabelWidget*    myFreqPopupLbl{nullptr};

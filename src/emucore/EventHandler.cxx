@@ -32,7 +32,6 @@
 #include "Sound.hxx"
 #include "StateManager.hxx"
 #include "RewindManager.hxx"
-#include "TimerManager.hxx"
 #include "GlobalKeyHandler.hxx"
 #ifdef GUI_SUPPORT
 #include "HighScoresManager.hxx"
@@ -95,7 +94,7 @@ void EventHandler::initialize()
   setActionMappings(EventMode::kMenuMode);
 
   Controller::setDigitalDeadZone(myOSystem.settings().getInt("joydeadzone"));
-  Controller::setAnalogDeadZone(myOSystem.settings().getInt("adeadzone"));
+  Controller::setAnalogDeadZone(myOSystem.settings().getInt("paddledeadzone"));
   Paddles::setAnalogLinearity(myOSystem.settings().getInt("plinear"));
   Paddles::setDejitterDiff(myOSystem.settings().getInt("dejitter.diff"));
   Paddles::setDejitterBase(myOSystem.settings().getInt("dejitter.base"));
@@ -116,10 +115,10 @@ void EventHandler::initialize()
   DialogContainer::setDoubleClickDelay(myOSystem.settings().getInt("mdouble"));
 
   // Input delay
-  DialogContainer::setControllerDelay(myOSystem.settings().getInt("inpDelay"));
+  DialogContainer::setControllerDelay(myOSystem.settings().getInt("ctrldelay"));
 
   // Input rate
-  DialogContainer::setControllerRate(myOSystem.settings().getInt("inpRate"));
+  DialogContainer::setControllerRate(myOSystem.settings().getInt("ctrlrate"));
 #endif
 
   // Integer to string conversions (for HEX) use upper or lower-case
@@ -136,11 +135,9 @@ void EventHandler::reset(EventHandlerState state)
 #endif
   myFryingFlag = false;
 
-  // Reset events almost immediately after starting emulation mode
-  // We wait a little while (0.5s), since 'hold' events may be present,
-  // and we want time for the ROM to process them
-  if(state == EventHandlerState::EMULATION)
-    myOSystem.timer().setTimeout([&ev = myEvent] { ev.clear(); }, 500);
+  // Any 'hold' events are set after this
+  myClearEventsDelay = 0;
+
   // Toggle 7800 mode
   set7800Mode();
 }
@@ -168,6 +165,9 @@ void EventHandler::removePhysicalJoystick(int id)
 #ifdef JOYSTICK_SUPPORT
   myPJoyHandler->remove(id);
 
+  setActionMappings(EventMode::kEmulationMode);
+  setActionMappings(EventMode::kMenuMode);
+
 #ifdef GUI_SUPPORT
   if(myOverlay)
     myOverlay->handleEvent(Event::UIReload);
@@ -180,6 +180,9 @@ void EventHandler::mapStelladaptors(string_view saport)
 {
 #ifdef JOYSTICK_SUPPORT
   myPJoyHandler->mapStelladaptors(saport);
+
+  setActionMappings(EventMode::kEmulationMode);
+  setActionMappings(EventMode::kMenuMode);
 #endif
 }
 
@@ -1924,36 +1927,42 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void EventHandler::handleConsoleStartupEvents()
 {
+  // Give the ROM time to process a 'hold' event before releasing it
+  const auto hold = [this](Event::Type event) {
+    handleEvent(event);
+    myClearEventsDelay = CLEAR_EVENTS_FRAMES;
+  };
+
   if(myOSystem.settings().getBool("holdreset"))
-    handleEvent(Event::ConsoleReset);
+    hold(Event::ConsoleReset);
 
   if(myOSystem.settings().getBool("holdselect"))
-    handleEvent(Event::ConsoleSelect);
+    hold(Event::ConsoleSelect);
 
   const string_view holdjoy0 = myOSystem.settings().getString("holdjoy0");
 
   if(BSPF::containsIgnoreCase(holdjoy0, "U"))
-    handleEvent(Event::LeftJoystickUp);
+    hold(Event::LeftJoystickUp);
   if(BSPF::containsIgnoreCase(holdjoy0, "D"))
-    handleEvent(Event::LeftJoystickDown);
+    hold(Event::LeftJoystickDown);
   if(BSPF::containsIgnoreCase(holdjoy0, "L"))
-    handleEvent(Event::LeftJoystickLeft);
+    hold(Event::LeftJoystickLeft);
   if(BSPF::containsIgnoreCase(holdjoy0, "R"))
-    handleEvent(Event::LeftJoystickRight);
+    hold(Event::LeftJoystickRight);
   if(BSPF::containsIgnoreCase(holdjoy0, "F"))
-    handleEvent(Event::LeftJoystickFire);
+    hold(Event::LeftJoystickFire);
 
   const string_view holdjoy1 = myOSystem.settings().getString("holdjoy1");
   if(BSPF::containsIgnoreCase(holdjoy1, "U"))
-    handleEvent(Event::RightJoystickUp);
+    hold(Event::RightJoystickUp);
   if(BSPF::containsIgnoreCase(holdjoy1, "D"))
-    handleEvent(Event::RightJoystickDown);
+    hold(Event::RightJoystickDown);
   if(BSPF::containsIgnoreCase(holdjoy1, "L"))
-    handleEvent(Event::RightJoystickLeft);
+    hold(Event::RightJoystickLeft);
   if(BSPF::containsIgnoreCase(holdjoy1, "R"))
-    handleEvent(Event::RightJoystickRight);
+    hold(Event::RightJoystickRight);
   if(BSPF::containsIgnoreCase(holdjoy1, "F"))
-    handleEvent(Event::RightJoystickFire);
+    hold(Event::RightJoystickFire);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -2244,6 +2253,7 @@ void EventHandler::setPhysicalJoystickPortInDatabase(string_view name,
 {
 #ifdef JOYSTICK_SUPPORT
   myPJoyHandler->setPort(name, port);
+  setActionMappings(EventMode::kEmulationMode);
 #endif
 }
 
@@ -2264,6 +2274,9 @@ bool EventHandler::addJoyMapping(Event::Type event, EventMode mode,
 {
 #ifdef JOYSTICK_SUPPORT
   const bool mapped = myPJoyHandler->addJoyMapping(event, mode, stick, button, axis, adir);
+  // update running emulation mapping too
+  if(mapped)
+    myPJoyHandler->enableEmulationMappings();
   if (mapped && updateMenus)
     setActionMappings(mode);
 
@@ -2280,6 +2293,9 @@ bool EventHandler::addJoyHatMapping(Event::Type event, EventMode mode,
 {
 #ifdef JOYSTICK_SUPPORT
   const bool mapped = myPJoyHandler->addJoyHatMapping(event, mode, stick, button, hat, dir);
+  // update running emulation mapping too
+  if(mapped)
+    myPJoyHandler->enableEmulationMappings();
   if (mapped && updateMenus)
     setActionMappings(mode);
 
@@ -2298,6 +2314,8 @@ void EventHandler::eraseMapping(Event::Type event, EventMode mode)
 #ifdef JOYSTICK_SUPPORT
   // Erase the joystick mapping arrays
   myPJoyHandler->eraseMapping(event, mode);
+  // update running emulation mapping too
+  myPJoyHandler->enableEmulationMappings();
 #endif
 
   setActionMappings(mode);
@@ -2337,6 +2355,29 @@ void EventHandler::saveJoyMapping()
 #ifdef JOYSTICK_SUPPORT
   myPJoyHandler->saveMapping();
 #endif
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void EventHandler::backupMapping()
+{
+  myPKeyHandler->backupMapping();
+#ifdef JOYSTICK_SUPPORT
+  myPJoyHandler->backupMapping();
+#endif
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void EventHandler::restoreMapping()
+{
+  if(!myPKeyHandler->restoreMapping())
+    return;
+
+#ifdef JOYSTICK_SUPPORT
+  myPJoyHandler->restoreMapping();
+#endif
+
+  setActionMappings(EventMode::kEmulationMode);
+  setActionMappings(EventMode::kMenuMode);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -2798,6 +2839,9 @@ void EventHandler::enterPlayBackMode()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void EventHandler::setState(EventHandlerState state)
 {
+  // If the input settings are still open, this is the same as cancelling them
+  restoreMapping();
+
   myState = state;
 
   // Normally, the usage of modifier keys is determined by 'modcombo'
@@ -2870,6 +2914,9 @@ void EventHandler::setState(EventHandlerState state)
   // Erase any previously set events, since a state change implies
   // that old events are now invalid
   myEvent.clear();
+#ifdef JOYSTICK_SUPPORT
+  myPJoyHandler->clearEvents();
+#endif
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -2947,6 +2994,8 @@ void EventHandler::confirmExitEmulation(bool quitApp)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void EventHandler::doQuit()
 {
+  // Don't save changes when the input settings are still open
+  restoreMapping();
   saveKeyMapping();
   saveJoyMapping();
   if(myState != EventHandlerState::LAUNCHER)
@@ -3168,10 +3217,10 @@ EventHandler::EmulActionList EventHandler::ourEmulActionList = { {
   { Event::VolumeIncrease,          "Increase volume"                       },
 
   // Devices & Ports:
-  { Event::DecreaseDeadzone,        "Decrease digital dead zone"            },
-  { Event::IncreaseDeadzone,        "Increase digital dead zone"            },
-  { Event::DecAnalogDeadzone,       "Decrease analog dead zone"             },
-  { Event::IncAnalogDeadzone,       "Increase analog dead zone"             },
+  { Event::DecreaseDeadzone,        "Decrease joystick dead zone"           },
+  { Event::IncreaseDeadzone,        "Increase joystick dead zone"           },
+  { Event::DecAnalogDeadzone,       "Decrease paddle/driving dead zone"     },
+  { Event::IncAnalogDeadzone,       "Increase paddle/driving dead zone"     },
   { Event::DecAnalogSense,          "Decrease analog paddle sensitivity"    },
   { Event::IncAnalogSense,          "Increase analog paddle sensitivity"    },
   { Event::DecAnalogLinear,         "Decrease analog paddle linearity"      },

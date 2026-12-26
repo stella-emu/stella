@@ -113,7 +113,7 @@ uInt8 Cartridge::peekRAM(uInt8& dest, uInt16 address)
   // Reading from the write port triggers an unwanted write
   // But this only happens when in normal emulation mode
 #ifdef DEBUGGER_SUPPORT
-  if(!hotspotsLocked() && !mySystem->autodetectMode())
+  if(!mySystem->autodetectMode())
   {
     // Record access here; final determination will happen in ::pokeRAM()
     myRamReadAccesses.push_back(address);
@@ -265,6 +265,14 @@ uInt16 Cartridge::bankOrigin(uInt16 bank, uInt16 PC) const
     }
   }
   return U32(maxIdx) << 13U | 0x1000U; //| (offset & 0xfff);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Device::AccessType Cartridge::getBankAccessFlags(uInt16 bank, uInt16 offset) const
+{
+  const size_t index = SZT(bank) * bankSize() + offset;
+
+  return index < myAccessSize ? myRomAccessBase[index] : Device::NONE;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

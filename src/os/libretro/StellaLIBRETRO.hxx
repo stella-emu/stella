@@ -30,6 +30,7 @@
 #include "EventHandler.hxx"
 #include "M6532.hxx"
 #include "Paddles.hxx"
+#include "Serializer.hxx"
 #include "System.hxx"
 #include "TIA.hxx"
 #include "TIASurface.hxx"
@@ -207,7 +208,9 @@ class StellaLIBRETRO
     static constexpr size_t CONTROLLER_STATE_ROOM = 2 * 1024;
     size_t state_size{0};
 
-    mutable uInt32* render_surface{nullptr};
+    // Reused by every save and load, so runahead doesn't allocate each frame
+    mutable Serializer state_buffer;
+
     uInt32 render_width{0}, render_height{0};
 
     bool video_ready{false};

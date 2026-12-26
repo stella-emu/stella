@@ -173,6 +173,7 @@ class CartridgeEnhanced : public Cartridge
       @return The byte at the specified address
     */
     uInt8 peek(uInt16 address) override;
+    uInt8 peekOob(uInt16 address) override;
 
     /**
       Change the byte at the specified address to the given value
@@ -182,6 +183,7 @@ class CartridgeEnhanced : public Cartridge
       @return  True if the poke changed the device address space, else false
     */
     bool poke(uInt16 address, uInt8 value) override;
+    bool pokeOob(uInt16 address, uInt8 value) override;
 
     /**
       Get the hotspot in ROM address space.
@@ -324,6 +326,13 @@ class CartridgeEnhanced : public Cartridge
     static constexpr uInt16 MAX_BANK_SHIFT = 12;  // -> 4K
 
   private:
+    /**
+      Shared implementation of the in-band and out-of-band accesses. The
+      latter skip the hotspots and the tracking of illegal RAM accesses.
+    */
+    template<bool oob> uInt8 peekImpl(uInt16 address);
+    template<bool oob> bool pokeImpl(uInt16 address, uInt8 value);
+
     /**
       Check hotspots and switch bank if triggered.
 

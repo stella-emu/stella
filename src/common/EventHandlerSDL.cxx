@@ -345,4 +345,10 @@ int EventHandlerSDL::JoystickSDL::axisRestValue(int axis) const
   Sint16 state{0};
   return SDL_GetJoystickAxisInitialState(myStick, axis, &state) ? state : 0;
 }
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+int EventHandlerSDL::JoystickSDL::axisValue(int axis) const
+{
+  return SDL_GetJoystickAxis(myStick, axis);
+}
 #endif

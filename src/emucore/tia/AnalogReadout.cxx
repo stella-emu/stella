@@ -64,6 +64,14 @@ uInt8 AnalogReadout::inpt(uInt64 timestamp)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 AnalogReadout::inptOob(uInt64 timestamp) const
+{
+  const bool state = myIsDumped ? false : chargeAt(timestamp) > myUThresh;
+
+  return state ? 0x80 : 0;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void AnalogReadout::update(Connection connection, uInt64 timestamp,
                            ConsoleTiming consoleTiming)
 {
@@ -91,34 +99,34 @@ void AnalogReadout::setConsoleTiming(ConsoleTiming consoleTiming)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+double AnalogReadout::chargeAt(uInt64 timestamp) const
+{
+  if (myIsDumped)
+    return myU * exp(-DBL(timestamp - myTimestamp) / R_DUMP / C /
+           myClockFreq);
+
+  switch (myConnection.type) {
+    case ConnectionType::vcc:
+      return U_SUPP * (1 - (1 - myU / U_SUPP) *
+        exp(-DBL(timestamp - myTimestamp) /
+            (myConnection.resistance + R0) / C / myClockFreq));
+
+    case ConnectionType::ground:
+      return myU * exp(-DBL(timestamp - myTimestamp) /
+          (myConnection.resistance + R0) / C / myClockFreq);
+
+    case ConnectionType::disconnected:
+      return myU;
+
+    default:
+      throw std::runtime_error("unreachable");
+  }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void AnalogReadout::updateCharge(uInt64 timestamp)
 {
-  if (myIsDumped) {
-    myU *= exp(-DBL(timestamp - myTimestamp) / R_DUMP / C /
-           myClockFreq);
-  } else {
-    switch (myConnection.type) {
-      case ConnectionType::vcc:
-        myU = U_SUPP * (1 - (1 - myU / U_SUPP) *
-          exp(-DBL(timestamp - myTimestamp) /
-              (myConnection.resistance + R0) / C / myClockFreq));
-
-        break;
-
-      case ConnectionType::ground:
-        myU *= exp(-DBL(timestamp - myTimestamp) /
-            (myConnection.resistance + R0) / C / myClockFreq);
-
-        break;
-
-      case ConnectionType::disconnected:
-        break;
-
-      default:
-        throw std::runtime_error("unreachable");
-    }
-  }
-
+  myU = chargeAt(timestamp);
   myTimestamp = timestamp;
 }
 

@@ -33,6 +33,8 @@
 #include "GlobalPropsDialog.hxx"
 #include "StellaSettingsDialog.hxx"
 #include "WhatsNewDialog.hxx"
+#include "UpdateChecker.hxx"
+#include "UpdateDialog.hxx"
 #include "ProgressDialog.hxx"
 #include "MessageBox.hxx"
 #include "ToolTip.hxx"
@@ -630,6 +632,9 @@ void LauncherDialog::tick()
   if(myPendingRomInfo && myRomInfoTime < TimerManager::getTicks() / 1000)
     loadPendingRomInfo();
 
+  // We only tick while no other dialog is open, so nothing gets interrupted
+  checkForUpdate();
+
   Dialog::tick();
 }
 
@@ -642,8 +647,8 @@ void LauncherDialog::loadConfig()
   const string& romdir = getRomDir();
   const string& version = settings.getString("stella.version");
 
-  // Show "What's New" message when a new version of Stella is run for the first time
-  if(version < STELLA_VERSION)
+  // Show "What's New" message when a different version of Stella is run
+  if(version != STELLA_VERSION)
   {
     openWhatsNew();
     settings.setValue("stella.version", STELLA_VERSION);
@@ -1434,6 +1439,31 @@ void LauncherDialog::openWhatsNew()
 {
   myDialog = std::make_unique<WhatsNewDialog>(instance(), parent());
   myDialog->open();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void LauncherDialog::checkForUpdate()
+{
+  UpdateChecker& checker = instance().updateChecker();
+
+  if(!myAskedForUpdates && checker.needsConsent())
+  {
+    myAskedForUpdates = true;
+    GUI::MessageBox::confirm(this,
+      "Look for a new Stella release once a day?\n\n"
+      "This contacts GitHub, and can be changed\n"
+      "in the Launcher options at any time.",
+      [&checker](bool ok) { checker.setEnabled(ok); },
+      "Check for updates", "Yes", "No");
+    return;
+  }
+
+  checker.startIfDue();
+  if(checker.takeResult() == UpdateChecker::State::Available && !checker.isLatestSkipped())
+  {
+    myDialog = std::make_unique<UpdateDialog>(instance(), parent());
+    myDialog->open();
+  }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

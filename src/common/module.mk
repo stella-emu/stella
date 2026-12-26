@@ -31,6 +31,7 @@ MODULE_OBJS := \
 	src/common/StateManager.o \
 	src/common/ThreadDebugging.o \
 	src/common/TimerManager.o \
+	src/common/UpdateChecker.o \
 	src/common/VideoModeHandler.o \
 	src/common/ZipHandler.o \
 	src/common/sdl_blitter/BilinearBlitter.o \
@@ -43,7 +44,8 @@ MODULE_OBJS := \
 	src/common/repository/CompositeKeyValueRepository.o
 
 MODULE_TEST_OBJS = \
-	src/common/Logger.o
+	src/common/Logger.o \
+	src/common/VersionCompareTest.o
 
 MODULE_DIRS += \
 	src/common

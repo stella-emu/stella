@@ -119,6 +119,47 @@ void PointingDevice::update()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool PointingDevice::save(Serializer& out) const
+{
+  out.putDouble(myHCounterRemainder);
+  out.putDouble(myVCounterRemainder);
+  out.putInt(myTrackBallCyclesH);
+  out.putInt(myTrackBallCyclesV);
+  out.putBool(myTrackBallLeft);
+  out.putBool(myTrackBallDown);
+  out.putByte(myCountH);
+  out.putByte(myCountV);
+  out.putInt(myCycleCountH);
+  out.putInt(myCycleCountV);
+  out.putLong(myWindowStartCycle);
+  out.putInt(myFirstOffsetH);
+  out.putInt(myFirstOffsetV);
+
+  return Controller::save(out);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool PointingDevice::load(Serializer& in)
+{
+  myHCounterRemainder = FLT(in.getDouble());
+  myVCounterRemainder = FLT(in.getDouble());
+  // read() steps by these, so they must stay positive
+  myTrackBallCyclesH = std::max(I32(in.getInt()), 1);
+  myTrackBallCyclesV = std::max(I32(in.getInt()), 1);
+  myTrackBallLeft = in.getBool();
+  myTrackBallDown = in.getBool();
+  myCountH = in.getByte();
+  myCountV = in.getByte();
+  myCycleCountH = I32(in.getInt());
+  myCycleCountV = I32(in.getInt());
+  myWindowStartCycle = in.getLong();
+  myFirstOffsetH = I32(in.getInt());
+  myFirstOffsetV = I32(in.getInt());
+
+  return Controller::load(in);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool PointingDevice::setMouseControl(
     Controller::Type xtype, int xid, Controller::Type ytype, int yid)
 {

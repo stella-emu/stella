@@ -145,6 +145,8 @@ bool ProfilingRunner::runOne(const ProfilingRun& run)
 
   tia.bindToControllers();
   cartridge->setStartBankFromPropsFunc([] { return -1; });
+  // Messages can't be shown here, but some carts always send them
+  cartridge->setMessageCallback([](string_view) {});
   system.initialize();
 
   FrameLayoutDetector frameLayoutDetector;

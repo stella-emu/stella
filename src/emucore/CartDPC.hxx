@@ -142,6 +142,7 @@ class CartridgeDPC : public CartridgeF8
       @return  True if the poke changed the device address space, else false
     */
     bool poke(uInt16 address, uInt8 value) override;
+    bool pokeOob(uInt16 address, uInt8 value) override;
 
   private:
     /**

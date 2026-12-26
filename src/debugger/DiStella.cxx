@@ -256,7 +256,9 @@ void DiStella::disasm(uInt32 distart, DisasmPass pass)
 
       if(pass == DisasmPass::Output) {
         nextLine << ourLookup[opcode].mnemonic;
-        nextLineBytes << Base::HEX2 << I32(opcode) << " ";
+        nextLineBytes << Base::HEX2 << I32(opcode);
+        if(ourLookup[opcode].bytes > 1)
+          nextLineBytes << " ";
         myLine.mnemonicColor = mnemonicColorForOpcode(opcode);
       }
 
@@ -368,8 +370,7 @@ void DiStella::disasm(uInt32 distart, DisasmPass pass)
               labelA12Low(nextLine, opcode, ad, labelFound);
               nextLineBytes << Base::HEX2 << (ad & 0xffU) << " "
                             << Base::HEX2 << (ad >> 8U);
-              myLine.operandColor = colorA12Low(ad, labelFound,
-                ourLookup[opcode].rw_mode == RWMode::READ);
+              myLine.operandColor = colorA12Low(ad, labelFound);
             }
           }
           break;
@@ -383,8 +384,7 @@ void DiStella::disasm(uInt32 distart, DisasmPass pass)
             nextLine << "     ";
             labelA12Low(nextLine, opcode, d1, labelFound);
             nextLineBytes << Base::HEX2 << I32(d1);
-            myLine.operandColor = colorA12Low(d1, labelFound,
-              ourLookup[opcode].rw_mode == RWMode::READ);
+            myLine.operandColor = colorA12Low(d1, labelFound);
           }
           break;
         }
@@ -450,8 +450,7 @@ void DiStella::disasm(uInt32 distart, DisasmPass pass)
               nextLine << ",x";
               nextLineBytes << Base::HEX2 << (ad & 0xffU) << " "
                             << Base::HEX2 << (ad >> 8U);
-              myLine.operandColor = colorA12Low(ad, labelFound,
-                ourLookup[opcode].rw_mode == RWMode::READ);
+              myLine.operandColor = colorA12Low(ad, labelFound);
             }
           }
           break;
@@ -502,8 +501,7 @@ void DiStella::disasm(uInt32 distart, DisasmPass pass)
               nextLine << ",y";
               nextLineBytes << Base::HEX2 << (ad & 0xffU) << " "
                             << Base::HEX2 << (ad >> 8U);
-              myLine.operandColor = colorA12Low(ad, labelFound,
-                ourLookup[opcode].rw_mode == RWMode::READ);
+              myLine.operandColor = colorA12Low(ad, labelFound);
             }
           }
           break;
@@ -518,8 +516,7 @@ void DiStella::disasm(uInt32 distart, DisasmPass pass)
             labelA12Low(nextLine, opcode, d1, labelFound);
             nextLine << ",x)";
             nextLineBytes << Base::HEX2 << I32(d1);
-            myLine.operandColor = colorA12Low(d1, labelFound,
-              ourLookup[opcode].rw_mode == RWMode::READ);
+            myLine.operandColor = colorA12Low(d1, labelFound);
           }
           break;
         }
@@ -533,8 +530,7 @@ void DiStella::disasm(uInt32 distart, DisasmPass pass)
             labelA12Low(nextLine, opcode, d1, labelFound);
             nextLine << "),y";
             nextLineBytes << Base::HEX2 << I32(d1);
-            myLine.operandColor = colorA12Low(d1, labelFound,
-              ourLookup[opcode].rw_mode == RWMode::READ);
+            myLine.operandColor = colorA12Low(d1, labelFound);
           }
           break;
         }
@@ -548,8 +544,7 @@ void DiStella::disasm(uInt32 distart, DisasmPass pass)
             labelA12Low(nextLine, opcode, d1, labelFound);
             nextLine << ",x";
             nextLineBytes << Base::HEX2 << I32(d1);
-            myLine.operandColor = colorA12Low(d1, labelFound,
-              ourLookup[opcode].rw_mode == RWMode::READ);
+            myLine.operandColor = colorA12Low(d1, labelFound);
           }
           break;
         }
@@ -563,8 +558,7 @@ void DiStella::disasm(uInt32 distart, DisasmPass pass)
             labelA12Low(nextLine, opcode, d1, labelFound);
             nextLine << ",y";
             nextLineBytes << Base::HEX2 << I32(d1);
-            myLine.operandColor = colorA12Low(d1, labelFound,
-              ourLookup[opcode].rw_mode == RWMode::READ);
+            myLine.operandColor = colorA12Low(d1, labelFound);
           }
           break;
         }
@@ -631,8 +625,7 @@ void DiStella::disasm(uInt32 distart, DisasmPass pass)
               nextLine << "(";
               labelA12Low(nextLine, opcode, ad, labelFound);
               nextLine << ")";
-              myLine.operandColor = colorA12Low(ad, labelFound,
-                ourLookup[opcode].rw_mode == RWMode::READ);
+              myLine.operandColor = colorA12Low(ad, labelFound);
             }
 
             nextLineBytes << Base::HEX2 << (ad & 0xffU) << " "
@@ -1063,9 +1056,10 @@ bool DiStella::checkRange(uInt16 start, uInt16 end) const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 CartDebug::DisasmSegColor DiStella::mnemonicColorForOpcode(uInt8 opcode)
 {
+  // Only documented opcodes have a lowercase mnemonic in the lookup table
   const string_view mn = ourLookup[opcode].mnemonic;
-  if(mn[0] == '.')
-    return CartDebug::DisasmSegColor::Default;  // illegal / undefined opcode
+  if(mn[0] < 'a' || mn[0] > 'z')
+    return CartDebug::DisasmSegColor::Illegal;
   if(ourLookup[opcode].addr_mode == AddressingMode::RELATIVE)
     return CartDebug::DisasmSegColor::Branch;
   switch(opcode) {
@@ -1075,9 +1069,25 @@ CartDebug::DisasmSegColor DiStella::mnemonicColorForOpcode(uInt8 opcode)
     default:
       break;
   }
-  if(mn[0] == 'L' && mn[1] == 'D')  return CartDebug::DisasmSegColor::LoadStore;
-  if(mn[0] == 'S' && mn[1] == 'T')  return CartDebug::DisasmSegColor::LoadStore;
+  if(mn.starts_with("ld"))  return CartDebug::DisasmSegColor::LoadStore;
+  if(mn.starts_with("st"))  return CartDebug::DisasmSegColor::LoadStore;
   return CartDebug::DisasmSegColor::ALU;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+CartDebug::DisasmSegColor DiStella::dataColorForType(Device::AccessType type)
+{
+  switch(type) {
+    case Device::GFX:   return CartDebug::DisasmSegColor::PlayerGfx;
+    case Device::PGFX:  return CartDebug::DisasmSegColor::PlayfieldGfx;
+    case Device::COL:
+    case Device::PCOL:
+    case Device::BCOL:  return CartDebug::DisasmSegColor::Colors;
+    case Device::AUD:   return CartDebug::DisasmSegColor::Audio;
+    case Device::DATA:  return CartDebug::DisasmSegColor::Data;
+    case Device::ROW:   return CartDebug::DisasmSegColor::Unused;
+    default:            return CartDebug::DisasmSegColor::Default;
+  }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1089,16 +1099,20 @@ CartDebug::DisasmSegColor DiStella::colorA12High(uInt16 addr) const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-CartDebug::DisasmSegColor DiStella::colorA12Low(uInt16 addr, AddressType labfound,
-                                                bool isRead) const
+CartDebug::DisasmSegColor DiStella::colorA12Low(uInt16 addr, AddressType labfound) const
 {
   switch(labfound) {
     case AddressType::TIA:    return CartDebug::DisasmSegColor::TIAEquate;
     case AddressType::RIOT:   return CartDebug::DisasmSegColor::RIOTEquate;
     case AddressType::ZP_RAM:
-      return myDbg.getLabel(addr, isRead).empty()
-        ? CartDebug::DisasmSegColor::ZeroPage
-        : CartDebug::DisasmSegColor::UserEquate;
+    {
+      // getLabel() uses the nearest user label at or below the address, if any
+      const auto it = myDbg.myUserLabels.lower_bound(0x80);
+      return CartDebug::addressType(addr) == CartDebug::AddrType::ZPRAM &&
+             it != myDbg.myUserLabels.end() && it->first <= (addr & 0xFFU)
+        ? CartDebug::DisasmSegColor::UserEquate
+        : CartDebug::DisasmSegColor::ZeroPage;
+    }
     default:                  return CartDebug::DisasmSegColor::Default;
   }
 }
@@ -1134,7 +1148,8 @@ void DiStella::addEntry(Device::AccessType type)
       }
     }
     tag.mnemonicColor = myLine.mnemonicColor;
-    tag.operandColor  = myLine.operandColor;
+    tag.operandColor  = (type == Device::CODE) ? myLine.operandColor
+                                               : dataColorForType(type);
 
     switch (type) {
       case Device::CODE:

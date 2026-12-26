@@ -185,6 +185,7 @@ class CartridgeDPCPlus : public CartridgeARM
       @return The byte at the specified address
     */
     uInt8 peek(uInt16 address) override;
+    uInt8 peekOob(uInt16 address) override;
 
     /**
       Change the byte at the specified address to the given value
@@ -194,6 +195,7 @@ class CartridgeDPCPlus : public CartridgeARM
       @return  True if the poke changed the device address space, else false
     */
     bool poke(uInt16 address, uInt8 value) override;
+    bool pokeOob(uInt16 address, uInt8 value) override;
 
   protected:
     /**
@@ -231,6 +233,8 @@ class CartridgeDPCPlus : public CartridgeARM
     void callFunction(uInt8 value);
 
   private:
+    static constexpr uInt16 LDA_OVERRIDE_INACTIVE = 0xFFFF;
+
     // The ROM image and size
     std::array<uInt8, 32_KB> myImage{};
     size_t mySize{0};
@@ -268,8 +272,11 @@ class CartridgeDPCPlus : public CartridgeARM
     // The Fast Fetcher Enabled flag
     bool myFastFetch{false};
 
-    // Flags that last byte peeked was A9 (LDA #)
-    bool myLDAimmediate{false};
+    // Address of #value if last byte peeked was A9 (LDA #)
+    uInt16 myLDAimmediateOperandAddress{LDA_OVERRIDE_INACTIVE};
+
+    // CPU cycle of that peek; the driver only accepts #value on the next cycle
+    uInt64 myLDAarmCycle{0};
 
     // Parameter for special functions
     std::array<uInt8, 8> myParameter{};

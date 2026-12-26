@@ -58,6 +58,7 @@ MODULE_OBJS := \
         src/gui/ToolTip.o \
         src/gui/UndoHandler.o \
         src/gui/UIDialog.o \
+        src/gui/UpdateDialog.o \
         src/gui/VideoAudioDialog.o \
         src/gui/WhatsNewDialog.o \
         src/gui/Widget.o \

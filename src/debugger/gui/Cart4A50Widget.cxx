@@ -152,8 +152,6 @@ void Cartridge4A50Widget::loadConfig()
 void Cartridge4A50Widget::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
                                         int data, int id)
 {
-  myCart.unlockHotspots();
-
   switch(cmd)
   {
     case Cmd::RomLowerChanged:
@@ -244,7 +242,6 @@ void Cartridge4A50Widget::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
       break;
   }
 
-  myCart.lockHotspots();
   invalidate();
 }
 

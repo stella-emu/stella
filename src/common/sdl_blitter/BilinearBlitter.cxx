@@ -206,7 +206,7 @@ void BilinearBlitter::clearBorder(SDL_Texture* texture) const
   const int bpp = SDL_BYTESPERPIXEL(myFB.pixelFormat().format);
   const int right = mySrcRect.x + mySrcRect.w;
   const int bottom = mySrcRect.y + mySrcRect.h;
-  const std::vector<uInt8> zeros((std::max(mySrcRect.w, mySrcRect.h) + 1) * bpp);
+  const std::vector<uInt8> zeros(SZT(std::max(mySrcRect.w, mySrcRect.h) + 1) * bpp);
 
   if(right < myTexW)
   {

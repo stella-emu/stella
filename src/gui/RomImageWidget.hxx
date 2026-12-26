@@ -62,7 +62,9 @@ class RomImageWidget : public Widget
 
     // Estimated time (ms) the next image load may take, for callers deciding
     // whether to show a "loading" indicator first
-    uInt64 pendingLoadTime() const { return myMaxLoadTime * timeFactor; }
+    uInt64 pendingLoadTime() const {
+      return std::max(MIN_LOAD_DELAY, U64(myMaxLoadTime * timeFactor));
+    }
 
   #ifdef IMAGE_SUPPORT
     // Arrow keys/PgUp/PgDn change images; OK/Select toggles zoom
@@ -107,6 +109,10 @@ class RomImageWidget : public Widget
   private:
     // Pending load time safety factor
     static constexpr double timeFactor = 1.2;
+
+    // Must outlast the input repeat interval, so that scrolling doesn't trigger
+    // the pending load at each step [ms]
+    static constexpr uInt64 MIN_LOAD_DELAY = 100;
 
   private:
     // Navigation areas

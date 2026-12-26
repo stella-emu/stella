@@ -103,6 +103,16 @@ bool CartridgeEFF::poke(uInt16 address, uInt8 value)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 CartridgeEFF::peekOob(uInt16 address)
+{
+  // Show the EEPROM's output, but don't touch its clock and data lines
+  if((address & 0x1000U) && (address & ROM_MASK) == 0x0FF4)
+    return readI2C();
+
+  return CartridgeEF::peekOob(address);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CartridgeEFF::setI2CClock(bool value)
 {
   myI2CClock = value;

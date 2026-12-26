@@ -133,27 +133,29 @@ void InputDialog::addDevicePortTab()
   auto* pane = new TabPaneWidget(myTab, _font);
   myTab->setPaneWidget(tabID, pane);
 
-  // Add digital dead zone setting
-  myDigitalDeadzoneLbl = new LabelWidget(pane, _font, "Digital dead zone size");
+  // Add joystick dead zone
+  myDigitalDeadzoneLbl = new LabelWidget(pane, _font, "Joystick dead zone");
   myDigitalDeadzone = new SliderWidget(pane, _font, swidth, Cmd::DigitalDeadzoneChanged, 3, "%");
   myDigitalDeadzone->setMinValue(Controller::MIN_DIGITAL_DEADZONE);
   myDigitalDeadzone->setMaxValue(Controller::MAX_DIGITAL_DEADZONE);
   myDigitalDeadzone->setTickmarkIntervals(5);
-  myDigitalDeadzone->setToolTip("Adjust dead zone size for analog joysticks when emulating digital controllers.",
+  myDigitalDeadzone->setToolTip("Adjust how far an analog joystick has to be moved when emulating joysticks.\n"
+                                "Only used in emulation, not in menus.",
     Event::DecreaseDeadzone, Event::IncreaseDeadzone);
   wid.push_back(myDigitalDeadzone);
 
-  // Add analog dead zone
-  myAnalogDeadzoneLbl = new LabelWidget(pane, _font, "Analog dead zone size");
+  // Add paddle/driving dead zone
+  myAnalogDeadzoneLbl = new LabelWidget(pane, _font, "Paddle/driving dead zone");
   myAnalogDeadzone = new SliderWidget(pane, _font, swidth, Cmd::AnalogDeadzoneChanged, 3, "%");
   myAnalogDeadzone->setMinValue(Controller::MIN_ANALOG_DEADZONE);
   myAnalogDeadzone->setMaxValue(Controller::MAX_ANALOG_DEADZONE);
   myAnalogDeadzone->setTickmarkIntervals(5);
-  myAnalogDeadzone->setToolTip("Adjust dead zone size for analog joysticks when emulating analog controllers.",
+  myAnalogDeadzone->setToolTip("Adjust how far an analog joystick has to be moved when emulating paddles "
+                               "and driving controllers (at least 10%).",
     Event::DecAnalogDeadzone, Event::IncAnalogDeadzone);
   wid.push_back(myAnalogDeadzone);
 
-  myAnalogPaddleLbl = new LabelWidget(pane, _font, "Analog paddle:");
+  myAnalogPaddleLbl = new LabelWidget(pane, _font, "Analog paddle");
 
   // Add analog paddle sensitivity
   myPaddleSpeedLbl = new LabelWidget(pane, _font, "Sensitivity");
@@ -161,7 +163,8 @@ void InputDialog::addDevicePortTab()
   myPaddleSpeed->setMinValue(0);
   myPaddleSpeed->setMaxValue(Paddles::MAX_ANALOG_SENSE);
   myPaddleSpeed->setTickmarkIntervals(3);
-  myPaddleSpeed->setToolTip(Event::DecAnalogSense, Event::IncAnalogSense);
+  myPaddleSpeed->setToolTip("Adjust sensitivity of paddles moved by an analog joystick or real paddle.",
+    Event::DecAnalogSense, Event::IncAnalogSense);
   wid.push_back(myPaddleSpeed);
 
   // Add analog paddle linearity
@@ -201,7 +204,8 @@ void InputDialog::addDevicePortTab()
   myDPaddleSpeed->setMinValue(1);
   myDPaddleSpeed->setMaxValue(20);
   myDPaddleSpeed->setTickmarkIntervals(4);
-  myDPaddleSpeed->setToolTip(Event::DecDigitalSense, Event::IncDigitalSense);
+  myDPaddleSpeed->setToolTip("Adjust sensitivity of paddles moved by keys, buttons or a digital joystick.",
+    Event::DecDigitalSense, Event::IncDigitalSense);
   wid.push_back(myDPaddleSpeed);
 
   // Autofire rate; 'Off' turns autofire off
@@ -361,7 +365,7 @@ void InputDialog::addMouseTab()
   myMouseControl->setToolTip(Event::PrevMouseAsController, Event::NextMouseAsController);
   wid.push_back(myMouseControl);
 
-  myMouseSensitivity = new LabelWidget(pane, _font, "Sensitivity:");
+  myMouseSensitivity = new LabelWidget(pane, _font, "Sensitivity");
 
   // Add paddle speed (mouse emulation); the sensitivity sliders are indented, so
   // their reduced label widths keep the tracks aligned with the popups above
@@ -425,7 +429,7 @@ void InputDialog::addMouseTab()
     const int VGAP = Dialog::vGap(), INDENT = Dialog::indent();
 
     // The pop-up's and the sliders' labels share one label column, sized to
-    // the longest of them (see the Devices tab).  The "Sensitivity:" heading
+    // the longest of them (see the Devices tab).  The "Sensitivity" heading
     // is not one of them: it is a plain label
     GUI::alignLabels({{myMouseControlLbl},
                       {myMPaddleSpeedLbl, INDENT}, {myTrackBallSpeedLbl, INDENT},
@@ -466,10 +470,10 @@ void InputDialog::loadConfig()
   myCursorState->setSelected(settings.getString("cursor"), "2");
   handleCursorState();
 
-  // Digital dead zone
+  // Joystick dead zone
   myDigitalDeadzone->setValue(settings.getInt("joydeadzone"));
-  // Analog dead zone
-  myAnalogDeadzone->setValue(settings.getInt("adeadzone"));
+  // Paddle/driving dead zone
+  myAnalogDeadzone->setValue(settings.getInt("paddledeadzone"));
 
   // Paddle speed (analog)
   myPaddleSpeed->setValue(settings.getInt("psense"));
@@ -533,6 +537,9 @@ void InputDialog::loadConfig()
   // Enable/disable modifier key-combos
   myModCombo->setState(settings.getBool("modcombo"));
 
+  // Event mappings are changed directly, and restored on 'Cancel'
+  instance().eventHandler().backupMapping();
+
   myTab->loadConfig();
 }
 
@@ -542,13 +549,13 @@ void InputDialog::saveConfig()
   Settings& settings = instance().settings();
 
   // *** Device & Ports ***
-  // Digital dead zone
+  // Joystick dead zone
   int deadZone = myDigitalDeadzone->getValue();
   settings.setValue("joydeadzone", deadZone);
   Controller::setDigitalDeadZone(deadZone);
-  // Analog dead zone
+  // Paddle/driving dead zone
   deadZone = myAnalogDeadzone->getValue();
-  settings.setValue("adeadzone", deadZone);
+  settings.setValue("paddledeadzone", deadZone);
   Controller::setAnalogDeadZone(deadZone);
 
   // Paddle speed (analog)
@@ -641,10 +648,10 @@ void InputDialog::setDefaults()
       break;
 
     case 1:  // Devices & Ports
-      // Digital dead zone
-      myDigitalDeadzone->setValue(0);
+      // Joystick dead zone
+      myDigitalDeadzone->setValue(13);
 
-      // Analog dead zone
+      // Paddle/driving dead zone
       myAnalogDeadzone->setValue(0);
 
       // Paddle speed (analog)
@@ -768,6 +775,13 @@ bool InputDialog::handleJoyHat(int stick, int hat, JoyHatDir hdir, int button)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void InputDialog::handleEvent(Event::Type event)
+{
+  if(event == Event::UIReload)
+    myEventMapper->handleEvent(event);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void InputDialog::eraseEEPROM()
 {
   // This method will only be callable if a console exists, so we don't
@@ -799,6 +813,7 @@ void InputDialog::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
 
     case GuiObject::Cmd::Close:
       // Revert changes made to event mapping
+      instance().eventHandler().restoreMapping();
       close();
       break;
 
@@ -851,6 +866,10 @@ void InputDialog::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
       if(!myJoyDialog)
         myJoyDialog = std::make_unique<JoystickDialog>(this, instance().frameBuffer().font());
       myJoyDialog->open();
+      break;
+
+    case JoystickDialog::Cmd::Changed:
+      myEventMapper->handleEvent(Event::UIReload);
       break;
 
     case Cmd::EraseEeprom:

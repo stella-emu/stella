@@ -117,6 +117,7 @@ Settings::Settings()
   setPermanent(AudioSettings::SETTING_HEADROOM, AudioSettings::DEFAULT_HEADROOM);
   setPermanent(AudioSettings::SETTING_BUFFER_SIZE, AudioSettings::DEFAULT_BUFFER_SIZE);
   setPermanent(AudioSettings::SETTING_STEREO, AudioSettings::DEFAULT_STEREO);
+  setPermanent(AudioSettings::SETTING_LOW_PASS, AudioSettings::DEFAULT_LOW_PASS);
   setPermanent(AudioSettings::SETTING_DPC_PITCH, AudioSettings::DEFAULT_DPC_PITCH);
 
   // Input event options
@@ -135,7 +136,7 @@ Settings::Settings()
   setPermanent("usemouse", "analog");
   setPermanent("grabmouse", "true");
   setPermanent("cursor", "2");
-  setPermanent("adeadzone", "0");
+  setPermanent("paddledeadzone", "0");
   setPermanent("plinear", "100");
   setPermanent("dejitter.base", "0");
   setPermanent("dejitter.diff", "0");
@@ -168,6 +169,9 @@ Settings::Settings()
 
   // ROM browser options
   setPermanent("exitlauncher", "false");
+  setPermanent("updates", "ask");
+  setPermanent("updates.lastcheck", 0);
+  setPermanent("updates.skip", "");
   setPermanent("followlauncher", "false");
   setPermanent("launcherpos", Common::Point(50, 50));
   setPermanent("launcherdisplay", 0);
@@ -214,7 +218,7 @@ Settings::Settings()
   setPermanent("ui.font.small", "auto");
   setPermanent("ui.font.launcher", "medium");
   setPermanent("ui.font.rominfo", "auto");
-  setPermanent("ui.font.debuggerlabel", "low_medium");
+  setPermanent("ui.font.debuggerlabel", "auto");
   setPermanent("ui.font.debuggertext", "low_medium");
   setPermanent("ui.font.debuggerdisasm", "auto");
 
@@ -417,6 +421,10 @@ void Settings::migrate()
     // (FBBackendSDL::autoRenderer).
     // (setValue, not setPermanent: the latter ignores an existing key.)
     setValue("video", "auto");
+
+    // 'adeadzone' was renamed to 'paddledeadzone'
+    if(const string deadZone = getString("adeadzone"); !deadZone.empty())
+      setValue("paddledeadzone", deadZone);
   }
 
   setValue(SETTINGS_VERSION_KEY, SETTINGS_VERSION);
@@ -480,15 +488,15 @@ void Settings::validate()
   AudioSettings::normalize(*this);
 #endif
 
-  setValue("joydeadzone",   BSPF::clamp(getInt("joydeadzone"),   Controller::MIN_DIGITAL_DEADZONE, Joystick::MAX_DIGITAL_DEADZONE));
-  setValue("adeadzone",     BSPF::clamp(getInt("adeadzone"),     Controller::MIN_ANALOG_DEADZONE,  Controller::MAX_ANALOG_DEADZONE));
-  setValue("psense",        BSPF::clamp(getInt("psense"),        Paddles::MIN_ANALOG_SENSE,        Paddles::MAX_ANALOG_SENSE));
-  setValue("plinear",       BSPF::clamp(getInt("plinear"),       Paddles::MIN_ANALOG_LINEARITY,    Paddles::MAX_ANALOG_LINEARITY));
-  setValue("dejitter.base", BSPF::clamp(getInt("dejitter.base"), Paddles::MIN_DEJITTER,            Paddles::MAX_DEJITTER));
-  setValue("dejitter.diff", BSPF::clamp(getInt("dejitter.diff"), Paddles::MIN_DEJITTER,            Paddles::MAX_DEJITTER));
-  setValue("dsense",        BSPF::clamp(getInt("dsense"),        Paddles::MIN_DIGITAL_SENSE,       Paddles::MAX_DIGITAL_SENSE));
-  setValue("msense",        BSPF::clamp(getInt("msense"),        Controller::MIN_MOUSE_SENSE,       Controller::MAX_MOUSE_SENSE));
-  setValue("autofire",      BSPF::clamp(getInt("autofire"),      0,                                30));
+  setValue("joydeadzone",    BSPF::clamp(getInt("joydeadzone"),    Controller::MIN_DIGITAL_DEADZONE, Joystick::MAX_DIGITAL_DEADZONE));
+  setValue("paddledeadzone", BSPF::clamp(getInt("paddledeadzone"), Controller::MIN_ANALOG_DEADZONE,  Controller::MAX_ANALOG_DEADZONE));
+  setValue("psense",         BSPF::clamp(getInt("psense"),         Paddles::MIN_ANALOG_SENSE,        Paddles::MAX_ANALOG_SENSE));
+  setValue("plinear",        BSPF::clamp(getInt("plinear"),        Paddles::MIN_ANALOG_LINEARITY,    Paddles::MAX_ANALOG_LINEARITY));
+  setValue("dejitter.base",  BSPF::clamp(getInt("dejitter.base"),  Paddles::MIN_DEJITTER,            Paddles::MAX_DEJITTER));
+  setValue("dejitter.diff",  BSPF::clamp(getInt("dejitter.diff"),  Paddles::MIN_DEJITTER,            Paddles::MAX_DEJITTER));
+  setValue("dsense",         BSPF::clamp(getInt("dsense"),         Paddles::MIN_DIGITAL_SENSE,       Paddles::MAX_DIGITAL_SENSE));
+  setValue("msense",         BSPF::clamp(getInt("msense"),         Controller::MIN_MOUSE_SENSE,      Controller::MAX_MOUSE_SENSE));
+  setValue("autofire",       BSPF::clamp(getInt("autofire"),       0,                                30));
 
   clampSetting("cursor",     0, 3,  2);
   clampSetting("tsense",     1, 20, 10);
@@ -515,7 +523,7 @@ void Settings::validate()
   requireFont(FontRole::Small,          "auto");
   requireFont(FontRole::Launcher,       "medium");
   requireFont(FontRole::RomInfo,        "auto");
-  requireFont(FontRole::DebuggerLabel,  "low_medium");
+  requireFont(FontRole::DebuggerLabel,  "auto");
   requireFont(FontRole::DebuggerText,   "low_medium");
   requireFont(FontRole::DebuggerDisasm, "auto");
 #endif

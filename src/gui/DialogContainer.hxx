@@ -159,6 +159,12 @@ class DialogContainer
     bool baseDialogIsActive() const;
 
     /**
+      Answers whether held inputs repeat in the active dialog
+      (ie, it isn't currently remapping events)
+    */
+    bool repeatEnabled() const;
+
+    /**
       Reset dialog stack to the main configuration menu.
     */
     void reStack();

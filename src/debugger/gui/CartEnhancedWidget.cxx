@@ -362,9 +362,7 @@ void CartridgeEnhancedWidget::handleCommand(CommandSender* sender, GuiCmd::Code 
 {
   if(cmd == Cmd::BankChanged)
   {
-    myCart.unlockHotspots();
     myCart.bank(myBankWidgets[id]->getSelected(), id);
-    myCart.lockHotspots();
     invalidate();
   }
 }

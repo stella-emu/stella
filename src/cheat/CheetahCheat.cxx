@@ -22,40 +22,19 @@
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 CheetahCheat::CheetahCheat(OSystem& os, string_view name, string_view code)
-  : Cheat(os, name, code),
-    address{U16(0xf000 + BSPF::stoi<16>(code.substr(0, 3)))},
-    value{U8(BSPF::stoi<16>(code.substr(3, 2)))},
-    count{U8(BSPF::stoi<16>(code.substr(5, 1)) + 1)}
+  : BankRomCheat(os, name, code,
+      U16(0xf000 + BSPF::stoi<16>(code.substr(0, 3))),
+      U8(BSPF::stoi<16>(code.substr(3, 2))),
+      U8(BSPF::stoi<16>(code.substr(5, 1)) + 1))
 {
-  // Back up original data; we need this if the cheat is ever disabled
-  for(uInt8 i = 0; i < count; ++i)
-    savedRom[i] = myOSystem.console().cartridge().peek(address + i);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool CheetahCheat::enable()
-{
-  evaluate();
-  return myEnabled;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool CheetahCheat::disable()
-{
-  for(uInt8 i = 0; i < count; ++i)
-    myOSystem.console().cartridge().patch(address + i, savedRom[i]);
-
-  return myEnabled = false;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CheetahCheat::evaluate()
 {
+  // Remember the bank, since another one may be active when disabling
   if(!myEnabled)
-  {
-    for(uInt8 i = 0; i < count; ++i)
-      myOSystem.console().cartridge().patch(address + i, value);
+    bank = myOSystem.console().cartridge().getBank(address);
 
-    myEnabled = true;
-  }
+  BankRomCheat::evaluate();
 }

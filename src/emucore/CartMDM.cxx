@@ -89,9 +89,25 @@ bool CartridgeMDM::poke(uInt16 address, uInt8 value)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 CartridgeMDM::peekOob(uInt16 address)
+{
+  // Skip the hotspots; the TIA and RIOT need out-of-band accesses too
+  return myHotSpotPageAccess[((address & 0x0F00U) >> 8U) - 8].device->peekOob(address);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool CartridgeMDM::pokeOob(uInt16 address, uInt8 value)
+{
+  if(!(address & 0x1000U))
+    myHotSpotPageAccess[((address & 0x0F00U) >> 8U) - 8].device->pokeOob(address, value);
+
+  return false;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeMDM::bank(uInt16 bank, uInt16)
 {
-  if(hotspotsLocked() || myBankingDisabled) return false;
+  if(myBankingDisabled) return false;
 
   CartridgeEnhanced::bank(bank);
 

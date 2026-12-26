@@ -68,7 +68,7 @@ void CartridgeWD::install(System& system)
 uInt8 CartridgeWD::peek(uInt16 address)
 {
   // Is it time to do an actual bankswitch?
-  if(myPendingBank != 0xF0 && !hotspotsLocked() &&
+  if(myPendingBank != 0xF0 &&
      mySystem->cycles() > (myCyclesAtBankswitchInit + 3))
   {
     bank(myPendingBank);
@@ -80,7 +80,7 @@ uInt8 CartridgeWD::peek(uInt16 address)
     // Hotspots at $30 - $3F
     // Note that a hotspot read triggers a bankswitch after at least 3 cycles
     // have passed, so we only initiate the switch here
-    if(!hotspotsLocked() && (address & 0x00FFU) >= 0x30 && (address & 0x00FFU) <= 0x3F)
+    if((address & 0x00FFU) >= 0x30 && (address & 0x00FFU) <= 0x3F)
     {
       myCyclesAtBankswitchInit = mySystem->cycles();
       myPendingBank = address & 0x000FU;
@@ -101,10 +101,27 @@ bool CartridgeWD::poke(uInt16 address, uInt8 value)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 CartridgeWD::peekOob(uInt16 address)
+{
+  // Skip the hotspots; the TIA and RIOT need out-of-band accesses too
+  if(!(address & 0x1000U))
+    return mySystem->tia().peekOob(address);
+
+  return CartridgeEnhanced::peekOob(address);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool CartridgeWD::pokeOob(uInt16 address, uInt8 value)
+{
+  if(address < 0x40)
+    return mySystem->tia().pokeOob(address, value);
+
+  return CartridgeEnhanced::pokeOob(address, value);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeWD::bank(uInt16 bank, uInt16)
 {
-  if(hotspotsLocked()) return false;
-
   myCurrentBank = bank % romBankCount();
 
   CartridgeEnhanced::bank(ourBankOrg[myCurrentBank].zero,  0);

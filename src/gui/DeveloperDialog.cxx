@@ -38,11 +38,6 @@
 #include "RewindManager.hxx"
 #include "M6502.hxx"
 #include "CartELF.hxx"
-#ifdef DEBUGGER_SUPPORT
-  #include "Debugger.hxx"
-  #include "DebuggerDialog.hxx"
-  #include "FontManager.hxx"
-#endif
 #include "DeveloperDialog.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -62,7 +57,6 @@ DeveloperDialog::DeveloperDialog(OSystem& osystem, DialogContainer& parent,
   addTiaTab(font);
   addVideoTab(font);
   addTimeMachineTab(font);
-  addDebuggerTab(font);
 
   WidgetArray wid;
   addDefaultsOKCancelBGroup(wid, font);
@@ -208,6 +202,14 @@ void DeveloperDialog::addEmulationTab(const GUI::Font& font)
                                   "emulation and enter debugger.");
   wid.push_back(myWRPortBreakWidget);
 #endif
+
+  myGhostReadsTrapWidget = new CheckboxWidget(pane, font, "Trap on 'ghost' reads");
+  myGhostReadsTrapWidget->setToolTip("Traps will consider CPU 'ghost' reads too.");
+  wid.push_back(myGhostReadsTrapWidget);
+#ifndef DEBUGGER_SUPPORT
+  myGhostReadsTrapWidget->setEnabled(false);
+#endif
+
   // Thumb ARM/ELF emulation exception
   myThumbExceptionWidget = new CheckboxWidget(pane, font, "Strict ARM emulation (*)");
   myThumbExceptionWidget->setToolTip("Strict checking for exceptions and suspicious program\n"
@@ -259,7 +261,7 @@ void DeveloperDialog::addEmulationTab(const GUI::Font& font)
 #ifdef DEBUGGER_SUPPORT
       PORTS,
 #endif
-      THUMB, ARM, ROWS
+      GHOST, THUMB, ARM, ROWS
     };
     auto grid = std::make_unique<GridLayout>(COLS, ROWS, fontWidth * 3, VGAP);
     grid->columnAuto(MAIN).columnStretch(EXTRA);
@@ -317,6 +319,7 @@ void DeveloperDialog::addEmulationTab(const GUI::Font& font)
     portRow->addStretchSpace();
     grid->place(MAIN, PORTS, std::move(portRow), COLS - MAIN);
 #endif
+    option(GHOST, myGhostReadsTrapWidget, INDENT);
     option(THUMB, myThumbExceptionWidget, INDENT);
     auto armRow = std::make_unique<BoxLayout>(Dir::Horizontal);
     armRow->addSpace(INDENT);
@@ -325,7 +328,7 @@ void DeveloperDialog::addEmulationTab(const GUI::Font& font)
 
     col.addAuto(std::move(grid));
     // Usage note along the bottom of the tab
-    col.addStretchSpace();
+    col.addStretchSpace(1, VGAP * 2);
     col.addAuto(anchoredItem(myEmuInfo));
   });
 }
@@ -792,77 +795,6 @@ void DeveloperDialog::addTimeMachineTab(const GUI::Font& font)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void DeveloperDialog::addDebuggerTab(const GUI::Font& font)
-{
-  const int tabID = myTab->addTab(" Debugger ", TabWidget::AUTO_WIDTH);
-  auto* pane = new TabPaneWidget(myTab, font);
-  myTab->setPaneWidget(tabID, pane);
-  WidgetArray wid;
-
-#ifdef DEBUGGER_SUPPORT
-  VariantList items;
-
-  // font size
-  items.clear();
-  for(const auto& entry: FontManager::debuggerFonts())
-    VarList::push_back(items, entry.label, entry.name);
-  myDebuggerFontSizeLbl = new LabelWidget(pane, font, "Font size");
-  myDebuggerFontSize = new PopUpWidget(pane, font, items, Cmd::DebuggerFontSizeChanged);
-  wid.push_back(myDebuggerFontSize);
-
-  // Font style (bold label vs. text, etc)
-  items.clear();
-  VarList::push_back(items, "All normal font", "0");
-  VarList::push_back(items, "Bold labels only", "1");
-  VarList::push_back(items, "Bold non-labels only", "2");
-  VarList::push_back(items, "All bold font", "3");
-  myDebuggerFontStyleLbl = new LabelWidget(pane, font, "Font style");
-  myDebuggerFontStyle = new PopUpWidget(pane, font, items);
-  wid.push_back(myDebuggerFontStyle);
-
-  myGhostReadsTrapWidget = new CheckboxWidget(pane, font, "Trap on 'ghost' reads");
-  myGhostReadsTrapWidget->setToolTip("Traps will consider CPU 'ghost' reads too.");
-  wid.push_back(myGhostReadsTrapWidget);
-#else
-  myDebuggerInfo = new LabelWidget(pane, font, "Debugger support not included",
-                                   TextAlign::Center);
-#endif
-
-  addToFocusList(wid, myTab, tabID);
-
-  pane->setHelpAnchor("DeveloperDebugger");
-
-  // Describe the layout once; the pane runs it on every resize
-  pane->setLayout([this](GUI::BoxLayout& col) {
-    using GUI::anchoredItem;
-    using GUI::labeledRow;
-    using GUI::alignedItem;
-    using GUI::HAlign;
-    using GUI::VAlign;
-
-#ifdef DEBUGGER_SUPPORT
-    const int VGAP = Dialog::vGap();
-
-    // The two pop-ups each have a separate label; both share one column, and
-    // the pop-ups take one shared box width
-    GUI::alignLabels({{myDebuggerFontSizeLbl}, {myDebuggerFontStyleLbl}});
-    GUI::alignPopUps({myDebuggerFontSize, myDebuggerFontStyle});
-
-    col.addAuto(labeledRow(myDebuggerFontSizeLbl, myDebuggerFontSize));
-    col.addSpace(VGAP);
-    col.addAuto(labeledRow(myDebuggerFontStyleLbl, myDebuggerFontStyle));
-    col.addSpace(VGAP * 4);
-    col.addAuto(anchoredItem(myGhostReadsTrapWidget));
-#else
-    // A single message, centered in the tab
-    col.addStretchSpace();
-    col.addAuto(alignedItem(myDebuggerInfo, HAlign::Fill, VAlign::Center));
-    col.addStretchSpace();
-#endif
-  });
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void DeveloperDialog::getWidgetStates(SettingsSet set)
 {
   myFrameStats[set] = myFrameStatsWidget->getState();
@@ -1010,21 +942,8 @@ void DeveloperDialog::loadConfig()
   // Debug colours
   handleDebugColours(instance().settings().getString("tia.dbgcolors"));
 
-#ifdef DEBUGGER_SUPPORT
-  // Debugger font size
-  // One pop-up drives both debugger roles; the two settings can still be
-  // given different fonts by hand, and the text font is what shows here
-  const string size = instance().settings().getString(
-      FontManager::settingKey(FontManager::FontRole::DebuggerText));
-  myDebuggerFontSize->setSelected(size, "low_medium");
-
-  // Debugger font style
-  const int style = instance().settings().getInt("dbg.fontstyle");
-  myDebuggerFontStyle->setSelected(style, "0");
-
   // Ghost reads trap
   myGhostReadsTrapWidget->setState(instance().settings().getBool("dbg.ghostreadstrap"));
-#endif
 
   myTab->loadConfig();
 }
@@ -1051,19 +970,9 @@ void DeveloperDialog::saveConfig()
      instance().console().tia().setFixedColorPalette(dbgcolors))
     instance().settings().setValue("tia.dbgcolors", dbgcolors);
 
-#ifdef DEBUGGER_SUPPORT
-  // Debugger font style
-  instance().settings().setValue("dbg.fontstyle",
-                                 myDebuggerFontStyle->getSelectedTag().toString());
-  // Debugger font size
-  const string dbgFont = myDebuggerFontSize->getSelectedTag().toString();
-  instance().settings().setValue(
-      FontManager::settingKey(FontManager::FontRole::DebuggerLabel), dbgFont);
-  instance().settings().setValue(
-      FontManager::settingKey(FontManager::FontRole::DebuggerText), dbgFont);
-
   // Ghost reads trap
   instance().settings().setValue("dbg.ghostreadstrap", myGhostReadsTrapWidget->getState());
+#ifdef DEBUGGER_SUPPORT
   if(instance().hasConsole())
     instance().console().system().m6502().setGhostReadsTrap(myGhostReadsTrapWidget->getState());
 #endif
@@ -1102,6 +1011,8 @@ void DeveloperDialog::setDefaults()
       // Thumb ARM emulation exception
       myThumbException[set] = devSettings;
       myArmSpeed[set] = devSettings ? CartridgeELF::MIPS_DEF : CartridgeELF::MIPS_MAX;
+      // Ghost reads trap
+      myGhostReadsTrapWidget->setState(true);
 
       setWidgetStates(set);
       break;
@@ -1147,17 +1058,6 @@ void DeveloperDialog::setDefaults()
 
       setWidgetStates(set);
       break;
-
-    case 4: // Debugger options
-    {
-#ifdef DEBUGGER_SUPPORT
-      myDebuggerFontSize->setSelected("low_medium");
-      myDebuggerFontStyle->setSelected("0");
-
-      myGhostReadsTrapWidget->setState(true);
-#endif
-      break;
-    }
 
     default:
       break;
@@ -1234,29 +1134,10 @@ void DeveloperDialog::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
       handleDebugColours(5, myDbgColour[5]->getSelected());
       break;
 
-#ifdef DEBUGGER_SUPPORT
-    case Cmd::DebuggerFontSizeChanged:
-      break;
-#endif
-
     case GuiObject::Cmd::OK:
-    {
-  #ifdef DEBUGGER_SUPPORT
-      const bool informDebuggerFont = instance().hasConsole() &&
-        (myDebuggerFontSize->getSelectedTag().toString() !=
-             instance().settings().getString(
-                 FontManager::settingKey(FontManager::FontRole::DebuggerText))
-         || myDebuggerFontStyle->getSelectedTag().toString() !=
-             instance().settings().getString("dbg.fontstyle"));
-  #endif
       saveConfig();
       close();
-  #ifdef DEBUGGER_SUPPORT
-      if(informDebuggerFont)
-        instance().debugger().changeFont();
-  #endif
       break;
-    }
 
     case GuiObject::Cmd::Close:
       // Revert changes made to event mapping

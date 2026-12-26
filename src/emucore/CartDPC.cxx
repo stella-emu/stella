@@ -142,11 +142,6 @@ uInt8 CartridgeDPC::peek(uInt16 address)
 
   address &= 0x0FFFU;
 
-  // In debugger/bank-locked mode, we ignore all hotspots and in general
-  // anything that can change the internal state of the cart
-  if(hotspotsLocked())
-    return myImage[myCurrentSegOffset[0] + address];
-
   // Clock the random number generator.  This should be done for every
   // cartridge access, however, we're only doing it for the DPC and
   // hot-spot accesses to save time.
@@ -335,6 +330,15 @@ bool CartridgeDPC::poke(uInt16 address, uInt8 value)
     CartridgeEnhanced::poke(pokeAddress, value);
 
   return false;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool CartridgeDPC::pokeOob(uInt16 address, uInt8 value)
+{
+  // The registers can be changed by the user, but skip the hotspots
+  const uInt16 romAddress = address & 0x0FFFU;
+
+  return romAddress >= 0x0040 && romAddress < 0x0080 && poke(address, value);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

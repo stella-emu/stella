@@ -160,6 +160,7 @@ class Cartridge4A50 : public Cartridge
       @return The byte at the specified address
     */
     uInt8 peek(uInt16 address) override;
+    uInt8 peekOob(uInt16 address) override;
 
     /**
       Change the byte at the specified address to the given value
@@ -169,12 +170,20 @@ class Cartridge4A50 : public Cartridge
       @return  True if the poke changed the device address space, else false
     */
     bool poke(uInt16 address, uInt8 value) override;
+    bool pokeOob(uInt16 address, uInt8 value) override;
 
   private:
     /**
       Check all possible hotspots
     */
     void checkBankSwitch(uInt16 address, uInt8 value);
+
+    /**
+      Access the cart's own address space, without checking the hotspots.
+      Returns the ROM/RAM contents, or whether RAM was written.
+    */
+    uInt8 readCart(uInt16 address) const;
+    bool writeCart(uInt16 address, uInt8 value);
 
     /**
       Methods to perform all the ways that banks can be switched

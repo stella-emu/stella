@@ -58,6 +58,7 @@
 #ifdef GUI_SUPPORT
   #include "HighScoresManager.hxx"
   #include "FontManager.hxx"
+  #include "UpdateChecker.hxx"
 #endif
 #include "Version.hxx"
 #include "TIA.hxx"
@@ -175,7 +176,6 @@ bool OSystem::initialize(const Settings::Options& options)
   myEventHandler->initialize();
 
   myStateManager = std::make_unique<StateManager>(*this);
-  myTimerManager = std::make_unique<TimerManager>();
 
   myAudioSettings = std::make_unique<AudioSettings>(*mySettings);
 
@@ -196,6 +196,7 @@ bool OSystem::initialize(const Settings::Options& options)
 #ifdef GUI_SUPPORT
   // Create various subsystems (menu and launcher GUI objects, etc)
   myHighScoresManager = std::make_unique<HighScoresManager>(*this);
+  myUpdateChecker = std::make_unique<UpdateChecker>(settings());
   myOverlayMenu = std::make_unique<OverlayMenu>(*this);
   myTimeMachine = std::make_unique<TimeMachine>(*this);
   myLauncher = std::make_unique<Launcher>(*this);
@@ -412,7 +413,6 @@ string OSystem::manualURL(string_view anchor)
     { "DeveloperTIA",            "options"          },
     { "DeveloperVideo",          "options"          },
     { "DeveloperTimeMachine",    "options"          },
-    { "DeveloperDebugger",       "options"          },
     { "TimeMachine",             "features"         },
     { "HighScores",              "features"         },
     { "Cheats",                  "features"         },
@@ -439,6 +439,7 @@ string OSystem::manualURL(string_view anchor)
     { "M6532Search",             "debugger-widgets" },
     { "Disassembly",             "debugger-widgets" },
     { "DisassemblySettings",     "debugger-widgets" },
+    { "DisassemblyColors",       "debugger-widgets" },
     { "BankswitchInformation",   "debugger-widgets" },
     { "CartridgeRAMInformation", "debugger-widgets" },
     { "MemoryView",              "debugger-widgets" },

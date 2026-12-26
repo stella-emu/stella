@@ -82,7 +82,7 @@ CartridgeDPCPlus::CartridgeDPCPlus(ByteSpan image, string_view md5,
 
   this->setInitialState();  // NOLINT(clang-analyzer-optin.cplusplus.VirtualCall)
 
-  myPlusROM = std::make_unique<PlusROM>(mySettings, *this);
+  myPlusROM = std::make_unique<PlusROM>(mySettings);
 
   // Determine whether we have a PlusROM cart
   myPlusROM->initialize(ByteSpan{myImage}.first(mySize));
@@ -125,7 +125,9 @@ void CartridgeDPCPlus::setInitialState()
   myRandomNumber = 0x2B435044; // "DPC+"
 
   // Initialize various other parameters
-  myFastFetch = myLDAimmediate = false;
+  myFastFetch = false;
+  myLDAimmediateOperandAddress = LDA_OVERRIDE_INACTIVE;
+  myLDAarmCycle = 0;
   myAudioCycles = myARMCycles = 0;
   myFractionalClocks = 0.0;
 
@@ -260,16 +262,12 @@ uInt8 CartridgeDPCPlus::peek(uInt16 address)
 
   const uInt8 peekvalue = myProgramImage[myBankOffset + address];
 
-  // In debugger/bank-locked mode, we ignore all hotspots and in general
-  // anything that can change the internal state of the cart
-  if(hotspotsLocked())
-    return peekvalue;
-
-  // Check if we're in Fast Fetch mode and the prior byte was an A9 (LDA #value)
-  if(myFastFetch && myLDAimmediate && peekvalue < 0x0028)
+  // Check if we're in Fast Fetch mode and peeking the operand of an LDA #value
+  if(myFastFetch && myLDAimmediateOperandAddress == address
+     && mySystem->cycles() == myLDAarmCycle + 1 && peekvalue < 0x0028)
     // if #value is a read-register then we want to use that as the address
     address = peekvalue;
-  myLDAimmediate = false;
+  myLDAimmediateOperandAddress = LDA_OVERRIDE_INACTIVE;
 
   if(address < 0x0028)
   {
@@ -433,11 +431,20 @@ uInt8 CartridgeDPCPlus::peek(uInt16 address)
         break;
     }
 
-    if(myFastFetch)
-      myLDAimmediate = (peekvalue == 0xA9);
+    if(myFastFetch && peekvalue == 0xA9)
+    {
+      myLDAimmediateOperandAddress = address + 1;
+      myLDAarmCycle = mySystem->cycles();
+    }
 
     return peekvalue;
   }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 CartridgeDPCPlus::peekOob(uInt16 address)
+{
+  return myProgramImage[myBankOffset + (address & 0x0FFFU)];
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -631,10 +638,17 @@ bool CartridgeDPCPlus::poke(uInt16 address, uInt8 value)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool CartridgeDPCPlus::pokeOob(uInt16 address, uInt8 value)
+{
+  // The registers can be changed by the user, but skip the hotspots
+  const uInt16 romAddress = address & 0x0FFFU;
+
+  return romAddress >= 0x0028 && romAddress < 0x0080 && poke(address, value);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeDPCPlus::bank(uInt16 bank, uInt16)
 {
-  if(hotspotsLocked()) return false;
-
   // Remember what bank we're in
   // Constrain to a valid bank so a corrupt bank value (e.g. from a
   // tampered save state) can never offset myProgramImage[] out of bounds
@@ -719,7 +733,8 @@ bool CartridgeDPCPlus::save(Serializer& out) const
 
     // The Fast Fetcher Enabled flag
     out.putBool(myFastFetch);
-    out.putBool(myLDAimmediate);
+    out.putShort(myLDAimmediateOperandAddress);
+    out.putLong(myLDAarmCycle);
 
     // Control Byte to update
     out.putByteArray(myParameter);
@@ -790,7 +805,8 @@ bool CartridgeDPCPlus::load(Serializer& in)
 
     // The Fast Fetcher Enabled flag
     myFastFetch = in.getBool();
-    myLDAimmediate = in.getBool();
+    myLDAimmediateOperandAddress = in.getShort();
+    myLDAarmCycle = in.getLong();
 
     // Control Byte to update
     in.getByteArray(myParameter);

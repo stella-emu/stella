@@ -44,6 +44,8 @@ class Driving : public Controller
   public:
     static constexpr int MIN_SENSE = 1;
     static constexpr int MAX_SENSE = 20;
+    // 10%; keeps a joystick that doesn't rest at its centre from steering
+    static constexpr int MIN_DEAD_ZONE = 3276;
 
   public:
     /**
@@ -51,6 +53,22 @@ class Driving : public Controller
       events currently set.
     */
     void update() override;
+
+    /**
+      Saves the current state of this controller to the given Serializer.
+
+      @param out The serializer device to save to.
+      @return The result of the save.  True on success, false on failure.
+    */
+    bool save(Serializer& out) const override;
+
+    /**
+      Loads the current state of this controller from the given Serializer.
+
+      @param in The serializer device to load from.
+      @return The result of the load.  True on success, false on failure.
+    */
+    bool load(Serializer& in) override;
 
     /**
       Returns the name of this controller.

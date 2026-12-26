@@ -54,6 +54,8 @@ class UIDialog : public Dialog, public CommandSender
     // Updates the ROM-viewer slider's label/unit and enables/disables the
     // image-path controls based on its value
     void handleRomViewer();
+    // Enables the debugger font style only for fonts that have different styles
+    void handleDebuggerFont();
 
   private:
     // Command ids dispatched in handleCommand()
@@ -64,7 +66,8 @@ class UIDialog : public Dialog, public CommandSender
         ControllerDelay   = GuiCmd::of("UIDialog.ControllerDelay"),
         ChooseRomDir      = GuiCmd::of("UIDialog.ChooseRomDir"),
         RomViewer         = GuiCmd::of("UIDialog.RomViewer"),
-        ChooseSnapLoadDir = GuiCmd::of("UIDialog.ChooseSnapLoadDir");
+        ChooseSnapLoadDir = GuiCmd::of("UIDialog.ChooseSnapLoadDir"),
+        DebuggerFont      = GuiCmd::of("UIDialog.DebuggerFont");
     };
 
     // Hosts the two option tabs (Look & Feel, Launcher)
@@ -84,6 +87,7 @@ class UIDialog : public Dialog, public CommandSender
     ButtonWidget*   myOpenBrowserButton{nullptr};
     EditTextWidget* mySnapLoadPath{nullptr};
     CheckboxWidget* myLauncherExitWidget{nullptr};
+    CheckboxWidget* myUpdatesWidget{nullptr};
 
     // Misc options
     LabelWidget*    myPalette1Lbl{nullptr};
@@ -93,6 +97,9 @@ class UIDialog : public Dialog, public CommandSender
     CheckboxWidget* myAutoPalette{nullptr};
     LabelWidget*    myDialogFontLbl{nullptr};
     PopUpWidget*    myDialogFontPopup{nullptr};
+    LabelWidget*    myDebuggerFontLbl{nullptr};
+    PopUpWidget*    myDebuggerFontPopup{nullptr};
+    PopUpWidget*    myDebuggerFontStylePopup{nullptr};
     LabelWidget*    myHidpiLbl{nullptr};
     PopUpWidget*    myHidpiPopup{nullptr};
     LabelWidget*    myPositionLbl{nullptr};

@@ -26,7 +26,6 @@ class PropertiesSet;
 class Random;
 class Sound;
 class StateManager;
-class TimerManager;
 class HighScoresManager;
 class EmulationWorker;
 class AudioSettings;
@@ -42,6 +41,7 @@ class RawStream;
   class Launcher;
   class OverlayMenu;
   class TimeMachine;
+  class UpdateChecker;
   class VideoAudioDialog;
 #endif
 #ifdef IMAGE_SUPPORT
@@ -162,6 +162,13 @@ class OSystem
     HighScoresManager& highScores() const { return *myHighScoresManager; }
 
     /**
+      Get the object that checks for newer Stella releases.
+
+      @return The update checker object
+    */
+    UpdateChecker& updateChecker() const { return *myUpdateChecker; }
+
+    /**
       Get the font manager of the system, which owns every UI font.
 
       @return The font manager object
@@ -196,13 +203,6 @@ class OSystem
       @return The statemanager object
     */
     StateManager& state() const { return *myStateManager; }
-
-    /**
-      Get the timer/callback manager of the system.
-
-      @return The timermanager object
-    */
-    TimerManager& timer() const { return *myTimerManager; }
 
     /**
       This method should be called to save the current settings. It first asks
@@ -622,12 +622,12 @@ class OSystem
     // Pointer to the StateManager object
     unique_ptr<StateManager> myStateManager;
 
-    // Pointer to the TimerManager object
-    unique_ptr<TimerManager> myTimerManager;
-
   #ifdef GUI_SUPPORT
     // Pointer to the HighScoresManager object
     unique_ptr<HighScoresManager> myHighScoresManager;
+
+    // Pointer to the UpdateChecker object
+    unique_ptr<UpdateChecker> myUpdateChecker;
 
     // Pointer to the FontManager object, which owns every UI font.  It is
     // created before the FrameBuffer, which asks it for the dialog font

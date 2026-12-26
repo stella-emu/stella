@@ -23,6 +23,7 @@ class CommandSender;
 class ButtonWidget;
 class LabelWidget;
 class OSystem;
+class UpdateDialog;
 
 #include "Dialog.hxx"
 #include "bspf.hxx"
@@ -37,13 +38,16 @@ class HelpDialog : public Dialog
 {
   public:
     HelpDialog(OSystem& osystem, DialogContainer& parent, const GUI::Font& font);
-    ~HelpDialog() override = default;
+    // Out-of-line: myUpdateDialog needs its complete type here
+    ~HelpDialog() override;
 
     void loadConfig() override { displayInfo(); }
+    // Reports the result of a running update check
+    void tick() override;
 
   protected:
     void layout() override;
-    // Pages via Prev/Next, opens the update-check URL, or opens a clicked link
+    // Pages via Prev/Next, starts an update check, or opens a clicked link
     void handleCommand(CommandSender* sender, GuiCmd::Code cmd, int data, int id) override;
 
   private:
@@ -53,12 +57,16 @@ class HelpDialog : public Dialog
     // Applies updateStrings()'s rows to myTitle/myKey/myDesc, auto-linking the
     // one row that points at the Input remapping dialog
     void displayInfo();
+    // Has the download page compare versions, when we are unable to
+    void openUpdatePage();
 
   private:
     static constexpr uInt32 LINES_PER_PAGE = 10;
     ButtonWidget* myNextButton{nullptr};
     ButtonWidget* myPrevButton{nullptr};
     ButtonWidget* myUpdateButton{nullptr};
+
+    unique_ptr<UpdateDialog> myUpdateDialog;
 
     LabelWidget* myTitle;
     // Hotkey / description LabelWidgets, one row each, reused across pages

@@ -73,6 +73,7 @@ class CartridgeEFF : public CartridgeEF
   #endif
 
     uInt8 peek(uInt16 address) override;
+    uInt8 peekOob(uInt16 address) override;
     bool poke(uInt16 address, uInt8 value) override;
     uInt16 hotspot() const override { return 0x1FE0; }
     void setNVRamFile(string_view path) override;

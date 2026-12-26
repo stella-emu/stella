@@ -27,17 +27,30 @@ class SimpleResampler : public Resampler
     SimpleResampler(
       Resampler::Format formatFrom,
       Resampler::Format formatTo,
-      const Resampler::NextFragmentCallback& NextFragmentCallback
+      const Resampler::NextFragmentCallback& NextFragmentCallback,
+      bool lowPassEnabled
     );
     ~SimpleResampler() override = default;
 
     void fillFragment(float* fragment, uInt32 length) override;
 
   private:
+    template<bool lowPass>
+    void resample(float* fragment, uInt32 length);
+
+    void loadNextFragment();
+
+    void filterCurrentSample();
+
+  private:
     Int16* myCurrentFragment{nullptr};
     uInt32 myTimeIndex{0};
     uInt32 myFragmentIndex{0};
     bool myIsUnderrun{true};
+
+    // The current sample after the low-pass; it can be output more than once
+    float myFilteredL{0.F};
+    float myFilteredR{0.F};
 
   private:
     SimpleResampler() = delete;

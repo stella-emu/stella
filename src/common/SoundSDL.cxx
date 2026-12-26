@@ -350,6 +350,7 @@ string SoundSDL::about() const
     "Sound enabled:\n"
     "  Volume:   {}%\n"
     "  Channels: {}{}\n"
+    "  Low-pass: {}\n"
     "  Preset:   {}"
     "    Sample rate:   {} Hz\n"
     "    Resampling:    {}"
@@ -358,6 +359,7 @@ string SoundSDL::about() const
     myAudioSettings.volume(),
     U32(mySpec.channels),
     myAudioQueue->isStereo() ? " (Stereo)" : " (Mono)",
+    myAudioSettings.lowPass() ? "On" : "Off",
     presetStr,
     U32(mySpec.freq),
     resampleStr,
@@ -390,23 +392,24 @@ void SoundSDL::initResampler()
     myAudioQueue->fragmentSize(), myAudioQueue->isStereo());
   const Resampler::Format formatTo =
     Resampler::Format(mySpec.freq, 1024, mySpec.channels > 1);
+  const bool lowPass = myAudioSettings.lowPass();
 
   switch(myAudioSettings.resamplingQuality())
   {
     using enum AudioSettings::ResamplingQuality;
     case nearestNeighbour:
       myResampler = std::make_unique<SimpleResampler>(formatFrom, formatTo,
-                                                 nextFragmentCallback);
+                                                 nextFragmentCallback, lowPass);
       break;
 
     case lanczos_2:
       myResampler = std::make_unique<LanczosResampler>(formatFrom, formatTo,
-                                                  nextFragmentCallback, 2);
+                                                  nextFragmentCallback, 2, lowPass);
       break;
 
     case lanczos_3:
       myResampler = std::make_unique<LanczosResampler>(formatFrom, formatTo,
-                                                  nextFragmentCallback, 3);
+                                                  nextFragmentCallback, 3, lowPass);
       break;
 
     default:

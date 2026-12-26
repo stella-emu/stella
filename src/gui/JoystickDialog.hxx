@@ -26,15 +26,24 @@ class PopUpWidget;
 class StringListWidget;
 class LabelWidget;
 
+#include "Command.hxx"
 #include "Dialog.hxx"
 
 /**
  * Show a listing of joysticks currently stored in the eventhandler database,
  * and allow to remove those that aren't currently being used.
  */
-class JoystickDialog : public Dialog
+class JoystickDialog : public Dialog, public CommandSender
 {
   public:
+    struct Cmd {
+      static constexpr GuiCmd::Code
+        Remove  = GuiCmd::of("JoystickDialog.Remove"),
+        Port    = GuiCmd::of("JoystickDialog.Port"),
+        // Tells the parent that mappings may have changed
+        Changed = GuiCmd::of("JoystickDialog.Changed");
+    };
+
     JoystickDialog(GuiObject* boss, const GUI::Font& font);
     ~JoystickDialog() override = default;
 
@@ -63,14 +72,10 @@ class JoystickDialog : public Dialog
 
     // Numeric device ID if currently plugged in (else negative), parallel to myJoyList
     IntArray myJoyIDs;
+    // Controller number shown to the user, parallel to myJoyList
+    IntArray myJoySlots;
     // Default port assignment, parallel to myJoyList
     IntArray myJoyPorts;
-
-    struct Cmd {
-      static constexpr GuiCmd::Code
-        Remove = GuiCmd::of("JoystickDialog.Remove"),
-        Port   = GuiCmd::of("JoystickDialog.Port");
-    };
 
   private:
     // Following constructors and assignment operators not supported

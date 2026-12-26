@@ -161,12 +161,12 @@ class DiStella
         myReserved.ZPRAM[addr & 0x7FU] = true;
     }
 
-    // Colour helpers: called from disasm() during the Output pass to assign
-    // semantic colour categories to mnemonic and operand fields.
+    // Colour helpers: called during the Output pass to assign semantic colour
+    // categories to mnemonic, operand and data fields.
     [[nodiscard]] static CartDebug::DisasmSegColor mnemonicColorForOpcode(uInt8 opcode);
+    [[nodiscard]] static CartDebug::DisasmSegColor dataColorForType(Device::AccessType type);
     [[nodiscard]] CartDebug::DisasmSegColor colorA12High(uInt16 addr) const;
-    [[nodiscard]] CartDebug::DisasmSegColor colorA12Low(uInt16 addr, AddressType labfound,
-                                                        bool isRead) const;
+    [[nodiscard]] CartDebug::DisasmSegColor colorA12Low(uInt16 addr, AddressType labfound) const;
 
   private:
     const CartDebug& myDbg;

@@ -45,8 +45,26 @@ WhatsNewDialog::WhatsNewDialog(OSystem& osystem, DialogContainer& parent)
 
   // This release only, however we are reached: from the first run after an
   // upgrade, or from the About dialog.  Anything older belongs in Changes.txt
+  add("note: state files from older releases no longer load");
+  add("note: UI fonts are reset to their defaults");
   add("ported Stella to SDL3");
-  add(ELLIPSIS + " (for a complete list see 'docs/Changes.txt')");
+  add("reworked UI: resizable windows, per-element fonts, HiDPI");
+  add("added AtariVox speech emulation (no hardware needed)");
+  add("added Supercharger tape loading from MP3 and WAV files");
+  add("added CompuMate cassette load and save");
+  add("added Memory View window to the debugger");
+  add("added EFF (Grizzards) and DEVC bankswitching support");
+  add("improved TIA, RIOT and CPU emulation accuracy");
+  add("greatly improved debugger prompt, scripts and disassembler");
+  add("made state saving and loading much faster");
+  add("added option to follow the OS light/dark theme");
+  add("added option to check for new Stella releases");
+  add("added TIA volume, separate from speech and KidVid audio");
+  add("made changing controllers while a game runs reliable");
+  add("added the Josho palette, sampled from real consoles");
+  add("added option to save state files with the ROM");
+  add("added option to crop black borders from snapshots");
+  add(ELLIPSIS + " (for a complete list see the changelog)");
 
   // One bullet per line: the parser breaks on the newlines above and wraps
   // whatever is still too long for the width layout() ends up giving it

@@ -240,6 +240,8 @@ class LauncherDialog : public Dialog, CommandSender
     void openHighScores();
     // Opens the dialog describing what's new in this Stella version
     void openWhatsNew();
+    // Runs the automatic update check, first asking whether it is wanted
+    void checkForUpdate();
     // Updates the subdirs button's icon and the list's include-subdirs
     // flag; 'toggle' also flips and persists the setting, then reloads
     void toggleSubDirs(bool toggle = true);
@@ -273,6 +275,9 @@ class LauncherDialog : public Dialog, CommandSender
     // Whichever sub-dialog (Settings/GameInfo/GlobalProps/HighScores/
     // WhatsNew) is currently open
     unique_ptr<Dialog> myDialog;
+
+    // Ask about update checks only once, even if the window is too small for it
+    bool myAskedForUpdates{false};
     // The ROM-list right-click/long-press menu, created on first use
     // (see contextMenu())
     unique_ptr<ContextMenu> myContextMenu;

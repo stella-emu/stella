@@ -110,6 +110,12 @@ class FontManager
     static bool isDebuggerFont(string_view name);
 
     /**
+      Does this debugger font come in both a regular and a bold cut, so that
+      'dbg.fontstyle' makes a difference?
+    */
+    static bool hasDebuggerStyles(string_view name);
+
+    /**
       Get the settings key a role reads.
     */
     static string_view settingKey(FontRole role);

@@ -166,6 +166,7 @@ class CartridgeE7 : public Cartridge
       @return The byte at the specified address
     */
     uInt8 peek(uInt16 address) override;
+    uInt8 peekOob(uInt16 address) override;
 
     /**
       Change the byte at the specified address to the given value
@@ -175,6 +176,7 @@ class CartridgeE7 : public Cartridge
       @return  True if the poke changed the device address space, else false
     */
     bool poke(uInt16 address, uInt8 value) override;
+    bool pokeOob(uInt16 address, uInt8 value) override;
 
     /**
       Get a descriptor for the device name (used in error checking).
@@ -248,6 +250,14 @@ class CartridgeE7 : public Cartridge
       Class initialization
     */
     void initialize(ByteSpan image);
+
+  private:
+    /**
+      Shared implementation of the in-band and out-of-band accesses. The
+      latter skip the hotspots and the tracking of illegal RAM accesses.
+    */
+    template<bool oob> uInt8 peekImpl(uInt16 address);
+    template<bool oob> bool pokeImpl(uInt16 address, uInt8 value);
 
     /**
       Install pages for the specified 256 byte bank of RAM

@@ -15,7 +15,6 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include <regex>
 #include "EventHandler.hxx"
 #include "Dialog.hxx"
 #include "FBSurface.hxx"
@@ -176,7 +175,7 @@ void RomImageWidget::parseProperties(const FSNode& node, bool full)
     if(!mySurfaceIsValid)
     {
       // 2. If none exists, try to load first snapshot by ROM file name
-      fileName = path + node.getName();
+      fileName = path + node.getBaseName();
       tryImageFormats(fileName);
     }
     if(mySurfaceIsValid)
@@ -250,14 +249,24 @@ void RomImageWidget::toggleImageZoom()
 bool RomImageWidget::getImageList(const string& propName, const string& romName,
                                   const string& oldFileName)
 {
-  const std::regex symbols{R"([-[\]{}()*+?.,\^$|#])"}; // \s
-  const string rgxPropName = std::regex_replace(propName, symbols, R"(\$&)");
-  const string rgxRomName  = std::regex_replace(romName,  symbols, R"(\$&)");
   // Look for <name.png|jpg> or <name_#.png|jpg> (# is a number)
-  const std::regex rgx("^(" + rgxPropName + "|" + rgxRomName + ")(_\\d+)?\\.(png|jpg)$");
+  const auto matches = [](string_view file, string_view name) {
+    if(!file.starts_with(name))
+      return false;
+    file.remove_prefix(name.size());
+
+    if(file.starts_with('_'))
+    {
+      const size_t end = file.find_first_not_of("0123456789", 1);
+      if(end == 1 || end == string_view::npos)
+        return false;
+      file.remove_prefix(end);
+    }
+    return file == ".png" || file == ".jpg";
+  };
 
   const FSNode::NameFilter filter = ([&](const FSNode& node) {
-      return std::regex_match(node.getName(), rgx);
+      return matches(node.getName(), propName) || matches(node.getName(), romName);
     }
   );
 

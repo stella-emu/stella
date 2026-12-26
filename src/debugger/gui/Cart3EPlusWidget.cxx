@@ -201,14 +201,11 @@ void Cartridge3EPlusWidget::handleCommand(CommandSender* sender, GuiCmd::Code cm
 
       const uInt8 bank = myBankWidgets[segment]->getSelected();
 
-      myCart.unlockHotspots();
-
       if(myBankType[segment]->getSelectedTag() == "ROM")
         myCart.bank(bank, segment);
       else
         myCart.bank(bank + myCart.romBankCount(), segment);
 
-      myCart.lockHotspots();
       invalidate();
       updateUIState();
       break;
