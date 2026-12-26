@@ -15,6 +15,8 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
+#include <cmath>
+
 #include "bspf.hxx"
 #include "DialogContainer.hxx"
 #include "BrowserDialog.hxx"
@@ -470,11 +472,8 @@ void UIDialog::loadConfig()
   myLauncherExtensionsWidget->setState(settings.getBool("launcherextensions"));
   myLauncherButtonsWidget->setState(settings.getBool("launcherbuttons"));
 
-  // ROM launcher info viewer, as a percentage of the launcher width
-  const float zoom = instance().settings().getFloat("romviewer");
-  const int percentage = zoom * TIAConstants::viewableWidth * 100
-                         / settings.getSize("launcherres").w;
-  myRomViewerSize->setValue(percentage);
+  // ROM launcher info viewer
+  myRomViewerSize->setValue(romViewerPercentage());
 
   // ROM launcher info viewer image path
   mySnapLoadPath->setText(settings.getString("snaploaddir"));
@@ -569,10 +568,14 @@ void UIDialog::saveConfig()
   // Display bottom buttons
   settings.setValue("launcherbuttons", myLauncherButtonsWidget->getState());
 
-  // ROM launcher info viewer
-  const float zoom = myRomViewerSize->getValue() * settings.getSize("launcherres").w
-                     / 100.F / TIAConstants::viewableWidth;
-  settings.setValue("romviewer", zoom);
+  // ROM launcher info viewer; left alone if unchanged, since the slider value
+  // is rounded and would otherwise shift the current width
+  if(myRomViewerSize->getValue() != romViewerPercentage())
+  {
+    const float zoom = myRomViewerSize->getValue() * settings.getSize("launcherres").w
+                       / 100.F / TIAConstants::viewableWidth;
+    settings.setValue("romviewer", zoom);
+  }
 
   // ROM launcher info viewer image path
   settings.setValue("snaploaddir", mySnapLoadPath->getText());
@@ -697,7 +700,7 @@ void UIDialog::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
       const bool informExt = myIsGlobal &&
         myLauncherExtensionsWidget->getState() != instance().settings().getBool("launcherextensions");
       const bool informRomViewer = myIsGlobal &&
-        (myRomViewerSize->getValue() > 0) != (instance().settings().getFloat("romviewer") > 0.F);
+        myRomViewerSize->getValue() != romViewerPercentage();
       const bool informButtons = myIsGlobal &&
         myLauncherButtonsWidget->getState() != instance().settings().getBool("launcherbuttons");
       const bool informFont = myIsGlobal &&
@@ -730,7 +733,7 @@ void UIDialog::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
         sendCommand(LauncherDialog::Cmd::FavouritesChanged, 0, 0);
       if(informExt) // Let the boss know the file extension display setting has changed
         sendCommand(LauncherDialog::Cmd::ExtensionsChanged, 0, 0);
-      if(informRomViewer) // Let the boss know the ROM info viewer was toggled
+      if(informRomViewer) // Let the boss know the ROM info viewer width has changed
         sendCommand(LauncherDialog::Cmd::RomViewerChanged, 0, 0);
       if(informButtons) // Let the boss know the bottom button row was toggled
         sendCommand(LauncherDialog::Cmd::ButtonsChanged, 0, 0);
@@ -844,6 +847,16 @@ void UIDialog::handleRomViewer()
   }
   myOpenBrowserButton->setEnabled(enable);
   mySnapLoadPath->setEnabled(enable);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+int UIDialog::romViewerPercentage() const
+{
+  const Settings& settings = instance().settings();
+
+  return std::clamp(I32(std::round(settings.getFloat("romviewer")
+                    * TIAConstants::viewableWidth * 100.F
+                    / settings.getSize("launcherres").w)), 0, 100);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

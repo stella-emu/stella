@@ -227,27 +227,12 @@ int LauncherDialog::addRomWidgets()
 
   // The ROM info viewer can be toggled on/off at runtime; we always create its
   // widgets and just show/hide them in layout(), so toggling needs no rebuild
-  myShowRomInfo = instance().settings().getFloat("romviewer") > 0.F;
+  syncRomInfoWidth();
 
-  // Determine the ROM info column width: the persisted drag width if present,
-  // otherwise the configured zoom level (a default zoom when currently disabled,
-  // so the widgets have a sensible size ready to be shown)
-  const float savedFraction = instance().settings().getFloat("romwidth");
-  int imageWidth = 0;
-  if(savedFraction > 0.F)
-    imageWidth = clampRomInfoWidth(
-      I32(std::round(savedFraction * (_w - HBORDER * 2))), listHeight);
-  else
-  {
-    const float zoom = myShowRomInfo
-      ? instance().settings().getFloat("romviewer") : 1.F;
-    imageWidth = I32(getRomInfoZoom(listHeight, zoom)
-                                  * TIAConstants::viewableWidth);
-  }
-  // Remember the ROM info width as a fraction of the content width, so it scales
-  // proportionally when the window is resized (see layout())
-  myRomInfoFraction = imageWidth > 0
-    ? FLT(imageWidth) / (_w - HBORDER * 2) : 0.F;
+  // When currently hidden, assume a default width to choose the font for
+  const int imageWidth = clampRomInfoWidth(myShowRomInfo
+      ? I32(std::round(myRomInfoFraction * (_w - HBORDER * 2)))
+      : I32(TIAConstants::viewableWidth), listHeight);
 
   // remember initial ROM directory for returning there via home button
   instance().settings().setValue("startromdir", getRomDir());
@@ -259,23 +244,20 @@ int LauncherDialog::addRomWidgets()
   myList->progress().setMessage("        Filtering files" + ELLIPSIS + "        ");
   wid.push_back(myList);
 
-  // Create the ROM info area (if enabled); layout() shows/hides and positions it
-  if(imageWidth > 0)
-  {
-    // Choose the ROM info font for the (estimated) available area.  The image
-    // is (roughly) the column width squared, plus a label
-    const int imageHeight = imageWidth + RomImageWidget::labelHeight(_font);
-    const Common::Size fontArea(imageWidth - fontWidth * 2,
-                                listHeight - imageHeight - VGAP * 4);
-    setRomInfoFont(fontArea);
+  // Create the ROM info area; layout() shows/hides and positions it.
+  // Choose the ROM info font for the (estimated) available area.  The image
+  // is (roughly) the column width squared, plus a label
+  const int imageHeight = imageWidth + RomImageWidget::labelHeight(_font);
+  const Common::Size fontArea(imageWidth - fontWidth * 2,
+                              listHeight - imageHeight - VGAP * 4);
+  setRomInfoFont(fontArea);
 
-    const GUI::Font& romInfoFont = instance().fonts().romInfoFont();
-    myRomImageWidget = new RomImageWidget(this, romInfoFont);
-    wid.push_back(myRomImageWidget);
-    myRomInfoWidget = new RomInfoWidget(this, romInfoFont);
-    // Draggable divider between the list and the ROM info column
-    myDivider = new DividerWidget(this, _font, fontWidth, Cmd::RomWidthChanged);
-  }
+  const GUI::Font& romInfoFont = instance().fonts().romInfoFont();
+  myRomImageWidget = new RomImageWidget(this, romInfoFont);
+  wid.push_back(myRomImageWidget);
+  myRomInfoWidget = new RomInfoWidget(this, romInfoFont);
+  // Draggable divider between the list and the ROM info column
+  myDivider = new DividerWidget(this, _font, fontWidth, Cmd::RomWidthChanged);
   return addToFocusList(wid);
 }
 
@@ -401,6 +383,7 @@ void LauncherDialog::layout()
   if(!resizing)
     instance().settings().setValue("launcherres",
         Common::Size(U32(w), U32(h)));
+  syncRomInfoWidth();  // relative to the previous width
   _w = w;
   _h = h;
 
@@ -547,6 +530,14 @@ void LauncherDialog::layout()
     imageWidth = clampRomInfoWidth(
         I32(std::round(myRomInfoFraction * (_w - HBORDER * 2))),
         myList->getHeight());
+
+    // Persist the actual width, so that the options dialog shows it
+    if(!resizing)
+    {
+      instance().settings().setValue("romviewer",
+          FLT(imageWidth) / TIAConstants::viewableWidth);
+      myRomInfoZoom = instance().settings().getFloat("romviewer");
+    }
   }
 
   showRomWidgets(imageWidth > 0);
@@ -756,44 +747,6 @@ void LauncherDialog::applyFiltering()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-float LauncherDialog::getRomInfoZoom(int listHeight, float zoom) const
-{
-  // The ROM info area is some multiple of the minimum TIA image size
-  if(zoom > 0.F)
-  {
-    const GUI::Font& smallFont = instance().frameBuffer().smallFont();
-    const int fontWidth = Dialog::fontWidth(),
-              HBORDER   = Dialog::hBorder();
-
-    // upper zoom limit - at least 24 launchers chars/line and 7 + 4 ROM info lines
-    if((_w - (HBORDER * 2 + fontWidth + 30) - zoom * TIAConstants::viewableWidth)
-       / fontWidth < MIN_LAUNCHER_CHARS)
-    {
-      zoom = FLT(_w - (HBORDER * 2 + fontWidth + 30) - MIN_LAUNCHER_CHARS * fontWidth)
-        / TIAConstants::viewableWidth;
-    }
-    if((listHeight - 12 - zoom * TIAConstants::viewableHeight) <
-       MIN_ROMINFO_ROWS * smallFont.getLineHeight() +
-       MIN_ROMINFO_LINES * smallFont.getFontHeight())
-    {
-      zoom = FLT(listHeight - 12 -
-                 MIN_ROMINFO_ROWS * smallFont.getLineHeight() -
-                 MIN_ROMINFO_LINES * smallFont.getFontHeight())
-        / TIAConstants::viewableHeight;
-    }
-
-    // lower zoom limit - at least 30 ROM info chars/line
-    if((zoom * TIAConstants::viewableWidth)
-       / smallFont.getMaxCharWidth() < MIN_ROMINFO_CHARS + 6)
-    {
-      zoom = FLT(MIN_ROMINFO_CHARS * smallFont.getMaxCharWidth() + 6)
-        / TIAConstants::viewableWidth;
-    }
-  }
-  return zoom;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void LauncherDialog::setRomInfoFont(const Common::Size& area)
 {
   // The role may name a font of its own, in which case FontManager has
@@ -822,18 +775,32 @@ void LauncherDialog::setRomInfoFont(const Common::Size& area)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void LauncherDialog::setRomInfoEnabled(bool enable)
+void LauncherDialog::syncRomInfoWidth()
 {
-  if(enable == myShowRomInfo)
+  const float zoom = instance().settings().getFloat("romviewer");
+  if(zoom == myRomInfoZoom)
     return;
 
-  myShowRomInfo = enable;
+  myRomInfoZoom = zoom;
+  myShowRomInfo = zoom > 0.F;
+  if(myShowRomInfo)
+    myRomInfoFraction = zoom * TIAConstants::viewableWidth
+                        / (_w - Dialog::hBorder() * 2);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void LauncherDialog::updateRomViewer()
+{
+  const bool wasShown = myShowRomInfo;
 
   // Re-flow so the list and ROM info column take their new widths, and the
   // viewer widgets are shown/hidden
   layout();
 
-  if(enable)
+  if(myShowRomInfo == wasShown)
+    return;
+
+  if(myShowRomInfo)
     loadRomInfo();                  // load image/info for the current selection
   else if(myRomImageWidget)
     myRomImageWidget->clearProperties();  // stop rendering the image surface
@@ -1133,8 +1100,6 @@ void LauncherDialog::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
                                                myList->getHeight());
 
       myRomInfoFraction = FLT(imageWidth) / contentW;
-      instance().settings().setValue("romwidth", myRomInfoFraction);
-
       layout();
       break;
     }
@@ -1235,7 +1200,7 @@ void LauncherDialog::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
       break;
 
     case Cmd::RomViewerChanged:
-      setRomInfoEnabled(instance().settings().getFloat("romviewer") > 0.F);
+      updateRomViewer();
       break;
 
     case Cmd::ButtonsChanged:

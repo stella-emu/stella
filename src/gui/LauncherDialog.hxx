@@ -204,14 +204,13 @@ class LauncherDialog : public Dialog, CommandSender
     // ZIPs), further narrowed by the filter text pattern
     void applyFiltering();
 
-    // Shrinks the requested zoom level just enough to keep the list and
-    // ROM info column both usable at the current dialog size
-    float getRomInfoZoom(int listHeight, float zoom) const;
     // Picks the largest registered ROM-info font that fits 'area', unless
     // the user has set one explicitly
     void setRomInfoFont(const Common::Size& area);
-    // Show/hide the ROM info viewer at runtime (without rebuilding the launcher)
-    void setRomInfoEnabled(bool enable);
+    // Adopt the 'romviewer' setting if it was changed outside of layout()
+    void syncRomInfoWidth();
+    // Resize or show/hide the ROM info viewer after its setting has changed
+    void updateRomViewer();
     // Show/hide the bottom button row at runtime (without rebuilding the launcher)
     void setButtonsEnabled(bool enable);
 
@@ -314,6 +313,8 @@ class LauncherDialog : public Dialog, CommandSender
     // Keeps the ROM info area scaling proportionally as the window resizes,
     // and is adjusted by dragging the divider.
     float myRomInfoFraction{0.F};
+    // The 'romviewer' setting myRomInfoFraction was last in sync with
+    float myRomInfoZoom{-1.F};
 
     // The minimum content size, recomputed at the end of each layout() from the
     // laid-out widgets and used to clamp the next one (the widgets carry no
@@ -332,7 +333,7 @@ class LauncherDialog : public Dialog, CommandSender
     int mySelectedItem{0};
 
     // Whether the ROM info column is currently shown (toggleable at
-    // runtime, see setRomInfoEnabled())
+    // runtime, see updateRomViewer())
     bool myShowRomInfo{false};
     // Whether the bottom button row is currently shown (toggleable at
     // runtime, see setButtonsEnabled())

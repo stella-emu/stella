@@ -54,6 +54,8 @@ class UIDialog : public Dialog, public CommandSender
     // Updates the ROM-viewer slider's label/unit and enables/disables the
     // image-path controls based on its value
     void handleRomViewer();
+    // The current ROM viewer width, as a percentage of the launcher width
+    int romViewerPercentage() const;
     // Enables the debugger font style only for fonts that have different styles
     void handleDebuggerFont();
 
