@@ -186,7 +186,7 @@ void BlitterSDL::recreateTexturesIfNecessary()
                                         : SDL_TEXTUREACCESS_STREAMING;
 
   if (myDstRect.w % mySrcRect.w == 0 && myDstRect.h % mySrcRect.h == 0) {
-    myScalingMode = ScalingMode::NearestNeightbour;
+    myScalingMode = ScalingMode::NearestNeighbour;
   } else if (myDstRect.w / mySrcRect.w <= 1 && myDstRect.h / mySrcRect.h <= 1) {
     myScalingMode = ScalingMode::Bilinear;
   } else {

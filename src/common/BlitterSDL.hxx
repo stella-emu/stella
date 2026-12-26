@@ -40,7 +40,7 @@ class BlitterSDL {
   private:
 
     enum class ScalingMode {
-      Bilinear, NearestNeightbour, Qis
+      Bilinear, NearestNeighbour, Qis
     };
 
   private:
