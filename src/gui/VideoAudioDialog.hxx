@@ -170,7 +170,7 @@ class VideoAudioDialog : public Dialog
     LabelWidget*    myTVPhosLevelLbl{nullptr};
     SliderWidget*   myTVPhosLevel{nullptr};
 
-    // TV scanline intensity and interpolation
+    // TV scanline intensity and mask
     LabelWidget*    myTVScanLbl{nullptr};
     LabelWidget*    myTVScanIntenseLbl{nullptr};
     SliderWidget*   myTVScanIntense{nullptr};

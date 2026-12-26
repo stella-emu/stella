@@ -327,7 +327,7 @@ void StellaSettingsDialog::saveConfig()
   instance().settings().setValue(PhosphorHandler::SETTING_BLEND,
     levelToValue(myTVPhosLevel->getValue()));
 
-  // TV scanline intensity and interpolation
+  // TV scanline intensity
   instance().settings().setValue("tv.scanlines",
     levelToValue(myTVScanIntense->getValue()));
 

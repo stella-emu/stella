@@ -452,8 +452,7 @@ string TIASurface::effectsInfo() const
       mySLineSurface->blendLevel(),
       myOSystem.settings().getString("tv.scanmask"));
 
-  buf += std::format(", inter={}, aspect correction={}, palette={}",
-    myOSystem.settings().getBool("tia.inter") ? "enabled" : "disabled",
+  buf += std::format(", aspect correction={}, palette={}",
     correctAspect() ? "enabled" : "disabled",
     myOSystem.settings().getString("palette"));
 
