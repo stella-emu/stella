@@ -569,7 +569,20 @@ void DiStella::disasm(uInt32 distart, DisasmPass pass)
           // where wraparound occurred on a 32-bit int, and subsequent
           // indexing into the labels array caused a crash
           d1 = Debugger::debugger().peek(myPC + myOffset);  ++myPC;
-          ad = (U32(myPC + I8(d1)) & 0xfffU) + myOffset;
+          const int target = myPC + myOffset + I8(d1);
+          ad = U16(target);
+
+          // No real branch wraps around at $FFFF, so this must be data
+          if(target > 0xffff) {
+            if(pass == DisasmPass::Output) {
+              myLine.disasm = std::format(".byte ${},${}", Base::hex2(opcode), Base::hex2(d1));
+              myLine.bytes = nextLineBytes.str() + Base::hex2(d1);
+              addEntry(Device::DATA);
+              nextLine.str("");
+              nextLineBytes.str("");
+            }
+            continue;
+          }
 
           labelFound = mark(ad, Device::REFERENCED);
           if(pass == DisasmPass::Output) {
@@ -890,7 +903,10 @@ void DiStella::disasmFromAddress(uInt32 distart)
         // where wraparound occurred on a 32-bit int, and subsequent
         // indexing into the labels array caused a crash
         d1 = Debugger::debugger().peek(myPC + myOffset);  ++myPC;
-        ad = (U32(myPC + I8(d1)) & 0xfffU) + myOffset;
+        ad = U16(myPC + myOffset + I8(d1));
+        // Only follow branches which stay inside the bank
+        if (ad < myOffset || ad > myAppData.end + myOffset)
+          break;
         mark(ad, Device::REFERENCED);
         // do NOT use flags set by debugger, else known CODE will not analyzed statically.
         if (!checkBit(ad - myOffset, Device::CODE | Device::ROW, false)) {
