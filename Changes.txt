@@ -355,6 +355,8 @@
       and config files must be changed
     - Fixed disassembly directives (CODE, GFX, etc.) being ignored for
       addresses in another segment than the PC (E0, E7, 3F, 3E, etc.)
+    - Fixed 'saveConfig' not saving user directives, and saving wrong data
+      for unmapped banks; detected types are no longer loaded as directives
     - Fixed Carry flag display not updating when stepping (issue #1131)
     - Fixed crash using the mouse wheel in the TIA zoom window (issue #1141)
     - Fixed false 'write to read port' breaks on E7 carts (issue #1105)

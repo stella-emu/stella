@@ -268,6 +268,14 @@ uInt16 Cartridge::bankOrigin(uInt16 bank, uInt16 PC) const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Device::AccessType Cartridge::getBankAccessFlags(uInt16 bank, uInt16 offset) const
+{
+  const size_t index = SZT(bank) * bankSize() + offset;
+
+  return index < myAccessSize ? myRomAccessBase[index] : Device::NONE;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Device::AccessCounter* Cartridge::getRomCodePeekCounter(ImageScope scope) const
 {
   return myRomCodePeekCounter.get() + getRomCounterOffset(scope) + getRomScopeOffset(scope);

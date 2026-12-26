@@ -403,7 +403,13 @@ class CartDebug : public DebuggerSystem
 
     // Analyze of bank of ROM, generating a list of Distella directives
     // based on its disassembly
-    string getBankDirectives(const BankInfo& info) const;
+    string getBankDirectives(int bank, bool withUser) const;
+
+    // Move a directive to where its bank is currently shown
+    void rebaseDirective(DirectiveTag& tag, const BankInfo& info) const;
+
+    // Get the recorded access flags of a ROM bank, even when it isn't mapped
+    Device::AccessType getBankAccessFlags(int bank, uInt16 offset) const;
 
     // Get access enum type from 'flags', taking precendence into account
     static Device::AccessType accessTypeAbsolute(Device::AccessType flags);
