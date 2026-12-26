@@ -287,8 +287,14 @@ bool CartDebug::disassemblePC(bool force)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartDebug::disassembleBank(int bank)
 {
-  // Provide no PC
-  return disassemble(bank, 0xFFFF, myDisassembly, myAddrToLineList, true);
+  // Provide no PC, except that a bank smaller than 4K needs one to stay in the
+  // segment it is mapped to
+  const BankInfo& info = myBankInfo[bank];
+  const uInt16 PC = (myConsole.cartridge().segmentCount() > 1 && !info.addressList.empty())
+    ? U16(info.offset + info.addressList.front() % info.size)
+    : 0xFFFF;
+
+  return disassemble(bank, PC, myDisassembly, myAddrToLineList, true);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -446,9 +452,13 @@ bool CartDebug::addDirective(Device::AccessType type,
     return false;
 
   if(bank < 0)  // Do we want the current bank or ZP RAM?
-    bank = (U32(myDebugger.cpuDebug().pc()) & 0x1000U)
-      ? getBank(myDebugger.cpuDebug().pc())
+  {
+    // With multiple segments, the PC can be in another one
+    const uInt16 pc = myDebugger.cpuDebug().pc();
+    bank = (pc & 0x1000U)
+      ? getBank((start & 0x1000U) ? start : pc)
       : I32(myBankInfo.size())-1;
+  }
 
   bank = std::min(bank, romBankCount());
   BankInfo& info = myBankInfo[bank];
