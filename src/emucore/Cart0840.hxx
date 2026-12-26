@@ -102,6 +102,7 @@ class Cartridge0840 : public CartridgeEnhanced
     bool pokeOob(uInt16 address, uInt8 value) override;
 
     uInt16 hotspot() const override { return 0x0840; }
+    bool supportsSaveDisassembly() const override { return true; }
 
   private:
     bool checkSwitchBank(uInt16 address, uInt8) override;

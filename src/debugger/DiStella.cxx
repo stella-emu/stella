@@ -307,10 +307,10 @@ void DiStella::disasm(uInt32 distart, DisasmPass pass)
           {
             if(pass == DisasmPass::Output) {
               /* Line information is already printed, but we can remove the
-                  Instruction (i.e. BMI) by simply clearing the buffer to print */
-              std::ostringstream s;
-              s << ".byte $" << Base::HEX2 << I32(opcode);
-              myLine.disasm = s.str();
+                  Instruction (i.e. BMI) by simply clearing the buffer to print;
+                  the operand is the last byte of the bank */
+              myLine.disasm = std::format(".byte ${},${}", Base::hex2(opcode),
+                Base::hex2(Debugger::debugger().peek(myPC + myOffset)));
               addEntry(Device::ROW);
               nextLine.str("");
               nextLineBytes.str("");
@@ -1315,7 +1315,7 @@ string DiStella::getColor(uInt8 byte)
   else if(myDbg.myConsole.timing() == ConsoleTiming::pal)
     return std::format("{}|${}", PAL_COLOR[byte >> 4U], Base::hex1(byte & 0xfU));
   else
-    return std::format("${}|{}", Base::hex1(byte >> 4U), SECAM_COLOR[(U32(byte) >> 1U) & 0x7U]);
+    return std::format("${}|{}", Base::hex2(byte & 0xf1U), SECAM_COLOR[(U32(byte) >> 1U) & 0x7U]);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

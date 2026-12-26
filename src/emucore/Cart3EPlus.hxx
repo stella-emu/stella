@@ -123,6 +123,8 @@ class Cartridge3EPlus: public Cartridge3E
     }
   #endif
 
+    bool supportsSaveDisassembly() const override { return true; }
+
   protected:
     /**
       Checks if startup bank randomization is enabled.  For this scheme,
