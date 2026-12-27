@@ -697,7 +697,13 @@ void MemViewWidget::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
           string command;
           if (rmb == "bp")
           {
-            if (!(myParams.myBaseAddress & QUERY_RAM_ADDRESS))
+            const Cartridge& cart = instance().console().cartridge();
+
+            // RAM which isn't banked is a part of all ROM banks
+            if (myParams.myBaseAddress & QUERY_RAM_ADDRESS)
+              bank = cart.ramBankCount() > 0 ? bank + cart.ramBankOffset() : cart.bankCount();
+
+            if (bank < cart.bankCount())
               command = std::format("break ${:X} #{}", address.read, bank);
             else
               command = std::format("break ${:X}", address.read);

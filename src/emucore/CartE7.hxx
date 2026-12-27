@@ -93,9 +93,11 @@ class CartridgeE7 : public Cartridge
     void install(System& system) override;
 
     /**
-      Install pages for the specified bank in the system.
+      Install pages for the specified bank in the system.  Only the lower 2K
+      can be switched; the upper 2K always use the last ROM bank.
 
-      @param bank     The bank that should be installed in the system
+      @param bank     The bank that should be installed in the system; the 1K
+                      of RAM follows the ROM banks
       @param segment  The segment the bank should be using
 
       @return  true, if bank has changed
@@ -103,7 +105,8 @@ class CartridgeE7 : public Cartridge
     bool bank(uInt16 bank, uInt16 segment = 0) override;
 
     /**
-      Get the current bank.
+      Get the current bank.  The 256 byte RAM banks are a part of the last ROM
+      bank, only the 1K of RAM has its own number.
 
       @param address The address to use when querying the bank
     */
@@ -165,6 +168,16 @@ class CartridgeE7 : public Cartridge
       even close return some usable addresses for Memory View.
     */
     uInt16 ramBankCount() const override { return 2; }
+
+    /**
+      The RAM is enumerated after the ROM banks.
+    */
+    uInt16 ramBankOffset() const override { return romBankCount(); }
+
+    /**
+      Query the number of banks getBank() can report.
+    */
+    uInt16 bankCount() const override { return romBankCount() + 1; }
 
   public:
     /**
@@ -276,6 +289,15 @@ class CartridgeE7 : public Cartridge
     template<bool oob> bool pokeImpl(uInt16 address, uInt8 value);
 
     /**
+      Install pages for the lower 2K, as selected by the hotspots
+
+      @param index  The ROM bank to install, or the last one for the 1K of RAM
+
+      @return  true, if bank has changed
+    */
+    bool bankLower(uInt16 index);
+
+    /**
       Install pages for the specified 256 byte bank of RAM
 
       @param bank The bank that should be installed in the system
@@ -318,7 +340,7 @@ class CartridgeE7 : public Cartridge
     // Indicates which 256 byte bank of RAM is being used
     uInt16 myCurrentRAM{0};
 
-    // The number of the RAM bank (== bankCount() - 1)
+    // Selects the RAM in the lower segment, and the ROM bank in the upper one
     uInt32 myRAMBank{0};
 
     // Handle PlusROM functionality, if available

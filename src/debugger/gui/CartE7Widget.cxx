@@ -32,7 +32,7 @@ CartridgeE7Widget::CartridgeE7Widget(
     "  mapped into three segments\n"
     "Lower 2K accessible @ $F000 - $F7FF\n"
     "{}"
-    "  1K RAM bank 3 (hotspot $FFE7)\n"
+    "  1K RAM (hotspot $FFE7)\n"
     "    $F400 - $F7FF (R), $F000 - $F3FF (W)\n"
     "256B RAM accessible @ $F800 - $F9FF\n"
     "  RAM banks 0 - 3 (hotspots $FFE8 - $FFEB)\n"
@@ -119,7 +119,7 @@ void CartridgeE7Widget::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
   switch(cmd)
   {
     case Cmd::LowerChanged:
-      myCart.bank(myLower2K->getSelected());
+      myCart.bankLower(myLower2K->getSelected());
       break;
     case Cmd::UpperChanged:
       myCart.bankRAM(myUpper256B->getSelected());
@@ -197,15 +197,15 @@ uInt8 CartridgeE7Widget::internalRamGetValue(int addr)
 string_view CartridgeE7Widget::getSpotLower(int idx, int bankcount)
 {
   static constexpr std::array<string_view, 4> spot_lower_8K = {
-    "#0 - ROM ($FFE4)", "#1 - ROM ($FFE5)", "#2 - ROM ($FFE6)", "#3 - RAM ($FFE7)"
+    "#0 - ROM ($FFE4)", "#1 - ROM ($FFE5)", "#2 - ROM ($FFE6)", "RAM ($FFE7)"
   };
   static constexpr std::array<string_view, 6> spot_lower_12K = {
     "#0 - ROM ($FFE0)", "#1 - ROM ($FFE1)",
-    "#2 - ROM ($FFE4)", "#3 - ROM ($FFE5)", "#4 - ROM ($FFE6)", "#5 - RAM ($FFE7)"
+    "#2 - ROM ($FFE4)", "#3 - ROM ($FFE5)", "#4 - ROM ($FFE6)", "RAM ($FFE7)"
   };
   static constexpr std::array<string_view, 8> spot_lower_16K = {
     "#0 - ROM ($FFE0)", "#1 - ROM ($FFE1)", "#2 - ROM ($FFE2)", "#3 - ROM ($FFE3)",
-    "#4 - ROM ($FFE4)", "#5 - ROM ($FFE5)", "#6 - ROM ($FFE6)", "#7 - RAM ($FFE7)"
+    "#4 - ROM ($FFE4)", "#5 - ROM ($FFE5)", "#6 - ROM ($FFE6)", "RAM ($FFE7)"
   };
 
   return bankcount == 4

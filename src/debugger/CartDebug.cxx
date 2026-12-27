@@ -461,14 +461,10 @@ bool CartDebug::addDirective(Device::AccessType type,
 
   if(bank < 0)  // Do we want the current bank or ZP RAM?
   {
-    // With multiple segments, the PC can be in another one; getBank() can't be
-    // used for them, since WD returns the configuration of all segments
-    const Cartridge& cart = myConsole.cartridge();
-    const uInt16 pc = myDebugger.cpuDebug().pc(), segments = cart.segmentCount();
-    const uInt16 addr = (start & 0x1000U) ? start : pc;
-    bank = !(pc & 0x1000U) ? I32(myBankInfo.size()) - 1
-      : segments > 1 ? cart.getSegmentBank((addr & 0x0FFFU) / (4_KB / segments))
-      : getBank(addr);
+    // With multiple segments, the PC can be in another one
+    const uInt16 pc = myDebugger.cpuDebug().pc();
+    bank = (pc & 0x1000U) ? getBank((start & 0x1000U) ? start : pc)
+                          : I32(myBankInfo.size()) - 1;
   }
 
   bank = std::min(bank, I32(myBankInfo.size()) - 1);
@@ -609,6 +605,12 @@ int CartDebug::getPCBank()
 int CartDebug::romBankCount() const
 {
   return myConsole.cartridge().romBankCount();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+int CartDebug::bankCount() const
+{
+  return myConsole.cartridge().bankCount();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1152,7 +1154,7 @@ string CartDebug::saveAccessFile(string path)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 string CartDebug::listConfig(int bank)
 {
-  const bool singleBank  = (bank >= 0 && bank < romBankCount());
+  const bool singleBank  = (bank >= 0 && bank < bankCount());
   const uInt32 startbank = singleBank ? U32(bank) : 0;
   const uInt32 endbank   = singleBank ? startbank + 1 : U32(myBankInfo.size());
 
@@ -1187,7 +1189,7 @@ string CartDebug::listConfig(int bank)
 string CartDebug::clearConfig(int bank)
 {
   uInt32 startbank = 0, endbank = U32(myBankInfo.size());
-  if(bank >= 0 && bank < romBankCount())
+  if(bank >= 0 && bank < bankCount())
   {
     startbank = bank;
     endbank = startbank + 1;

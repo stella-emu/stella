@@ -504,6 +504,12 @@ class Cartridge : public Device
     virtual uInt16 ramBankCount() const { return 0; }
 
     /**
+      Query the number of banks getBank() can report.  The RAM banks are
+      enumerated after the ROM ones.
+    */
+    virtual uInt16 bankCount() const { return romBankCount() + ramBankCount(); }
+
+    /**
       Query whether the current PC allows code execution.
 
       @return  true, if code execution is allowed

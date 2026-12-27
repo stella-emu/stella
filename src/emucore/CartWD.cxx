@@ -45,7 +45,10 @@ void CartridgeWD::reset()
   CartridgeEnhanced::reset();
 
   myCyclesAtBankswitchInit = 0;
-  myPendingBank = 0xF0;  // one more than the allowable bank #
+  myPendingConfiguration = 0xF0;  // one more than the allowable #
+
+  // The start bank is a configuration
+  bankConfiguration(startBank());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -62,17 +65,19 @@ void CartridgeWD::install(System& system)
   // Mirror all access in TIA; by doing so we're taking responsibility
   // for that address space in peek and poke below.
   //mySystem->tia().installDelegate(system, *this);
+
+  bankConfiguration(startBank());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 CartridgeWD::peek(uInt16 address)
 {
   // Is it time to do an actual bankswitch?
-  if(myPendingBank != 0xF0 &&
+  if(myPendingConfiguration != 0xF0 &&
      mySystem->cycles() > (myCyclesAtBankswitchInit + 3))
   {
-    bank(myPendingBank);
-    myPendingBank = 0xF0;
+    bankConfiguration(myPendingConfiguration);
+    myPendingConfiguration = 0xF0;
   }
 
   if(!(address & 0x1000U))   // Hotspots below 0x1000 are also TIA addresses
@@ -83,7 +88,7 @@ uInt8 CartridgeWD::peek(uInt16 address)
     if((address & 0x00FFU) >= 0x30 && (address & 0x00FFU) <= 0x3F)
     {
       myCyclesAtBankswitchInit = mySystem->cycles();
-      myPendingBank = address & 0x000FU;
+      myPendingConfiguration = address & 0x000FU;
     }
     return mySystem->tia().peek(address);
   }
@@ -120,22 +125,44 @@ bool CartridgeWD::pokeOob(uInt16 address, uInt8 value)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool CartridgeWD::bank(uInt16 bank, uInt16)
+bool CartridgeWD::bank(uInt16 bank, uInt16 segment)
 {
-  myCurrentBank = bank % romBankCount();
+  const auto& current = ourBankOrg[myConfiguration];
 
-  CartridgeEnhanced::bank(ourBankOrg[myCurrentBank].zero,  0);
-  CartridgeEnhanced::bank(ourBankOrg[myCurrentBank].one,   1);
-  CartridgeEnhanced::bank(ourBankOrg[myCurrentBank].two,   2);
-  CartridgeEnhanced::bank(ourBankOrg[myCurrentBank].three, 3);
+  segment %= current.size();
+  if(current[segment] == bank)
+    return false;
 
+  // Find the configuration with that bank which keeps most of the others
+  int found = -1, foundKept = -1;
+  for(int i = 0; std::cmp_less(i, ourBankOrg.size()); ++i)
+  {
+    if(ourBankOrg[i][segment] != bank)
+      continue;
+
+    int kept = 0;
+    for(size_t s = 0; s < current.size(); ++s)
+      kept += ourBankOrg[i][s] == current[s] ? 1 : 0;
+    if(kept > foundKept)
+    {
+      found = i;
+      foundKept = kept;
+    }
+  }
+  if(found < 0)
+    return false;
+
+  bankConfiguration(U16(found));
   return true;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt16 CartridgeWD::getBank(uInt16) const
+void CartridgeWD::bankConfiguration(uInt16 configuration)
 {
-  return myCurrentBank;
+  myConfiguration = configuration % ourBankOrg.size();
+
+  for(uInt16 s = 0; s < ourBankOrg[myConfiguration].size(); ++s)
+    CartridgeEnhanced::bank(ourBankOrg[myConfiguration][s], s);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -145,9 +172,9 @@ bool CartridgeWD::save(Serializer& out) const
     return false;
   try
   {
-    out.putShort(myCurrentBank);
+    out.putShort(myConfiguration);
     out.putLong(myCyclesAtBankswitchInit);
-    out.putShort(myPendingBank);
+    out.putShort(myPendingConfiguration);
   }
   catch(...)
   {
@@ -165,11 +192,11 @@ bool CartridgeWD::load(Serializer& in)
     return false;
   try
   {
-    myCurrentBank = in.getShort();
+    const uInt16 configuration = in.getShort();
     myCyclesAtBankswitchInit = in.getLong();
-    myPendingBank = in.getShort();
+    myPendingConfiguration = in.getShort();
 
-    bank(myCurrentBank);
+    bankConfiguration(configuration);
   }
   catch(...)
   {

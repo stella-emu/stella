@@ -85,18 +85,16 @@ class CartridgeWD : public CartridgeEnhanced
     void install(System& system) override;
 
     /**
-      Install pages for the specified bank in the system.
+      Install pages for the specified bank in the system.  The hardware only
+      supports some arrangements of banks, so other segments may change too.
 
-      @param bank The bank that should be installed in the system
+      @param bank     The bank that should be installed in the system
+      @param segment  The segment the bank should be using
+
+      @return  true, if bank has changed; false if it is already installed, or
+               can't be used in that segment
     */
-    bool bank(uInt16 bank, uInt16 = 0) override;
-
-    /**
-      Get the current bank.
-
-      @param address The address to use when querying the bank
-    */
-    uInt16 getBank(uInt16 address = 0) const override;
+    bool bank(uInt16 bank, uInt16 segment = 0) override;
 
     /**
       Save the current state of this cart to the given Serializer.
@@ -164,31 +162,35 @@ class CartridgeWD : public CartridgeEnhanced
   private:
     bool checkSwitchBank(uInt16, uInt8) override { return false; }
 
+    /**
+      Install the banks of a configuration, as selected by the hotspots.
+
+      @param configuration  The configuration (0 - 7) to use for all segments
+    */
+    void bankConfiguration(uInt16 configuration);
+
   private:
     // Indicates the cycle at which a bankswitch was initiated
     uInt64 myCyclesAtBankswitchInit{0};
 
-    // Indicates the bank we wish to switch to in the future
-    uInt16 myPendingBank{0};
+    // Indicates the configuration we wish to switch to in the future
+    uInt16 myPendingConfiguration{0};
 
-    // Indicates which bank is currently active
-    uInt16 myCurrentBank{0};
+    // Indicates which configuration is currently active
+    uInt16 myConfiguration{0};
 
     // The arrangement of banks to use on each hotspot read
-    struct BankOrg {
-      uInt8 zero{0}, one{0}, two{0}, three{0};
-    };
-    static constexpr std::array<BankOrg, 8> ourBankOrg = {{
-                       //             0 1 2 3 4 5 6 7
-      { 0, 0, 1, 3 },  // Bank 0,  8  2 1 - 1 - - - -
-      { 0, 1, 2, 3 },  // Bank 1,  9  1 1 1 1 - - - -
-      { 4, 5, 6, 7 },  // Bank 2, 10  - - - - 1 1 1 1
-      { 7, 4, 2, 3 },  // Bank 3, 11  - - 1 1 1 - - 1
-      { 0, 0, 6, 7 },  // Bank 4, 12  2 - - - - - 1 1
-      { 0, 1, 7, 6 },  // Bank 5, 13  1 1 - - - - 1 1
-      { 2, 3, 4, 5 },  // Bank 6, 14  - - 1 1 1 1 - -
-      { 6, 0, 5, 1 }   // Bank 7, 15  1 1 - - - 1 1 -
-                       // count       7 4 3 4 3 3 4 4
+    static constexpr BSPF::array2D<uInt8, 8, 4> ourBankOrg = {{
+                       //               0 1 2 3 4 5 6 7
+      { 0, 0, 1, 3 },  // Config 0,  8  2 1 - 1 - - - -
+      { 0, 1, 2, 3 },  // Config 1,  9  1 1 1 1 - - - -
+      { 4, 5, 6, 7 },  // Config 2, 10  - - - - 1 1 1 1
+      { 7, 4, 2, 3 },  // Config 3, 11  - - 1 1 1 - - 1
+      { 0, 0, 6, 7 },  // Config 4, 12  2 - - - - - 1 1
+      { 0, 1, 7, 6 },  // Config 5, 13  1 1 - - - - 1 1
+      { 2, 3, 4, 5 },  // Config 6, 14  - - 1 1 1 1 - -
+      { 6, 0, 5, 1 }   // Config 7, 15  1 1 - - - 1 1 -
+                       // count         7 4 3 4 3 3 4 4
     }};
 
   private:

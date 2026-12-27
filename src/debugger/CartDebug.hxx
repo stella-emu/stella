@@ -257,9 +257,14 @@ class CartDebug : public DebuggerSystem
     int getPCBank();
 
     /**
-      Get the total number of banks supported by the cartridge.
+      Get the total number of ROM banks supported by the cartridge.
     */
     int romBankCount() const;
+
+    /**
+      Get the total number of banks, including RAM banks (after the ROM ones).
+    */
+    int bankCount() const;
 
     /**
       Add a label and associated address.
