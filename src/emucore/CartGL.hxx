@@ -74,6 +74,23 @@ class CartridgeGL : public CartridgeEnhanced
     void install(System& system) override;
 
     /**
+      Install pages for the specified bank in the system.
+
+      @param bank     The bank that should be installed in the system
+      @param segment  The segment the bank should be using
+
+      @return  true, if bank has changed
+    */
+    bool bank(uInt16 bank, uInt16 segment = 0) override;
+
+    /**
+      Get what is currently mapped into the cart's address space.
+
+      @return  The windows, sorted by address, without gaps or overlaps
+    */
+    AddressWindows addressWindows() const override;
+
+    /**
       Get a descriptor for the device name (used in error checking).
 
       @return The name of the object
@@ -137,9 +154,8 @@ class CartridgeGL : public CartridgeEnhanced
     // Initial RAM data from the cart (doesn't always exist)
     ByteArray myInitialRAM;
 
+    // Whether the PROM is visible at $1FC0
     bool myEnablePROM{false};
-
-    System::PageAccess myOrgAccess;
 
   private:
     // Following constructors and assignment operators not supported

@@ -63,6 +63,7 @@ class CartridgeDevCard : public Cartridge
     uInt8 peek(uInt16) override { return 0; }
     bool poke(uInt16, uInt8) override { return false; }
     //uInt16 bankSize(uInt16 bank) const override;
+    AddressWindows addressWindows() const override;
     bool patch(uInt16 address, uInt8 value) override;
     //bool bankChanged() { return true; };
     bool save(Serializer& out) const override;

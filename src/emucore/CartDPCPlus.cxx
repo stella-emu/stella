@@ -682,6 +682,16 @@ uInt16 CartridgeDPCPlus::romBankCount() const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Cartridge::AddressWindows CartridgeDPCPlus::addressWindows() const
+{
+  // The registers hide the start of the bank
+  return {
+    {0x1000, 0x80},
+    {0x1080, 0xF80, WindowSource::PROGRAM, myBankOffset + 0x80U, true, false}
+  };
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeDPCPlus::patch(uInt16 address, uInt8 value)
 {
   address &= 0x0FFFU;

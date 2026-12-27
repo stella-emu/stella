@@ -181,6 +181,13 @@ class CartridgeAR : public Cartridge
     uInt16 bankSize(uInt16 bank) const override { return U16(BANK_SIZE); }
 
     /**
+      Get what is currently mapped into the cart's address space.
+
+      @return  The windows, sorted by address, without gaps or overlaps
+    */
+    AddressWindows addressWindows() const override;
+
+    /**
       Patch the cartridge ROM.
 
       @param address  The ROM address to patch
@@ -226,6 +233,15 @@ class CartridgeAR : public Cartridge
     bool canAutodetectFormat() const override { return !myIsSoundLoad; }
 
   #ifdef DEBUGGER_SUPPORT
+    /**
+      Get the address (without mirrors) of a byte which isn't mapped currently.
+
+      @param source  Either PROGRAM or RAM
+      @param offset  The offset within the source
+      @return  The read/write addresses; not valid if there are none or several
+    */
+    Common::RwAddress unmappedAddress(WindowSource source, uInt32 offset) const override;
+
     /**
       Get debugger widget responsible for accessing the inner workings
       of the cart.

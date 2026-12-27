@@ -74,6 +74,17 @@ void CartridgeDevCard::install(System& system)
 //}
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Cartridge::AddressWindows CartridgeDevCard::addressWindows() const
+{
+  // The image is copied into RAM on reset, and can be modified there
+  AddressWindows windows;
+  for(const auto start: WINDOWS)
+    windows.push_back({start, U16(WINDOW_SIZE), WindowSource::PROGRAM, ramOffset(start)});
+
+  return windows;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeDevCard::patch(uInt16 address, uInt8 value)
 {
   myRAM[ramOffset(address)] = value;

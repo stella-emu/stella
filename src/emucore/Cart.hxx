@@ -26,6 +26,7 @@ class Settings;
 
 #include <functional>
 #include <map>
+#include <optional>
 
 #include "bspf.hxx"
 #include "Device.hxx"
@@ -79,6 +80,39 @@ class Cartridge : public Device
       PROGRAM,
       DISPLAY_DATA
     };
+
+    /**
+      What can be seen in a part of the cart's address space: the image,
+      RAM, or something else (registers, or generated data)
+    */
+    enum class WindowSource : uInt8
+    {
+      PROGRAM,
+      RAM,
+      OTHER
+    };
+
+    /**
+      A part of the address space where the cart currently shows a contiguous
+      piece of one source.  The offset is relative to getImage(PROGRAM) or
+      getRAM(), and unused for OTHER.  The two ports of cart RAM are separate
+      windows with the same offset.
+    */
+    struct AddressWindow
+    {
+      uInt16 start{0};
+      uInt16 size{0};
+      WindowSource source{WindowSource::OTHER};
+      uInt32 offset{0};
+      bool read{true};
+      bool write{true};
+
+      // The source's offset for an address (or mirror) inside this window
+      uInt32 offsetAt(uInt16 address) const {
+        return offset + ((U32(address) - start) & 0x0FFFU);
+      }
+    };
+    using AddressWindows = vector<AddressWindow>;
 
   public:
     /**
@@ -370,6 +404,26 @@ class Cartridge : public Device
     { return {}; }
 
     /**
+      Get the address of a byte of the image or RAM, in the mirror used by the
+      program.  A byte mapped more than once has its highest address.  If it
+      isn't mapped, the address is only valid when there is just one possible.
+
+      @param source  Either PROGRAM or RAM
+      @param offset  The offset within the source
+      @return  The read/write addresses and a flag if valid
+    */
+    Common::RwAddress addressOf(WindowSource source, uInt32 offset) const;
+
+    /**
+      Get the address (without mirrors) of a byte which isn't mapped currently.
+
+      @param source  Either PROGRAM or RAM
+      @param offset  The offset within the source
+      @return  The read/write addresses; not valid if there are none or several
+    */
+    virtual Common::RwAddress unmappedAddress(WindowSource source, uInt32 offset) const;
+
+    /**
       Get cartridge RAM contents for direct external access
 
       @return  Mutable span over RAM array.
@@ -486,6 +540,33 @@ class Cartridge : public Device
       @return  A const span of the internal ROM image data
     */
     virtual ByteSpan getImage(ImageScope scope = ImageScope::FULL) const;
+
+    /**
+      Get what is currently mapped into the cart's address space.  Must not be
+      called before the cart is installed.  Single hotspots which return other
+      data are ignored.
+
+      @return  The windows, sorted by address, without gaps or overlaps
+    */
+    virtual AddressWindows addressWindows() const;
+
+    /**
+      Find the window an address belongs to.
+
+      @param address  The address (or a mirror) to query
+      @return  The window, or nullopt if the address is outside of the cart
+    */
+    std::optional<AddressWindow> findWindow(uInt16 address) const;
+
+    /**
+      Find all addresses where a byte of the image or RAM can currently be
+      accessed.  For RAM, this includes both ports.
+
+      @param source  Either PROGRAM or RAM
+      @param offset  The offset within the source
+      @return  The addresses in ascending order; empty if it isn't mapped
+    */
+    ShortArray mappedAddresses(WindowSource source, uInt32 offset) const;
 
     /**
       Get a descriptor for the cart name.

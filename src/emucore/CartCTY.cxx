@@ -292,6 +292,21 @@ uInt16 CartridgeCTY::romBankCount() const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Cartridge::AddressWindows CartridgeCTY::addressWindows() const
+{
+  using enum WindowSource;
+
+  // The first 4 addresses of both RAM ports are registers
+  return {
+    {0x1000, 0x04},
+    {0x1004, 0x3C, RAM, 4, false, true},
+    {0x1040, 0x04},
+    {0x1044, 0x3C, RAM, 4, true, false},
+    {0x1080, 0xF80, PROGRAM, myBankOffset + 0x80U, true, false}
+  };
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeCTY::patch(uInt16 address, uInt8 value)
 {
   address &= 0x0FFFU;

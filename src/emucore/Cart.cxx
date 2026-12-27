@@ -21,6 +21,7 @@
 #ifdef DEBUGGER_SUPPORT
   #include "Debugger.hxx"
   #include "Base.hxx"
+  #include "M6502.hxx"
   #include "M6532.hxx"
   #include "TIA.hxx"
 #endif
@@ -103,6 +104,38 @@ ByteSpan Cartridge::getImage(ImageScope scope) const
   }
   // Nothing found
   return {};
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Cartridge::AddressWindows Cartridge::addressWindows() const
+{
+  // Nothing is known about the contents
+  return {{.start = 0x1000, .size = 0x1000}};
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+std::optional<Cartridge::AddressWindow> Cartridge::findWindow(uInt16 address) const
+{
+  address &= mySystem->addressMask();
+
+  for(const auto& window: addressWindows())
+    if(address >= window.start && address - window.start < window.size)
+      return window;
+
+  return std::nullopt;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+ShortArray Cartridge::mappedAddresses(WindowSource source, uInt32 offset) const
+{
+  ShortArray addresses;
+
+  for(const auto& window: addressWindows())
+    if(window.source == source && offset >= window.offset &&
+       offset - window.offset < window.size)
+      addresses.push_back(U16(window.start + (offset - window.offset)));
+
+  return addresses;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -265,6 +298,56 @@ uInt16 Cartridge::bankOrigin(uInt16 bank, uInt16 PC) const
     }
   }
   return U32(maxIdx) << 13U | 0x1000U; //| (offset & 0xfff);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Common::RwAddress Cartridge::addressOf(WindowSource source, uInt32 offset) const
+{
+  Common::RwAddress address;
+
+  // The windows are sorted, so the last ones are the highest
+  for(const auto& window: addressWindows())
+    if(window.source == source && offset >= window.offset &&
+       offset - window.offset < window.size)
+    {
+      const uInt32 addr = window.start + (offset - window.offset);
+
+      address.valid = true;
+      if(window.read)
+        address.read = addr;
+      if(window.write || source == WindowSource::PROGRAM)
+        address.write = addr;
+    }
+
+  if(!address.valid)
+    address = unmappedAddress(source, offset);
+
+  if(address.valid)
+  {
+    // RAM is usually accessed in the mirror the code runs in
+    const uInt16 PC = mySystem->m6502().getPC();
+    const uInt16 origin = source == WindowSource::PROGRAM
+      ? bankOrigin(U16(offset / bankSize()))
+      : (PC & 0x1000U) ? PC : 0xF000;
+    const uInt32 mirror = origin & ~U32(mySystem->addressMask());
+
+    address.read |= mirror;
+    address.write |= mirror;
+  }
+  return address;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Common::RwAddress Cartridge::unmappedAddress(WindowSource source, uInt32 offset) const
+{
+  if(source != WindowSource::PROGRAM || bankSize() != 4_KB || segmentCount() != 1)
+    return {};
+
+  // RAM and registers hide the same part of each 4K bank
+  const uInt16 address = 0x1000U | (offset & 0x0FFFU);
+  const auto window = findWindow(address);
+
+  return {window && window->source == WindowSource::PROGRAM, address};
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

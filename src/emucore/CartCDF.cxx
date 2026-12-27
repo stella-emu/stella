@@ -522,6 +522,16 @@ uInt16 CartridgeCDF::romBankCount() const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Cartridge::AddressWindows CartridgeCDF::addressWindows() const
+{
+  // The registers hide the start of the bank
+  return {
+    {0x1000, 0x40},
+    {0x1040, 0xFC0, WindowSource::PROGRAM, myBankOffset + 0x40U, true, false}
+  };
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeCDF::patch(uInt16 address, uInt8 value)
 {
   address &= 0x0FFFU;

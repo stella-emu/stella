@@ -346,6 +346,14 @@ bool CartridgeAR::handleHotspot(uInt16 addr)
 
 #ifdef DEBUGGER_SUPPORT
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Common::RwAddress CartridgeAR::unmappedAddress(WindowSource source, uInt32 offset) const
+{
+  // The RAM banks can be mapped into both segments, ROM only into the upper one
+  return {source == WindowSource::PROGRAM && offset >= RAM_SIZE,
+    U32(0x1800 + offset % BANK_SIZE)};
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Device::AccessType CartridgeAR::getAccessFlags(uInt16 address) const
 {
   return myRomAccessBase[imageIndex(address)];
@@ -530,6 +538,18 @@ uInt16 CartridgeAR::getBank(uInt16 address) const
 uInt16 CartridgeAR::getSegmentBank(uInt16 segment) const
 {
   return U16(myImageOffset[segment & 1U] / BANK_SIZE);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Cartridge::AddressWindows CartridgeAR::addressWindows() const
+{
+  using enum WindowSource;
+
+  // RAM can't be written directly, see handleHotspot()
+  return {
+    {0x1000, U16(BANK_SIZE), PROGRAM, myImageOffset[0], true, false},
+    {0x1800, U16(BANK_SIZE), PROGRAM, myImageOffset[1], true, false}
+  };
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

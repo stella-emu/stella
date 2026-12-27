@@ -436,6 +436,50 @@ bool CartridgeEnhanced::isRamBank(uInt16 address) const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Cartridge::AddressWindows CartridgeEnhanced::addressWindows() const
+{
+  // The PROGRAM scope can be just a part of the image (e.g. CV)
+  const auto programStart = U32(getImage(ImageScope::PROGRAM).data() - myImage.data());
+  const auto imageSize = U32(myImage.size());
+  AddressWindows windows;
+
+  const auto addPorts = [&](uInt16 start, uInt16 size, uInt32 offset) {
+    windows.push_back({start, size, WindowSource::RAM, offset, myRamWpHigh, !myRamWpHigh});
+    windows.push_back({U16(start + size), size, WindowSource::RAM, offset, !myRamWpHigh, myRamWpHigh});
+  };
+
+  // ROMs < 4K are mirrored, so there can be more slots than segments
+  for(uInt16 addr = ROM_OFFSET; addr < ROM_OFFSET + 4_KB; addr += myBankSize)
+  {
+    const uInt32 bankOffset = romAddressSegmentOffset(addr);
+
+    if(bankOffset >= imageSize)
+    {
+      const uInt32 ramOffset = ramAddressSegmentOffset(addr);
+
+      if(myRamBankShift == myBankShift)
+        windows.push_back({addr, myBankSize, WindowSource::RAM, ramOffset});
+      else
+        addPorts(addr, U16(1U << myRamBankShift), ramOffset);
+    }
+    else
+    {
+      // Extra RAM or registers are only mapped into the first segment
+      const uInt16 romOffset = addr == ROM_OFFSET ? myRomOffset : 0;
+
+      if(romOffset > 0 && myRamSize > 0)
+        addPorts(addr, U16(myRamSize), 0);
+      else if(romOffset > 0)
+        windows.push_back({addr, romOffset});
+
+      windows.push_back({U16(addr + romOffset), U16(myBankSize - romOffset),
+        WindowSource::PROGRAM, bankOffset + romOffset - programStart, true, false});
+    }
+  }
+  return windows;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeEnhanced::patch(uInt16 address, uInt8 value)
 {
   if(!(address & ROM_OFFSET))
@@ -513,6 +557,20 @@ bool CartridgeEnhanced::load(Serializer& in)
 }
 
 #ifdef DEBUGGER_SUPPORT
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Common::RwAddress CartridgeEnhanced::unmappedAddress(WindowSource source, uInt32 offset) const
+{
+  // With more than two segments, a bank can be mapped into several of them
+  if(myBankSegs != 2)
+    return Cartridge::unmappedAddress(source, offset);
+
+  if(source == WindowSource::PROGRAM)
+    return {true, ROM_OFFSET + (offset & myBankMask)};
+
+  const uInt32 address = ROM_OFFSET + (offset & myRamMask);
+  return {true, address + myReadOffset, address + myWriteOffset};
+}
+
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Common::RwAddress CartridgeEnhanced::ramBankOrigin(uInt16 bank, uInt16 PC) const
 {

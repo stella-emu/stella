@@ -370,6 +370,31 @@ uInt16 CartridgeE7::getSegmentBank(uInt16 segment) const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Cartridge::AddressWindows CartridgeE7::addressWindows() const
+{
+  using enum WindowSource;
+  constexpr auto HALF_BANK = U16(BANK_SIZE / 2);
+  const uInt32 ramOffset = HALF_BANK + (myCurrentRAM << 8U);
+  AddressWindows windows;
+
+  // Lower 2K: a ROM bank or 1K of RAM
+  if(myCurrentBank[0] == myRAMBank)
+  {
+    windows.push_back({0x1000, HALF_BANK, RAM, 0, false, true});
+    windows.push_back({0x1400, HALF_BANK, RAM, 0, true, false});
+  }
+  else
+    windows.push_back({0x1000, BANK_SIZE, PROGRAM, U32(myCurrentBank[0] * BANK_SIZE), true, false});
+
+  // Upper 2K: 256 bytes of RAM, followed by the last ROM bank
+  windows.push_back({0x1800, 0x100, RAM, ramOffset, false, true});
+  windows.push_back({0x1900, 0x100, RAM, ramOffset, true, false});
+  windows.push_back({0x1A00, 0x600, PROGRAM, U32(myCurrentBank[1] * BANK_SIZE + 0x200), true, false});
+
+  return windows;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeE7::patch(uInt16 address, uInt8 value)
 {
   address = address & 0x0FFFU;
@@ -456,6 +481,19 @@ uInt16 CartridgeE7::romSize() const
 }
 
 #ifdef DEBUGGER_SUPPORT
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Common::RwAddress CartridgeE7::unmappedAddress(WindowSource source, uInt32 offset) const
+{
+  // ROM banks (except for the last one) and 1K of RAM use the lower 2K
+  if(source == WindowSource::PROGRAM)
+    return {offset / BANK_SIZE != myRAMBank, U32(0x1000 + offset % BANK_SIZE)};
+  if(offset < BANK_SIZE / 2)
+    return {true, 0x1400 + offset, 0x1000 + offset};
+
+  // The other 1K consists of 256 byte banks
+  return {true, 0x1900 + (offset & 0xFFU), 0x1800 + (offset & 0xFFU)};
+}
+
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Common::RwAddress CartridgeE7::ramBankOrigin(uInt16 bank, uInt16 PC) const
 {

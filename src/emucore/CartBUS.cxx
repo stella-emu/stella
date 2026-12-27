@@ -852,6 +852,16 @@ uInt16 CartridgeBUS::romBankCount() const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Cartridge::AddressWindows CartridgeBUS::addressWindows() const
+{
+  // The registers hide the start of the bank
+  return {
+    {0x1000, 0x40},
+    {0x1040, 0xFC0, WindowSource::PROGRAM, myBankOffset + 0x40U, true, false}
+  };
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeBUS::patch(uInt16 address, uInt8 value)
 {
   address &= 0x0FFFU;
