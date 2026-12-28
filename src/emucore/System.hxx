@@ -258,6 +258,12 @@ class System : public Serializable
       only really acts on CODE/GFX/PGFX/COL/PCOL/BCOL/AUD/DATA/ROW.
     */
     Device::AccessType getAccessFlags(uInt16 address) const;
+
+    /**
+      As peekOob(), but without changing the access flags either.
+    */
+    uInt8 peekUnrecorded(uInt16 address) const;
+
     void setAccessFlags(uInt16 address, Device::AccessType flags) const;
 
     /**

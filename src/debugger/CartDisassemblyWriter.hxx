@@ -43,10 +43,11 @@ class CartDisassemblyWriter
       Get the address to use for a ROM bank: where it was last seen, else where
       it can be mapped.
     */
-    uInt16 bankAddress(uInt16 bank);
+    uInt16 bankAddress(uInt16 bank) const;
 
     /**
-      Copy a ROM bank and what is known about it, without switching banks.
+      Copy a ROM bank and what is known about it, without switching banks or
+      recording the accesses.
 
       @param bank     The bank to copy
       @param address  The address to use for the bank

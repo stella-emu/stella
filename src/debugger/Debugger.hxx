@@ -367,7 +367,8 @@ class Debugger : public DialogContainer
     Device::AccessCounter getAccessCounter(uInt16 addr) const;
 
     /**
-      A copy of a ROM bank, which doesn't have to be mapped.
+      A copy of a ROM bank, which doesn't have to be mapped.  Changes of the
+      flags stay in the copy.
     */
     struct BankView {
       // First address, without mirrors
@@ -379,7 +380,8 @@ class Debugger : public DialogContainer
 
     /**
       Let peek(), dpeek() and the access methods above use a copy of a bank for
-      its addresses, instead of what is mapped there.
+      its addresses, instead of what is mapped there.  Reading other addresses
+      doesn't record anything while a bank is used.
 
       @param view  The bank to use, or nullopt to use the cart again
     */

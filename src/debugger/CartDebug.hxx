@@ -187,17 +187,6 @@ class CartDebug : public DebuggerSystem
     */
     bool disassemblePC(bool force = false);
 
-    /**
-      Disassemble the given bank using the Distella disassembler
-      Address-to-label mappings (and vice-versa) are also determined here
-
-      @param bank  The bank to disassemble
-
-      @return  True if disassembly changed from previous call, else false
-    */
-    bool disassembleBank(int bank);
-
-
     // First, a call is made to disassemble(), which updates the disassembly
     // list, is required; it will figure out when an actual complete
     // disassembly is required, and when the previous results can be used

@@ -294,19 +294,6 @@ bool CartDebug::disassemblePC(bool force)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool CartDebug::disassembleBank(int bank)
-{
-  // Provide no PC, except that a bank smaller than 4K needs one to stay in the
-  // segment it is mapped to
-  const BankInfo& info = myBankInfo[bank];
-  const uInt16 PC = (myConsole.cartridge().segmentCount() > 1 && !info.addressList.empty())
-    ? U16(info.offset + info.addressList.front() % info.size)
-    : 0xFFFF;
-
-  return disassemble(bank, PC, myDisassembly, myAddrToLineList, true);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartDebug::disassemble(int bank, uInt16 PC, Disassembly& disassembly,
                             AddrToLineList& addrToLineList, bool force)
 {

@@ -107,6 +107,15 @@ Device::AccessType System::getAccessFlags(uInt16 addr) const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 System::peekUnrecorded(uInt16 addr) const
+{
+  const PageAccess& access = getPageAccess(addr);
+
+  return access.directPeekBase ? *(access.directPeekBase + (addr & PAGE_MASK))
+                               : access.device->peekOob(addr);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void System::setAccessFlags(uInt16 addr, Device::AccessType flags) const
 {
   const PageAccess& access = getPageAccess(addr);
