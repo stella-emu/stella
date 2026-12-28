@@ -71,13 +71,12 @@ uInt16 CartDisassemblyWriter::bankAddress(uInt16 bank)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Debugger::BankView CartDisassemblyWriter::copyBank(uInt16 bank, uInt16 address) const
 {
-  System& system = myCartDebug.mySystem;
   const Cartridge& cart = myCartDebug.myConsole.cartridge();
   const auto image = cart.getImage(Cartridge::ImageScope::PROGRAM);
   const uInt16 size = cart.bankSize(bank);
   Debugger::BankView view;
 
-  view.start = address & system.addressMask();
+  view.start = address & myCartDebug.mySystem.addressMask();
   view.data.reserve(size);
   view.flags.reserve(size);
   view.counters.reserve(size);
@@ -88,7 +87,8 @@ Debugger::BankView CartDisassemblyWriter::copyBank(uInt16 bank, uInt16 address) 
     view.counters.push_back(cart.getBankAccessCounter(bank, i));
   }
 
-  // Except for RAM banks, cart RAM hides the same part of each bank
+  // Except for RAM banks, cart RAM hides the same part of each bank; the flags
+  // there belong to the RAM, and these bytes are never code
   for(const auto& window: cart.addressWindows())
   {
     if(window.source != Cartridge::WindowSource::RAM ||
@@ -98,11 +98,8 @@ Debugger::BankView CartDisassemblyWriter::copyBank(uInt16 bank, uInt16 address) 
     const uInt32 end = std::min(window.start + window.size, view.start + size);
     for(uInt32 addr = std::max(window.start, view.start); addr < end; ++addr)
     {
-      const uInt32 i = addr - view.start;
-
-      view.data[i] = system.peekOob(U16(addr));
-      view.flags[i] = system.getAccessFlags(U16(addr));
-      view.counters[i] = system.getAccessCounter(U16(addr));
+      view.flags[addr - view.start] = Device::DATA;
+      view.counters[addr - view.start] = 0;
     }
   }
   return view;
