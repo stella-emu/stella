@@ -44,6 +44,7 @@ class TiaWindow;
 class MemViewWindow;
 
 #include <map>
+#include <optional>
 #include <unordered_map>
 
 #include "Base.hxx"
@@ -365,6 +366,25 @@ class Debugger : public DialogContainer
     void setAccessFlags(uInt16 addr, Device::AccessType flags);
     Device::AccessCounter getAccessCounter(uInt16 addr) const;
 
+    /**
+      A copy of a ROM bank, which doesn't have to be mapped.
+    */
+    struct BankView {
+      // First address, without mirrors
+      uInt16 start{0};
+      ByteArray data;
+      vector<Device::AccessType> flags;
+      vector<Device::AccessCounter> counters;
+    };
+
+    /**
+      Let peek(), dpeek() and the access methods above use a copy of a bank for
+      its addresses, instead of what is mapped there.
+
+      @param view  The bank to use, or nullopt to use the cart again
+    */
+    void setBankView(std::optional<BankView> view) { myBankView = std::move(view); }
+
     static uInt32 getBaseAddress(uInt32 addr, bool read);
 
     bool patchROM(uInt16 addr, uInt8 value);
@@ -460,6 +480,9 @@ class Debugger : public DialogContainer
 
     static Debugger* myStaticDebugger;
 
+    // Replaces a part of the cart's address space (see setBankView())
+    std::optional<BankView> myBankView;
+
     FunctionMap myFunctions;
     FunctionDefMap myFunctionDefs;
 
@@ -509,6 +532,8 @@ class Debugger : public DialogContainer
     bool myFirstLog{true};
 
   private:
+    // Get the position of an address in the bank view, if it has one
+    std::optional<size_t> bankViewIndex(uInt16 addr) const;
     // rewind/unwind n states
     uInt16 windStates(uInt16 numStates, bool unwind, string& message);
     // update the rewind/unwind button state

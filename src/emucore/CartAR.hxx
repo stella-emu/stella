@@ -243,6 +243,11 @@ class CartridgeAR : public Cartridge
     Common::RwAddress unmappedAddress(WindowSource source, uInt32 offset) const override;
 
     /**
+      The pages of this cart have no counters, so the banks don't either.
+    */
+    Device::AccessCounter getBankAccessCounter(uInt16, uInt16) const override { return 0; }
+
+    /**
       Get debugger widget responsible for accessing the inner workings
       of the cart.
     */

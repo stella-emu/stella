@@ -681,16 +681,33 @@ void Debugger::log(string_view triggerMsg)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+std::optional<size_t> Debugger::bankViewIndex(uInt16 addr) const
+{
+  if(!myBankView)
+    return std::nullopt;
+
+  const uInt16 address = addr & mySystem->addressMask();
+  if(address < myBankView->start || address - myBankView->start >= std::ssize(myBankView->data))
+    return std::nullopt;
+
+  return address - myBankView->start;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 Debugger::peek(uInt16 addr, Device::AccessType flags)
 {
+  if(const auto index = bankViewIndex(addr); index)
+  {
+    myBankView->flags[*index] |= flags;
+    return myBankView->data[*index];
+  }
   return mySystem->peekOob(addr, flags);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt16 Debugger::dpeek(uInt16 addr, Device::AccessType flags)
 {
-  return U16(U32(mySystem->peekOob(addr, flags)) |
-            (U32(mySystem->peekOob(addr+1, flags)) << 8U));
+  return U16(U32(peek(addr, flags)) | (U32(peek(U16(addr + 1), flags)) << 8U));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -721,18 +738,27 @@ int Debugger::dpeekAsInt(int addr, Device::AccessType flags)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Device::AccessType Debugger::getAccessFlags(uInt16 addr) const
 {
+  if(const auto index = bankViewIndex(addr); index)
+    return myBankView->flags[*index];
+
   return mySystem->getAccessFlags(addr);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Debugger::setAccessFlags(uInt16 addr, Device::AccessType flags)
 {
-  mySystem->setAccessFlags(addr, flags);
+  if(const auto index = bankViewIndex(addr); index)
+    myBankView->flags[*index] |= flags;
+  else
+    mySystem->setAccessFlags(addr, flags);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Device::AccessCounter Debugger::getAccessCounter(uInt16 addr) const
 {
+  if(const auto index = bankViewIndex(addr); index)
+    return myBankView->counters[*index];
+
   return mySystem->getAccessCounter(addr);
 }
 

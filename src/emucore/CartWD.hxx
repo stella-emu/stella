@@ -153,6 +153,18 @@ class CartridgeWD : public CartridgeEnhanced
     uInt16 hotspot() const override { return 0x0030; }
 
   protected:
+  #ifdef DEBUGGER_SUPPORT
+    /**
+      Query whether a ROM bank with several possible addresses can be mapped
+      into a segment.
+
+      @param bank     The bank to query
+      @param segment  The segment to query
+      @return  True, if there is a configuration with the bank in that segment
+    */
+    bool canMapBank(uInt16 bank, uInt16 segment) const override;
+  #endif
+
     /**
       Checks if startup bank randomization is enabled.  For this scheme,
       randomization is not supported.

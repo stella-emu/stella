@@ -26,6 +26,7 @@
 #include "DiStella.hxx"
 #include "FSNode.hxx"
 #include "OSystem.hxx"
+#include "RomWidget.hxx"
 #include "System.hxx"
 #include "Version.hxx"
 #include "CartDisassemblyWriter.hxx"
@@ -36,6 +37,75 @@ using Common::Base;
 CartDisassemblyWriter::CartDisassemblyWriter(CartDebug& cartDebug)
   : myCartDebug{cartDebug}
 {
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt16 CartDisassemblyWriter::bankAddress(uInt16 bank)
+{
+  const Cartridge& cart = myCartDebug.myConsole.cartridge();
+  const uInt16 segments = cart.segmentCount();
+
+  if(segments == 1)
+    return cart.bankOrigin(bank);
+
+  uInt16& offset = myCartDebug.myBankInfo[bank].offset;
+  if(!offset)
+  {
+    // Use the middle of the bank, since RAM can hide its start
+    const uInt32 bankSize = cart.bankSize(bank);
+    const auto address = cart.addressOf(Cartridge::WindowSource::PROGRAM,
+                                        bank * bankSize + bankSize / 2);
+    uInt32 segment = 0;
+
+    if(address.valid)
+      segment = (address.read & 0x0FFFU) / bankSize;
+    else
+      while(segment + 1U < segments && !cart.canMapBank(bank, U16(segment)))
+        ++segment;
+
+    offset = U16(0xF000 + segment * bankSize);
+  }
+  return offset;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Debugger::BankView CartDisassemblyWriter::copyBank(uInt16 bank, uInt16 address) const
+{
+  System& system = myCartDebug.mySystem;
+  const Cartridge& cart = myCartDebug.myConsole.cartridge();
+  const auto image = cart.getImage(Cartridge::ImageScope::PROGRAM);
+  const uInt16 size = cart.bankSize(bank);
+  Debugger::BankView view;
+
+  view.start = address & system.addressMask();
+  view.data.reserve(size);
+  view.flags.reserve(size);
+  view.counters.reserve(size);
+  for(uInt16 i = 0; i < size; ++i)
+  {
+    view.data.push_back(image[SZT(bank) * size + i]);
+    view.flags.push_back(myCartDebug.getBankAccessFlags(bank, i));
+    view.counters.push_back(cart.getBankAccessCounter(bank, i));
+  }
+
+  // Except for RAM banks, cart RAM hides the same part of each bank
+  for(const auto& window: cart.addressWindows())
+  {
+    if(window.source != Cartridge::WindowSource::RAM ||
+       cart.getBank(window.start) >= cart.romBankCount())
+      continue;
+
+    const uInt32 end = std::min(window.start + window.size, view.start + size);
+    for(uInt32 addr = std::max(window.start, view.start); addr < end; ++addr)
+    {
+      const uInt32 i = addr - view.start;
+
+      view.data[i] = system.peekOob(U16(addr));
+      view.flags[i] = system.getAccessFlags(U16(addr));
+      view.counters[i] = system.getAccessCounter(U16(addr));
+    }
+  }
+  return view;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -61,44 +131,7 @@ string CartDisassemblyWriter::save(string path)
   disasm.list.reserve(2048);
   Cartridge& cart = myCartDebug.myConsole.cartridge();
   const uInt16 romBankCount = cart.romBankCount();
-  const uInt16 segments = cart.segmentCount();
   const bool multiBank = romBankCount > 1;
-
-  const auto segmentAddress = [segments](uInt16 segment) {
-    return U16(0xF000 + segment * (4_KB / segments));
-  };
-  vector<uInt16> oldBanks(segments);
-  for(uInt16 s = 0; s < segments; ++s)
-    oldBanks[s] = cart.getBank(segmentAddress(s));
-
-  // Map in a bank, since DiStella reads it from there, and return its origin
-  const auto showBank = [&](uInt16 bank) -> uInt16
-  {
-    if(segments > 1)
-    {
-      // Prefer the segment where the bank was last seen; some banks can't be
-      // used in every segment
-      uInt16& offset = myCartDebug.myBankInfo[bank].offset;
-      const uInt16 bankSize = cart.bankSize(bank);
-      const uInt16 lastSegment = (offset & 0x0FFFU) / bankSize;
-
-      for(uInt16 i = 0; i < segments; ++i)
-      {
-        const uInt16 segment = (lastSegment + i) % segments;
-        if(cart.getSegmentBank(segment) != bank)
-          cart.bank(bank, segment);
-        // WD switches all segments at once, so another 'bank' may be needed
-        for(uInt16 b = 0; b < romBankCount && cart.getSegmentBank(segment) != bank; ++b)
-          cart.bank(b, segment);
-        if(cart.getSegmentBank(segment) == bank)
-          return offset = U16((offset ? offset & 0xF000U : 0xF000U) + segment * bankSize);
-      }
-    }
-    else
-      cart.bank(bank);
-
-    return cart.bankOrigin(bank);
-  };
 
   // Several illegal opcodes can share a mnemonic; DASM only creates one of them,
   // so write the others as data
@@ -121,7 +154,6 @@ string CartDisassemblyWriter::save(string path)
     return line + " ;" + tag.disasm;
   };
 
-  // prepare for switching banks
   uInt32 origin = 0;
 
   // Get each bank's true RORG base regardless of whether that bank has been
@@ -129,7 +161,7 @@ string CartDisassemblyWriter::save(string path)
   // unvisited banks leave it as 0).
   vector<uInt16> bankOrigins(romBankCount);
   for(uInt16 b = 0; b < romBankCount; ++b)
-    bankOrigins[b] = showBank(b);
+    bankOrigins[b] = bankAddress(b);
 
   // Detect whether any two banks have overlapping RORG ranges.  When they do,
   // plain RORG-relative labels (e.g. LF103) would collide across banks, so we
@@ -158,7 +190,10 @@ string CartDisassemblyWriter::save(string path)
 
   for(int bank = 0; std::cmp_less(bank, romBankCount); ++bank)
   {
-    showBank(U16(bank));
+    // DiStella reads the bank through the debugger; the cart isn't switched, since
+    // some types only allow that once
+    if(multiBank)
+      myCartDebug.myDebugger.setBankView(copyBank(U16(bank), bankOrigins[bank]));
 
     CartDebug::BankInfo& info = myCartDebug.myBankInfo[bank];
 
@@ -316,10 +351,9 @@ string CartDisassemblyWriter::save(string path)
       buf += '\n';
     }
   }
-  // Some carts always switch the same segment, so check all of them
-  for(uInt16 s = 0; s < segments; ++s)
-    if(cart.getBank(segmentAddress(s)) != oldBanks[s])
-      cart.bank(oldBanks[s], s);
+  myCartDebug.myDebugger.setBankView(std::nullopt);
+  // The listing has been replaced by the last bank
+  myCartDebug.myDebugger.rom().invalidate();
 
   // Some boilerplate, similar to what DiStella adds
   const auto timeinfo = BSPF::localTime();

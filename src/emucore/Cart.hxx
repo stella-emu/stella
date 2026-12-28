@@ -304,6 +304,16 @@ class Cartridge : public Device
     Device::AccessType getBankAccessFlags(uInt16 bank, uInt16 offset) const;
 
     /**
+      Query how often a byte of a ROM bank was read (as code or data).  The
+      bank doesn't have to be mapped.
+
+      @param bank    The bank to query
+      @param offset  The offset within the bank
+      @return  The number of reads, or 0 if there is no such address
+    */
+    virtual Device::AccessCounter getBankAccessCounter(uInt16 bank, uInt16 offset) const;
+
+    /**
       Get back the code read (program counter) access counters for a specific ROM scope
 
       @param scope  Determines which part of the ROM image is meant
@@ -422,6 +432,16 @@ class Cartridge : public Device
       @return  The read/write addresses; not valid if there are none or several
     */
     virtual Common::RwAddress unmappedAddress(WindowSource source, uInt32 offset) const;
+
+    /**
+      Query whether a ROM bank with several possible addresses can be mapped
+      into a segment.  See unmappedAddress() for banks with only one.
+
+      @param bank     The bank to query
+      @param segment  The segment to query
+      @return  True, if the bank can be used in that segment
+    */
+    virtual bool canMapBank(uInt16 bank, uInt16 segment) const { return true; }
 
     /**
       Get cartridge RAM contents for direct external access

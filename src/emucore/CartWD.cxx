@@ -206,3 +206,12 @@ bool CartridgeWD::load(Serializer& in)
 
   return true;
 }
+
+#ifdef DEBUGGER_SUPPORT
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool CartridgeWD::canMapBank(uInt16 bank, uInt16 segment) const
+{
+  return std::ranges::any_of(ourBankOrg,
+    [&](const auto& banks) { return banks[segment % banks.size()] == bank; });
+}
+#endif
