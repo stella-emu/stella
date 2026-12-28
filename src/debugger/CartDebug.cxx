@@ -83,9 +83,9 @@ CartDebug::CartDebug(Debugger& dbg, Console& console, const OSystem& osystem)
   info.size = 128;  // ZP RAM
   myBankInfo.push_back(info);
 
-  // We know the address for the startup bank right now
-  myBankInfo[myConsole.cartridge().startBank()].addressList.push_front(
-    myDebugger.dpeek(0xfffc));
+  // The start address can be in another bank than the reset vector
+  const uInt16 start = myDebugger.dpeek(0xfffc);
+  myBankInfo[myConsole.cartridge().getBank(start)].addressList.push_front(start);
   addLabel("Start", myDebugger.dpeek(0xfffc, Device::DATA));
 
   // Add system equates
@@ -235,6 +235,7 @@ bool CartDebug::disassembleAddr(uInt16 address, bool force)
 {
   const Cartridge& cart = myConsole.cartridge();
   const int segCount = cart.segmentCount();
+  const uInt32 bankSize = cart.bankSize();
   // ROM/RAM bank or ZP-RAM?
   const int addrBank = (address & 0x1000U)
     ? getBank(address) : I32(myBankInfo.size()) - 1;
@@ -255,8 +256,11 @@ bool CartDebug::disassembleAddr(uInt16 address, bool force)
       AddrToLineList addrToLineList;
       BankInfo& info = myBankInfo[bank];
 
-      info.offset = U32(cart.bankOrigin(bank)) | U32(cart.bankSize()) * seg;
-      const uInt16 segAddress = bank == addrBank ? address : info.offset;
+      info.offset = U32(cart.bankOrigin(bank)) | bankSize * seg;
+      // The same bank can be mapped to several segments
+      const uInt16 segAddress = bank == addrBank
+        ? U16((address & 0xF000U) | (bankSize * seg + address % bankSize))
+        : info.offset;
       // Disassemble segment
       changed |= disassemble(bank, segAddress, disassembly, addrToLineList, force);
 

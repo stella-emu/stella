@@ -228,8 +228,16 @@ string Cartridge::getAccessCounters() const
 
   for(uInt16 bank = 0; bank < romBankCount(); ++bank)
   {
-    const uInt16 origin  = bankOrigin(bank);
     const uInt16 bankSz  = this->bankSize(bank);
+    uInt16 origin        = bankOrigin(bank);
+    if(segmentCount() > 1)
+    {
+      // Use the middle of the bank, since RAM or registers can hide its ends
+      const uInt32 middle = bankSz / 2;
+      const auto address = addressOf(WindowSource::PROGRAM, offset + middle);
+      if(address.valid)
+        origin = U16(address.read - middle);
+    }
     const string bankStr = Common::Base::toString(bank, Common::Base::Fmt::_10_8);
     const string header  = std::format("Bank {} / 0..{}", bankStr, lastBank);
 
@@ -267,7 +275,7 @@ uInt16 Cartridge::bankOrigin(uInt16 bank, uInt16 PC) const
   // Isolate the high 3 address bits, count them, include the PC if provided
   // and select the most frequent to define the bank origin
   constexpr int origins = 8;  // number of possible origins (top 3 bits)
-  const uInt32 offset = bank * bankSize();
+  uInt32 offset = bank * bankSize(), size = bankSz;
   //uInt16 addrMask = (4_KB - 1) & ~(bankSize(bank) - 1);
   //int addrShift = 0;
   std::array<uInt16, origins> count{};
@@ -276,9 +284,16 @@ uInt16 Cartridge::bankOrigin(uInt16 bank, uInt16 PC) const
   //  addrShift = log(addrMask) / log(2);
   //addrMask;
 
+  // The RAM banks follow the ROM, and have their own size
+  if(const uInt16 romBanks = romBankCount(); bank >= romBanks && ramBankCount() > 0)
+  {
+    size = internalRamSize() / ramBankCount();
+    offset = romBanks * bankSize() + (bank - romBanks) * size;
+  }
+
   if(PC)
     count[PC >> 13U]++;
-  for(uInt16 addr = 0x0000; addr < bankSize(bank); ++addr)
+  for(uInt32 addr = 0; addr < size && offset + addr < myAccessSize; ++addr)
   {
     const Device::AccessType flags = myRomAccessBase[offset + addr];
     // only count really accessed addresses
