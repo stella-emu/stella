@@ -204,6 +204,8 @@
     - 'Cancel' in Input settings now discards mapping changes
     - Driving controllers no longer steer by themselves when an analog
       stick rests off-centre
+    - Lost mouse movement when emulating trackball, paddle and driving
+      controllers, which made slow movements sluggish (issue #1079)
 
   * Renamed the dead zone settings to 'Joystick' and 'Paddle/driving' in
     the UI; 'adeadzone' is now 'paddledeadzone' (old value is kept).
@@ -377,6 +379,11 @@
     - Fixed reads of TIA addresses $0E/$0F shown as $1E/$1F in the
       disassembly, so files written by 'saveDis' reassemble correctly
       (issue #1211)
+    - Fixed wrong branch targets in the disassembly when a branch leaves
+      its bank (issue #1213)
+    - 'saveDis' now supports more bankswitch types (0840, 3E+, 3F, E0, F0,
+      FE, SB, UA, X07), warns when a file is incomplete, and no longer
+      writes some illegal opcodes and ROMs over 64K wrongly (issue #1214)
     - Config, DASM list and symbol files now load before autoexec scripts
       run
     - 'help' is now case-insensitive

@@ -42,8 +42,10 @@ EventHandlerSDL::EventHandlerSDL(OSystem& osystem)
 #endif
 
   SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1");
-  //SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE, "1");
-  //SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_MODE_CENTER, "0");
+  // Apply the OS pointer speed/acceleration in relative mode, and let SDL
+  // carry fractional motion so it isn't lost when truncated to int
+  SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE, "1");
+  SDL_SetHint("SDL_MOUSE_INTEGER_MODE", "1");
 
   // Re-render from the watch while the main loop is blocked; see resizeWatch().
   // Elsewhere SDL_PollEvent delivers resize/expose normally, and on X11 the

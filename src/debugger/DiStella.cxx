@@ -307,10 +307,10 @@ void DiStella::disasm(uInt32 distart, DisasmPass pass)
           {
             if(pass == DisasmPass::Output) {
               /* Line information is already printed, but we can remove the
-                  Instruction (i.e. BMI) by simply clearing the buffer to print */
-              std::ostringstream s;
-              s << ".byte $" << Base::HEX2 << I32(opcode);
-              myLine.disasm = s.str();
+                  Instruction (i.e. BMI) by simply clearing the buffer to print;
+                  the operand is the last byte of the bank */
+              myLine.disasm = std::format(".byte ${},${}", Base::hex2(opcode),
+                Base::hex2(Debugger::debugger().peek(myPC + myOffset)));
               addEntry(Device::ROW);
               nextLine.str("");
               nextLineBytes.str("");
@@ -569,7 +569,20 @@ void DiStella::disasm(uInt32 distart, DisasmPass pass)
           // where wraparound occurred on a 32-bit int, and subsequent
           // indexing into the labels array caused a crash
           d1 = Debugger::debugger().peek(myPC + myOffset);  ++myPC;
-          ad = (U32(myPC + I8(d1)) & 0xfffU) + myOffset;
+          const int target = myPC + myOffset + I8(d1);
+          ad = U16(target);
+
+          // No real branch wraps around at $FFFF, so this must be data
+          if(target > 0xffff) {
+            if(pass == DisasmPass::Output) {
+              myLine.disasm = std::format(".byte ${},${}", Base::hex2(opcode), Base::hex2(d1));
+              myLine.bytes = nextLineBytes.str() + Base::hex2(d1);
+              addEntry(Device::DATA);
+              nextLine.str("");
+              nextLineBytes.str("");
+            }
+            continue;
+          }
 
           labelFound = mark(ad, Device::REFERENCED);
           if(pass == DisasmPass::Output) {
@@ -890,7 +903,10 @@ void DiStella::disasmFromAddress(uInt32 distart)
         // where wraparound occurred on a 32-bit int, and subsequent
         // indexing into the labels array caused a crash
         d1 = Debugger::debugger().peek(myPC + myOffset);  ++myPC;
-        ad = (U32(myPC + I8(d1)) & 0xfffU) + myOffset;
+        ad = U16(myPC + myOffset + I8(d1));
+        // Only follow branches which stay inside the bank
+        if (ad < myOffset || ad > myAppData.end + myOffset)
+          break;
         mark(ad, Device::REFERENCED);
         // do NOT use flags set by debugger, else known CODE will not analyzed statically.
         if (!checkBit(ad - myOffset, Device::CODE | Device::ROW, false)) {
@@ -1299,7 +1315,7 @@ string DiStella::getColor(uInt8 byte)
   else if(myDbg.myConsole.timing() == ConsoleTiming::pal)
     return std::format("{}|${}", PAL_COLOR[byte >> 4U], Base::hex1(byte & 0xfU));
   else
-    return std::format("${}|{}", Base::hex1(byte >> 4U), SECAM_COLOR[(U32(byte) >> 1U) & 0x7U]);
+    return std::format("${}|{}", Base::hex2(byte & 0xf1U), SECAM_COLOR[(U32(byte) >> 1U) & 0x7U]);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

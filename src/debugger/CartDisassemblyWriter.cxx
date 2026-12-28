@@ -100,6 +100,27 @@ string CartDisassemblyWriter::save(string path)
     return cart.bankOrigin(bank);
   };
 
+  // Several illegal opcodes can share a mnemonic; DASM only creates one of them,
+  // so write the others as data
+  const auto codeLine = [](const CartDebug::DisassemblyTag& tag) -> string
+  {
+    static constexpr std::array<uInt8, 24> duplicates = {
+      0x1a, 0x2b, 0x34, 0x3a, 0x3c, 0x44, 0x54, 0x5a, 0x5c, 0x64, 0x74, 0x7a,
+      0x7c, 0x82, 0x89, 0xc2, 0xd4, 0xda, 0xdc, 0xe2, 0xeb, 0xf4, 0xfa, 0xfc
+    };
+    if(tag.bytes.empty() ||
+       !std::ranges::contains(duplicates, std::stoi(tag.bytes, nullptr, 16)))
+      return tag.disasm;
+
+    string line = ".byte   $";
+    for(const char c: tag.bytes)
+      if(c == ' ')
+        line += ",$";
+      else
+        line += c;
+    return line + " ;" + tag.disasm;
+  };
+
   // prepare for switching banks
   uInt32 origin = 0;
 
@@ -191,7 +212,8 @@ string CartDisassemblyWriter::save(string path)
       buf += std::format("    ORG     ${}\n\n", Base::hex4(info.offset));
     else
     {
-      buf += std::format("    ORG     ${}\n", Base::hex4(origin));
+      buf += std::format("    ORG     ${}\n",
+                         Base::hexN(I32(origin), origin > 0xFFFF ? 6 : 4));
       buf += std::format("    RORG    ${}\n\n", Base::hex4(info.offset));
     }
 
@@ -231,7 +253,7 @@ string CartDisassemblyWriter::save(string path)
       switch(tag.type)
       {
         case Device::CODE:
-          buf += std::format("{:<32}{}{}{}", tag.disasm,
+          buf += std::format("{:<32}{}{}{}", codeLine(tag),
             tag.ccount.substr(0, 5), tag.ctotal, tag.ccount.substr(5, 2));
           if(tag.disasm.contains("WSYNC"))
             buf += "\n;---------------------------------------";
@@ -513,6 +535,11 @@ string CartDisassemblyWriter::save(string path)
       return DebuggerParser::warning(
         std::format("saved {} (multi-bank type not fully supported)",
                     node.getShortPath()));
+    // Data outside of the banks is never saved
+    if(const size_t romSize = cart.getImage().size(); origin < romSize)
+      return DebuggerParser::warning(
+        std::format("saved {} (only {} of {} bytes)",
+                    node.getShortPath(), origin, romSize));
     return std::format("saved {} OK", node.getShortPath());
   }
   catch(...)
