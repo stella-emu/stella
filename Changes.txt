@@ -204,6 +204,8 @@
     - 'Cancel' in Input settings now discards mapping changes
     - Driving controllers no longer steer by themselves when an analog
       stick rests off-centre
+    - Lost mouse movement when emulating trackball, paddle and driving
+      controllers, which made slow movements sluggish (issue #1079)
 
   * Renamed the dead zone settings to 'Joystick' and 'Paddle/driving' in
     the UI; 'adeadzone' is now 'paddledeadzone' (old value is kept).
