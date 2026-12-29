@@ -701,7 +701,7 @@ uInt8 Debugger::peek(uInt16 addr, Device::AccessType flags)
     myBankView->flags[*index] |= flags;
     return myBankView->data[*index];
   }
-  return myBankView ? mySystem->peekUnrecorded(addr) : mySystem->peekOob(addr, flags);
+  return mySystem->peekOob(addr, myBankView ? Device::NONE : flags);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

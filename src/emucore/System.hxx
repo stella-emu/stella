@@ -209,8 +209,8 @@ class System : public Serializable
       Read the byte at the specified address out-of-band (e.g. from the
       debugger or high-score manager).  Skips bus-stuffing overdrive, leaves
       the data bus state alone and calls the device's peekOob() so it can
-      suppress emulation side-effects.  Access flags are still recorded, but
-      access counters are not increased.
+      suppress emulation side-effects.  Nothing is recorded without access
+      flags, and access counters are never increased.
 
       @param address  The address to read
       @param flags    Access type hint for the debugger (CODE, DATA, GFX, etc.)
@@ -258,11 +258,6 @@ class System : public Serializable
       only really acts on CODE/GFX/PGFX/COL/PCOL/BCOL/AUD/DATA/ROW.
     */
     Device::AccessType getAccessFlags(uInt16 address) const;
-
-    /**
-      As peekOob(), but without changing the access flags either.
-    */
-    uInt8 peekUnrecorded(uInt16 address) const;
 
     void setAccessFlags(uInt16 address, Device::AccessType flags) const;
 
@@ -540,11 +535,14 @@ inline uInt8 System::peekImpl(uInt16 addr, Device::AccessType flags)
   const PageAccess& access = myPageAccessTable[page];
 
 #ifdef DEBUGGER_SUPPORT
-  // Set access type
-  if(access.romAccessBase)
-    *(access.romAccessBase + pageOffset) |= (flags | Device::addrBits(addr));
-  else
-    access.device->setAccessFlags(addr, flags);
+  // Set access type; just looking at an address must not count as using it
+  if(!oob || flags != Device::NONE)
+  {
+    if(access.romAccessBase)
+      *(access.romAccessBase + pageOffset) |= (flags | Device::addrBits(addr));
+    else
+      access.device->setAccessFlags(addr, flags);
+  }
   // Increase access counter (out-of-band accesses aren't counted)
   if constexpr(!oob)
   {

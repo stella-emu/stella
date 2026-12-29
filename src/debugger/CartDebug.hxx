@@ -400,7 +400,7 @@ class CartDebug : public DebuggerSystem
     string getBankDirectives(int bank, bool withUser) const;
 
     // Move a directive to where its bank is currently shown
-    void rebaseDirective(DirectiveTag& tag, const BankInfo& info) const;
+    void rebaseDirective(DirectiveTag& tag, uInt32 origin, size_t size) const;
 
     // Get the recorded access flags of a ROM bank, even when it isn't mapped
     Device::AccessType getBankAccessFlags(int bank, uInt16 offset) const;

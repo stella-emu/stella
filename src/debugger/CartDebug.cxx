@@ -329,7 +329,7 @@ bool CartDebug::disassemble(int bank, uInt16 PC, Disassembly& disassembly,
       i = (i & addrMask) + offset; // due to DiStella we have to limit to bank-size addresses
 
     for(auto& i: info.directiveList)
-      rebaseDirective(i, info);
+      rebaseDirective(i, info.offset, info.size);
 
     // Only add addresses when absolutely necessary, to cut down on the
     // work that Distella has to do
@@ -466,7 +466,7 @@ bool CartDebug::addDirective(Device::AccessType type,
   tag.type = type;
   tag.start = start;
   tag.end = end;
-  rebaseDirective(tag, info);
+  rebaseDirective(tag, info.offset, info.size);
 
   // If the same directive and range is added, consider it a removal instead
   if(const auto it = std::ranges::find_if(list, [&tag](const auto& d) {
@@ -1285,17 +1285,17 @@ Device::AccessType CartDebug::getBankAccessFlags(int bank, uInt16 offset) const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void CartDebug::rebaseDirective(DirectiveTag& tag, const BankInfo& info) const
+void CartDebug::rebaseDirective(DirectiveTag& tag, uInt32 origin, size_t size) const
 {
   // Only the position within the bank counts, since the bank may be mapped to
   // another segment or mirror than when the directive was added
-  if(!(info.offset & 0x1000U) || !(tag.start & 0x1000U) || mySystem.addressBits() == 16)
+  if(!(origin & 0x1000U) || !(tag.start & 0x1000U) || mySystem.addressBits() == 16)
     return;
 
-  const uInt32 length = tag.end - tag.start, start = tag.start % info.size;
-  if(start + length < info.size)
+  const uInt32 length = tag.end - tag.start, start = tag.start % size;
+  if(start + length < size)
   {
-    tag.start = U16(info.offset + start);
+    tag.start = U16(origin + start);
     tag.end = U16(tag.start + length);
   }
 }
@@ -1324,7 +1324,7 @@ string CartDebug::getBankDirectives(int bank, bool withUser) const
   if(withUser)
     for(DirectiveTag tag: info.directiveList)
     {
-      rebaseDirective(tag, info);
+      rebaseDirective(tag, origin, info.size);
       for(uInt32 addr = tag.start; addr <= tag.end; ++addr)
         if(addr >= origin && addr - origin < types.size())
           types[addr - origin] = tag.type;

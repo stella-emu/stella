@@ -92,7 +92,7 @@ uInt16 CartDisassemblyWriter::bankAddress(uInt16 bank) const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Debugger::BankView CartDisassemblyWriter::copyBank(uInt16 bank, uInt16 address) const
 {
-  const System& system = myCartDebug.mySystem;
+  System& system = myCartDebug.mySystem;
   const Cartridge& cart = myCartDebug.myConsole.cartridge();
   const auto image = cart.getImage(Cartridge::ImageScope::PROGRAM);
   const uInt32 size = U32(myCartDebug.myBankInfo[bank].size);
@@ -108,7 +108,7 @@ Debugger::BankView CartDisassemblyWriter::copyBank(uInt16 bank, uInt16 address) 
   {
     for(uInt32 addr = address; addr < address + size; ++addr)
     {
-      view.data.push_back(system.peekUnrecorded(U16(addr)));
+      view.data.push_back(system.peekOob(U16(addr)));
       view.flags.push_back(system.getAccessFlags(U16(addr)));
       view.counters.push_back(system.getAccessCounter(U16(addr)));
     }
@@ -249,7 +249,7 @@ string CartDisassemblyWriter::save(string path)
     for(auto& address: info.addressList)
       address = U16(info.offset + address % info.size);
     for(auto& directive: info.directiveList)
-      myCartDebug.rebaseDirective(directive, info);
+      myCartDebug.rebaseDirective(directive, info.offset, info.size);
 
     if(multiBank)
     {

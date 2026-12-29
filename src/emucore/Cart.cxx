@@ -303,7 +303,8 @@ uInt16 Cartridge::bankOrigin(uInt16 bank, uInt16 PC) const
       count[Device::haddrIndex(flags)]++;
     }
   }
-  uInt16 max = 0, maxIdx = 0;
+  // Without any access, assume the mirror which most ROMs use ($F000)
+  uInt16 max = 0, maxIdx = origins - 1;
   for(int idx = 0; idx < origins; ++idx)
   {
     if(count[idx] > max)

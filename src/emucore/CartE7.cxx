@@ -33,10 +33,9 @@ void CartridgeE7::initialize(ByteSpan image)
   myImage.assign(image.size(), 0);
 
   // E7 assumes the 8K/12K/16K layouts (4/6/8 2K banks) it was designed for;
-  // below 3 banks the hardcoded hotspot-page offset in install() lands past
-  // the end of myRomAccessBase and the ROM access counters, and romBankCount() == 0
-  // divides by zero in bank(). A forced E7 type (extension/properties/-bs)
-  // bypasses CartDetector's size gate, so this must be checked here.
+  // romBankCount() == 0 divides by zero in bank(). A forced E7 type
+  // (extension/properties/-bs) bypasses CartDetector's size gate, so this must
+  // be checked here.
   if(romBankCount() < 3)  // NOLINT(clang-analyzer-optin.cplusplus.VirtualCall)
     throw std::runtime_error("CartridgeE7: invalid image size");
 
@@ -118,13 +117,15 @@ void CartridgeE7::install(System& system)
   // handled separately below since it must dispatch through peek()/poke()
   constexpr uInt16 HOTSPOT_PAGE = 0x1FE0U & ~U32(System::PAGE_MASK);
 
-  // Set the page accessing methods for the hot spots
+  // Set the page accessing methods for the hot spots, at the end of the last bank
   for(uInt16 addr = HOTSPOT_PAGE; addr < 0x2000; addr += System::PAGE_SIZE)
   {
-    access.romAccessBase = &myRomAccessBase[0x1fc0];
-    access.romCodePeekCounter = &myRomCodePeekCounter[0x1fc0];
-    access.romDataPeekCounter = &myRomDataPeekCounter[0x1fc0];
-    access.romPokeCounter = &myRomPokeCounter[0x1fc0];
+    const uInt32 index = romSize() - (0x2000 - addr);
+
+    access.romAccessBase = &myRomAccessBase[index];
+    access.romCodePeekCounter = &myRomCodePeekCounter[index];
+    access.romDataPeekCounter = &myRomDataPeekCounter[index];
+    access.romPokeCounter = &myRomPokeCounter[index];
     mySystem->setPageAccess(addr, access);
   }
 
