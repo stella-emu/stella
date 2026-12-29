@@ -26,7 +26,7 @@
 Cartridge4A50::Cartridge4A50(ByteSpan image, string_view md5,
                              const Settings& settings)
   : Cartridge(settings, md5),
-    mySize{image.size()}
+    mySize{std::min(image.size(), 128_KB)}
 {
   // Copy the ROM image into my buffer
   // Supported file sizes are 32/64/128K, which are duplicated if necessary

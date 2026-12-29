@@ -30,6 +30,10 @@ CartridgeDPCPlus::CartridgeDPCPlus(ByteSpan image, string_view md5,
   : CartridgeARM(settings, md5),
     mySize{std::min(image.size(), 32_KB)}
 {
+  // A forced type bypasses the detection, so the 3K driver may be missing
+  if(mySize < 3_KB)
+    throw std::runtime_error("CartridgeDPCPlus: invalid image size");
+
   // Image is always 32K, but in the case of ROM < 32K, the image is
   // copied to the end of the buffer
   // Use mySize (capped at 32K) as the length so an over-sized image can

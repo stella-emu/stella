@@ -56,6 +56,10 @@ CartridgeEnhanced::CartridgeEnhanced(ByteSpan image, string_view md5,
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CartridgeEnhanced::install(System& system)
 {
+  // A forced type bypasses the detection, so there may not even be one bank
+  if(romBankCount() == 0)
+    throw std::runtime_error(name() + ": invalid image size");
+
   if(!myRamBankShift)
     myRamBankShift = myBankShift - 1;
 

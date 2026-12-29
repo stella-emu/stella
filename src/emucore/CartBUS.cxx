@@ -45,8 +45,8 @@ CartridgeBUS::CartridgeBUS(ByteSpan image, string_view md5,
   : CartridgeARM(settings, md5)
 {
   // Copy the ROM image into my buffer
-  const size_t size = image.size();
-  std::copy_n(image.data(), std::min(32_KB, size), myImage.data());
+  const size_t size = std::min(image.size(), 32_KB);
+  std::copy_n(image.data(), size, myImage.data());
 
   // Detect cart version
   setupVersion();

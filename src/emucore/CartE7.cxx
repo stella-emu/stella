@@ -29,8 +29,8 @@ CartridgeE7::CartridgeE7(ByteSpan image, string_view md5,
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CartridgeE7::initialize(ByteSpan image)
 {
-  // Allocate array for the ROM image and copy it in
-  myImage.assign(image.size(), 0);
+  // Allocate array for the ROM image (16K at most) and copy it in
+  myImage.assign(std::min(image.size(), 16_KB), 0);
 
   // E7 assumes the 8K/12K/16K layouts (4/6/8 2K banks) it was designed for;
   // romBankCount() == 0 divides by zero in bank(). A forced E7 type

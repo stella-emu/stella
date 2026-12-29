@@ -1637,7 +1637,8 @@ CartridgeMVC::CartridgeMVC(string_view path, size_t size,
     myMovie{std::make_unique<MovieCart>()},
     myPath{path}
 {
-    createRomAccessArrays(size);
+  // The debugger expects at least one bank
+  createRomAccessArrays(std::max(size, bsSize));
 
   // Store image scope to be accessible by getImage()
   myImageScopes[ImageScope::FULL] = myImage;
