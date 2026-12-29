@@ -195,16 +195,18 @@ void CartridgeEnhancedWidget::layoutPlusROM(GUI::BoxLayout& col) const
 void CartridgeEnhancedWidget::bankList(uInt16 bankCount, int seg,
                                        VariantList& items)
 {
-  const bool hasRamBanks = myCart.myRamBankCount > 0;
+  // Lists with only a part of the banks have their type shown next to them
+  const bool showType = myCart.myRamBankCount > 0 &&
+    bankCount == myCart.romBankCount() + myCart.ramBankCount();
 
   for(int bank = 0; std::cmp_less(bank, bankCount); ++bank)
   {
-    const bool isRamBank = std::cmp_greater_equal(bank, myCart.romBankCount());
+    const bool isRamBank = showType && std::cmp_greater_equal(bank, myCart.romBankCount());
     const int bankNum = bank - (isRamBank ? myCart.romBankCount() : 0);
 
     string label = std::format("{}{}", bankNum < 10 ? " #" : "#", bankNum);
-    if(isRamBank)        label += " RAM"; // was RAM mapped here?
-    else if(hasRamBanks) label += " ROM";
+    if(showType)
+      label += isRamBank ? " RAM" : " ROM";
     if(myCart.hotspot() != 0 && myHotspotDelta > 0)
       label += " " + hotspotStr(bank, seg);
 
