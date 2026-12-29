@@ -46,6 +46,23 @@ class CartDisassemblyWriter
     uInt16 bankAddress(uInt16 bank) const;
 
     /**
+      Get the image which contains the banks.
+
+      @return  The ROM file, or just the program if that is a copy (AR)
+    */
+    ByteSpan bankImage() const;
+
+    /**
+      Get the position of a bank in the image returned by bankImage().
+
+      @param bank     The ROM bank
+      @param address  The start address of the bank
+      @return  The position, which is negative if the image doesn't have the
+               first bytes; nullopt if there is no fixed relation
+    */
+    std::optional<Int32> bankPosition(uInt16 bank, uInt16 address) const;
+
+    /**
       Copy a ROM bank and what is known about it, without switching banks or
       recording the accesses.
 

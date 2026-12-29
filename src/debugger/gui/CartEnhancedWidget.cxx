@@ -127,10 +127,9 @@ string CartridgeEnhancedWidget::romDescription()
   {
     const auto* end = image.data() + image.size();
     uInt16 start = (((U32(end[-3]) << 8U) | end[-4]) / 0x1000) * 0x1000;
-    const uInt16 last = start + U16(image.size()) - 1;
-    // special check for ROMs where the extra RAM is not included in the image (e.g. CV).
-    if((start & 0xFFFU) < image.size())
-      start += myCart.myRomOffset;
+    // The extra RAM may not be included in the image (e.g. CV), but it is in the bank
+    const uInt16 last = start + myCart.bankSize() - 1;
+    start += myCart.myRomOffset;
     info += std::format("ROM accessible @ ${} - ${}", Base::hex4(start), Base::hex4(last));
   }
   return info;

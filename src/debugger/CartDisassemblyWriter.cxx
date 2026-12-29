@@ -77,11 +77,50 @@ uInt16 CartDisassemblyWriter::bankAddress(uInt16 bank) const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+ByteSpan CartDisassemblyWriter::bankImage() const
+{
+  const Cartridge& cart = myCartDebug.myConsole.cartridge();
+  const ByteSpan file = cart.getImage(),
+                 program = cart.getImage(Cartridge::ImageScope::PROGRAM);
+  const std::less_equal<const uInt8*> before;
+
+  return !program.empty() && before(file.data(), program.data()) &&
+    before(program.data() + program.size(), file.data() + file.size()) ? file : program;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+std::optional<Int32> CartDisassemblyWriter::bankPosition(uInt16 bank, uInt16 address) const
+{
+  const Cartridge& cart = myCartDebug.myConsole.cartridge();
+  const Int32 size = I32(myCartDebug.myBankInfo[bank].size);
+  const Int32 program = I32(cart.getImage(Cartridge::ImageScope::PROGRAM).data() -
+                            bankImage().data());
+
+  if(cart.romBankCount() > 1)
+    return program + bank * size;
+
+  // All parts of the image in the bank must have the same distance to it
+  const Int32 start = address & myCartDebug.mySystem.addressMask();
+  std::optional<Int32> position;
+  for(const auto& window: cart.addressWindows())
+    if(window.source == Cartridge::WindowSource::PROGRAM &&
+       window.start >= start && window.start < start + size)
+    {
+      const Int32 p = program + I32(window.offset) - (window.start - start);
+      if(position && *position != p)
+        return std::nullopt;
+      position = p;
+    }
+  return position;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Debugger::BankView CartDisassemblyWriter::copyBank(uInt16 bank, uInt16 address) const
 {
   System& system = myCartDebug.mySystem;
   const Cartridge& cart = myCartDebug.myConsole.cartridge();
-  const auto image = cart.getImage(Cartridge::ImageScope::PROGRAM);
+  const auto image = bankImage();
+  const auto position = bankPosition(bank, address);
   const uInt32 size = U32(myCartDebug.myBankInfo[bank].size);
   Debugger::BankView view;
 
@@ -99,15 +138,16 @@ Debugger::BankView CartDisassemblyWriter::copyBank(uInt16 bank, uInt16 address) 
       view.flags.push_back(system.getAccessFlags(U16(addr)));
       view.counters.push_back(system.getAccessCounter(U16(addr)));
     }
-    return view;
+    if(!position)
+      return view;
   }
-
-  for(uInt32 i = 0; i < size; ++i)
-  {
-    view.data.push_back(image[bank * size + i]);
-    view.flags.push_back(myCartDebug.getBankAccessFlags(bank, U16(i)));
-    view.counters.push_back(cart.getBankAccessCounter(bank, U16(i)));
-  }
+  else
+    for(uInt32 i = 0; i < size; ++i)
+    {
+      view.data.push_back(image[*position + i]);
+      view.flags.push_back(myCartDebug.getBankAccessFlags(bank, U16(i)));
+      view.counters.push_back(cart.getBankAccessCounter(bank, U16(i)));
+    }
 
   // Except for RAM banks, cart RAM hides the same part of each bank; the flags
   // there belong to the RAM, and these bytes are never code
@@ -120,8 +160,19 @@ Debugger::BankView CartDisassemblyWriter::copyBank(uInt16 bank, uInt16 address) 
     const uInt32 end = std::min<uInt32>(window.start + window.size, view.start + size);
     for(uInt32 addr = std::max(window.start, view.start); addr < end; ++addr)
     {
-      view.flags[addr - view.start] = Device::DATA;
-      view.counters[addr - view.start] = 0;
+      const uInt32 i = addr - view.start;
+      const Int32 pos = *position + I32(i);
+      const uInt8 value = pos >= 0 && std::cmp_less(pos, image.size()) ? image[pos] : 0;
+      // Code can run in RAM which was loaded from the file
+      const bool isCode = value == view.data[i] && cart.romBankCount() == 1 &&
+        Bitmask::Enum{view.flags[i]}.any_of(Device::CODE);
+
+      view.data[i] = value;
+      if(!isCode)
+      {
+        view.flags[i] = Device::DATA;
+        view.counters[i] = 0;
+      }
     }
   }
   return view;
@@ -237,6 +288,31 @@ string CartDisassemblyWriter::save(string path)
       address = U16(info.offset + address % info.size);
     for(auto& directive: info.directiveList)
       myCartDebug.rebaseDirective(directive, info.offset, info.size);
+
+    // Leave out what isn't in the image, e.g. when a part of the bank is only RAM
+    if(const auto position = bankPosition(U16(bank), info.offset); position)
+    {
+      const Int32 first = std::max(0, -*position),
+                  last = std::min(I32(info.size), I32(bankImage().size()) - *position);
+      if(first > 0 || std::cmp_less(last, info.size))
+      {
+        const uInt32 start = info.offset + first, end = info.offset + last - 1;
+
+        std::erase_if(info.addressList, [&](uInt16 a) { return a < start || a > end; });
+        std::erase_if(info.directiveList, [&](const auto& d) { return d.end < start || d.start > end; });
+        for(auto& directive: info.directiveList)
+        {
+          directive.start = std::max<uInt16>(directive.start, U16(start));
+          directive.end = std::min<uInt16>(directive.end, U16(end));
+        }
+        if(info.addressList.empty())
+          info.addressList.push_back(U16(start));
+        info.offset = U16(start);
+        info.size = last - first;
+        // Else addresses outside of this part would be moved into it
+        settings.rFlag = false;
+      }
+    }
 
     if(multiBank)
     {

@@ -67,10 +67,8 @@ CartDebug::CartDebug(Debugger& dbg, Console& console, const OSystem& osystem)
   // ROM sizes greater than 4096 indicate multi-bank ROMs, but we handle only
   // 4K pieces at a time
   // ROM sizes less than 4K use the actual value
-  const auto image = myConsole.cartridge().getImage();
-
   BankInfo info;
-  info.size = std::min<size_t>(image.size(), myConsole.cartridge().bankSize());
+  info.size = myConsole.cartridge().bankSize();
 
   myBankInfo.reserve(myConsole.cartridge().romBankCount() +
                      myConsole.cartridge().ramBankCount() + 1);

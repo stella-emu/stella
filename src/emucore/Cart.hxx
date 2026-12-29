@@ -537,7 +537,9 @@ class Cartridge : public Device
 
     /**
       Access a specific scope of the internal ROM image for this cartridge
-      (defaults to ImageScope::FULL for full ROM)
+      (defaults to ImageScope::FULL for full ROM).  The full ROM must be what
+      was in the ROM file (padded if necessary), so without areas which are
+      only RAM.
 
       @param scope    Selects the image part (or FULL) to be returned
       @return  A const span of the internal ROM image data

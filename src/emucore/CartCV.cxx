@@ -34,6 +34,9 @@ CartridgeCV::CartridgeCV(ByteSpan image, string_view md5,
       // A non-power-of-2 size won't tile [2K, 4K) evenly, so clamp the
       // final partial copy to avoid writing past the end of myImage
       std::copy_n(image.data(), std::min(size, 2_KB - i), myImage.data() + 2_KB + i);
+
+    // The RAM half wasn't in the file
+    myImageScopes[ImageScope::FULL] = ByteSpan(myImage.data() + 2_KB, 2_KB);
   }
   else if(size == 4_KB)
   {
