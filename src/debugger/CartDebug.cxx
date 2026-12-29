@@ -251,7 +251,7 @@ bool CartDebug::disassembleAddr(uInt16 address, bool force)
     myDisassembly.fieldwidth = 24;
     for(int seg = 0; seg < segCount; ++seg)
     {
-      const int bank = cart.getSegmentBank(seg);
+      const int bank = cart.getBank(U16(0x1000U + bankSize * seg));
       Disassembly disassembly;
       AddrToLineList addrToLineList;
       BankInfo& info = myBankInfo[bank];
@@ -1278,8 +1278,8 @@ Device::AccessType CartDebug::getBankAccessFlags(int bank, uInt16 offset) const
   // Ask the system when the bank is mapped, since that always works
   const uInt16 segments = cart.segmentCount();
   for(uInt16 s = 0; s < segments; ++s)
-    if(cart.getSegmentBank(s) == bank)
-      return mySystem.getAccessFlags(U16(0xF000 + s * (4_KB / segments) + offset));
+    if(const auto start = U16(0xF000 + s * (4_KB / segments)); cart.getBank(start) == bank)
+      return mySystem.getAccessFlags(U16(start + offset));
 
   return cart.getBankAccessFlags(bank, offset);
 }

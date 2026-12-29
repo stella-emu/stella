@@ -364,7 +364,7 @@ Common::RwAddress Cartridge::addressOf(WindowSource source, uInt32 offset) const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Common::RwAddress Cartridge::unmappedAddress(WindowSource source, uInt32 offset) const
 {
-  if(source != WindowSource::PROGRAM || bankSize() != 4_KB || segmentCount() != 1)
+  if(source != WindowSource::PROGRAM || bankSize() != 4_KB)
     return {};
 
   // RAM and registers hide the same part of each 4K bank

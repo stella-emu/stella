@@ -222,7 +222,7 @@ void Cartridge3EPlusWidget::updateUIState()
   // Set contents for actual banks number and type (@ each even index)
   for(int seg = 0; std::cmp_less(seg, myCart3EP.myBankSegs); ++seg)
   {
-    const uInt16 bank = myCart.getSegmentBank(seg);
+    const uInt16 bank = myCart.getBank(U16(seg << myCart3EP.myBankShift));
     const size_t bank_off = SZT(seg) * 2;
 
     if(bank >= myCart.romBankCount()) // was RAM mapped here?

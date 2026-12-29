@@ -150,13 +150,6 @@ class CartridgeAR : public Cartridge
     uInt16 getBank(uInt16 address = 0) const override;
 
     /**
-      Get the current bank for a bank segment.
-
-      @param segment  The segment to get the bank for
-    */
-    uInt16 getSegmentBank(uInt16 segment = 0) const override;
-
-    /**
       Query the number of banks supported by the cartridge.  The RAM banks
       are included, since that is where the code runs.
     */

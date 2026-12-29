@@ -403,12 +403,6 @@ uInt16 CartridgeEnhanced::getBank(uInt16 address) const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt16 CartridgeEnhanced::getSegmentBank(uInt16 segment) const
-{
-  return myCurrentSegOffset[segment % myBankSegs] >> myBankShift;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt16 CartridgeEnhanced::romBankCount() const
 {
   return U16(myImage.size() >> myBankShift);
@@ -551,7 +545,7 @@ bool CartridgeEnhanced::load(Serializer& in)
   // Restore bank segments; bank() re-derives each offset from a bounded bank
   myCurrentSegOffset = std::move(segOffset);
   for(uInt16 i = 0; i < myBankSegs; ++i)
-    bank(getSegmentBank(i), i);
+    bank(getBank(U16(i << myBankShift)), i);
 
   return true;
 }

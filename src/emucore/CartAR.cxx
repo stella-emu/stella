@@ -512,11 +512,11 @@ void CartridgeAR::loadIntoRAM(uInt8 load)
 bool CartridgeAR::bank(uInt16 bank, uInt16 segment)
 {
   segment &= 1U;
-  if(getSegmentBank(segment) == bank)
+  if(myImageOffset[segment] / BANK_SIZE == bank)
     return false;
 
   // Find a pair with that bank, preferably one which keeps the other segment
-  const uInt16 other = segment ^ 1U, otherBank = getSegmentBank(other);
+  const uInt16 other = segment ^ 1U, otherBank = U16(myImageOffset[other] / BANK_SIZE);
   int found = -1;
   for(int i = 0; std::cmp_less(i, SEGMENT_BANKS.size()); ++i)
     if(SEGMENT_BANKS[i][segment] == bank &&
@@ -531,13 +531,7 @@ bool CartridgeAR::bank(uInt16 bank, uInt16 segment)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt16 CartridgeAR::getBank(uInt16 address) const
 {
-  return getSegmentBank((address & 0x0800U) ? 1 : 0);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt16 CartridgeAR::getSegmentBank(uInt16 segment) const
-{
-  return U16(myImageOffset[segment & 1U] / BANK_SIZE);
+  return U16(myImageOffset[(address & 0x0800U) ? 1 : 0] / BANK_SIZE);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

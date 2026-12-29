@@ -378,12 +378,6 @@ uInt16 CartridgeE7::getBank(uInt16 address) const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt16 CartridgeE7::getSegmentBank(uInt16 segment) const
-{
-  return getBank(0x800 * segment);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Cartridge::AddressWindows CartridgeE7::addressWindows() const
 {
   using enum WindowSource;

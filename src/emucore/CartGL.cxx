@@ -141,7 +141,7 @@ bool CartridgeGL::checkSwitchBank(uInt16 address, uInt8)
   if(control)
   {
     myEnablePROM = (address & 0x30U) == 0x30;
-    bank(getSegmentBank(3), 3);
+    bank(getBank(U16(3U << myBankShift)), 3);
     return true;
   }
   return false;

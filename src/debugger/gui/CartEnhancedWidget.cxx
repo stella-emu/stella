@@ -268,7 +268,7 @@ string CartridgeEnhancedWidget::bankState()
     result = "Segments: ";
     for(int seg = 0; std::cmp_less(seg, bankSegs()); ++seg)
     {
-      const int bank = myCart.getSegmentBank(seg);
+      const int bank = myCart.getBank(U16(seg << myCart.myBankShift));
       const bool isRamBank = std::cmp_greater_equal(bank, myCart.romBankCount());
       if(seg > 0) result += " / ";
       result += std::format("#{}", bank - (isRamBank ? myCart.romBankCount() : 0));
@@ -307,7 +307,7 @@ uInt16 CartridgeEnhancedWidget::bankSegs() const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt16 CartridgeEnhancedWidget::selectedBank(int seg) const
 {
-  return myCart.getSegmentBank(seg);
+  return myCart.getBank(U16(seg << myCart.myBankShift));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
