@@ -81,7 +81,7 @@ CartridgeDPCPlus::CartridgeDPCPlus(ByteSpan image, string_view md5,
     myFractionalLowMask = 0x0F0000;
 
   // Store image scopes to be accessible by getImage()
-  myImageScopes[ImageScope::FULL] = ByteSpan{myImage}.first(mySize);
+  myImageScopes[ImageScope::FULL] = ByteSpan{myImage}.last(mySize);
   myImageScopes[ImageScope::PROGRAM] = myProgramImage;
 
   this->setInitialState();  // NOLINT(clang-analyzer-optin.cplusplus.VirtualCall)
@@ -89,7 +89,7 @@ CartridgeDPCPlus::CartridgeDPCPlus(ByteSpan image, string_view md5,
   myPlusROM = std::make_unique<PlusROM>(mySettings);
 
   // Determine whether we have a PlusROM cart
-  myPlusROM->initialize(ByteSpan{myImage}.first(mySize));
+  myPlusROM->initialize(ByteSpan{myImage}.last(mySize));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

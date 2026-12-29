@@ -259,6 +259,7 @@
     - Fixed CDFJ+/CDF fast-fetch false trigger; thanks to Andrew Davie
       (issue #1190)
     - Fixed similar DPC+ fast-fetch false trigger (issue #745)
+    - Fixed third music voice in CTY (Chetiry) cutting off held notes
     - Fixed zero page indexed reads (zp,X and zp,Y) not wrapping within
       page zero, as on a real 6502; this affected the debugger's data
       source address, and could cause false FE bank switches
@@ -372,6 +373,7 @@
       (issue #874)
     - Fixed 'saveRom' for 4K CommaVid ROMs writing the ROM twice and losing
       the saved RAM
+    - Fixed 'saveRom' for DPC+ ROMs smaller than 32K saving wrong data
     - Fixed breakpoints in bank 255
     - Fixed Cart RAM labels for banked RAM beyond bank 0 (3E, 3E+, 3EX,
       GL), and 3EX page headings wrapping at 64K

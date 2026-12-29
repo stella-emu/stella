@@ -522,22 +522,31 @@ void CartridgeCTY::updateTune()
 //  beq     WaitAddrChangeA
 //  b       NewAddress
 
+  // Notes outside of the table are only found in invalid tune data
+  const auto frequency = [](uInt8 note) {
+    return note < ourFrequencyTable.size() ? ourFrequencyTable[note] : 0;
+  };
+
+  // Restart a tune without an end marker, instead of reading beyond the data
+  if((SZT(myTunePosition) + 1) * 3 > myFrequencyImage.size())
+    myTunePosition = 0;
+
   myTunePosition += 1;
   const uInt16 songPosition = (myTunePosition - 1) *3;
 
   uInt8 note = myFrequencyImage[songPosition + 0];
   if (note)
-    myMusicFrequencies[0] = ourFrequencyTable[note];
+    myMusicFrequencies[0] = frequency(note);
 
   note = myFrequencyImage[songPosition + 1];
   if (note)
-    myMusicFrequencies[1] = ourFrequencyTable[note];
+    myMusicFrequencies[1] = frequency(note);
 
   note = myFrequencyImage[songPosition + 2];
+  if (note)
+    myMusicFrequencies[2] = frequency(note);
   if (note == 1)
     myTunePosition = 0;
-  else
-    myMusicFrequencies[2] = ourFrequencyTable[note];
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
