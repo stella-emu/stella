@@ -611,8 +611,11 @@ later re-use.</p>
     a static analysis of the ROM and therefore create a better disassembly
     than DiStella alone. "saveDis" allows you to save that disassembly as the
     result of this combined analysis.
-    <p>Multi-bank ROMs are supported too, with each bank in its own section;
-    however, not every bankswitching scheme is handled correctly yet.</p>
+    <p>Multi-bank ROMs are supported too, with each bank in its own section. For
+    most bankswitching schemes, assembling the file with DASM gives the original
+    ROM again. "saveDis" shows a warning if a scheme isn't fully supported yet, or
+    if the file doesn't contain the whole ROM (e.g. the display data of DPC). ROM
+    bytes which are hidden by RAM in the cartridge are saved as data.</p>
   </li>
   <li>
     <p><b>saveRom</b>:

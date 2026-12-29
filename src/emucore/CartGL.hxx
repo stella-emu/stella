@@ -97,6 +97,9 @@ class CartridgeGL : public CartridgeEnhanced
     */
     string name() const override { return "CartridgeGL"; }
 
+    // 6K files also contain RAM data, which isn't saved
+    bool supportsSaveDisassembly() const override { return myInitialRAM.empty(); }
+
   #ifdef DEBUGGER_SUPPORT
     /**
       Get debugger widget responsible for accessing the inner workings

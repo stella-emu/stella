@@ -105,6 +105,7 @@ class CartridgeMDM : public CartridgeEnhanced
     string name() const override { return "CartridgeMDM"; }
 
     uInt16 hotspot() const override { return 0x0800; }
+    bool supportsSaveDisassembly() const override { return true; }
 
   #ifdef DEBUGGER_SUPPORT
     /**

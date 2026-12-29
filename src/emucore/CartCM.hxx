@@ -200,6 +200,8 @@ class CartridgeCM : public Cartridge
     */
     string name() const override { return "CartridgeCM"; }
 
+    bool supportsSaveDisassembly() const override { return true; }
+
   #ifdef DEBUGGER_SUPPORT
     /**
       Get debugger widget responsible for accessing the inner workings

@@ -205,6 +205,8 @@ class CartridgeE7 : public Cartridge
     */
     string name() const override { return "CartridgeE7"; }
 
+    bool supportsSaveDisassembly() const override { return true; }
+
     /**
       Answer whether this is a PlusROM cart.  Note that until the
       initialize method has been called, this will always return false.

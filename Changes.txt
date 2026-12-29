@@ -381,9 +381,10 @@
       (issue #1211)
     - Fixed wrong branch targets in the disassembly when a branch leaves
       its bank (issue #1213)
-    - 'saveDis' now supports more bankswitch types (0840, 3E+, 3F, E0, F0,
-      FE, SB, UA, X07), warns when a file is incomplete, and no longer
-      writes some illegal opcodes and ROMs over 64K wrongly (issue #1214)
+    - 'saveDis' now supports more bankswitch types (03E0, 0840, 0FA0, 3E,
+      3E+, 3EX, 3F, CM, E0, E7, F0, FE, GL, JANE, MDM, SB, TVBOY, UA, WD,
+      X07), warns when a file is incomplete, and no longer writes some
+      illegal opcodes and ROMs over 64K wrongly (issue #1214)
     - Config, DASM list and symbol files now load before autoexec scripts
       run
     - 'help' is now case-insensitive
