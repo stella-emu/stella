@@ -229,15 +229,7 @@ string Cartridge::getAccessCounters() const
   for(uInt16 bank = 0; bank < romBankCount(); ++bank)
   {
     const uInt16 bankSz  = this->bankSize(bank);
-    uInt16 origin        = bankOrigin(bank);
-    if(segmentCount() > 1)
-    {
-      // Use the middle of the bank, since RAM or registers can hide its ends
-      const uInt32 middle = bankSz / 2;
-      const auto address = addressOf(WindowSource::PROGRAM, offset + middle);
-      if(address.valid)
-        origin = U16(address.read - middle);
-    }
+    const uInt16 origin  = bankAddress(bank);
     const string bankStr = Common::Base::toString(bank, Common::Base::Fmt::_10_8);
     const string header  = std::format("Bank {} / 0..{}", bankStr, lastBank);
 
@@ -264,25 +256,13 @@ string Cartridge::getAccessCounters() const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt16 Cartridge::bankOrigin(uInt16 bank, uInt16 PC) const
+uInt16 Cartridge::bankMirror(uInt16 bank, uInt16 PC) const
 {
-  // For sub-4K banks the HADDR field (top 3 bits) lacks the granularity needed
-  // to distinguish mirrors, so derive the origin directly from the PC alignment.
-  const uInt16 bankSz = bankSize(bank);
-  if (bankSz < 4_KB && PC)
-    return U16(PC - (PC % bankSz));
-
   // Isolate the high 3 address bits, count them, include the PC if provided
-  // and select the most frequent to define the bank origin
+  // and select the most frequent to define the mirror
   constexpr int origins = 8;  // number of possible origins (top 3 bits)
-  uInt32 offset = bank * bankSize(), size = bankSz;
-  //uInt16 addrMask = (4_KB - 1) & ~(bankSize(bank) - 1);
-  //int addrShift = 0;
+  uInt32 offset = bank * bankSize(), size = bankSize(bank);
   std::array<uInt16, origins> count{};
-
-  //if(addrMask)
-  //  addrShift = log(addrMask) / log(2);
-  //addrMask;
 
   // The RAM banks follow the ROM, and have their own size
   if(const uInt16 romBanks = romBankCount(); bank >= romBanks && ramBankCount() > 0)
@@ -298,10 +278,7 @@ uInt16 Cartridge::bankOrigin(uInt16 bank, uInt16 PC) const
     const Device::AccessType flags = myRomAccessBase[offset + addr];
     // only count really accessed addresses
     if(Bitmask::Enum{flags}.any_of(~Device::ROW))
-    {
-      //uInt16 addrBit = addr >> addrShift;
       count[Device::haddrIndex(flags)]++;
-    }
   }
   // Without any access, assume the mirror which most ROMs use ($F000)
   uInt16 max = 0, maxIdx = origins - 1;
@@ -313,7 +290,38 @@ uInt16 Cartridge::bankOrigin(uInt16 bank, uInt16 PC) const
       maxIdx = idx;
     }
   }
-  return U32(maxIdx) << 13U | 0x1000U; //| (offset & 0xfff);
+  return U16(maxIdx << 13U);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt16 Cartridge::bankAddress(uInt16 bank, uInt16 PC) const
+{
+  const uInt16 bankSz = bankSize(bank);
+
+  // A 16-bit cart has no mirrors, and all its windows belong to the same bank
+  if(mySystem->addressBits() == 16)
+  {
+    const auto window = findWindow(PC);
+    return window ? window->start : addressWindows().front().start;
+  }
+
+  // Smaller banks can be in any segment, so only the PC tells where
+  if(PC && bankSz < 4_KB)
+    return U16(PC - (PC % bankSz));
+
+  uInt16 segment = 0;
+  if(const uInt16 segments = segmentCount(); !PC && segments > 1 && bank < romBankCount())
+  {
+    // Use the middle of the bank, since RAM or registers can hide its ends
+    const uInt32 middle = bankSz / 2;
+    const auto address = addressOf(WindowSource::PROGRAM, bank * bankSize() + middle);
+    if(address.valid)
+      return U16(address.read - middle);
+
+    while(segment + 1U < segments && !canMapBank(bank, segment))
+      ++segment;
+  }
+  return U16((bankMirror(bank, PC) | 0x1000U) + segment * bankSz);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -343,7 +351,7 @@ Common::RwAddress Cartridge::addressOf(WindowSource source, uInt32 offset) const
     // RAM is usually accessed in the mirror the code runs in
     const uInt16 PC = mySystem->m6502().getPC();
     const uInt16 origin = source == WindowSource::PROGRAM
-      ? bankOrigin(U16(offset / bankSize()))
+      ? bankMirror(U16(offset / bankSize()))
       : (PC & 0x1000U) ? PC : 0xF000;
     const uInt32 mirror = origin & ~U32(mySystem->addressMask());
 

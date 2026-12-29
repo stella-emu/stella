@@ -112,15 +112,6 @@ class CartridgeGL : public CartridgeEnhanced
     }
 
     /**
-      Determine a RAM's bank origin
-
-      @param bank  The RAM bank to query
-      @param PC    The current PC
-      @return  The origin of the bank
-    */
-    Common::RwAddress ramBankOrigin(uInt16 bank, uInt16 PC = 0) const override;
-
-    /**
       Increase the given address's access counter.  The claimed RIOT pages
       are used for bankswitching only and never reach the RIOT, so there
       is nothing to count.

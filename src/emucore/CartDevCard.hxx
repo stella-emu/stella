@@ -71,8 +71,6 @@ class CartridgeDevCard : public Cartridge
     string name() const override { return "CartridgeDevCard"; }
 
   #ifdef DEBUGGER_SUPPORT
-    uInt16 bankOrigin(uInt16 bank, uInt16 PC = 0) const override;
-
     CartDebugWidget* debugWidget(GuiObject* boss, const GUI::Font& lfont,
         const GUI::Font& nfont) override
     {

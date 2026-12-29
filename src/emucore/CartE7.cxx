@@ -507,30 +507,4 @@ Common::RwAddress CartridgeE7::unmappedAddress(WindowSource source, uInt32 offse
   // The other 1K consists of 256 byte banks
   return {true, 0x1900 + (offset & 0xFFU), 0x1800 + (offset & 0xFFU)};
 }
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-Common::RwAddress CartridgeE7::ramBankOrigin(uInt16 bank, uInt16 PC) const
-{
-  switch (bank)
-  {
-    case 0:
-      // Lower 1KB of total RAM can only be mapped
-      // on the first 1KB of address space
-      return {true, 0x1400, 0x1000};
-    case 1:
-      {
-        // Note that this will show invalid addresses for the 3 RAM pages
-        // within the second 1KB RAM section which are currently not mapped.
-        // There is no easy way to improve this right now. It only affects
-        // the Memory View address display though.
-        const uInt16 negOffset = myCurrentRAM << 8U; // * RAM_BANK_SIZE (256)
-        return {true, U32(0x1900 - negOffset), U32(0x1800 - negOffset)};
-      }
-    default:
-      break;
-  }
-
-  // Bank currently not mapped / unknown
-  return {false, 0x1000};
-}
 #endif

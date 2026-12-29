@@ -163,9 +163,8 @@ class CartridgeE7 : public Cartridge
 
     /**
       Query the number of RAM 'banks' supported by the cartridge.
-      Note: This may technically not be 100% correct to have 2 x 1KB
-      RAM banks but is necessary to make ramBankOrigin() be able to
-      even close return some usable addresses for Memory View.
+      Note: These are 2 x 1KB; the second one contains the four 256 byte
+      banks, of which only one is mapped.
     */
     uInt16 ramBankCount() const override { return 2; }
 
@@ -265,15 +264,6 @@ class CartridgeE7 : public Cartridge
       @return  Mutable span over RAM array.
     */
     ByteSpan getRAM() override { return myRAM; }
-
-    /**
-      Determine a RAM's bank origin
-
-      @param bank  The RAM bank to query
-      @param PC    The current PC
-      @return  The origin of the bank
-    */
-    Common::RwAddress ramBankOrigin(uInt16 bank, uInt16 PC = 0) const override;
   #endif
 
   protected:

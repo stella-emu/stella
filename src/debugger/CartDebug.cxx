@@ -256,7 +256,7 @@ bool CartDebug::disassembleAddr(uInt16 address, bool force)
       AddrToLineList addrToLineList;
       BankInfo& info = myBankInfo[bank];
 
-      info.offset = U32(cart.bankOrigin(bank)) | bankSize * seg;
+      info.offset = (cart.bankAddress(bank) & 0xF000U) | bankSize * seg;
       // The same bank can be mapped to several segments
       const uInt16 segAddress = bank == addrBank
         ? U16((address & 0xF000U) | (bankSize * seg + address % bankSize))
@@ -320,7 +320,7 @@ bool CartDebug::disassemble(int bank, uInt16 PC, Disassembly& disassembly,
     const uInt16 bankSz = myConsole.cartridge().bankSize(bank);
     const auto addrMask = U16(bankSz - 1);
     const uInt16 offset = (PC & 0x1000U)
-      ? myConsole.cartridge().bankOrigin(bank, PC)
+      ? myConsole.cartridge().bankAddress(bank, PC)
       : 0;
     if (offset && (info.offset == 0 || mySystem.addressBits() == 16))
       info.offset = offset;
@@ -1315,7 +1315,7 @@ string CartDebug::getBankDirectives(int bank, bool withUser) const
   };
 
   const uInt32 origin = info.offset ? info.offset
-                                    : myConsole.cartridge().bankOrigin(U16(bank));
+                                    : myConsole.cartridge().bankAddress(U16(bank));
   vector<Device::AccessType> types(info.size);
   for(uInt32 i = 0; i < types.size(); ++i)
     types[i] = accessTypeAbsolute(getBankAccessFlags(bank, U16(i)));

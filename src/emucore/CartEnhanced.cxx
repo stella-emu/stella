@@ -570,19 +570,4 @@ Common::RwAddress CartridgeEnhanced::unmappedAddress(WindowSource source, uInt32
   const uInt32 address = ROM_OFFSET + (offset & myRamMask);
   return {true, address + myReadOffset, address + myWriteOffset};
 }
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-Common::RwAddress CartridgeEnhanced::ramBankOrigin(uInt16 bank, uInt16 PC) const
-{
-  if (myRamSize == 0)
-  {
-    return {};
-  }
-  else
-  {
-    // Per default we assume that the RAM is located within the ROM banks
-    const uInt16 origin = bankOrigin(bank, PC);
-    return {true, U32(origin + myReadOffset), U32(origin + myWriteOffset)};
-  }
-}
 #endif

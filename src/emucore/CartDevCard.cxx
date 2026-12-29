@@ -120,12 +120,3 @@ bool CartridgeDevCard::load(Serializer& in)
   }
   return true;
 }
-
-#ifdef DEBUGGER_SUPPORT
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt16 CartridgeDevCard::bankOrigin(uInt16 /*bank*/, uInt16 PC) const
-{
-  const uInt32 win = (U32(PC >> 12U) - 5U) / 2U;
-  return win < NUM_WINDOWS ? WINDOWS[win] : WINDOWS[0];
-}
-#endif

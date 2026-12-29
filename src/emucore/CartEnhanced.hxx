@@ -238,15 +238,6 @@ class CartridgeEnhanced : public Cartridge
     Common::RwAddress unmappedAddress(WindowSource source, uInt32 offset) const override;
 
     /**
-      Determine a RAM's bank origin
-
-      @param bank  The RAM bank to query
-      @param PC    The current PC
-      @return  The origin of the bank
-    */
-    Common::RwAddress ramBankOrigin(uInt16 bank, uInt16 PC = 0) const override;
-
-    /**
       Get RAM contents for direct external access
 
       @return  Mutable span over RAM array.

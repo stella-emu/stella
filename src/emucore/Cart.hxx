@@ -285,13 +285,15 @@ class Cartridge : public Device
     void increaseAccessCounter(uInt16 address, AccessType flag = NONE) override;
 
     /**
-      Determine the bank's origin
+      Get the start address of a bank, in the mirror it is mostly used in.
+      Without a PC, this is where the bank is mapped or the only place where it
+      can be; if there are several, the first possible one is used.
 
       @param bank  The bank to query
-      @param PC    The current PC
-      @return  The origin of the bank
+      @param PC    An address in the bank (optional)
+      @return  The start address of the bank
     */
-    virtual uInt16 bankOrigin(uInt16 bank, uInt16 PC = 0) const;
+    uInt16 bankAddress(uInt16 bank, uInt16 PC = 0) const;
 
     /**
       Query the access flags recorded for a ROM bank, which doesn't have to
@@ -401,17 +403,6 @@ class Cartridge : public Device
       @return Offset in bytes
     */
     static constexpr uInt32 getRamCounterOffset() { return 0; }
-
-    /**
-      Determine a RAM bank's origin
-
-      @param bank  The RAM bank to query
-      @param PC    The current PC
-      @return  The origin of the bank distinguished in read/write addresses and a flag
-               if valid (when currently mapped)
-    */
-    virtual Common::RwAddress ramBankOrigin(uInt16 bank, uInt16 PC = 0) const
-    { return {}; }
 
     /**
       Get the address of a byte of the image or RAM, in the mirror used by the
@@ -769,6 +760,18 @@ class Cartridge : public Device
 
     // Used when we want the display format the console is running in
     DisplayFormatFunc myDisplayFormatFunc{[] { return string{"NTSC"}; }};
+
+  private:
+  #ifdef DEBUGGER_SUPPORT
+    /**
+      Get the mirror a bank is mostly used in.
+
+      @param bank  The bank to query, RAM banks included
+      @param PC    An address in the bank, which counts as one access (optional)
+      @return  The highest 3 address bits
+    */
+    uInt16 bankMirror(uInt16 bank, uInt16 PC = 0) const;
+  #endif
 
   private:
     // The startup bank to use (where to look for the reset vector address)

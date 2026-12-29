@@ -66,27 +66,14 @@ CartDisassemblyWriter::CartDisassemblyWriter(CartDebug& cartDebug)
 uInt16 CartDisassemblyWriter::bankAddress(uInt16 bank) const
 {
   const Cartridge& cart = myCartDebug.myConsole.cartridge();
-  const uInt16 segments = cart.segmentCount();
   const uInt16 offset = myCartDebug.myBankInfo[bank].offset;
 
   if(offset && myCartDebug.mySystem.addressBits() != 16)
     return offset;
-  if(segments == 1)
-    return cart.bankOrigin(bank, 0xFFFF);
+  if(cart.segmentCount() == 1)
+    return cart.bankAddress(bank, 0xFFFF);
 
-  // Use the middle of the bank, since RAM can hide its start
-  const uInt32 bankSize = cart.bankSize(bank);
-  const auto address = cart.addressOf(Cartridge::WindowSource::PROGRAM,
-                                      bank * bankSize + bankSize / 2);
-  uInt32 segment = 0;
-
-  if(address.valid)
-    segment = (address.read & 0x0FFFU) / bankSize;
-  else
-    while(segment + 1U < segments && !cart.canMapBank(bank, U16(segment)))
-      ++segment;
-
-  return U16(0xF000 + segment * bankSize);
+  return 0xF000U | cart.bankAddress(bank);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
