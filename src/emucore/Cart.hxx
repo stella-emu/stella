@@ -494,13 +494,6 @@ class Cartridge : public Device
     virtual uInt16 romBankCount() const { return 1; }
 
     /**
-      Query the internal offset of the RAM 'banks' in relation to the total
-      RAM and ROM banks. Sometimes the RAM banks will be internally enumerated
-      after the ROM ones.
-    */
-    virtual uInt16 ramBankOffset() const { return 0; }
-
-    /**
       Query the number of RAM 'banks' supported by the cartridge.  Note that
       this information is cart-specific, where each cart basically defines
       what a 'bank' is.
@@ -567,16 +560,6 @@ class Cartridge : public Device
       @return  The window, or nullopt if the address is outside of the cart
     */
     std::optional<AddressWindow> findWindow(uInt16 address) const;
-
-    /**
-      Find all addresses where a byte of the image or RAM can currently be
-      accessed.  For RAM, this includes both ports.
-
-      @param source  Either PROGRAM or RAM
-      @param offset  The offset within the source
-      @return  The addresses in ascending order; empty if it isn't mapped
-    */
-    ShortArray mappedAddresses(WindowSource source, uInt32 offset) const;
 
     /**
       Get a descriptor for the cart name.

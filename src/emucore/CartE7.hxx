@@ -162,11 +162,6 @@ class CartridgeE7 : public Cartridge
     uInt16 ramBankCount() const override { return 2; }
 
     /**
-      The RAM is enumerated after the ROM banks.
-    */
-    uInt16 ramBankOffset() const override { return romBankCount(); }
-
-    /**
       Query the number of banks getBank() can report.
     */
     uInt16 bankCount() const override { return romBankCount() + 1; }

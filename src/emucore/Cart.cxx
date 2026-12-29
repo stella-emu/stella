@@ -126,19 +126,6 @@ std::optional<Cartridge::AddressWindow> Cartridge::findWindow(uInt16 address) co
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-ShortArray Cartridge::mappedAddresses(WindowSource source, uInt32 offset) const
-{
-  ShortArray addresses;
-
-  for(const auto& window: addressWindows())
-    if(window.source == source && offset >= window.offset &&
-       offset - window.offset < window.size)
-      addresses.push_back(U16(window.start + (offset - window.offset)));
-
-  return addresses;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 Cartridge::peekRAM(uInt8& dest, uInt16 address)
 {
   const uInt8 value = myRWPRandomValues[address & 0xFFU];
