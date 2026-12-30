@@ -1154,8 +1154,8 @@ void DebuggerParser::executeBreak()
 {
   const uInt32 bankCount = debugger.cartDebug().bankCount();
   const uInt16 addr = (argCount == 0) ? debugger.cpuDebug().pc() : args[0];
-  // "all banks" is only ever requested explicitly (as bank 'ff'); an
-  // auto-detected current bank of 255 is a real bank, never a wildcard
+  // "all banks" is only ever requested explicitly (as bank 'ffff', or 'ff' if
+  // the cart has no such bank), never by the auto-detected current bank
   bool allBanks = false;
   uInt16 bank = 0;
 
@@ -1164,7 +1164,7 @@ void DebuggerParser::executeBreak()
   else
   {
     bank = args[1];
-    allBanks = (bank == 0xff);
+    allBanks = bank == BreakpointMap::ANY_BANK || (bank == 0xff && bankCount <= 0xff);
     if(bank >= bankCount && !allBanks)
     {
       commandResult << error("invalid bank");
@@ -3112,7 +3112,7 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     "break",
     "Break at <address> and <bank>",
     "Set/clear breakpoint on address (and all mirrors) and bank\nDefault are current PC and bank, valid address is 0 - ffff",
-    "break, break f000, break 7654 3\n         break ff00 ff (= all banks)",
+    "break, break f000, break 7654 3\n         break ff00 ff (= all banks, 'ffff' for carts with more than 255)",
     false,
     true,
     false,

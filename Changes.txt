@@ -261,6 +261,7 @@
       (issue #1190)
     - Fixed similar DPC+ fast-fetch false trigger (issue #745)
     - Fixed third music voice in CTY (Chetiry) cutting off held notes
+    - Fixed writes to $1FFC not switching banks for FC (issue #1216)
     - Fixed zero page indexed reads (zp,X and zp,Y) not wrapping within
       page zero, as on a real 6502; this affected the debugger's data
       source address, and could cause false FE bank switches
@@ -370,6 +371,8 @@
       breakpoints and traps, no longer disturbs the emulation (clearing
       timer flags, switching banks, advancing a MovieCart, etc.)
       (issue #299)
+    - Fixed debugger reads of a QuadTari changing the emulation
+      (issue #1215)
     - 'rom' command can now patch code in RIOT RAM for more cart types
       (issue #874)
     - Fixed 'saveRom' for 4K CommaVid (ROM written twice, saved RAM lost),
