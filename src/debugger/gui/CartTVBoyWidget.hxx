@@ -34,7 +34,7 @@ class CartridgeTVBoyWidget : public CartridgeEnhancedWidget
     void loadConfig() override;
 
   protected:
-    string manufacturer() override { return "Akor"; }
+    string manufacturer() override;
     string description() override;
     void layoutBankSelect(GUI::BoxLayout& col) const override;
     void handleCommand(CommandSender* sender, GuiCmd::Code cmd, int data, int id) override;
