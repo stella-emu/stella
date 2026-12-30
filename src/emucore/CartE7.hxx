@@ -93,9 +93,11 @@ class CartridgeE7 : public Cartridge
     void install(System& system) override;
 
     /**
-      Install pages for the specified bank in the system.
+      Install pages for the specified bank in the system.  Only the lower 2K
+      can be switched; the upper 2K always use the last ROM bank.
 
-      @param bank     The bank that should be installed in the system
+      @param bank     The bank that should be installed in the system; the 1K
+                      of RAM follows the ROM banks
       @param segment  The segment the bank should be using
 
       @return  true, if bank has changed
@@ -103,18 +105,12 @@ class CartridgeE7 : public Cartridge
     bool bank(uInt16 bank, uInt16 segment = 0) override;
 
     /**
-      Get the current bank.
+      Get the current bank.  The 256 byte RAM banks are a part of the last ROM
+      bank, only the 1K of RAM has its own number.
 
       @param address The address to use when querying the bank
     */
     uInt16 getBank(uInt16 address = 0) const override;
-
-    /**
-      Get the current bank for a bank segment.
-
-      @param segment  The segment to get the bank for
-    */
-    uInt16 getSegmentBank(uInt16 segment = 0) const override;
 
     /**
       Query the number of banks supported by the cartridge.
@@ -125,6 +121,13 @@ class CartridgeE7 : public Cartridge
       Get the number of segments supported by the cartridge.
     */
     uInt16 segmentCount() const override { return NUM_SEGMENTS; }
+
+    /**
+      Get what is currently mapped into the cart's address space.
+
+      @return  The windows, sorted by address, without gaps or overlaps
+    */
+    AddressWindows addressWindows() const override;
 
     /**
       Patch the cartridge ROM.
@@ -153,11 +156,15 @@ class CartridgeE7 : public Cartridge
 
     /**
       Query the number of RAM 'banks' supported by the cartridge.
-      Note: This may technically not be 100% correct to have 2 x 1KB
-      RAM banks but is necessary to make ramBankOrigin() be able to
-      even close return some usable addresses for Memory View.
+      Note: These are 2 x 1KB; the second one contains the four 256 byte
+      banks, of which only one is mapped.
     */
     uInt16 ramBankCount() const override { return 2; }
+
+    /**
+      Query the number of banks getBank() can report.
+    */
+    uInt16 bankCount() const override { return romBankCount() + 1; }
 
   public:
     /**
@@ -184,6 +191,8 @@ class CartridgeE7 : public Cartridge
       @return The name of the object
     */
     string name() const override { return "CartridgeE7"; }
+
+    bool supportsSaveDisassembly() const override { return true; }
 
     /**
       Answer whether this is a PlusROM cart.  Note that until the
@@ -219,6 +228,15 @@ class CartridgeE7 : public Cartridge
 
   #ifdef DEBUGGER_SUPPORT
     /**
+      Get the address (without mirrors) of a byte which isn't mapped currently.
+
+      @param source  Either PROGRAM or RAM
+      @param offset  The offset within the source
+      @return  The read/write addresses; not valid if there are none or several
+    */
+    Common::RwAddress unmappedAddress(WindowSource source, uInt32 offset) const override;
+
+    /**
       Get debugger widget responsible for accessing the inner workings
       of the cart.
       */
@@ -234,15 +252,6 @@ class CartridgeE7 : public Cartridge
       @return  Mutable span over RAM array.
     */
     ByteSpan getRAM() override { return myRAM; }
-
-    /**
-      Determine a RAM's bank origin
-
-      @param bank  The RAM bank to query
-      @param PC    The current PC
-      @return  The origin of the bank
-    */
-    Common::RwAddress ramBankOrigin(uInt16 bank, uInt16 PC = 0) const override;
   #endif
 
   protected:
@@ -258,6 +267,15 @@ class CartridgeE7 : public Cartridge
     */
     template<bool oob> uInt8 peekImpl(uInt16 address);
     template<bool oob> bool pokeImpl(uInt16 address, uInt8 value);
+
+    /**
+      Install pages for the lower 2K, as selected by the hotspots
+
+      @param index  The ROM bank to install, or the last one for the 1K of RAM
+
+      @return  true, if bank has changed
+    */
+    bool bankLower(uInt16 index);
 
     /**
       Install pages for the specified 256 byte bank of RAM
@@ -302,7 +320,7 @@ class CartridgeE7 : public Cartridge
     // Indicates which 256 byte bank of RAM is being used
     uInt16 myCurrentRAM{0};
 
-    // The number of the RAM bank (== bankCount() - 1)
+    // Selects the RAM in the lower segment, and the ROM bank in the upper one
     uInt32 myRAMBank{0};
 
     // Handle PlusROM functionality, if available

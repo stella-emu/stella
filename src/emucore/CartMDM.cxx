@@ -49,6 +49,15 @@ void CartridgeMDM::install(System& system)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void CartridgeMDM::reset()
+{
+  // Unlock first, otherwise we can't switch back to the menu
+  myBankingDisabled = false;
+
+  CartridgeEnhanced::reset();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeMDM::checkSwitchBank(uInt16 address, uInt8)
 {
   // Switch banks if necessary
@@ -138,6 +147,9 @@ bool CartridgeMDM::save(Serializer& out) const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeMDM::load(Serializer& in)
 {
+  // Unlock first, otherwise we can't switch to the saved bank
+  myBankingDisabled = false;
+
   if(!CartridgeEnhanced::load(in))
     return false;
   try

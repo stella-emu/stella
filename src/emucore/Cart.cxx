@@ -21,6 +21,7 @@
 #ifdef DEBUGGER_SUPPORT
   #include "Debugger.hxx"
   #include "Base.hxx"
+  #include "M6502.hxx"
   #include "M6532.hxx"
   #include "TIA.hxx"
 #endif
@@ -103,6 +104,25 @@ ByteSpan Cartridge::getImage(ImageScope scope) const
   }
   // Nothing found
   return {};
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Cartridge::AddressWindows Cartridge::addressWindows() const
+{
+  // Nothing is known about the contents
+  return {{.start = 0x1000, .size = 0x1000}};
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+std::optional<Cartridge::AddressWindow> Cartridge::findWindow(uInt16 address) const
+{
+  address &= mySystem->addressMask();
+
+  for(const auto& window: addressWindows())
+    if(address >= window.start && address - window.start < window.size)
+      return window;
+
+  return std::nullopt;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -195,8 +215,8 @@ string Cartridge::getAccessCounters() const
 
   for(uInt16 bank = 0; bank < romBankCount(); ++bank)
   {
-    const uInt16 origin  = bankOrigin(bank);
     const uInt16 bankSz  = this->bankSize(bank);
+    const uInt16 origin  = bankAddress(bank);
     const string bankStr = Common::Base::toString(bank, Common::Base::Fmt::_10_8);
     const string header  = std::format("Bank {} / 0..{}", bankStr, lastBank);
 
@@ -223,48 +243,121 @@ string Cartridge::getAccessCounters() const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt16 Cartridge::bankOrigin(uInt16 bank, uInt16 PC) const
+uInt16 Cartridge::bankMirror(uInt16 bank, uInt16 PC) const
 {
-  // For sub-4K banks the HADDR field (top 3 bits) lacks the granularity needed
-  // to distinguish mirrors, so derive the origin directly from the PC alignment.
-  const uInt16 bankSz = bankSize(bank);
-  if (bankSz < 4_KB && PC)
-    return U16(PC - (PC % bankSz));
-
   // Isolate the high 3 address bits, count them, include the PC if provided
-  // and select the most frequent to define the bank origin
+  // and select the most frequent to define the mirror.  Code counts first,
+  // since a bank's data may be read by other banks using another mirror
   constexpr int origins = 8;  // number of possible origins (top 3 bits)
-  const uInt32 offset = bank * bankSize();
-  //uInt16 addrMask = (4_KB - 1) & ~(bankSize(bank) - 1);
-  //int addrShift = 0;
-  std::array<uInt16, origins> count{};
+  uInt32 offset = bank * bankSize(), size = bankSize(bank);
+  std::array<uInt16, origins> code{}, other{};
 
-  //if(addrMask)
-  //  addrShift = log(addrMask) / log(2);
-  //addrMask;
+  // The RAM banks follow the ROM, and have their own size
+  if(const uInt16 romBanks = romBankCount(); bank >= romBanks && ramBankCount() > 0)
+  {
+    size = internalRamSize() / ramBankCount();
+    offset = romBanks * bankSize() + (bank - romBanks) * size;
+  }
 
   if(PC)
-    count[PC >> 13U]++;
-  for(uInt16 addr = 0x0000; addr < bankSize(bank); ++addr)
+    code[PC >> 13U]++;
+  for(uInt32 addr = 0; addr < size && offset + addr < myAccessSize; ++addr)
   {
     const Device::AccessType flags = myRomAccessBase[offset + addr];
+    if(Bitmask::Enum{flags}.any_of(Device::CODE))
+      code[Device::haddrIndex(flags)]++;
     // only count really accessed addresses
-    if(Bitmask::Enum{flags}.any_of(~Device::ROW))
-    {
-      //uInt16 addrBit = addr >> addrShift;
-      count[Device::haddrIndex(flags)]++;
-    }
+    else if(Bitmask::Enum{flags}.any_of(~(Device::ROW | Device::TCODE | Device::HADDR)))
+      other[Device::haddrIndex(flags)]++;
   }
-  uInt16 max = 0, maxIdx = 0;
+  const auto& count = std::ranges::max(code) > 0 ? code : other;
+  // Without any access, assume the mirror which most ROMs use ($F000)
+  int maxIdx = PC ? PC >> 13U : origins - 1;
   for(int idx = 0; idx < origins; ++idx)
-  {
-    if(count[idx] > max)
-    {
-      max = count[idx];
+    if(count[idx] > count[maxIdx])
       maxIdx = idx;
-    }
+  return U16(maxIdx << 13U);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt16 Cartridge::bankAddress(uInt16 bank, uInt16 PC) const
+{
+  const uInt16 bankSz = bankSize(bank);
+
+  // A 16-bit cart has no mirrors, and all its windows belong to the same bank
+  if(mySystem->addressBits() == 16)
+  {
+    const auto window = findWindow(PC);
+    return window ? window->start : addressWindows().front().start;
   }
-  return U32(maxIdx) << 13U | 0x1000U; //| (offset & 0xfff);
+
+  // Smaller banks can be in any segment, so only the PC tells where
+  if(PC && bankSz < 4_KB)
+    return U16(PC - (PC % bankSz));
+
+  uInt16 segment = 0;
+  if(const uInt16 segments = segmentCount(); !PC && segments > 1 && bank < romBankCount())
+  {
+    // Use the middle of the bank, since RAM or registers can hide its ends
+    const uInt32 middle = bankSz / 2;
+    const auto address = addressOf(WindowSource::PROGRAM, bank * bankSize() + middle);
+    if(address.valid)
+      return U16(address.read - middle);
+
+    while(segment + 1U < segments && !canMapBank(bank, segment))
+      ++segment;
+  }
+  return U16((bankMirror(bank, PC) | 0x1000U) + segment * bankSz);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Common::RwAddress Cartridge::addressOf(WindowSource source, uInt32 offset) const
+{
+  Common::RwAddress address;
+
+  // The windows are sorted, so the last ones are the highest
+  for(const auto& window: addressWindows())
+    if(window.source == source && offset >= window.offset &&
+       offset - window.offset < window.size)
+    {
+      const uInt32 addr = window.start + (offset - window.offset);
+
+      address.valid = true;
+      if(window.read)
+        address.read = addr;
+      if(window.write || source == WindowSource::PROGRAM)
+        address.write = addr;
+    }
+
+  if(!address.valid)
+    address = unmappedAddress(source, offset);
+
+  if(address.valid)
+  {
+    // RAM is usually accessed in the mirror the code runs in
+    const uInt16 PC = mySystem->m6502().getPC();
+    const uInt16 origin = source == WindowSource::PROGRAM
+      ? bankMirror(U16(offset / bankSize()))
+      : (PC & 0x1000U) ? PC : 0xF000;
+    const uInt32 mirror = origin & ~U32(mySystem->addressMask());
+
+    address.read |= mirror;
+    address.write |= mirror;
+  }
+  return address;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Common::RwAddress Cartridge::unmappedAddress(WindowSource source, uInt32 offset) const
+{
+  if(source != WindowSource::PROGRAM || bankSize() != 4_KB)
+    return {};
+
+  // RAM and registers hide the same part of each 4K bank
+  const uInt16 address = 0x1000U | (offset & 0x0FFFU);
+  const auto window = findWindow(address);
+
+  return {window && window->source == WindowSource::PROGRAM, address};
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -273,6 +366,15 @@ Device::AccessType Cartridge::getBankAccessFlags(uInt16 bank, uInt16 offset) con
   const size_t index = SZT(bank) * bankSize() + offset;
 
   return index < myAccessSize ? myRomAccessBase[index] : Device::NONE;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Device::AccessCounter Cartridge::getBankAccessCounter(uInt16 bank, uInt16 offset) const
+{
+  const size_t index = SZT(bank) * bankSize() + offset;
+
+  return index < myAccessSize
+    ? myRomCodePeekCounter[index] + myRomDataPeekCounter[index] : 0;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

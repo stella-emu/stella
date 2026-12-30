@@ -346,6 +346,14 @@ bool CartridgeAR::handleHotspot(uInt16 addr)
 
 #ifdef DEBUGGER_SUPPORT
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Common::RwAddress CartridgeAR::unmappedAddress(WindowSource source, uInt32 offset) const
+{
+  // The RAM banks can be mapped into both segments, ROM only into the upper one
+  return {source == WindowSource::PROGRAM && offset >= RAM_SIZE,
+    U32(0x1800 + offset % BANK_SIZE)};
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Device::AccessType CartridgeAR::getAccessFlags(uInt16 address) const
 {
   return myRomAccessBase[imageIndex(address)];
@@ -354,8 +362,8 @@ Device::AccessType CartridgeAR::getAccessFlags(uInt16 address) const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CartridgeAR::setAccessFlags(uInt16 address, Device::AccessType flags)
 {
-  // Include the address bits, which bankOrigin() needs
-  myRomAccessBase[imageIndex(address)] |= (flags | Device::addrBits(address));
+  // Include the address bits, which bankMirror() needs
+  Device::recordAccess(myRomAccessBase[imageIndex(address)], flags, address);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -504,11 +512,11 @@ void CartridgeAR::loadIntoRAM(uInt8 load)
 bool CartridgeAR::bank(uInt16 bank, uInt16 segment)
 {
   segment &= 1U;
-  if(getSegmentBank(segment) == bank)
+  if(myImageOffset[segment] / BANK_SIZE == bank)
     return false;
 
   // Find a pair with that bank, preferably one which keeps the other segment
-  const uInt16 other = segment ^ 1U, otherBank = getSegmentBank(other);
+  const uInt16 other = segment ^ 1U, otherBank = U16(myImageOffset[other] / BANK_SIZE);
   int found = -1;
   for(int i = 0; std::cmp_less(i, SEGMENT_BANKS.size()); ++i)
     if(SEGMENT_BANKS[i][segment] == bank &&
@@ -523,13 +531,19 @@ bool CartridgeAR::bank(uInt16 bank, uInt16 segment)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt16 CartridgeAR::getBank(uInt16 address) const
 {
-  return getSegmentBank((address & 0x0800U) ? 1 : 0);
+  return U16(myImageOffset[(address & 0x0800U) ? 1 : 0] / BANK_SIZE);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt16 CartridgeAR::getSegmentBank(uInt16 segment) const
+Cartridge::AddressWindows CartridgeAR::addressWindows() const
 {
-  return U16(myImageOffset[segment & 1U] / BANK_SIZE);
+  using enum WindowSource;
+
+  // RAM can't be written directly, see handleHotspot()
+  return {
+    {0x1000, U16(BANK_SIZE), PROGRAM, myImageOffset[0], true, false},
+    {0x1800, U16(BANK_SIZE), PROGRAM, myImageOffset[1], true, false}
+  };
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

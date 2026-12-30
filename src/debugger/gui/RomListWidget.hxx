@@ -42,7 +42,6 @@ class RomListWidget : public EditableWidget
         TentativeCode       = GuiCmd::of("RomListWidget.TentativeCode"),
         PCAddresses         = GuiCmd::of("RomListWidget.PCAddresses"),
         GfxAsBinary         = GuiCmd::of("RomListWidget.GfxAsBinary"),
-        AddressRelocation   = GuiCmd::of("RomListWidget.AddressRelocation"),
         DisasmColors        = GuiCmd::of("RomListWidget.DisasmColors"),
         DisasmColorsChanged = GuiCmd::of("RomListWidget.DisasmColorsChanged");
     };

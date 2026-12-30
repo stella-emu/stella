@@ -126,9 +126,6 @@ class CartridgeDPC : public CartridgeF8
     }
   #endif
 
-    // The display data is not part of any bank, and hence never saved
-    bool supportsSaveDisassembly() const override { return false; }
-
   public:
     /**
       Get the byte at the specified address.

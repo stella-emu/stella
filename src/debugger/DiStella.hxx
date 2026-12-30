@@ -49,7 +49,6 @@ class DiStella
       bool showAddresses{true}; // Show PC addresses (always off for external output)
       bool aFlag{false};        // Turns 'A' off in accumulator instructions (-a in Distella)
       bool fFlag{true};         // Forces correct address length (-f in Distella)
-      bool rFlag{false};        // Relocate calls out of address range (-r in Distella)
       bool bFlag{false};        // Process break routine (-b in Distella)
       int bytesWidth{8+1};      // Number of bytes to use per line (with .byte xxx)
 
@@ -97,7 +96,6 @@ class DiStella
       ROM,
       TIA,
       RIOT,
-      ROM_MIRROR,
       ZP_RAM
     };
 

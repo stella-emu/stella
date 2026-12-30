@@ -163,6 +163,13 @@ class M6502 : public Serializable
     bool lastWasGhostPeek() const { return myFlags == 0; } // DISASM_NONE
 
     /**
+      Return the current program counter.
+
+      @return  The address of the next instruction
+    */
+    uInt16 getPC() const { return PC; }
+
+    /**
       Return the last address that was part of a read/peek.
 
       @return The address of the last read

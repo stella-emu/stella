@@ -92,7 +92,10 @@ void BankRomCheat::patchBank(const PatchFunc& patchByte)
   for(uInt16 s = 0; s < segments; ++s)
     oldBanks[s] = cart.getBank(segmentAddress(s));
 
-  cart.bank(bank, U16((address & 0x0fffU) / (4_KB / segments)));
+  // Some carts can't use every bank in every segment; don't patch another one
+  if(!cart.bank(bank, U16((address & 0x0fffU) / (4_KB / segments))) &&
+     segments > 1 && cart.getBank(address) != bank)
+    return;
 
   for(uInt8 i = 0; i < count; ++i)
   {

@@ -82,6 +82,11 @@ class CartridgeCV : public CartridgeEnhanced
     */
     string name() const override { return "CartridgeCV"; }
 
+    /**
+      Get the size of a bank, which includes the RAM.
+    */
+    uInt16 bankSize(uInt16) const override { return U16(4_KB); }
+
   #ifdef DEBUGGER_SUPPORT
     /**
       Get debugger widget responsible for accessing the inner workings

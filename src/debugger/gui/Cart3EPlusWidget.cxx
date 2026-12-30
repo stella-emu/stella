@@ -222,17 +222,17 @@ void Cartridge3EPlusWidget::updateUIState()
   // Set contents for actual banks number and type (@ each even index)
   for(int seg = 0; std::cmp_less(seg, myCart3EP.myBankSegs); ++seg)
   {
-    const uInt16 bank = myCart.getSegmentBank(seg);
+    const uInt16 bank = myCart.getBank(U16(seg << myCart3EP.myBankShift));
     const size_t bank_off = SZT(seg) * 2;
 
     if(bank >= myCart.romBankCount()) // was RAM mapped here?
     {
       const uInt16 ramBank = bank - myCart.romBankCount();
+      // Both ports access the same RAM
+      const string address = Base::hex4(ramBank << myCart3EP.myRamBankShift);
 
-      myBankState[bank_off]->setText(std::format("RAM @ ${} (R)",
-          Base::hex4(ramBank << myCart3EP.myBankShift)));
-      myBankState[bank_off + 1]->setText(std::format("RAM @ ${} (W)",
-          Base::hex4((ramBank << myCart3EP.myBankShift) + myCart3EP.myBankSize)));
+      myBankState[bank_off]->setText(std::format("RAM @ ${} (R)", address));
+      myBankState[bank_off + 1]->setText(std::format("RAM @ ${} (W)", address));
 
       myBankWidgets[seg]->setSelectedIndex(ramBank);
       myBankType[seg]->setSelected("RAM");
@@ -242,7 +242,7 @@ void Cartridge3EPlusWidget::updateUIState()
       myBankState[bank_off]->setText(std::format("ROM @ ${}",
           Base::hex4(bank << myCart3EP.myBankShift)));
       myBankState[bank_off + 1]->setText(std::format("ROM @ ${}",
-          Base::hex4((bank << myCart3EP.myBankShift) + myCart3EP.myBankSize)));
+          Base::hex4((bank << myCart3EP.myBankShift) + myCart3EP.myBankSize / 2)));
 
       myBankWidgets[seg]->setSelectedIndex(bank);
       myBankType[seg]->setSelected("ROM");

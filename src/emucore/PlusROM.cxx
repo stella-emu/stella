@@ -190,6 +190,20 @@ PlusROM::PlusROM(const Settings& settings)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+PlusROM::~PlusROM()
+{
+  // A request may still be running, but there's nothing left to show messages
+  setMessageCallback(nullptr);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void PlusROM::setMessageCallback(const Cartridge::messageCallback& callback)
+{
+  const std::scoped_lock lock(myMessages->mutex);
+  myMessages->callback = callback;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool PlusROM::initialize(ByteSpan image)
 {
 #ifdef HTTP_LIB_SUPPORT
@@ -405,11 +419,11 @@ void PlusROM::send()
   switch(myRequest->getState())
   {
     case PlusROMRequest::State::pending:
-      myMsgCallback("Ignoring new PlusROM request made while another is pending");
+      myMessages->show("Ignoring new PlusROM request made while another is pending");
       return;
 
     case PlusROMRequest::State::created:
-      myMsgCallback("Ignoring new PlusROM request made while another is ready to be sent");
+      myMessages->show("Ignoring new PlusROM request made while another is ready to be sent");
       return;
 
     case PlusROMRequest::State::done:
@@ -441,19 +455,19 @@ void PlusROM::send()
     // The lambda will retain a copy of the shared_ptr that is alive as long
     // as the thread is running. Thus, the request can only be destructed once
     // the thread has finished, and we can safely evict it from the class at
-    // any time. The callback is captured by value so the thread doesn't
+    // any time. The same goes for the message callback, so the thread doesn't
     // depend on 'this' remaining alive.
-    std::thread thread([msgCallback = myMsgCallback](const shared_ptr<PlusROMRequest>& request)
+    std::thread thread([messages = myMessages](const shared_ptr<PlusROMRequest>& request)
     {
       request->execute();
       switch(request->getState())
       {
         case PlusROMRequest::State::failed:
-          msgCallback("PlusROM data sending failed!");
+          messages->show("PlusROM data sending failed!");
           break;
 
         case PlusROMRequest::State::done:
-          msgCallback("PlusROM data sent successfully");
+          messages->show("PlusROM data sent successfully");
           break;
 
         default:
@@ -473,11 +487,11 @@ void PlusROM::receive()
   switch(myRequest->getState())
   {
     case PlusROMRequest::State::failed:
-      myMsgCallback("PlusROM data receiving failed!");
+      myMessages->show("PlusROM data receiving failed!");
       break;
     case PlusROMRequest::State::done:
     {
-      myMsgCallback("PlusROM data received successfully");
+      myMessages->show("PlusROM data received successfully");
       // Request has finished successfully; consume the response.
       const ByteSpan response = myRequest->getResponse();
 

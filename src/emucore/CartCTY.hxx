@@ -166,6 +166,13 @@ class CartridgeCTY : public Cartridge
     uInt16 romBankCount() const override;
 
     /**
+      Get what is currently mapped into the cart's address space.
+
+      @return  The windows, sorted by address, without gaps or overlaps
+    */
+    AddressWindows addressWindows() const override;
+
+    /**
       Patch the cartridge ROM.
 
       @param address  The ROM address to patch
@@ -262,11 +269,11 @@ class CartridgeCTY : public Cartridge
     void updateTune();
 
   private:
-    // The 32K ROM image of the cartridge
-    std::array<uInt8, 32_KB> myImage{};
+    // The 32K ROM image of the cartridge, followed by 28K of music
+    std::array<uInt8, 60_KB> myImage{};
 
-    // The 28K ROM image of the music
-    std::array<uInt8, 28_KB> myTuneData{};
+    // Subspan into myImage for the 28K of music
+    ByteSpan myTuneData;
 
     // The 64 bytes of RAM accessible at $1000 - $1080
     std::array<uInt8, 64> myRAM{};
@@ -295,7 +302,7 @@ class CartridgeCTY : public Cartridge
     // The random number generator register
     uInt32 myRandomNumber{0x2B435044};
 
-    // The time after which the first request of a load/save operation
+    // The time (in CPU cycles) after which the first request of a load/save operation
     // will actually be completed
     // Due to Harmony EEPROM constraints, a read/write isn't instantaneous,
     // so we need to emulate the delay as well

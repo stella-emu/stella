@@ -162,6 +162,13 @@ class CartridgeCM : public Cartridge
     uInt16 romBankCount() const override;
 
     /**
+      Get what is currently mapped into the cart's address space.
+
+      @return  The windows, sorted by address, without gaps or overlaps
+    */
+    AddressWindows addressWindows() const override;
+
+    /**
       Patch the cartridge ROM.
 
       @param address  The ROM address to patch
@@ -192,6 +199,8 @@ class CartridgeCM : public Cartridge
       @return The name of the object
     */
     string name() const override { return "CartridgeCM"; }
+
+    bool supportsSaveDisassembly() const override { return true; }
 
   #ifdef DEBUGGER_SUPPORT
     /**

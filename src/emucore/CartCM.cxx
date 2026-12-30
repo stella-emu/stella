@@ -204,6 +204,21 @@ uInt16 CartridgeCM::romBankCount() const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Cartridge::AddressWindows CartridgeCM::addressWindows() const
+{
+  using enum WindowSource;
+  AddressWindows windows{{0x1000, 0x800, PROGRAM, myBankOffset, true, false}};
+
+  // See bank() for the bits which control the upper 2K
+  if(mySWCHA & 0x10U)
+    windows.push_back({0x1800, 0x800, PROGRAM, myBankOffset + 0x800U, true, false});
+  else
+    windows.push_back({0x1800, 0x800, RAM, 0, true, (mySWCHA & 0x20U) != 0});
+
+  return windows;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeCM::patch(uInt16 address, uInt8 value)
 {
   if((mySWCHA & 0x30U) == 0x20)

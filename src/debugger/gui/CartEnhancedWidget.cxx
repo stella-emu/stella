@@ -127,10 +127,9 @@ string CartridgeEnhancedWidget::romDescription()
   {
     const auto* end = image.data() + image.size();
     uInt16 start = (((U32(end[-3]) << 8U) | end[-4]) / 0x1000) * 0x1000;
-    const uInt16 last = start + U16(image.size()) - 1;
-    // special check for ROMs where the extra RAM is not included in the image (e.g. CV).
-    if((start & 0xFFFU) < image.size())
-      start += myCart.myRomOffset;
+    // The extra RAM may not be included in the image (e.g. CV), but it is in the bank
+    const uInt16 last = start + myCart.bankSize() - 1;
+    start += myCart.myRomOffset;
     info += std::format("ROM accessible @ ${} - ${}", Base::hex4(start), Base::hex4(last));
   }
   return info;
@@ -195,16 +194,18 @@ void CartridgeEnhancedWidget::layoutPlusROM(GUI::BoxLayout& col) const
 void CartridgeEnhancedWidget::bankList(uInt16 bankCount, int seg,
                                        VariantList& items)
 {
-  const bool hasRamBanks = myCart.myRamBankCount > 0;
+  // Lists with only a part of the banks have their type shown next to them
+  const bool showType = myCart.myRamBankCount > 0 &&
+    bankCount == myCart.romBankCount() + myCart.ramBankCount();
 
   for(int bank = 0; std::cmp_less(bank, bankCount); ++bank)
   {
-    const bool isRamBank = std::cmp_greater_equal(bank, myCart.romBankCount());
+    const bool isRamBank = showType && std::cmp_greater_equal(bank, myCart.romBankCount());
     const int bankNum = bank - (isRamBank ? myCart.romBankCount() : 0);
 
     string label = std::format("{}{}", bankNum < 10 ? " #" : "#", bankNum);
-    if(isRamBank)        label += " RAM"; // was RAM mapped here?
-    else if(hasRamBanks) label += " ROM";
+    if(showType)
+      label += isRamBank ? " RAM" : " ROM";
     if(myCart.hotspot() != 0 && myHotspotDelta > 0)
       label += " " + hotspotStr(bank, seg);
 
@@ -231,7 +232,7 @@ void CartridgeEnhancedWidget::createBankWidgets()
     // create widgets; the pop-up sizes its box to the widest entry
     const string label = bankSegs() > 1
       ? std::format("Set bank for segment #{}", seg)
-      : "Set bank";
+      : std::format("Set {}", bankName());
 
     myBankWidgetLabels[seg] = new LabelWidget(_boss, _font, label);
     myBankWidgets[seg] = new PopUpWidget(_boss, _font, items, Cmd::BankChanged);
@@ -268,7 +269,7 @@ string CartridgeEnhancedWidget::bankState()
     result = "Segments: ";
     for(int seg = 0; std::cmp_less(seg, bankSegs()); ++seg)
     {
-      const int bank = myCart.getSegmentBank(seg);
+      const int bank = myCart.getBank(U16(seg << myCart.myBankShift));
       const bool isRamBank = std::cmp_greater_equal(bank, myCart.romBankCount());
       if(seg > 0) result += " / ";
       result += std::format("#{}", bank - (isRamBank ? myCart.romBankCount() : 0));
@@ -305,6 +306,18 @@ uInt16 CartridgeEnhancedWidget::bankSegs() const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt16 CartridgeEnhancedWidget::selectedBank(int seg) const
+{
+  return myCart.getBank(U16(seg << myCart.myBankShift));
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void CartridgeEnhancedWidget::selectBank(uInt16 bank, int seg)
+{
+  myCart.bank(bank, seg);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CartridgeEnhancedWidget::saveOldState()
 {
   myOldState.internalRam.assign(myCart.myRAM.begin(), myCart.myRAM.end());
@@ -316,11 +329,8 @@ void CartridgeEnhancedWidget::saveOldState()
   }
 
   myOldState.banks.clear();
-  if(bankSegs() > 1)
-    for(int seg = 0; std::cmp_less(seg, bankSegs()); ++seg)
-      myOldState.banks.push_back(myCart.getSegmentBank(seg));
-  else
-    myOldState.banks.push_back(myCart.getBank());
+  for(int seg = 0; std::cmp_less(seg, bankSegs()); ++seg)
+    myOldState.banks.push_back(U8(selectedBank(seg)));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -344,15 +354,9 @@ void CartridgeEnhancedWidget::loadConfig()
   }
 
   if(!myBankWidgets.empty())
-  {
-    if(bankSegs() > 1)
-      for(int seg = 0; std::cmp_less(seg, bankSegs()); ++seg)
-        myBankWidgets[seg]->setSelectedIndex(myCart.getSegmentBank(seg),
-                                             myCart.getSegmentBank(seg) != myOldState.banks[seg]);
-    else
-      myBankWidgets[0]->setSelectedIndex(myCart.getBank(),
-                                         myCart.getBank() != myOldState.banks[0]);
-  }
+    for(int seg = 0; std::cmp_less(seg, bankSegs()); ++seg)
+      myBankWidgets[seg]->setSelectedIndex(selectedBank(seg),
+                                           selectedBank(seg) != myOldState.banks[seg]);
   CartDebugWidget::loadConfig();
 }
 
@@ -362,7 +366,7 @@ void CartridgeEnhancedWidget::handleCommand(CommandSender* sender, GuiCmd::Code 
 {
   if(cmd == Cmd::BankChanged)
   {
-    myCart.bank(myBankWidgets[id]->getSelected(), id);
+    selectBank(myBankWidgets[id]->getSelected(), id);
     invalidate();
   }
 }

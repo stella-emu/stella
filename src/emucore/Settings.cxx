@@ -270,7 +270,6 @@ Settings::Settings()
   setPermanent("dis.resolve", "true");
   setPermanent("dis.gfxformat", "2");
   setPermanent("dis.showaddr", "true");
-  setPermanent("dis.relocate", "false");
   setPermanent("dis.color", "");
   setPermanent("dev.rwportbreak", "true");
   setPermanent("dev.wrportbreak", "true");

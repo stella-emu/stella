@@ -187,17 +187,6 @@ class CartDebug : public DebuggerSystem
     */
     bool disassemblePC(bool force = false);
 
-    /**
-      Disassemble the given bank using the Distella disassembler
-      Address-to-label mappings (and vice-versa) are also determined here
-
-      @param bank  The bank to disassemble
-
-      @return  True if disassembly changed from previous call, else false
-    */
-    bool disassembleBank(int bank);
-
-
     // First, a call is made to disassemble(), which updates the disassembly
     // list, is required; it will figure out when an actual complete
     // disassembly is required, and when the previous results can be used
@@ -257,9 +246,14 @@ class CartDebug : public DebuggerSystem
     int getPCBank();
 
     /**
-      Get the total number of banks supported by the cartridge.
+      Get the total number of ROM banks supported by the cartridge.
     */
     int romBankCount() const;
+
+    /**
+      Get the total number of banks, including RAM banks (after the ROM ones).
+    */
+    int bankCount() const;
 
     /**
       Add a label and associated address.
@@ -406,7 +400,7 @@ class CartDebug : public DebuggerSystem
     string getBankDirectives(int bank, bool withUser) const;
 
     // Move a directive to where its bank is currently shown
-    void rebaseDirective(DirectiveTag& tag, const BankInfo& info) const;
+    void rebaseDirective(DirectiveTag& tag, uInt32 origin, size_t size) const;
 
     // Get the recorded access flags of a ROM bank, even when it isn't mapped
     Device::AccessType getBankAccessFlags(int bank, uInt16 offset) const;

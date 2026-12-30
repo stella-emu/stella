@@ -26,6 +26,7 @@ class Settings;
 
 #include <functional>
 #include <map>
+#include <optional>
 
 #include "bspf.hxx"
 #include "Device.hxx"
@@ -67,7 +68,7 @@ class Cartridge : public Device
     using messageCallback = std::function<void(const string&)>;
 
     // Maximum size of a ROM cart that Stella can support
-    static constexpr size_t maxSize() { return 512_KB; }
+    static constexpr size_t maxSize() { return 1024_KB; }
 
     /**
       Scope types for querying ROM image data
@@ -79,6 +80,39 @@ class Cartridge : public Device
       PROGRAM,
       DISPLAY_DATA
     };
+
+    /**
+      What can be seen in a part of the cart's address space: the image,
+      RAM, or something else (registers, or generated data)
+    */
+    enum class WindowSource : uInt8
+    {
+      PROGRAM,
+      RAM,
+      OTHER
+    };
+
+    /**
+      A part of the address space where the cart currently shows a contiguous
+      piece of one source.  The offset is relative to getImage(PROGRAM) or
+      getRAM(), and unused for OTHER.  The two ports of cart RAM are separate
+      windows with the same offset.
+    */
+    struct AddressWindow
+    {
+      uInt16 start{0};
+      uInt16 size{0};
+      WindowSource source{WindowSource::OTHER};
+      uInt32 offset{0};
+      bool read{true};
+      bool write{true};
+
+      // The source's offset for an address (or mirror) inside this window
+      uInt32 offsetAt(uInt16 address) const {
+        return offset + ((U32(address) - start) & 0x0FFFU);
+      }
+    };
+    using AddressWindows = vector<AddressWindow>;
 
   public:
     /**
@@ -251,13 +285,15 @@ class Cartridge : public Device
     void increaseAccessCounter(uInt16 address, AccessType flag = NONE) override;
 
     /**
-      Determine the bank's origin
+      Get the start address of a bank, in the mirror it is mostly used in.
+      Without a PC, this is where the bank is mapped or the only place where it
+      can be; if there are several, the first possible one is used.
 
       @param bank  The bank to query
-      @param PC    The current PC
-      @return  The origin of the bank
+      @param PC    An address in the bank (optional)
+      @return  The start address of the bank
     */
-    virtual uInt16 bankOrigin(uInt16 bank, uInt16 PC = 0) const;
+    uInt16 bankAddress(uInt16 bank, uInt16 PC = 0) const;
 
     /**
       Query the access flags recorded for a ROM bank, which doesn't have to
@@ -268,6 +304,16 @@ class Cartridge : public Device
       @return  The access flags, or NONE if there is no such address
     */
     Device::AccessType getBankAccessFlags(uInt16 bank, uInt16 offset) const;
+
+    /**
+      Query how often a byte of a ROM bank was read (as code or data).  The
+      bank doesn't have to be mapped.
+
+      @param bank    The bank to query
+      @param offset  The offset within the bank
+      @return  The number of reads, or 0 if there is no such address
+    */
+    virtual Device::AccessCounter getBankAccessCounter(uInt16 bank, uInt16 offset) const;
 
     /**
       Get back the code read (program counter) access counters for a specific ROM scope
@@ -359,15 +405,34 @@ class Cartridge : public Device
     static constexpr uInt32 getRamCounterOffset() { return 0; }
 
     /**
-      Determine a RAM bank's origin
+      Get the address of a byte of the image or RAM, in the mirror used by the
+      program.  A byte mapped more than once has its highest address.  If it
+      isn't mapped, the address is only valid when there is just one possible.
 
-      @param bank  The RAM bank to query
-      @param PC    The current PC
-      @return  The origin of the bank distinguished in read/write addresses and a flag
-               if valid (when currently mapped)
+      @param source  Either PROGRAM or RAM
+      @param offset  The offset within the source
+      @return  The read/write addresses and a flag if valid
     */
-    virtual Common::RwAddress ramBankOrigin(uInt16 bank, uInt16 PC = 0) const
-    { return {}; }
+    Common::RwAddress addressOf(WindowSource source, uInt32 offset) const;
+
+    /**
+      Get the address (without mirrors) of a byte which isn't mapped currently.
+
+      @param source  Either PROGRAM or RAM
+      @param offset  The offset within the source
+      @return  The read/write addresses; not valid if there are none or several
+    */
+    virtual Common::RwAddress unmappedAddress(WindowSource source, uInt32 offset) const;
+
+    /**
+      Query whether a ROM bank with several possible addresses can be mapped
+      into a segment.  See unmappedAddress() for banks with only one.
+
+      @param bank     The bank to query
+      @param segment  The segment to query
+      @return  True, if the bank can be used in that segment
+    */
+    virtual bool canMapBank(uInt16 bank, uInt16 segment) const { return true; }
 
     /**
       Get cartridge RAM contents for direct external access
@@ -414,13 +479,6 @@ class Cartridge : public Device
     virtual uInt16 getBank(uInt16 address = 0) const { return 0; }
 
     /**
-      Get the current bank for a bank segment.
-
-      @param segment  The segment to get the bank for
-    */
-    virtual uInt16 getSegmentBank(uInt16 segment = 0) const { return getBank(); }
-
-    /**
       Query the number of ROM 'banks' supported by the cartridge.  Note that
       this information is cart-specific, where each cart basically defines
       what a 'bank' is.
@@ -436,18 +494,17 @@ class Cartridge : public Device
     virtual uInt16 romBankCount() const { return 1; }
 
     /**
-      Query the internal offset of the RAM 'banks' in relation to the total
-      RAM and ROM banks. Sometimes the RAM banks will be internally enumerated
-      after the ROM ones.
-    */
-    virtual uInt16 ramBankOffset() const { return 0; }
-
-    /**
       Query the number of RAM 'banks' supported by the cartridge.  Note that
       this information is cart-specific, where each cart basically defines
       what a 'bank' is.
     */
     virtual uInt16 ramBankCount() const { return 0; }
+
+    /**
+      Query the number of banks getBank() can report.  The RAM banks are
+      enumerated after the ROM ones.
+    */
+    virtual uInt16 bankCount() const { return romBankCount() + ramBankCount(); }
 
     /**
       Query whether the current PC allows code execution.
@@ -480,12 +537,31 @@ class Cartridge : public Device
 
     /**
       Access a specific scope of the internal ROM image for this cartridge
-      (defaults to ImageScope::FULL for full ROM)
+      (defaults to ImageScope::FULL for full ROM).  The full ROM must be what
+      was in the ROM file (padded if necessary), so without areas which are
+      only RAM.
 
       @param scope    Selects the image part (or FULL) to be returned
       @return  A const span of the internal ROM image data
     */
     virtual ByteSpan getImage(ImageScope scope = ImageScope::FULL) const;
+
+    /**
+      Get what is currently mapped into the cart's address space.  Must not be
+      called before the cart is installed.  Single hotspots which return other
+      data are ignored.
+
+      @return  The windows, sorted by address, without gaps or overlaps
+    */
+    virtual AddressWindows addressWindows() const;
+
+    /**
+      Find the window an address belongs to.
+
+      @param address  The address (or a mirror) to query
+      @return  The window, or nullopt if the address is outside of the cart
+    */
+    std::optional<AddressWindow> findWindow(uInt16 address) const;
 
     /**
       Get a descriptor for the cart name.
@@ -662,6 +738,18 @@ class Cartridge : public Device
 
     // Used when we want the display format the console is running in
     DisplayFormatFunc myDisplayFormatFunc{[] { return string{"NTSC"}; }};
+
+  private:
+  #ifdef DEBUGGER_SUPPORT
+    /**
+      Get the mirror a bank is mostly used in.
+
+      @param bank  The bank to query, RAM banks included
+      @param PC    An address in the bank, which counts as one access (optional)
+      @return  The highest 3 address bits
+    */
+    uInt16 bankMirror(uInt16 bank, uInt16 PC = 0) const;
+  #endif
 
   private:
     // The startup bank to use (where to look for the reset vector address)

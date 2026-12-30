@@ -625,12 +625,6 @@ isn't already a defined label).</li>
 <li><b>Show GFX as binary</b>: Switch between displaying/editing GFX and PGFX sections
 in either binary or hexadecimal.</li>
 
-<li><b>Use address relocation</b>: Corresponds to the DiStella '-r' option
-(Relocate calls out of address range).<br>
-Note: Operands that point into a mirror of the ROM are shown relocated, so
-reassembled code will still run fine, but will not be identical to the
-original ROM image.</li>
-
 <li><b>Disassembly colors...</b>: Open a dialog to select the colors used in the
 listing (see <a href="#DisassemblyColors"><b>ROM Disassembly Colors</b></a>).</li>
 
@@ -826,11 +820,14 @@ label, if any:</p>
 <p>All settings are saved, see the <b>-memview.*</b>
 <a href="commandline.html#DeveloperCommandLine">command line options</a>.</p>
 
-<p>Most bankswitching schemes are supported (MVC is not).  For 03E0, 3E, 3E+,
-3F, AR (Supercharger) and E0, the addresses shown in the tooltip (and therefore
-breakpoints and traps set from the context menu) may be wrong, and for E7 the unmapped pages of
-the second 1K RAM section show invalid addresses.  For ELF carts the data shown
-for the 4K ROM space is not meaningful.</p>
+<p>When a bank is currently mapped more than once, the highest address is shown.
+Bytes without an address are shown as '(not mapped)', and breakpoints and traps
+can't be set for them.  These are banks which aren't mapped and could appear in
+several places (e.g. for E0, 3E+ or the RAM of a Supercharger), and parts of the
+ROM which are hidden by RAM or registers.</p>
+
+<p>Most bankswitching schemes are supported (MVC is not).  For ELF carts the data
+shown for the 4K ROM space is not meaningful.</p>
 
 <!-- /////////////////////////////////////////////////////////////////////////  -->
 <br>

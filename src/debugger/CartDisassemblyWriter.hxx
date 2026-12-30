@@ -18,9 +18,10 @@
 #ifndef CART_DISASSEMBLY_WRITER_HXX
 #define CART_DISASSEMBLY_WRITER_HXX
 
-#include "bspf.hxx"
-
 class CartDebug;
+
+#include "bspf.hxx"
+#include "Debugger.hxx"
 
 class CartDisassemblyWriter
 {
@@ -36,6 +37,39 @@ class CartDisassemblyWriter
       @return      Status message suitable for display in the debugger
     */
     string save(string path = {});
+
+  private:
+    /**
+      Get the address to use for a ROM bank: where it was last seen, else where
+      it can be mapped.
+    */
+    uInt16 bankAddress(uInt16 bank) const;
+
+    /**
+      Get the image which contains the banks.
+
+      @return  The ROM file, or just the program if that is a copy (AR)
+    */
+    ByteSpan bankImage() const;
+
+    /**
+      Get the position of a bank in the image returned by bankImage().
+
+      @param bank     The ROM bank
+      @param address  The start address of the bank
+      @return  The position, which is negative if the image doesn't have the
+               first bytes; nullopt if there is no fixed relation
+    */
+    std::optional<Int32> bankPosition(uInt16 bank, uInt16 address) const;
+
+    /**
+      Copy a ROM bank and what is known about it, without switching banks or
+      recording the accesses.
+
+      @param bank     The bank to copy
+      @param address  The address to use for the bank
+    */
+    Debugger::BankView copyBank(uInt16 bank, uInt16 address) const;
 
   private:
     CartDebug& myCartDebug;

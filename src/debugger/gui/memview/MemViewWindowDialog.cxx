@@ -37,26 +37,20 @@
 /*
   Cartridge support status:
 
-  In some bank-switching schemes, issues arise with incorrectly displayed addresses in the mouse-over
-  tooltip and hence also setting of breakpoints via the context menu. This is due to the current state
-  of Cartridge::bankOrigin(), where only the three most significant address bits are available from
-  the AccessType::HADDR fields. This results in incorrect reported base addresses for banks smaller than
-  4 KB, as well as for mapped segments.
-
   Type      Issue(s)
   -------   ---------------------------------------------------------------------------------------
-  03E0      Addresses/breakpoints
+  03E0      OK
   0FA0      OK
   2K        OK
-  3E        Addresses/breakpoints
-  3E+       Addresses/breakpoints
-  3EX       ?
-  3F        Addresses/breakpoints
+  3E        OK
+  3E+       OK
+  3EX       OK
+  3F        OK
   4A50      Program ROM only 4K
   4K        OK
   4KSC      OK
   0840      OK
-  AR        Addresses/breakpoints. Banks 0-2 are RAM
+  AR        OK. Banks 0-2 are RAM
   BF        OK
   BFSC      OK
   BUS       OK
@@ -65,13 +59,13 @@
   CM        OK
   CTY       Cart RAM not exposed. Won't fix for one single game because there's not much to see in that RAM anyway.
   CV        OK
-  DevCard   ?
+  DevCard   Program ROM only 4K
   DF        OK
   DFSC      OK
   DPC       OK
   DPC+      OK
-  E0        Addresses/breakpoints
-  E7        Invalid addresses shown of unmapped pages of the second 1KB RAM section
+  E0        OK
+  E7        OK
   EF/EFF    OK
   EFSC      OK
   ELF       Shown data content of the 4KB ROM space is invalid due to the nature of the cart's operation
@@ -87,13 +81,13 @@
   FC        OK
   FE        OK
   GL        OK
-  JANE      ?
+  JANE      OK
   MDM       OK
   MVC       Unsupported
   SB        OK
   TVBoy     OK
   UA        OK
-  WD        OK
+  WD        Breakpoints use the wrong bank number
   WF8       OK
   X07       OK
 */
@@ -270,7 +264,7 @@ void MemViewWindowDialog::cartEvaluation()
       myCartRamView = new MemViewWidget(this, font, U16(cartRamSize), 1, RAM_SIZE, false,
         myRamReadColorTab, myRamWriteColorTab, myRamPcColorTab,
         MemViewDataLayer::RAM_DATA_COLOR_DEFAULT, MemViewDataLayer::RAM_DATA_COLOR_FADED,
-        "Cart RAM", MemViewWidget::QUERY_RAM_BANK_ORIGIN
+        "Cart RAM", MemViewWidget::QUERY_RAM_ADDRESS
       );
       myViews.insert({Cartridge::ImageScope::NONE, myCartRamView});
 
@@ -336,7 +330,7 @@ void MemViewWindowDialog::createViews()
           entry.myBankSize, entry.myBankCount, entry.myBankHeight, true,
           myRamReadColorTab, myRamWriteColorTab, myRamPcColorTab,
           MemViewDataLayer::DATA_COLOR_DEFAULT, MemViewDataLayer::DATA_COLOR_FADED,
-          "Cart RAM", MemViewWidget::QUERY_RAM_BANK_ORIGIN
+          "Cart RAM", MemViewWidget::QUERY_RAM_ADDRESS
         );
         myCartRamView->setAccessDataParams(cart.getRamCounterSize(), Cartridge::getRamCounterOffset());
         break;
@@ -349,7 +343,7 @@ void MemViewWindowDialog::createViews()
           entry.myBankSize, entry.myBankCount, entry.myBankHeight, true,
           myRomReadColorTab, myRomWriteColorTab, myRomPcColorTab,
           MemViewDataLayer::DATA_COLOR_DEFAULT, MemViewDataLayer::DATA_COLOR_FADED, TEXT_ROM,
-          cart.getRomScopeOffset(scope) | MemViewWidget::QUERY_ROM_BANK_ORIGIN
+          MemViewWidget::QUERY_ROM_ADDRESS
         );
         break;
       }
@@ -361,7 +355,7 @@ void MemViewWindowDialog::createViews()
           entry.myBankSize, entry.myBankCount, entry.myBankHeight, true,
           myRomReadColorTab, myRomWriteColorTab, myRomPcColorTab,
           MemViewDataLayer::DATA_COLOR_DEFAULT, MemViewDataLayer::DATA_COLOR_FADED, "Display data",
-          cart.getRomScopeOffset(scope) | MemViewWidget::QUERY_ROM_BANK_ORIGIN
+          MemViewWidget::NO_ADDRESS
         );
         break;
       }
@@ -907,6 +901,11 @@ void MemViewWindowDialog::updateAccessData(uInt32 cyclesDiff, int elapsedFrames)
     if (scope == Cartridge::ImageScope::NONE)
       // These are the RAM views already handled above
       continue;
+
+    // Update ROM data, which can change as well (e.g. for the Supercharger)
+    const ByteSpan data = cart.getImage(scope).first(myMainAreaScopes.at(scope).myBytes);
+    if(!view->hasData(data))
+      view->updateData(data);
 
     // Update ROM accesses
     view->updateAccessData(

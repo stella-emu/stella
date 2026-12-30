@@ -102,6 +102,7 @@ class Cartridge0FA0 : public CartridgeEnhanced
     bool pokeOob(uInt16 address, uInt8 value) override;
 
     uInt16 hotspot() const override { return 0x06a0; }
+    bool supportsSaveDisassembly() const override { return true; }
 
   protected:
     /**

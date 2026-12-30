@@ -24,7 +24,9 @@ extern void libretro_logger(int log_level, const char* string);
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Logger& Logger::instance()
 {
-  static Logger loggerInstance;
+  // Never deleted on purpose: a detached thread (e.g. a PlusROM request) may
+  // still log during exit, when a normal static object is already destroyed
+  static auto& loggerInstance = *new Logger();
   return loggerInstance;
 }
 

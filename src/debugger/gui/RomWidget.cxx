@@ -194,14 +194,6 @@ void RomWidget::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
       invalidate();
       break;
 
-    case RomListWidget::Cmd::AddressRelocation:
-      // 'data' is the boolean value
-      DiStella::settings.rFlag = data;
-      instance().settings().setValue("dis.relocate",
-          DiStella::settings.rFlag);
-      invalidate();
-      break;
-
     default:
       break;
   }

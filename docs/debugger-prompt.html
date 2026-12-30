@@ -273,6 +273,12 @@ breakpoints as you like. The command is "break xx yy" where xx is any
 expression and yy a bank number.  Both arguments are optional. If you have
 created a symbol file, you can use labels for the expression.</p>
 
+<p>Bank 'ff' sets the breakpoint in all banks (use 'ffff' if the cart has more than
+255 banks). If a cart has RAM banks (e.g. 3E,
+3E+ or the 1K of RAM of E7), their numbers follow those of the ROM banks: for a
+cart with 8 ROM banks, the first RAM bank is bank 8. This is also valid for
+timers and the DiStella configuration files.</p>
+
 <p>Example: You have got a label called "kernel". To break there,
 the command is "break kernel". After you've set the breakpoint,
 exit the debugger (enter "run" or click the 'Run' button). The emulator
@@ -445,8 +451,8 @@ this to break your program in the middle of your kernel. Example:</p>
 <p>This will cause Stella to enter the debugger when the TIA reaches the
 beginning of the 64th scanLine.</p>
 
-<p><b>_bank</b> always contains the currently selected bank. For 2K or 4K
-(non-bankswitched) ROMs, it will always contain 0. One useful use is:</p>
+<p><b>_bank</b> always contains the bank which the Program Counter is in. For 2K
+or 4K (non-bankswitched) ROMs, it will always contain 0. One useful use is:</p>
 
 <pre>
     breakIf pc==myLabel &amp;&amp; _bank==1
@@ -606,8 +612,11 @@ later re-use.</p>
     a static analysis of the ROM and therefore create a better disassembly
     than DiStella alone. "saveDis" allows you to save that disassembly as the
     result of this combined analysis.
-    <p>Multi-bank ROMs are supported too, with each bank in its own section;
-    however, not every bankswitching scheme is handled correctly yet.</p>
+    <p>Multi-bank ROMs are supported too, with each bank in its own section. For
+    most bankswitching schemes, assembling the file with DASM gives the original
+    ROM again. "saveDis" shows a warning if a scheme isn't fully supported yet, or
+    if the file doesn't contain the whole ROM (e.g. the display data of DPC). ROM
+    bytes which are hidden by RAM in the cartridge are saved as data.</p>
   </li>
   <li>
     <p><b>saveRom</b>:

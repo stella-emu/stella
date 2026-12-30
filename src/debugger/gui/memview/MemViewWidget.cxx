@@ -697,7 +697,13 @@ void MemViewWidget::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
           string command;
           if (rmb == "bp")
           {
-            if (!(myParams.myBaseAddress & QUERY_RAM_BANK_ORIGIN))
+            const Cartridge& cart = instance().console().cartridge();
+
+            // RAM which isn't banked is a part of all ROM banks
+            if (myParams.myBaseAddress & QUERY_RAM_ADDRESS)
+              bank = cart.ramBankCount() > 0 ? bank + cart.romBankCount() : cart.bankCount();
+
+            if (bank < cart.bankCount())
               command = std::format("break ${:X} #{}", address.read, bank);
             else
               command = std::format("break ${:X}", address.read);
@@ -1116,35 +1122,13 @@ void MemViewWidget::updateRest()
   // Care about PC counter marker
   if (stopped)
   {
-    // Get current bank from the cartridge debugger
-    int bank = instance().debugger().cartDebug().getPCBank();
-
-    // Adjust for RAM banks if necessary
-    if (myParams.myBaseAddress & QUERY_RAM_BANK_ORIGIN)
-      bank -= myParams.myCartridge.ramBankOffset();
-
-    if ((bank >= 0) && std::cmp_less(bank, myParams.myBankCount))
+    const auto offset = myParams.getOffset(U16(instance().debugger().cpuDebug().pc()));
+    if (offset)
     {
-      // Check if the PC really is in the address range of that bank
-      const uInt16 pc = U16(instance().debugger().cpuDebug().pc());
+      if (myPcMarker.set(true, myParams.getRearrangedOffset(*offset)))
+        requestRender();
 
-      const Common::RwAddress address = myParams.getBankOrigin(bank, pc);
-      if (
-        address.valid
-        &&
-        (pc >= address.read)
-        &&
-        (pc < (address.read + myParams.myBankSize))
-      )
-      {
-        const int offset = bank * myParams.myBankSize + pc - address.read;
-        const int byteOffset = myParams.getRearrangedOffset(offset);
-
-        if (myPcMarker.set(true, byteOffset))
-          requestRender();
-
-        return;
-      }
+      return;
     }
   }
 
@@ -1182,13 +1166,7 @@ string MemViewWidget::getToolTip(const Common::Point& pos) const
   text += std::format("  %{:0>8B}", myCurrentData[offset]);
 
   // Address
-  if (
-    address.valid
-    &&
-    !(myParams.myBaseAddress & (QUERY_ROM_BANK_ORIGIN | QUERY_RAM_BANK_ORIGIN)) 
-    &&
-    ((myParams.myBaseAddress + myParams.myDataSize) <= 0x100)
-  )
+  if ((myParams.myBaseAddress + myParams.myDataSize) <= 0x100)
   {
     // 2-digit address (internal RAM)
     text += std::format("\n${:0>2X}", address.read);
@@ -1209,14 +1187,7 @@ string MemViewWidget::getToolTip(const Common::Point& pos) const
         text += std::format("/${:0>4X}", address.write);
     }
     else
-    {
-      // Invalid address (probably currently not mapped)
-      text += std::format("\n(${:0>4X}", address.read);
-      if (address.write != address.read)
-        text += std::format("/${:0>4X})", address.write);
-      else
-        text += ')';
-    }
+      text += "\n(not mapped)";
     text += " [" + myTypeText;
     // Bank?
     if (myParams.myBankCount > 1)

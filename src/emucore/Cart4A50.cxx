@@ -15,6 +15,8 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
+#include <bit>
+
 #include "System.hxx"
 #include "M6532.hxx"
 #include "TIA.hxx"
@@ -24,7 +26,7 @@
 Cartridge4A50::Cartridge4A50(ByteSpan image, string_view md5,
                              const Settings& settings)
   : Cartridge(settings, md5),
-    mySize{image.size()}
+    mySize{std::min(image.size(), 128_KB)}
 {
   // Copy the ROM image into my buffer
   // Supported file sizes are 32/64/128K, which are duplicated if necessary
@@ -229,6 +231,13 @@ bool Cartridge4A50::writeCart(uInt16 address, uInt8 value)
 
 #ifdef DEBUGGER_SUPPORT
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Common::RwAddress Cartridge4A50::unmappedAddress(WindowSource source, uInt32 offset) const
+{
+  // ROM and RAM can be mapped into several places
+  return {};
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Device::AccessType Cartridge4A50::getAccessFlags(uInt16 address) const
 {
   if((address & 0x1800U) == 0x1000)           // 2K region from 0x1000 - 0x17ff
@@ -266,28 +275,28 @@ void Cartridge4A50::setAccessFlags(uInt16 address, Device::AccessType flags)
   if((address & 0x1800U) == 0x1000)           // 2K region from 0x1000 - 0x17ff
   {
     if(myIsRomLow)
-      myRomAccessBase[(address & 0x7ffU) + mySliceLow] |= flags;
+      Device::recordAccess(myRomAccessBase[(address & 0x7ffU) + mySliceLow], flags, address);
     else
-      myRomAccessBase[131072 + (address & 0x7ffU) + mySliceLow] |= flags;
+      Device::recordAccess(myRomAccessBase[131072 + (address & 0x7ffU) + mySliceLow], flags, address);
   }
   else if(((address & 0x1fffU) >= 0x1800) &&  // 1.5K region from 0x1800 - 0x1dff
           ((address & 0x1fffU) <= 0x1dff))
   {
     if(myIsRomMiddle)
-      myRomAccessBase[(address & 0x7ffU) + mySliceMiddle + 0x10000] |= flags;
+      Device::recordAccess(myRomAccessBase[(address & 0x7ffU) + mySliceMiddle + 0x10000], flags, address);
     else
-      myRomAccessBase[131072 + (address & 0x7ffU) + mySliceMiddle] |= flags;
+      Device::recordAccess(myRomAccessBase[131072 + (address & 0x7ffU) + mySliceMiddle], flags, address);
   }
   else if((address & 0x1f00U) == 0x1e00)      // 256B region from 0x1e00 - 0x1eff
   {
     if(myIsRomHigh)
-      myRomAccessBase[(address & 0xffU) + mySliceHigh + 0x10000] |= flags;
+      Device::recordAccess(myRomAccessBase[(address & 0xffU) + mySliceHigh + 0x10000], flags, address);
     else
-      myRomAccessBase[131072 + (address & 0xffU) + mySliceHigh] |= flags;
+      Device::recordAccess(myRomAccessBase[131072 + (address & 0xffU) + mySliceHigh], flags, address);
   }
   else if((address & 0x1f00U) == 0x1f00)      // 256B region from 0x1f00 - 0x1fff
   {
-    myRomAccessBase[(address & 0xffU) + 0x1ff00] |= flags;
+    Device::recordAccess(myRomAccessBase[(address & 0xffU) + 0x1ff00], flags, address);
   }
 }
 #endif
@@ -359,6 +368,33 @@ void Cartridge4A50::checkBankSwitch(uInt16 address, uInt8 value)
     else if((value & 0xf0U) == 0xc0)   // Enable 1.5K of RAM at 0x1800 - 0x1dff
       bankRAMMiddle(value & 0xfU);
   }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Cartridge::AddressWindows Cartridge4A50::addressWindows() const
+{
+  // Smaller images are duplicated to fill 128K
+  const size_t imageSize = std::clamp(std::bit_floor(mySize), 32_KB, 128_KB);
+
+  const auto window = [&](uInt16 start, uInt16 size, bool isRom, uInt32 offset)
+    -> AddressWindow
+  {
+    if(!isRom)
+      return {start, size, WindowSource::RAM, offset};
+
+    offset %= imageSize;
+    if(offset + size > mySize)  // padding of an undersized image
+      return {start, size, WindowSource::OTHER, 0, true, false};
+
+    return {start, size, WindowSource::PROGRAM, offset, true, false};
+  };
+
+  return {
+    window(0x1000, 0x800, myIsRomLow,    mySliceLow),
+    window(0x1800, 0x600, myIsRomMiddle, mySliceMiddle + (myIsRomMiddle ? 0x10000U : 0U)),
+    window(0x1E00, 0x100, myIsRomHigh,   mySliceHigh + (myIsRomHigh ? 0x10000U : 0U)),
+    window(0x1F00, 0x100, true,          0x1FF00)
+  };
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

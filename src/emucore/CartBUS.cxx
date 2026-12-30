@@ -45,8 +45,8 @@ CartridgeBUS::CartridgeBUS(ByteSpan image, string_view md5,
   : CartridgeARM(settings, md5)
 {
   // Copy the ROM image into my buffer
-  const size_t size = image.size();
-  std::copy_n(image.data(), std::min(32_KB, size), myImage.data());
+  const size_t size = std::min(image.size(), 32_KB);
+  std::copy_n(image.data(), size, myImage.data());
 
   // Detect cart version
   setupVersion();
@@ -849,6 +849,16 @@ uInt16 CartridgeBUS::romBankCount() const
   // BUS0's access arrays are sized for 24K (createRomAccessArrays above), so
   // it only has 6 banks; BUS1+ use the full 28K/7-bank layout
   return myBUSSubtype == BUSSubtype::BUS0 ? 6 : 7;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Cartridge::AddressWindows CartridgeBUS::addressWindows() const
+{
+  // The registers hide the start of the bank
+  return {
+    {0x1000, 0x40},
+    {0x1040, 0xFC0, WindowSource::PROGRAM, myBankOffset + 0x40U, true, false}
+  };
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
