@@ -351,21 +351,6 @@ void DiStella::disasm(uInt32 distart, DisasmPass pass)
                             << Base::HEX2 << (ad >> 8U);
               myLine.operandColor = colorA12High(ad);
             }
-            else if(labelFound == AddressType::ROM_MIRROR) {
-              if(mySettings.rFlag) {
-                const uInt32 tmp = (ad & myAppData.end) + myOffset;
-                labelA12High(nextLine, tmp);
-                nextLineBytes << Base::HEX2 << (tmp & 0xffU) << " "
-                              << Base::HEX2 << (tmp >> 8U);
-                myLine.operandColor = colorA12High(U16(tmp));
-              }
-              else {
-                nextLine << "$" << Base::HEX4 << ad;
-                nextLineBytes << Base::HEX2 << (ad & 0xffU) << " "
-                              << Base::HEX2 << (ad >> 8U);
-                myLine.operandColor = CartDebug::DisasmSegColor::ROM;
-              }
-            }
             else {
               labelA12Low(nextLine, opcode, ad, labelFound);
               nextLineBytes << Base::HEX2 << (ad & 0xffU) << " "
@@ -429,22 +414,6 @@ void DiStella::disasm(uInt32 distart, DisasmPass pass)
                             << Base::HEX2 << (ad >> 8U);
               myLine.operandColor = colorA12High(ad);
             }
-            else if(labelFound == AddressType::ROM_MIRROR) {
-              if(mySettings.rFlag) {
-                const uInt32 tmp = (ad & myAppData.end) + myOffset;
-                labelA12High(nextLine, tmp);
-                nextLine << ",x";
-                nextLineBytes << Base::HEX2 << (tmp & 0xffU) << " "
-                              << Base::HEX2 << (tmp >> 8U);
-                myLine.operandColor = colorA12High(U16(tmp));
-              }
-              else {
-                nextLine << "$" << Base::HEX4 << ad << ",x";
-                nextLineBytes << Base::HEX2 << (ad & 0xffU) << " "
-                              << Base::HEX2 << (ad >> 8U);
-                myLine.operandColor = CartDebug::DisasmSegColor::ROM;
-              }
-            }
             else {
               labelA12Low(nextLine, opcode, ad, labelFound);
               nextLine << ",x";
@@ -479,22 +448,6 @@ void DiStella::disasm(uInt32 distart, DisasmPass pass)
               nextLineBytes << Base::HEX2 << (ad & 0xffU) << " "
                             << Base::HEX2 << (ad >> 8U);
               myLine.operandColor = colorA12High(ad);
-            }
-            else if(labelFound == AddressType::ROM_MIRROR) {
-              if(mySettings.rFlag) {
-                const uInt32 tmp = (ad & myAppData.end) + myOffset;
-                labelA12High(nextLine, tmp);
-                nextLine << ",y";
-                nextLineBytes << Base::HEX2 << (tmp & 0xffU) << " "
-                              << Base::HEX2 << (tmp >> 8U);
-                myLine.operandColor = colorA12High(U16(tmp));
-              }
-              else {
-                nextLine << "$" << Base::HEX4 << ad << ",y";
-                nextLineBytes << Base::HEX2 << (ad & 0xffU) << " "
-                              << Base::HEX2 << (ad >> 8U);
-                myLine.operandColor = CartDebug::DisasmSegColor::ROM;
-              }
             }
             else {
               labelA12Low(nextLine, opcode, ad, labelFound);
@@ -620,19 +573,6 @@ void DiStella::disasm(uInt32 distart, DisasmPass pass)
               labelA12High(nextLine, ad);
               nextLine << ")";
               myLine.operandColor = colorA12High(ad);
-            }
-            else if(labelFound == AddressType::ROM_MIRROR) {
-              nextLine << "(";
-              if(mySettings.rFlag) {
-                const uInt32 tmp = (ad & myAppData.end) + myOffset;
-                labelA12High(nextLine, tmp);
-                myLine.operandColor = colorA12High(U16(tmp));
-              }
-              else {
-                labelA12Low(nextLine, opcode, ad, labelFound);
-                myLine.operandColor = CartDebug::DisasmSegColor::ROM;
-              }
-              nextLine << ")";
             }
             else {
               nextLine << "(";
@@ -955,11 +895,6 @@ DiStella::AddressType DiStella::mark(uInt32 address, Device::AccessType mask, bo
     (depending on which system/hardware element was accessed).
     If this was not the case...
 
-    Next we check if it is a code "mirror".  For the 2600, address ranges
-    are limited with 13 bits, so other addresses can exist outside of the
-    standard code/data range.  For these, we mark the element in the "labels"
-    array that corresponds to the mirrored address, and return "ROM_MIRROR"
-
     If all else fails, it's not a valid address, so return INVALID.
 
     A quick example breakdown for a 2600 4K cart:
@@ -968,23 +903,9 @@ DiStella::AddressType DiStella::mark(uInt32 address, Device::AccessType mask, bo
       $80-$ff     = zero-page RAM (ram_80, etc...); return ZP_RAM.
       $0280-$0297 = system equates (INPT0, etc...); mark the array's element
                     with the appropriate bit; return RIOT.
-      $1000-$1FFF = mark the code/data array for the mirrored address
-                    with the appropriate bit; return ROM_MIRROR.
-      $3000-$3FFF = mark the code/data array for the mirrored address
-                    with the appropriate bit; return ROM_MIRROR.
-      $5000-$5FFF = mark the code/data array for the mirrored address
-                    with the appropriate bit; return ROM_MIRROR.
-      $7000-$7FFF = mark the code/data array for the mirrored address
-                    with the appropriate bit; return ROM_MIRROR.
-      $9000-$9FFF = mark the code/data array for the mirrored address
-                    with the appropriate bit; return ROM_MIRROR.
-      $B000-$BFFF = mark the code/data array for the mirrored address
-                    with the appropriate bit; return ROM_MIRROR.
-      $D000-$DFFF = mark the code/data array for the mirrored address
-                    with the appropriate bit; return ROM_MIRROR.
       $F000-$FFFF = mark the code/data array for the address
                     with the appropriate bit; return ROM.
-      Anything else = invalid, return INVALID.
+      Anything else = invalid (incl. mirrors of the ROM), return INVALID.
     ===========================================================
   -----------------------------------------------------------------------*/
 
@@ -1006,13 +927,6 @@ DiStella::AddressType DiStella::mark(uInt32 address, Device::AccessType mask, bo
     if(directive)
       myDirectives[address - myOffset] = mask;
     return AddressType::ROM;
-  }
-  else if(address > 0x1000 && myOffset != 0 && mySettings.rFlag)  // Exclude zero-page accesses
-  {
-    myLabels[address & myAppData.end] = myLabels[address & myAppData.end] | mask;
-    if(directive)
-      myDirectives[address & myAppData.end] = mask;
-    return AddressType::ROM_MIRROR;
   }
   else
     return AddressType::INVALID;

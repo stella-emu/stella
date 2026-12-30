@@ -389,6 +389,8 @@
       3E+, 3EX, 3F, CM, E0, E7, F0, FE, GL, JANE, MDM, SB, TVBOY, UA, WD,
       X07), warns when a file is incomplete, and no longer writes some
       illegal opcodes and ROMs over 64K wrongly (issue #1214)
+    - Removed the 'dis.relocate' option, which gave wrong labels and broken
+      'saveDis' files for bankswitched ROMs
     - Config, DASM list and symbol files now load before autoexec scripts
       run
     - 'help' is now case-insensitive

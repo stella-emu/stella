@@ -120,7 +120,6 @@ CartDebug::CartDebug(Debugger& dbg, Console& console, const OSystem& osystem)
     myOSystem.settings().getBool("dis.showaddr");
   DiStella::settings.aFlag = false; // Not currently configurable
   DiStella::settings.fFlag = true;  // Not currently configurable
-  DiStella::settings.rFlag = myOSystem.settings().getBool("dis.relocate");
   DiStella::settings.bFlag = true;  // Not currently configurable
   DiStella::settings.bytesWidth = 8+1;  // TODO - configure based on window size
 }

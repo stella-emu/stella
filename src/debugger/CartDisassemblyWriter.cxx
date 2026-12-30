@@ -193,7 +193,6 @@ string CartDisassemblyWriter::save(string path)
   settings.showAddresses = false;
   settings.aFlag = false; // Otherwise DASM gets confused
   settings.fFlag = DiStella::settings.fFlag;
-  settings.rFlag = DiStella::settings.rFlag;
   settings.bytesWidth = 8+1;  // same as Stella debugger
   settings.bFlag = DiStella::settings.bFlag; // process break routine (TODO)
 
@@ -309,8 +308,6 @@ string CartDisassemblyWriter::save(string path)
           info.addressList.push_back(U16(start));
         info.offset = U16(start);
         info.size = last - first;
-        // Else addresses outside of this part would be moved into it
-        settings.rFlag = false;
       }
     }
 
