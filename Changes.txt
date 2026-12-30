@@ -187,7 +187,8 @@
     - ROM cheats restoring wrong data when disabled, switching banks or
       changing cart RAM, and crashing on 0840, MDM and CompuMate carts
     - TV jitter and player sprite state not surviving a state load
-    - Loading a state of a TV Boy or MDM multicart keeping the wrong game
+    - Loading a state of a TV Boy, MDM or GameLine cart mapping the wrong
+      bank or data
 
   * Fixed several controller handling problems:
     - Analog sticks were impossible to map in Input settings when the

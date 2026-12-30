@@ -91,6 +91,22 @@ class CartridgeGL : public CartridgeEnhanced
     AddressWindows addressWindows() const override;
 
     /**
+      Save the current state of this device to the given Serializer.
+
+      @param out  The Serializer object to use
+      @return  False on any errors, else true
+    */
+    bool save(Serializer& out) const override;
+
+    /**
+      Load the current state of this device from the given Serializer.
+
+      @param in  The Serializer object to use
+      @return  False on any errors, else true
+    */
+    bool load(Serializer& in) override;
+
+    /**
       Get a descriptor for the device name (used in error checking).
 
       @return The name of the object

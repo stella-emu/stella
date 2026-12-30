@@ -39,10 +39,10 @@ class StateManager
 //       MovieRecord,
 //       MoviePlayback
     };
-    static constexpr string_view STATE_HEADER = "07000016state";
+    static constexpr string_view STATE_HEADER = "07000017state";
 
     /**
-      Create a new statemananger class.
+      Create a new StateManager.
     */
     explicit StateManager(OSystem& osystem);
     ~StateManager();

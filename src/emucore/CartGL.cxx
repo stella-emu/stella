@@ -15,6 +15,7 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
+#include "Serializer.hxx"
 #include "System.hxx"
 #include "CartGL.hxx"
 
@@ -103,6 +104,39 @@ bool CartridgeGL::bank(uInt16 bank, uInt16 segment)
     mySystem->setPageAccess(0x1fc0, System::PageAccess(this, System::PageAccessType::READ));
 
   return changed;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool CartridgeGL::save(Serializer& out) const
+{
+  try
+  {
+    out.putBool(myEnablePROM);
+  }
+  catch(...)
+  {
+    cerr << "ERROR: CartridgeGL::save\n";
+    return false;
+  }
+
+  return CartridgeEnhanced::save(out);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool CartridgeGL::load(Serializer& in)
+{
+  try
+  {
+    // Must be known before the banks are restored, see bank()
+    myEnablePROM = in.getBool();
+  }
+  catch(...)
+  {
+    cerr << "ERROR: CartridgeGL::load\n";
+    return false;
+  }
+
+  return CartridgeEnhanced::load(in);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
