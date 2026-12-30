@@ -111,8 +111,9 @@ void System::setAccessFlags(uInt16 addr, Device::AccessType flags) const
 {
   const PageAccess& access = getPageAccess(addr);
 
+  // This isn't an access, so the recorded address stays
   if(access.romAccessBase)
-    *(access.romAccessBase + (addr & PAGE_MASK)) |= (flags | Device::addrBits(addr));
+    *(access.romAccessBase + (addr & PAGE_MASK)) |= flags;
   else
     access.device->setAccessFlags(addr, flags);
 }

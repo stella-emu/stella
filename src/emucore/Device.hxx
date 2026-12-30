@@ -71,6 +71,11 @@ class Device : public Serializable
     // after is_enum_v<AccessType> is specialized.
     [[nodiscard]] static constexpr AccessType addrBits(uInt16 addr) noexcept;
 
+    // Add the flags of an access to the recorded ones.  The address bits are
+    // replaced, since combining those of two mirrors would give a third one.
+    static constexpr void recordAccess(AccessType& recorded, AccessType flags,
+                                       uInt16 addr) noexcept;
+
     // Extract the HADDR field (top 3 address bits, see HADDR above) back out
     // as a small 0-7 index, e.g. for bucketing accesses by address mirror.
     [[nodiscard]] static constexpr uInt16 haddrIndex(AccessType flags) noexcept;
@@ -211,6 +216,11 @@ template<> inline constexpr bool Bitmask::is_enum_v<Device::AccessType> = true;
 
 FORCE_INLINE constexpr Device::AccessType Device::addrBits(uInt16 addr) noexcept {
   return Bitmask::from_underlying<AccessType>(addr & Bitmask::to_underlying(HADDR));
+}
+
+FORCE_INLINE constexpr void Device::recordAccess(AccessType& recorded,
+    AccessType flags, uInt16 addr) noexcept {
+  recorded = (recorded & ~HADDR) | flags | addrBits(addr);
 }
 
 FORCE_INLINE constexpr uInt16 Device::haddrIndex(AccessType flags) noexcept {

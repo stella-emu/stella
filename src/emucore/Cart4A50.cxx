@@ -275,28 +275,28 @@ void Cartridge4A50::setAccessFlags(uInt16 address, Device::AccessType flags)
   if((address & 0x1800U) == 0x1000)           // 2K region from 0x1000 - 0x17ff
   {
     if(myIsRomLow)
-      myRomAccessBase[(address & 0x7ffU) + mySliceLow] |= flags;
+      Device::recordAccess(myRomAccessBase[(address & 0x7ffU) + mySliceLow], flags, address);
     else
-      myRomAccessBase[131072 + (address & 0x7ffU) + mySliceLow] |= flags;
+      Device::recordAccess(myRomAccessBase[131072 + (address & 0x7ffU) + mySliceLow], flags, address);
   }
   else if(((address & 0x1fffU) >= 0x1800) &&  // 1.5K region from 0x1800 - 0x1dff
           ((address & 0x1fffU) <= 0x1dff))
   {
     if(myIsRomMiddle)
-      myRomAccessBase[(address & 0x7ffU) + mySliceMiddle + 0x10000] |= flags;
+      Device::recordAccess(myRomAccessBase[(address & 0x7ffU) + mySliceMiddle + 0x10000], flags, address);
     else
-      myRomAccessBase[131072 + (address & 0x7ffU) + mySliceMiddle] |= flags;
+      Device::recordAccess(myRomAccessBase[131072 + (address & 0x7ffU) + mySliceMiddle], flags, address);
   }
   else if((address & 0x1f00U) == 0x1e00)      // 256B region from 0x1e00 - 0x1eff
   {
     if(myIsRomHigh)
-      myRomAccessBase[(address & 0xffU) + mySliceHigh + 0x10000] |= flags;
+      Device::recordAccess(myRomAccessBase[(address & 0xffU) + mySliceHigh + 0x10000], flags, address);
     else
-      myRomAccessBase[131072 + (address & 0xffU) + mySliceHigh] |= flags;
+      Device::recordAccess(myRomAccessBase[131072 + (address & 0xffU) + mySliceHigh], flags, address);
   }
   else if((address & 0x1f00U) == 0x1f00)      // 256B region from 0x1f00 - 0x1fff
   {
-    myRomAccessBase[(address & 0xffU) + 0x1ff00] |= flags;
+    Device::recordAccess(myRomAccessBase[(address & 0xffU) + 0x1ff00], flags, address);
   }
 }
 #endif

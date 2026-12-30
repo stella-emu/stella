@@ -363,7 +363,7 @@ Device::AccessType CartridgeAR::getAccessFlags(uInt16 address) const
 void CartridgeAR::setAccessFlags(uInt16 address, Device::AccessType flags)
 {
   // Include the address bits, which bankMirror() needs
-  myRomAccessBase[imageIndex(address)] |= (flags | Device::addrBits(address));
+  Device::recordAccess(myRomAccessBase[imageIndex(address)], flags, address);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

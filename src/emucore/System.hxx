@@ -539,7 +539,7 @@ inline uInt8 System::peekImpl(uInt16 addr, Device::AccessType flags)
   if(!oob || flags != Device::NONE)
   {
     if(access.romAccessBase)
-      *(access.romAccessBase + pageOffset) |= (flags | Device::addrBits(addr));
+      Device::recordAccess(*(access.romAccessBase + pageOffset), flags, addr);
     else
       access.device->setAccessFlags(addr, flags);
   }
@@ -588,11 +588,14 @@ inline void System::pokeImpl(uInt16 addr, uInt8 value, Device::AccessType flags)
   const PageAccess& access = myPageAccessTable[page];
 
 #ifdef DEBUGGER_SUPPORT
-  // Set access type
-  if(access.romAccessBase)
-    *(access.romAccessBase + pageOffset) |= (flags | Device::addrBits(addr));
-  else
-    access.device->setAccessFlags(addr, flags);
+  // Set access type; as for reads, changes made by the debugger don't count
+  if(!oob || flags != Device::NONE)
+  {
+    if(access.romAccessBase)
+      Device::recordAccess(*(access.romAccessBase + pageOffset), flags, addr);
+    else
+      access.device->setAccessFlags(addr, flags);
+  }
   // Increase access counter (out-of-band accesses aren't counted)
   if constexpr(!oob)
   {

@@ -246,10 +246,11 @@ string Cartridge::getAccessCounters() const
 uInt16 Cartridge::bankMirror(uInt16 bank, uInt16 PC) const
 {
   // Isolate the high 3 address bits, count them, include the PC if provided
-  // and select the most frequent to define the mirror
+  // and select the most frequent to define the mirror.  Code counts first,
+  // since a bank's data may be read by other banks using another mirror
   constexpr int origins = 8;  // number of possible origins (top 3 bits)
   uInt32 offset = bank * bankSize(), size = bankSize(bank);
-  std::array<uInt16, origins> count{};
+  std::array<uInt16, origins> code{}, other{};
 
   // The RAM banks follow the ROM, and have their own size
   if(const uInt16 romBanks = romBankCount(); bank >= romBanks && ramBankCount() > 0)
@@ -259,24 +260,22 @@ uInt16 Cartridge::bankMirror(uInt16 bank, uInt16 PC) const
   }
 
   if(PC)
-    count[PC >> 13U]++;
+    code[PC >> 13U]++;
   for(uInt32 addr = 0; addr < size && offset + addr < myAccessSize; ++addr)
   {
     const Device::AccessType flags = myRomAccessBase[offset + addr];
+    if(Bitmask::Enum{flags}.any_of(Device::CODE))
+      code[Device::haddrIndex(flags)]++;
     // only count really accessed addresses
-    if(Bitmask::Enum{flags}.any_of(~Device::ROW))
-      count[Device::haddrIndex(flags)]++;
+    else if(Bitmask::Enum{flags}.any_of(~(Device::ROW | Device::TCODE | Device::HADDR)))
+      other[Device::haddrIndex(flags)]++;
   }
+  const auto& count = std::ranges::max(code) > 0 ? code : other;
   // Without any access, assume the mirror which most ROMs use ($F000)
-  uInt16 max = 0, maxIdx = origins - 1;
+  int maxIdx = PC ? PC >> 13U : origins - 1;
   for(int idx = 0; idx < origins; ++idx)
-  {
-    if(count[idx] > max)
-    {
-      max = count[idx];
+    if(count[idx] > count[maxIdx])
       maxIdx = idx;
-    }
-  }
   return U16(maxIdx << 13U);
 }
 

@@ -254,10 +254,11 @@ bool CartDebug::disassembleAddr(uInt16 address, bool force)
       AddrToLineList addrToLineList;
       BankInfo& info = myBankInfo[bank];
 
-      info.offset = (cart.bankAddress(bank) & 0xF000U) | bankSize * seg;
       // The same bank can be mapped to several segments
+      const uInt16 mirror = bank == addrBank ? address : cart.bankAddress(bank);
+      info.offset = (mirror & 0xF000U) | bankSize * seg;
       const uInt16 segAddress = bank == addrBank
-        ? U16((address & 0xF000U) | (bankSize * seg + address % bankSize))
+        ? U16(info.offset + address % bankSize)
         : info.offset;
       // Disassemble segment
       changed |= disassemble(bank, segAddress, disassembly, addrToLineList, force);
@@ -303,25 +304,26 @@ bool CartDebug::disassemble(int bank, uInt16 PC, Disassembly& disassembly,
                        (disassembly.list[pcline].disasm[0] != '.');
   const bool pagedirty = (PC & 0x1000U) ? mySystem.isPageDirty(0x1000, 0x1FFF) :
                                           mySystem.isPageDirty(0x80, 0xFF);
+  // Are we disassembling from ROM or ZP RAM?
+  BankInfo& info = myBankInfo[bank];
+  // The bank is listed in the mirror it is mostly used in, which can change
+  const uInt16 offset = (PC & 0x1000U)
+    ? myConsole.cartridge().bankAddress(bank, PC)
+    : 0;
   const bool changed = !mySystem.autodetectMode() &&
-                       (force || bankChanged || !pcfound || pagedirty);
+                       (force || bankChanged || !pcfound || pagedirty ||
+                        info.offset != offset);
   if(changed)
   {
-    // Are we disassembling from ROM or ZP RAM?
-    BankInfo& info = myBankInfo[bank];
-      //(PC & 0x1000) ? myBankInfo[getBank(PC)] :
-        //myBankInfo[myBankInfo.size()-1];
-
     // If the offset has changed, all old addresses must be 'converted'
     // For example, if the list contains any $fxxx and the address space is now
     // $bxxx, it must be changed
     const uInt16 bankSz = myConsole.cartridge().bankSize(bank);
     const auto addrMask = U16(bankSz - 1);
-    const uInt16 offset = (PC & 0x1000U)
-      ? myConsole.cartridge().bankAddress(bank, PC)
-      : 0;
-    if (offset && (info.offset == 0 || mySystem.addressBits() == 16))
-      info.offset = offset;
+    info.offset = offset;
+    // The PC may run in another mirror than the one listed
+    if(offset)
+      PC = (PC & addrMask) + offset;
     AddressList& addresses = info.addressList;
     for(auto& i: addresses)
       i = (i & addrMask) + offset; // due to DiStella we have to limit to bank-size addresses
