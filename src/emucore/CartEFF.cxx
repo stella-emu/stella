@@ -113,6 +113,18 @@ uInt8 CartridgeEFF::peekOob(uInt16 address)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool CartridgeEFF::save(Serializer& out) const
+{
+  return CartridgeEF::save(out) && (!myEEPROM || myEEPROM->save(out));
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool CartridgeEFF::load(Serializer& in)
+{
+  return CartridgeEF::load(in) && (!myEEPROM || myEEPROM->load(in));
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CartridgeEFF::setI2CClock(bool value)
 {
   myI2CClock = value;
