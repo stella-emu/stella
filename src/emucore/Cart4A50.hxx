@@ -162,6 +162,14 @@ class Cartridge4A50 : public Cartridge
     void setAccessFlags(uInt16 address, Device::AccessType flags) override;
 
     /**
+      Increase the given address's access counter.
+
+      @param address The address to modify
+      @param flag    One flag indicating the kind of access (e.g. CODE, DATA, WRITE)
+    */
+    void increaseAccessCounter(uInt16 address, AccessType flag = NONE) override;
+
+    /**
       Get cartridge RAM contents for direct external access
 
       @return  Mutable span over RAM array.
@@ -200,6 +208,18 @@ class Cartridge4A50 : public Cartridge
     */
     uInt8 readCart(uInt16 address) const;
     bool writeCart(uInt16 address, uInt8 value);
+
+    // Smaller images are duplicated to fill 128K
+    uInt32 imageSize() const {
+      return U32(std::clamp(std::bit_floor(mySize), 32_KB, 128_KB));
+    }
+
+  #ifdef DEBUGGER_SUPPORT
+    /**
+      Get the index of the access flags and counters for an address in ROM space
+    */
+    uInt32 accessIndex(uInt16 address) const;
+  #endif
 
     /**
       Methods to perform all the ways that banks can be switched

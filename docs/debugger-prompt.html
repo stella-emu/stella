@@ -615,14 +615,15 @@ later re-use.</p>
     <p>Multi-bank ROMs are supported too, with each bank in its own section. For
     most bankswitching schemes, assembling the file with DASM gives the original
     ROM again. "saveDis" shows a warning if a scheme isn't fully supported yet, or
-    if the file doesn't contain the whole ROM (e.g. the display data of DPC). ROM
-    bytes which are hidden by RAM in the cartridge are saved as data.</p>
+    if the file doesn't contain the whole ROM (e.g. for ELF). ROM bytes which are
+    hidden by RAM in the cartridge or don't belong to any bank (e.g. the display
+    data of DPC, ARM code, or the other games of a multicart) are saved as data.</p>
   </li>
   <li>
     <p><b>saveRom</b>:
     If you have manipulated a ROM, you can save it with "saveRom". The file is
     saved in the user directory, named after the ROM's 'Name' property with
-    the extension ".a26".</p>
+    the extension ".a26". For multicarts, it contains all games.</p>
   </li>
   <li>
     <p><b>saveSes</b>:

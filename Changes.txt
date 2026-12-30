@@ -363,7 +363,7 @@
       instead of 32 virtual ones; fixes out-of-bounds reads and possible
       wrong addresses in the disassembly.  Bank numbers in existing scripts
       and config files must be changed
-    - Fixed access counters always being zero for Supercharger ROMs
+    - Fixed access counters always being zero for Supercharger and 4A50 ROMs
     - Fixed disassembly directives (CODE, GFX, etc.) being ignored for
       addresses in another segment than the PC (E0, E7, 3F, 3E, etc.)
     - Fixed 'saveConfig' not saving user directives, and saving wrong data
@@ -380,8 +380,8 @@
       (issue #1215)
     - 'rom' command can now patch code in RIOT RAM for more cart types
       (issue #874)
-    - Fixed 'saveRom' for 4K CommaVid (ROM written twice, saved RAM lost),
-      DPC+ smaller than 32K (wrong data) and 60K CTY ROMs (music lost)
+    - Fixed 'saveRom' losing data or saving wrong data for some types (CTY,
+      CV, DPC, DPC+, FA2, multicarts) and files with an unusual size
     - Fixed breakpoints in bank 255
     - Fixed Cart RAM labels for banked RAM beyond bank 0 (3E, 3E+, 3EX,
       GL), and 3EX page headings wrapping at 64K
@@ -394,9 +394,10 @@
     - Fixed disassembly showing a bank at the wrong address, with labels of
       another bank (issue #217)
     - 'saveDis' now supports more bankswitch types (03E0, 0840, 0FA0, 3E,
-      3E+, 3EX, 3F, CM, E0, E7, F0, FE, GL, JANE, MDM, SB, TVBOY, UA, WD,
-      X07), warns when a file is incomplete, and no longer writes some
-      illegal opcodes and ROMs over 64K wrongly (issue #1214)
+      3E+, 3EX, 3F, BUS, CDF, CM, CTY, DPC+, E0, E7, F0, FE, GL, JANE, MDM,
+      SB, TVBOY, UA, WD, X07), includes data outside of the banks, warns
+      when a file is incomplete, and no longer writes some illegal opcodes
+      and ROMs over 64K wrongly (issue #1214)
     - Removed the 'dis.relocate' option, which gave wrong labels and broken
       'saveDis' files for bankswitched ROMs
     - Config, DASM list and symbol files now load before autoexec scripts

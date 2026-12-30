@@ -87,7 +87,8 @@ Cartridge::AddressWindows CartridgeDevCard::addressWindows() const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeDevCard::patch(uInt16 address, uInt8 value)
 {
-  myRAM[ramOffset(address)] = value;
+  // The RAM is loaded from the image again on reset
+  myRAM[ramOffset(address)] = myImage[ramOffset(address)] = value;
   return true;
 }
 

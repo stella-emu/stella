@@ -48,6 +48,12 @@ Cartridge4A50::Cartridge4A50(ByteSpan image, string_view md5,
   // methods below
   createRomAccessArrays(128_KB + myRAM.size());
 
+#ifdef DEBUGGER_SUPPORT
+  myRomAccessSizes[ImageScope::PROGRAM] = U32(mySize);
+  myRamAccessSize = U32(myRAM.size());
+  myRamPeekAccessOffset = myRamPokeAccessOffset = U32(128_KB);
+#endif
+
   // Store full image scope to be accessible by getImage()
   myImageScopes[ImageScope::FULL] = ByteSpan{myImage}.first(mySize);
 }
@@ -238,66 +244,55 @@ Common::RwAddress Cartridge4A50::unmappedAddress(WindowSource source, uInt32 off
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-Device::AccessType Cartridge4A50::getAccessFlags(uInt16 address) const
+uInt32 Cartridge4A50::accessIndex(uInt16 address) const
 {
+  // The copies of a smaller image share their data; the RAM follows the ROM
+  const auto rom = [this](uInt32 offset) { return offset % imageSize(); };
+  const auto ram = [](uInt32 offset) { return U32(128_KB) + offset; };
+
   if((address & 0x1800U) == 0x1000)           // 2K region from 0x1000 - 0x17ff
   {
-    if(myIsRomLow)
-      return myRomAccessBase[(address & 0x7ffU) + mySliceLow];
-    else
-      return myRomAccessBase[131072 + (address & 0x7ffU) + mySliceLow];
+    const uInt32 offset = (address & 0x7ffU) + mySliceLow;
+    return myIsRomLow ? rom(offset) : ram(offset);
   }
-  else if(((address & 0x1fffU) >= 0x1800) &&  // 1.5K region from 0x1800 - 0x1dff
-          ((address & 0x1fffU) <= 0x1dff))
+  else if((address & 0x1fffU) <= 0x1dff)      // 1.5K region from 0x1800 - 0x1dff
   {
-    if(myIsRomMiddle)
-      return myRomAccessBase[(address & 0x7ffU) + mySliceMiddle + 0x10000];
-    else
-      return myRomAccessBase[131072 + (address & 0x7ffU) + mySliceMiddle];
+    const uInt32 offset = (address & 0x7ffU) + mySliceMiddle;
+    return myIsRomMiddle ? rom(offset + 0x10000) : ram(offset);
   }
   else if((address & 0x1f00U) == 0x1e00)      // 256B region from 0x1e00 - 0x1eff
   {
-    if(myIsRomHigh)
-      return myRomAccessBase[(address & 0xffU) + mySliceHigh + 0x10000];
-    else
-      return myRomAccessBase[131072 + (address & 0xffU) + mySliceHigh];
+    const uInt32 offset = (address & 0xffU) + mySliceHigh;
+    return myIsRomHigh ? rom(offset + 0x10000) : ram(offset);
   }
-  else if((address & 0x1f00U) == 0x1f00)      // 256B region from 0x1f00 - 0x1fff
-  {
-    return myRomAccessBase[(address & 0xffU) + 0x1ff00];
-  }
-  return Device::NONE;
+  else                                        // 256B region from 0x1f00 - 0x1fff
+    return rom((address & 0xffU) + 0x1ff00);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Device::AccessType Cartridge4A50::getAccessFlags(uInt16 address) const
+{
+  return address & 0x1000U ? myRomAccessBase[accessIndex(address)] : Device::NONE;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Cartridge4A50::setAccessFlags(uInt16 address, Device::AccessType flags)
 {
-  if((address & 0x1800U) == 0x1000)           // 2K region from 0x1000 - 0x17ff
-  {
-    if(myIsRomLow)
-      Device::recordAccess(myRomAccessBase[(address & 0x7ffU) + mySliceLow], flags, address);
-    else
-      Device::recordAccess(myRomAccessBase[131072 + (address & 0x7ffU) + mySliceLow], flags, address);
-  }
-  else if(((address & 0x1fffU) >= 0x1800) &&  // 1.5K region from 0x1800 - 0x1dff
-          ((address & 0x1fffU) <= 0x1dff))
-  {
-    if(myIsRomMiddle)
-      Device::recordAccess(myRomAccessBase[(address & 0x7ffU) + mySliceMiddle + 0x10000], flags, address);
-    else
-      Device::recordAccess(myRomAccessBase[131072 + (address & 0x7ffU) + mySliceMiddle], flags, address);
-  }
-  else if((address & 0x1f00U) == 0x1e00)      // 256B region from 0x1e00 - 0x1eff
-  {
-    if(myIsRomHigh)
-      Device::recordAccess(myRomAccessBase[(address & 0xffU) + mySliceHigh + 0x10000], flags, address);
-    else
-      Device::recordAccess(myRomAccessBase[131072 + (address & 0xffU) + mySliceHigh], flags, address);
-  }
-  else if((address & 0x1f00U) == 0x1f00)      // 256B region from 0x1f00 - 0x1fff
-  {
-    Device::recordAccess(myRomAccessBase[(address & 0xffU) + 0x1ff00], flags, address);
-  }
+  if(address & 0x1000U)
+    Device::recordAccess(myRomAccessBase[accessIndex(address)], flags, address);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Cartridge4A50::increaseAccessCounter(uInt16 address, AccessType flag)
+{
+  if(!(address & 0x1000U))
+    Cartridge::increaseAccessCounter(address, flag);
+  else if(flag == Device::CODE)
+    ++myRomCodePeekCounter[accessIndex(address)];
+  else if(flag == Device::DATA)
+    ++myRomDataPeekCounter[accessIndex(address)];
+  else if(flag == Device::WRITE)
+    ++myRomPokeCounter[accessIndex(address)];
 }
 #endif
 
@@ -373,16 +368,13 @@ void Cartridge4A50::checkBankSwitch(uInt16 address, uInt8 value)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Cartridge::AddressWindows Cartridge4A50::addressWindows() const
 {
-  // Smaller images are duplicated to fill 128K
-  const size_t imageSize = std::clamp(std::bit_floor(mySize), 32_KB, 128_KB);
-
   const auto window = [&](uInt16 start, uInt16 size, bool isRom, uInt32 offset)
     -> AddressWindow
   {
     if(!isRom)
       return {start, size, WindowSource::RAM, offset};
 
-    offset %= imageSize;
+    offset %= imageSize();
     if(offset + size > mySize)  // padding of an undersized image
       return {start, size, WindowSource::OTHER, 0, true, false};
 

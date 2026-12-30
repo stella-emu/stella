@@ -57,13 +57,12 @@ bool Cartridge::saveROM(const FSNode& out) const
 {
   try
   {
-    const ByteSpan image = getImage();
-    if(image.empty())
+    if(getImage().empty())
     {
       cerr << "save not supported\n";
       return false;
     }
-    out.write(image);
+    out.write(ByteSpan{getFile()});
   }
   catch(...)
   {
@@ -104,6 +103,43 @@ ByteSpan Cartridge::getImage(ImageScope scope) const
   }
   // Nothing found
   return {};
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Cartridge::setFile(ByteSpan file, size_t offset)
+{
+  offset += myFileOffset;
+  myFileOffset = 0;
+
+  const ByteSpan image = getImage(), part = file.subspan(offset);
+  const size_t common = std::min(image.size(), part.size());
+
+  // Some types rearrange files of an unusual size
+  if(image.size() == file.size() ||
+     !std::ranges::equal(image.first(common), part.first(common)))
+    return;
+
+  myFile.assign(file.begin(), file.end());
+  myFile.insert(myFile.end(), image.begin() + common, image.end());
+  myFileSize = file.size();
+  myFileOffset = offset;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+ByteArray Cartridge::getFile() const
+{
+  const ByteSpan image = getImage();
+  if(myFile.empty())
+    return {image.begin(), image.end()};
+
+  ByteArray file{myFile};
+  std::ranges::copy(image, file.begin() + myFileOffset);
+
+  // Leave out the padding of the image, unless it was changed
+  if(std::equal(file.begin() + myFileSize, file.end(), myFile.begin() + myFileSize))
+    file.resize(myFileSize);
+
+  return file;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -213,26 +249,32 @@ string Cartridge::getAccessCounters() const
   const string lastBank = Common::Base::toString(romBankCount() - 1,
     Common::Base::Fmt::_10_8);
 
+  // A larger ROM without banks is listed as a whole, using the ROM offsets
+  const uInt32 romSize = std::min(U32(getImage(ImageScope::PROGRAM).size()),
+                                  getRomCounterSize(ImageScope::PROGRAM));
+  const bool useOffsets = romBankCount() == 1 && romSize > bankSize();
+  const auto addrFmt = useOffsets ? Common::Base::Fmt::_16_8 : Common::Base::Fmt::_16_4;
+
   for(uInt16 bank = 0; bank < romBankCount(); ++bank)
   {
-    const uInt16 bankSz  = this->bankSize(bank);
-    const uInt16 origin  = bankAddress(bank);
+    const uInt32 bankSz  = useOffsets ? romSize : bankSize(bank);
+    const uInt16 origin  = useOffsets ? 0 : bankAddress(bank);
     const string bankStr = Common::Base::toString(bank, Common::Base::Fmt::_10_8);
     const string header  = std::format("Bank {} / 0..{}", bankStr, lastBank);
 
     out += header + " reads:\n";
-    for(uInt16 addr = 0; addr < bankSz; ++addr)
+    for(uInt32 addr = 0; addr < bankSz; ++addr)
       out += std::format("{},{}, ",
-        Common::Base::toString(addr | origin, Common::Base::Fmt::_16_4),
+        Common::Base::toString(I32(addr | origin), addrFmt),
         Common::Base::toString(myRomCodePeekCounter[offset + addr] +
                               myRomDataPeekCounter[offset + addr],
                               Common::Base::Fmt::_10_8));
     out += '\n';
 
     out += header + " writes:\n";
-    for(uInt16 addr = 0; addr < bankSz; ++addr)
+    for(uInt32 addr = 0; addr < bankSz; ++addr)
       out += std::format("{},{}, ",
-        Common::Base::toString(addr | origin, Common::Base::Fmt::_16_4),
+        Common::Base::toString(I32(addr | origin), addrFmt),
         Common::Base::toString(myRomPokeCounter[offset + addr],
                               Common::Base::Fmt::_10_8));
     out += '\n';

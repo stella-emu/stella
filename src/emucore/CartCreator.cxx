@@ -195,7 +195,10 @@ namespace  // anonymous namespace, to keep these functions private
     else  /* default */
       type = Bankswitch::Type::_4K;
 
-    return createFromImage(slice, type, md5, settings);
+    auto cartridge = createFromImage(slice, type, md5, settings);
+    cartridge->setFile(image, i * size);
+
+    return cartridge;
   }
 
   /**
@@ -580,6 +583,7 @@ unique_ptr<Cartridge> CartCreator::create(const FSNode& file, ByteSpan image,
 
     default:
       cartridge = createFromImage(image, detectedType, md5, settings);
+      cartridge->setFile(image);
       break;
   }
 

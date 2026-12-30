@@ -119,6 +119,8 @@ class CartridgeCDF : public CartridgeARM
     */
     uInt16 romBankCount() const override;
 
+    bool supportsSaveDisassembly() const override { return true; }
+
     /**
       Get what is currently mapped into the cart's address space.
 

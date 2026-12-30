@@ -1190,7 +1190,7 @@ string MemViewWidget::getToolTip(const Common::Point& pos) const
       text += "\n(not mapped)";
     text += " [" + myTypeText;
     // Bank?
-    if (myParams.myBankCount > 1)
+    if (myParams.myBankCount > 1 && instance().console().cartridge().bankCount() > 1)
       text += std::format(" Bank {}]", bank);
     else
       text += ']';

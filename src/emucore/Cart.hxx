@@ -547,6 +547,25 @@ class Cartridge : public Device
     virtual ByteSpan getImage(ImageScope scope = ImageScope::FULL) const;
 
     /**
+      Set the ROM file the image was created from.  Only needed if the file and
+      the image can have different sizes (e.g. multicarts, incomplete dumps).
+
+      @param file    The complete ROM file
+      @param offset  The position of the image in the file
+    */
+    void setFile(ByteSpan file, size_t offset = 0);
+
+    /**
+      Get the complete ROM file, including all changes made to the image.
+    */
+    ByteArray getFile() const;
+
+    /**
+      Get the position of the image in the ROM file.
+    */
+    size_t getFileOffset() const { return myFileOffset; }
+
+    /**
       Get what is currently mapped into the cart's address space.  Must not be
       called before the cart is installed.  Single hotspots which return other
       data are ignored.
@@ -690,6 +709,9 @@ class Cartridge : public Device
     // Look up table for separate image scopes (if any)
     std::map<ImageScope, ByteSpan> myImageScopes;
 
+    // The position of the image in the ROM file, for types which skip a header
+    size_t myFileOffset{0};
+
     // Indicates if the bank has changed somehow (a bankswitch has occurred)
     bool myBankChanged{true};
 
@@ -760,6 +782,11 @@ class Cartridge : public Device
     // sometimes the information in both do not match
     // (ie, detected type could be '2in1' while name of cart is '4K')
     string myAbout, myDetectedType, myMultiCartID;
+
+    // The ROM file, followed by the padding of the image; empty if the image
+    // is the whole file
+    ByteArray myFile;
+    size_t myFileSize{0};
 
     // Used when we want the 'Cartridge.StartBank' ROM property
     StartBankFromPropsFunc myStartBankFromPropsFunc;

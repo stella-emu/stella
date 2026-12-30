@@ -46,7 +46,7 @@
   3E+       OK
   3EX       OK
   3F        OK
-  4A50      Program ROM only 4K
+  4A50      OK
   4K        OK
   4KSC      OK
   0840      OK
@@ -59,7 +59,7 @@
   CM        OK
   CTY       Cart RAM not exposed. Won't fix for one single game because there's not much to see in that RAM anyway.
   CV        OK
-  DevCard   Program ROM only 4K
+  DevCard   OK
   DF        OK
   DFSC      OK
   DPC       OK
@@ -235,6 +235,10 @@ void MemViewWindowDialog::cartEvaluation()
     }
     Logger::debug(std::format("Corrected size  = {} ({} x {})", romSize, romBankCount, romBankSize));
   }
+  else if (romBankCount == 1)
+    // Split a larger ROM without banks, but only show what has access counters
+    romBankCount = U16(std::max(1U, std::min(programRomSize,
+      cart.getRomCounterSize(Cartridge::ImageScope::PROGRAM)) / romBankSize));
 
   // NOLINTBEGIN(cppcoreguidelines-prefer-member-initializer)
   // Place RAM view
