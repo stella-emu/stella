@@ -147,6 +147,9 @@ bool CartridgeMDM::save(Serializer& out) const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeMDM::load(Serializer& in)
 {
+  // Unlock first, otherwise we can't switch to the saved bank
+  myBankingDisabled = false;
+
   if(!CartridgeEnhanced::load(in))
     return false;
   try

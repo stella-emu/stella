@@ -184,7 +184,14 @@ class CartridgeEnhanced : public Cartridge
       @return  The first hotspot address (usually in ROM) space or 0
     */
     uInt16 hotspot() const override { return 0; }
-    // TODO: handle cases where there the hotspots cover multiple pages
+
+    /**
+      Get the last hotspot in ROM address space, for schemes where the hotspots
+      cover multiple pages.
+
+      @return  The last hotspot address, or any one in the page of hotspot()
+    */
+    virtual uInt16 lastHotspot() const { return hotspot(); }
 
     uInt32 internalRamSize() const override { return U32(myRamSize); }
 

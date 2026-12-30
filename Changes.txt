@@ -34,6 +34,9 @@
     type with 24 KB of flat RAM across six non-contiguous 4 KB windows
     (issue #1149).
 
+  * Extended TVBOY bankswitching to support the '208 in 1' multicart,
+    as well as auto-detection of this format (issue #568).
+
   * Added Memory View (Christian Hammers), a new debugger window that
     shows RIOT RAM, cartridge RAM and ROM as a live map of reads, writes
     and executed code, for most bankswitching schemes.  Breakpoints and
@@ -184,6 +187,7 @@
     - ROM cheats restoring wrong data when disabled, switching banks or
       changing cart RAM, and crashing on 0840, MDM and CompuMate carts
     - TV jitter and player sprite state not surviving a state load
+    - Loading a state of a TV Boy or MDM multicart keeping the wrong game
 
   * Fixed several controller handling problems:
     - Analog sticks were impossible to map in Input settings when the

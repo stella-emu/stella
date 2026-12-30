@@ -321,6 +321,7 @@ bool CartridgeEnhanced::bank(uInt16 bank, uInt16 segment)
     const uInt16 hotSpotAddr = (hotspot & 0x1000U)
       ? (U32(hotspot) & ~U32(System::PAGE_MASK))
       : 0xFFFF;
+    const uInt16 lastHotSpotAddr = lastHotspot();
     const uInt16 plusROMAddr = myPlusROM->isValid()
       ? (0x1FF0U & ~U32(System::PAGE_MASK))
       : 0xFFFF;
@@ -338,7 +339,9 @@ bool CartridgeEnhanced::bank(uInt16 bank, uInt16 segment)
     {
       const uInt32 offset = bankOffset + (addr & myBankMask);
 
-      if(myDirectPeek && addr != hotSpotAddr && addr != plusROMAddr)
+      const bool isHotSpot = addr >= hotSpotAddr && addr <= lastHotSpotAddr;
+
+      if(myDirectPeek && !isHotSpot && addr != plusROMAddr)
         access.directPeekBase = &myImage[offset];
       else
         access.directPeekBase = nullptr;
