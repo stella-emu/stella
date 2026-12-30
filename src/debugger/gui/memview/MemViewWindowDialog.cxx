@@ -902,6 +902,11 @@ void MemViewWindowDialog::updateAccessData(uInt32 cyclesDiff, int elapsedFrames)
       // These are the RAM views already handled above
       continue;
 
+    // Update ROM data, which can change as well (e.g. for the Supercharger)
+    const ByteSpan data = cart.getImage(scope).first(myMainAreaScopes.at(scope).myBytes);
+    if(!view->hasData(data))
+      view->updateData(data);
+
     // Update ROM accesses
     view->updateAccessData(
       cart.getRomDataPeekCounter(scope),

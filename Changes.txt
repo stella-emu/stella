@@ -174,6 +174,7 @@
     - Crash in favorites handling (issue #1118)
     - Possible crash from onscreen messages sent by PlusROM/Supercharger
       loads (race condition)
+    - Crash when exiting while a PlusROM request is still running
     - Crash in '-profile' mode with Supercharger ROMs
     - KidVid leaking an audio stream for every song played or skipped
     - Small memory leaks in the UI
@@ -371,9 +372,8 @@
       (issue #299)
     - 'rom' command can now patch code in RIOT RAM for more cart types
       (issue #874)
-    - Fixed 'saveRom' for 4K CommaVid ROMs writing the ROM twice and losing
-      the saved RAM
-    - Fixed 'saveRom' for DPC+ ROMs smaller than 32K saving wrong data
+    - Fixed 'saveRom' for 4K CommaVid (ROM written twice, saved RAM lost),
+      DPC+ smaller than 32K (wrong data) and 60K CTY ROMs (music lost)
     - Fixed breakpoints in bank 255
     - Fixed Cart RAM labels for banked RAM beyond bank 0 (3E, 3E+, 3EX,
       GL), and 3EX page headings wrapping at 64K

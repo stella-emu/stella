@@ -109,6 +109,13 @@ class MemViewWidget : public Widget, public CommandSender
     void updateData(const ByteSpan& data);
 
     /**
+      Is this the data the view already has?
+    */
+    bool hasData(const ByteSpan& data) const {
+      return std::ranges::equal(data, myCurrentData);
+    }
+
+    /**
       Sets the size and position of the expected access data counters within our whole data range.
 
       @param size     Number of access counters to take over

@@ -32,8 +32,13 @@ Serializer::Serializer(string_view filename, FileMode fm)
       mode |= std::ios::trunc;
   }
 
+  // Reading and writing doesn't create a missing file, unless it's truncated
+  const FSNode node(filename);
+  if(fm == FileMode::ReadWrite && !node.exists())
+    mode |= std::ios::trunc;
+
   myFile.emplace();
-  myFile->stream = FSNode(filename).openFStream(mode);
+  myFile->stream = node.openFStream(mode);
   if(myFile->stream.is_open())
     myFile->stream.exceptions(std::ios::failbit | std::ios::badbit);
   else

@@ -18,7 +18,6 @@
 #include "OSystem.hxx"
 #include "Serializer.hxx"
 #include "System.hxx"
-#include "TimerManager.hxx"
 #include "CartCTY.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -28,21 +27,19 @@ CartridgeCTY::CartridgeCTY(ByteSpan image, string_view md5,
 {
   // Copy the ROM image into my buffer
   const size_t size = image.size();
-  std::copy_n(image.data(), std::min(32_KB, size), myImage.data());
+  std::copy_n(image.data(), std::min(myImage.size(), size), myImage.data());
   createRomAccessArrays(32_KB);
 
-  // Default to no tune data in case user is utilizing an old ROM
-  myTuneData.fill(0);
-
-  // Extract tune data if it exists
-  if(size > 32_KB)
-    std::copy_n(image.data() + 32_KB, std::min(size - 32_KB, myTuneData.size()), myTuneData.begin());
+  // Subspan for the tune data, which is empty for old 32K ROMs
+  myTuneData = ByteSpan{myImage}.subspan(32_KB);
 
   // Subspan pointing to the first tune
   myFrequencyImage = myTuneData;
 
-  // Store image scope to be accessible by getImage()
-  myImageScopes[ImageScope::FULL] = myImage;
+  // Store image scopes to be accessible by getImage()
+  myImageScopes[ImageScope::FULL] =
+    ByteSpan{myImage}.first(std::clamp(size, 32_KB, myImage.size()));
+  myImageScopes[ImageScope::PROGRAM] = ByteSpan{myImage}.first(32_KB);
 
   myMusicCounters.fill(0);
   myMusicFrequencies.fill(0);
@@ -341,6 +338,7 @@ bool CartridgeCTY::save(Serializer& out) const
     out.putIntArray(myMusicCounters);
     out.putIntArray(myMusicFrequencies);
     out.putLong(myFrequencyImage.data() - myTuneData.data());
+    out.putLong(myRamAccessTimeout);
   }
   catch(...)
   {
@@ -380,6 +378,8 @@ bool CartridgeCTY::load(Serializer& in)
     // Guard the tune position so note indexing stays within the current tune
     if((SZT(myTunePosition) + 1) * 3 > myFrequencyImage.size())
       myTunePosition = 0;
+
+    myRamAccessTimeout = in.getLong();
   }
   catch(...)
   {
@@ -427,7 +427,7 @@ uInt8 CartridgeCTY::ramReadWrite()
         if(index < 7)
         {
           // Add 0.5 s delay for read
-          myRamAccessTimeout = TimerManager::getTicks() + 500000;
+          myRamAccessTimeout = mySystem->cycles() + U64(myClockRate / 2);
           loadTune(index);
         }
         break;
@@ -435,7 +435,7 @@ uInt8 CartridgeCTY::ramReadWrite()
         if(index < 4)
         {
           // Add 0.5 s delay for read
-          myRamAccessTimeout = TimerManager::getTicks() + 500000;
+          myRamAccessTimeout = mySystem->cycles() + U64(myClockRate / 2);
           loadScore(index);
         }
         break;
@@ -443,13 +443,13 @@ uInt8 CartridgeCTY::ramReadWrite()
         if(index < 4)
         {
           // Add 1 s delay for write
-          myRamAccessTimeout = TimerManager::getTicks() + 1000000;
+          myRamAccessTimeout = mySystem->cycles() + U64(myClockRate);
           saveScore(index);
         }
         break;
       case 4:  // Wipe all score tables
         // Add 1 s delay for write
-        myRamAccessTimeout = TimerManager::getTicks() + 1000000;
+        myRamAccessTimeout = mySystem->cycles() + U64(myClockRate);
         wipeAllScores();
         break;
 
@@ -462,7 +462,7 @@ uInt8 CartridgeCTY::ramReadWrite()
   else
   {
     // Have we reached the timeout value yet?
-    if(TimerManager::getTicks() >= myRamAccessTimeout)
+    if(mySystem->cycles() >= myRamAccessTimeout)
     {
       myRamAccessTimeout = 0;  // Turn off timer
       myRAM[0] = 0;            // Successful operation

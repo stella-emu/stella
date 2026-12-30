@@ -15,7 +15,8 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include "TimerManager.hxx"
+#include "Serializer.hxx"
+#include "System.hxx"
 #include "CartFA2.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -74,6 +75,50 @@ void CartridgeFA2::setNVRamFile(string_view path)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void CartridgeFA2::reset()
+{
+  CartridgeFA::reset();
+
+  myRamAccessTimeout = 0;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool CartridgeFA2::save(Serializer& out) const
+{
+  if(!CartridgeFA::save(out))
+    return false;
+
+  try
+  {
+    out.putLong(myRamAccessTimeout);
+  }
+  catch(...)
+  {
+    cerr << "ERROR: CartridgeFA2::save\n";
+    return false;
+  }
+  return true;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool CartridgeFA2::load(Serializer& in)
+{
+  if(!CartridgeFA::load(in))
+    return false;
+
+  try
+  {
+    myRamAccessTimeout = in.getLong();
+  }
+  catch(...)
+  {
+    cerr << "ERROR: CartridgeFA2::load\n";
+    return false;
+  }
+  return true;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 CartridgeFA2::ramReadWrite()
 {
   /* The following algorithm implements accessing Harmony cart flash
@@ -98,7 +143,7 @@ uInt8 CartridgeFA2::ramReadWrite()
   if(myRamAccessTimeout == 0)
   {
     // Remember when the first access was made
-    myRamAccessTimeout = TimerManager::getTicks();
+    myRamAccessTimeout = mySystem->cycles();
 
     // We go ahead and do the access now, and only return when a sufficient
     // amount of time has passed
@@ -115,7 +160,7 @@ uInt8 CartridgeFA2::ramReadWrite()
         {
           std::ranges::fill(myRAM, 0);
         }
-        myRamAccessTimeout += 500;  // Add 0.5 ms delay for read
+        myRamAccessTimeout += 597;  // Add 0.5 ms delay for read
       }
       else if(myRAM[255] == 2)  // write
       {
@@ -128,7 +173,7 @@ uInt8 CartridgeFA2::ramReadWrite()
           // Maybe add logging here that save failed?
           cerr << name() << ": ERROR saving score table\n";
         }
-        myRamAccessTimeout += 101000;  // Add 101 ms delay for write
+        myRamAccessTimeout += 120512;  // Add 101 ms delay for write
       }
     }
     // Bit 6 is 1, busy
@@ -137,7 +182,7 @@ uInt8 CartridgeFA2::ramReadWrite()
   else
   {
     // Have we reached the timeout value yet?
-    if(TimerManager::getTicks() >= myRamAccessTimeout)
+    if(mySystem->cycles() >= myRamAccessTimeout)
     {
       myRamAccessTimeout = 0;  // Turn off timer
       myRAM[255] = 0;          // Successful operation
