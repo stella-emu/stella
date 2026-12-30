@@ -32,30 +32,6 @@
 
 using Common::Base;
 
-namespace {
-  // Get the automatic label ('L' and the address) used in a line, if any
-  string_view usedLabel(string_view line, size_t digits)
-  {
-    static constexpr string_view HEX_DIGITS = "0123456789abcdefABCDEF";
-    const auto isName = [](char c) {
-      return std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '.';
-    };
-
-    line = line.substr(0, line.find(';'));
-    for(size_t pos = line.find('L'); pos != string_view::npos; pos = line.find('L', pos + 1))
-    {
-      const string_view name = line.substr(pos, digits + 1);
-      const string_view rest = line.substr(pos + name.size());
-
-      if(name.size() == digits + 1 &&
-         name.find_first_not_of(HEX_DIGITS, 1) == string_view::npos &&
-         (pos == 0 || !isName(line[pos - 1])) && (rest.empty() || !isName(rest[0])))
-        return name;
-    }
-    return {};
-  }
-}  // namespace
-
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 CartDisassemblyWriter::CartDisassemblyWriter(CartDebug& cartDebug)
   : myCartDebug{cartDebug}
@@ -228,7 +204,6 @@ string CartDisassemblyWriter::save(string path)
   // Only use copies, so that nothing in the debugger changes
   CartDebug::AddrTypeArray disLabels{}, disDirectives{};
   CartDebug::ReservedEquates reserved;
-  std::set<string> labelsUsed, labelsWritten;
   const auto userLabels = myCartDebug.myUserLabels;
   const auto userAddresses = myCartDebug.myUserAddresses;
 
@@ -395,22 +370,15 @@ string CartDisassemblyWriter::save(string path)
 
       // Add label (if any)
       if(!tag.label.empty())
-      {
         buf += std::format("{:<4}\n", tag.label);
-        labelsWritten.insert(tag.label);
-      }
       buf += "    ";
 
       switch(tag.type)
       {
         case Device::CODE:
         {
-          const string line = codeLine(tag);
-
-          buf += std::format("{:<32}{}{}{}", line,
+          buf += std::format("{:<32}{}{}{}", codeLine(tag),
             tag.ccount.substr(0, 5), tag.ctotal, tag.ccount.substr(5, 2));
-          if(const string_view label = usedLabel(line, settings.labelDigits); !label.empty())
-            labelsUsed.emplace(label);
           if(tag.disasm.contains("WSYNC"))
             buf += "\n;---------------------------------------";
           break;
@@ -474,11 +442,6 @@ string CartDisassemblyWriter::save(string path)
     }
   }
   myCartDebug.myDebugger.setBankView(std::nullopt);
-
-  // DiStella can refer to addresses which don't start a line in the end
-  for(const auto& label: labelsUsed)
-    if(!labelsWritten.contains(label) && !myCartDebug.myUserAddresses.contains(label))
-      reserved.Label.emplace(label, U16(std::stoul(label.substr(1), nullptr, 16)));
 
   // Some boilerplate, similar to what DiStella adds
   const auto timeinfo = BSPF::localTime();

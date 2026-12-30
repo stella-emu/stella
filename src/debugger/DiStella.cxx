@@ -86,8 +86,23 @@ DiStella::DiStella(const CartDebug& dbg, CartDebug::DisassemblyList& list,
     }
   }
 
-  // Second pass
-  disasm(myOffset, DisasmPass::MarkValid);
+  // Second pass; a label inside of an instruction splits it the next time, which can
+  // create new labels. Repeat this until no more are added (they are never removed)
+  const auto isReferenced = [](Device::AccessType label) {
+    return Bitmask::Enum{label}.any_of(Device::REFERENCED);
+  };
+  const auto isInside = [](Device::AccessType label) {
+    return (label & (Device::REFERENCED | Device::VALID_ENTRY)) == Device::REFERENCED;
+  };
+  std::ptrdiff_t count = 0, oldCount = 0;
+  do {
+    for (auto& label: myLabels)
+      label = label & ~Device::VALID_ENTRY;
+    disasm(myOffset, DisasmPass::MarkValid);
+
+    oldCount = count;
+    count = std::ranges::count_if(myLabels, isReferenced);
+  } while (count != oldCount && std::ranges::any_of(myLabels, isInside));
 
   // Add reserved line equates
   for(int k = 0; std::cmp_less_equal(k, myAppData.end); k++) {
