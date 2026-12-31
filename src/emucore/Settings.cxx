@@ -353,7 +353,7 @@ Settings::Settings()
   setPermanent("dev.thumb.inccycles", "true");
   setPermanent("dev.thumb.cyclefactor", "1.0");
   setPermanent("dev.thumb.chiptype", "0"); // = LPC2103
-  setPermanent("dev.thumb.mammode", "1");
+  setPermanent("dev.thumb.mammode", "-1"); // = auto-detect
 #endif
 
   setTemporary("elf.dump", false);
@@ -423,6 +423,12 @@ void Settings::migrate()
     // 'adeadzone' was renamed to 'paddledeadzone'
     if(const string deadZone = getString("adeadzone"); !deadZone.empty())
       setValue("paddledeadzone", deadZone);
+
+  #ifdef DEBUGGER_SUPPORT
+    // ARM cycle counting matches hardware now; old corrections would distort it
+    setValue("dev.thumb.cyclefactor", "1.0");
+    setValue("dev.thumb.mammode", "-1");
+  #endif
   }
 
   setValue(SETTINGS_VERSION_KEY, SETTINGS_VERSION);

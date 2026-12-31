@@ -262,6 +262,10 @@
     - Fixed CDFJ+/CDF fast-fetch false trigger; thanks to Andrew Davie
       (issue #1190)
     - Fixed similar DPC+ fast-fetch false trigger (issue #745)
+    - ARM cycle counting (developer mode) now closely matches a real
+      Harmony cart, including Flash timing, driver and audio overhead
+      (issue #757); 'dev.thumb.cyclefactor' and 'dev.thumb.mammode' are
+      reset to their new defaults (1.0 and auto)
     - Fixed third music voice in CTY (Chetiry) cutting off held notes
     - Fixed writes to $1FFC not switching banks for FC (issue #1216)
     - Fixed zero page indexed reads (zp,X and zp,Y) not wrapping within

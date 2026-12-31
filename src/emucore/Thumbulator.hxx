@@ -39,7 +39,6 @@ class ThumbBusDelegate;
 #endif
 
 #ifdef THUMB_CYCLE_COUNT
-  //#define EMULATE_PIPELINE  // enable coarse ARM pipeline emulation (TODO)
   #define TIMER_0           // enable timer 0 support (e.g. for measuring cycle count)
 #endif
 
@@ -64,7 +63,8 @@ class Thumbulator
       LPC213x,    // future use (includes LPC2132)
       numTypes
     };
-    enum class MamModeType: uInt8 {
+    enum class MamModeType: Int8 {
+      AUTO = -1, // use the mode set by the ROM's driver
       mode0, mode1, mode2, modeX
     };
     struct ChipPropsType {
@@ -80,7 +80,6 @@ class Thumbulator
       uInt32 reads{0}, writes{0};
       uInt32 nCycles{0}, sCycles{0}, iCycles{0};
       uInt32 branches{0}, taken{0};
-      uInt32 mergedIS{0};
       uInt32 mamPrefetchHits{0}, mamPrefetchMisses{0};
       uInt32 mamBranchHits{0}, mamBranchMisses{0};
       uInt32 mamDataHits{0}, mamDataMisses{0};
@@ -106,7 +105,9 @@ class Thumbulator
     const Stats& stats() const { return _stats; }
     uInt32 cycles() const { return _totalCycles; }
     ChipPropsType setChipType(ChipType type = ChipType::AUTO);
-    void setMamMode(MamModeType mode) { mamcr = mode; }
+    void setMamMode(MamModeType mode) {
+      mamcr = mode == MamModeType::AUTO ? driverMamMode() : mode;
+    }
     void lockMamMode(bool lock) { _lockMamcr = lock; }
     MamModeType mamMode() const { return static_cast<MamModeType>(mamcr); }
 
@@ -216,11 +217,8 @@ class Thumbulator
     };
     // Always defined (even without cycle counting) so the cycle-helper
     // signatures below compile in non-debugger builds.
-    enum class CycleType: uInt8 {
-      S, N, I // Sequential, Non-sequential, Internal
-    };
     enum class AccessType: uInt8 {
-      prefetch, branch, data
+      branch, data
     };
     const std::array<ChipPropsType,
         U32(ChipType::numTypes)> ChipProps =
@@ -265,11 +263,23 @@ class Thumbulator
     int reset();
 
   #ifdef THUMB_CYCLE_COUNT
-    bool isMamBuffered(uInt32 addr, AccessType = AccessType::data);
-    void incCycles(AccessType accessType, uInt32 cycles);
+    // An instruction's fetch is only finished when it is known if it branches
+    void startFetch(uInt32 addr);
+    void finishFetch(bool discarded = false);
+    // Sequential and non-sequential instruction fetches, and data accesses
+    void fetchS(uInt32 addr, bool discarded = false);
+    void fetchN(uInt32 addr, bool isBranch);
+    void accessData(uInt32 addr);
+    // Adds the cycles of accesses which do not use the MAM
+    bool fetchUnbuffered(uInt32 addr);
+    void readLine(uInt32 line);
+    void captureLine(uInt32 line, uInt32 minCycles);
+    void startPrefetch(uInt32 line, uInt32 cycle);
+    // With two banks, the next line is read together with the current one
+    uInt32 prefetchCycles() const { return _flashBanks > 1 ? 0 : _flashCycles; }
     void doSCycles(uInt32 addr, AccessType accessType);
     void doNCycles(uInt32 addr, AccessType accessType);
-    void doICycles(uInt32 m, bool mergeable);
+    void doICycles(uInt32 m);
 
     // Inline gated wrappers replacing the former INC_*_CYCLES macros.  The
     // counting only runs once the ARM code has enabled it (_countCycles).
@@ -277,31 +287,34 @@ class Thumbulator
     { if(_countCycles) doSCycles(addr, t); }
     FORCE_INLINE void incNCycles(uInt32 addr, AccessType t = AccessType::data)
     { if(_countCycles) doNCycles(addr, t); }
-    FORCE_INLINE void incICycles(uInt32 m = 1, bool mergeable = true)
-    { if(_countCycles) doICycles(m, mergeable); }
-    FORCE_INLINE void incShiftCycles() { incICycles(); }
+    FORCE_INLINE void incICycles(uInt32 m = 1)
+    { if(_countCycles) doICycles(m); }
     FORCE_INLINE void incLdrCycles(uInt32 rb)
-    { incNCycles(rb, AccessType::data); incICycles(1, false); }
+    { incNCycles(rb, AccessType::data); incICycles(); }
     FORCE_INLINE void incLdrbCycles(uInt32 rb)
-    { incNCycles(rb & (~1U), AccessType::data); incICycles(1, false); }
+    { incNCycles(rb & (~1U), AccessType::data); incICycles(); }
     FORCE_INLINE void incStrCycles(uInt32 rb)
     { incNCycles(rb, AccessType::data); fetchTypeN(); }
     FORCE_INLINE void incStrbCycles(uInt32 rb)
     { incNCycles(rb & (~1U), AccessType::data); fetchTypeN(); }
-    FORCE_INLINE void fetchTypeN() { _prefetchCycleType[_pipeIdx] = CycleType::N; }
+    // The fetch following a store is non-sequential
+    FORCE_INLINE void fetchTypeN() { _nextFetchN = _countCycles; }
   #else
     // No-ops when cycle counting is compiled out (zero overhead).
     void incSCycles(uInt32, AccessType = AccessType::data) {}
     void incNCycles(uInt32, AccessType = AccessType::data) {}
-    void incICycles(uInt32 = 1, bool = true) {}
-    void incShiftCycles() {}
+    void incICycles(uInt32 = 1) {}
     void incLdrCycles(uInt32) {}
     void incLdrbCycles(uInt32) {}
     void incStrCycles(uInt32) {}
     void incStrbCycles(uInt32) {}
     void fetchTypeN() {}
+    void finishFetch(bool = false) {}
   #endif
     bool searchPattern(uInt32 pattern, uInt32 repeats = 1) const;
+    // Settings used by the ROM's driver (0 cycles = unknown)
+    MamModeType driverMamMode() const;
+    uInt32 driverFlashCycles() const;
 
   private:
     const uInt16* rom{nullptr};
@@ -352,17 +365,18 @@ class Thumbulator
 
   #ifdef THUMB_CYCLE_COUNT
     double _armCyclesFactor{1.0};
-    uInt32 _pipeIdx{0};
-    CycleType _prefetchCycleType[3]{CycleType::S};
-    // Type of the most recent cycle, used to detect merged I-S cycles
-    CycleType _lastCycleType{CycleType::S};
-   #ifdef EMULATE_PIPELINE
-    uInt32 _fetchPipeline{0}; // reserve fetch cycles resulting from pipelining (execution stage)
-    uInt32 _memory0Pipeline{0}, _memory1Pipeline{0};
-   #endif
-    uInt32 _prefetchBufferAddr[2]{0};
-    uInt32 _branchBufferAddr[2]{0};
-    uInt32 _dataBufferAddr{0};
+    uInt32 _fetchAddr{0};     // address of the current instruction's fetch
+    bool _fetchOpen{false};   // the cycles of this fetch have not been added yet
+    bool _nextFetchN{false};  // the next fetch is non-sequential
+    bool _fetchBX{false};     // the current instruction is a BX
+
+    // The Memory Accelerator Module (MAM) has one 128-bit buffer each for branch
+    // targets, prefetched code and data (NXP UM10161, chapter 4)
+    static constexpr uInt32 FLASH_LINE_BITS = 4, NO_LINE = ~0U;
+    uInt32 _branchLine{NO_LINE}, _prefetchLine{NO_LINE}, _dataLine{NO_LINE};
+    // The next line is prefetched, but stays in the Flash module until it is used
+    uInt32 _flashLine{NO_LINE};
+    uInt32 _flashReady{0};  // _totalCycles when this is finished
   #endif
   #ifdef COUNT_OPS
     uInt32 opCount[size_t(Op::numOps)]{0};
