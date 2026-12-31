@@ -2770,28 +2770,19 @@ Thumbulator::ChipPropsType Thumbulator::setChipType(ChipType type)
 
 #ifdef THUMB_CYCLE_COUNT
 // Notes:
-// For exact cylce counting we have to
+// For exact cycle counting we have to
 // - emulate the LPC21xx prefetch, branch and data buffers
 // - differentiate between S and N cycles
-// - simulation the pipeline (including stalls)
+// - simulate the pipeline (including stalls)
+//
+// The MAM has three buffers, each holding one 128-bit line of Flash:
+// - prefetch buffer: the next line, which was read in advance
+// - branch trail buffer: any other line read for an instruction fetch
+// - data buffer: the last line read by a data access
+// Lines not found there are read from Flash, which causes wait states. If a
+// data access does this, the line prefetched meanwhile is lost.
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-/*
-  This simulates the MAM of the LPC2101_02_03. It has three 128-bits buffers:
-  - prefetch buffer
-  - branch trail buffer
-  - data buffer
-
-  Instruction prefetches are checking the prefetch and the branch trail buffer.
-  - If a prefetch cannot be found in the two buffers a new line of 128 bits is read from memory
-    and put into the prefetch buffer. This causes wait states.
-  - If a branch target cannot be found in the two buffers a new line of 128 bits is read from
-    memory and put into the branch trail buffer. This causes wait states.
-
-  Data access is only checking and updating the data buffer.
-
-  The function returns true in case of a buffer hit.
-*/
 void Thumbulator::startFetch(uInt32 addr)
 {
   finishFetch();
