@@ -35,44 +35,33 @@
 #include "Widget.hxx"
 #include "Font.hxx"
 #include "TabWidget.hxx"
+#include "TabPaneWidget.hxx"
+#include "Layout.hxx"
 #include "NTSCFilter.hxx"
 #include "TIASurface.hxx"
 
 #include "VideoAudioDialog.hxx"
 
-#define CREATE_CUSTOM_SLIDERS(obj, desc, cmd)                            \
-  myTV ## obj =                                                          \
-    new SliderWidget(myTab, _font, xpos, ypos-1, swidth, lineHeight,     \
-                     desc, lwidth, cmd, fontWidth*4, "%");               \
-  myTV ## obj->setMinValue(0); myTV ## obj->setMaxValue(100);            \
-  myTV ## obj->setStepValue(1);                                          \
-  myTV ## obj->setTickmarkIntervals(2);                                  \
-  wid.push_back(myTV ## obj);                                            \
-  ypos += lineHeight + VGAP;
+// A custom-adjustable slider: 0-100%, in 1% steps.  The track width is the
+// dialog's choice and is set when the tab lays itself out
+#define CREATE_CUSTOM_SLIDER(obj, desc, cmd)                  \
+  myTV ## obj ## Lbl = new LabelWidget(pane, _font, desc);    \
+  myTV ## obj =                                               \
+    new SliderWidget(pane, _font, 1, cmd, 4, "%");            \
+  myTV ## obj->setMinValue(0); myTV ## obj->setMaxValue(100); \
+  myTV ## obj->setStepValue(1);                               \
+  myTV ## obj->setTickmarkIntervals(2);                       \
+  wid.push_back(myTV ## obj);
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 VideoAudioDialog::VideoAudioDialog(OSystem& osystem, DialogContainer& parent,
-                         const GUI::Font& font, int max_w, int max_h)
+                                   const GUI::Font& font)
   : Dialog(osystem, parent, font, "Video & Audio settings")
 {
-  const int lineHeight   = Dialog::lineHeight(),
-            fontWidth    = Dialog::fontWidth(),
-            buttonHeight = Dialog::buttonHeight(),
-            VBORDER      = Dialog::vBorder(),
-            HBORDER      = Dialog::hBorder(),
-            VGAP         = Dialog::vGap();
-
-  // Set real dimensions
-  setSize(44 * fontWidth + HBORDER * 2 + PopUpWidget::dropDownWidth(font) * 2,
-          _th + VGAP * 5 + lineHeight + 11 * (lineHeight + VGAP) + buttonHeight + VBORDER * 3,
-          max_w, max_h);
-
-  // The tab widget
-  constexpr int xpos = 2;
-  const int ypos = VGAP;
-  myTab = new TabWidget(this, font, xpos, ypos + _th,
-                        _w - 2*xpos,
-                        _h - _th - VGAP - buttonHeight - VBORDER * 2);
+  // Widgets are only created here (at placeholder geometry); each tab's pane
+  // lays its own out, and layout() sizes the dialog to the largest of them
+  // NOLINTBEGIN(cppcoreguidelines-prefer-member-initializer)
+  myTab = new TabWidget(this, _font);
   addTabWidget(myTab);
 
   addDisplayTab();
@@ -83,80 +72,100 @@ VideoAudioDialog::VideoAudioDialog(OSystem& osystem, DialogContainer& parent,
 #endif
   addAudioTab();
 
+  // Finalize the tabs, and activate the first
+  myTab->activateTabs();
+  myTab->setActiveTab(0);
+
   // Add Defaults, OK and Cancel buttons
   WidgetArray wid;
   addDefaultsOKCancelBGroup(wid, _font);
   addBGroupToFocusList(wid);
 
-  // Activate the first tab
-  myTab->setActiveTab(0);
-
   setHelpAnchor("VideoAudio");
 
   // Disable certain functions when we know they aren't present
 #ifndef WINDOWED_SUPPORT
-  myFullscreen->clearFlags(Widget::FLAG_ENABLED);
-  myUseStretch->clearFlags(Widget::FLAG_ENABLED);
-  myTVOverscan->clearFlags(Widget::FLAG_ENABLED);
+  myFullscreen->clearFlags(Widget::Flag::Enabled);
+  myUseStretch->clearFlags(Widget::Flag::Enabled);
+  myTVOverscan->clearFlags(Widget::Flag::Enabled);
 #endif
+  // NOLINTEND(cppcoreguidelines-prefer-member-initializer)
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void VideoAudioDialog::layout()
+{
+  const int buttonHeight = Dialog::buttonHeight(),
+            VBORDER      = Dialog::vBorder(),
+            VGAP         = Dialog::vGap();
+
+  // Both dimensions come from the tab widget: it reports what its largest tab's
+  // content asks for, so nothing here counts rows, gaps or columns
+  constexpr int xpos = 2;
+  const Common::Size tabSize = myTab->naturalSize();
+
+  myTab->setPos(xpos, VGAP + _th);
+  myTab->setWidth(I32(tabSize.w));
+  myTab->setHeight(I32(tabSize.h));
+
+  _w = myTab->getWidth() + 2 * xpos;
+  _h = _th + VGAP + myTab->getHeight() + VBORDER + buttonHeight + VBORDER;
+
+  // Recompute the tab-bar geometry for the current font/width
+  myTab->updateTabSizes();
+
+  // Standard button group (Defaults / OK / Cancel) along the bottom edge
+  layoutButtonGroup();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void VideoAudioDialog::addDisplayTab()
 {
   const GUI::Font& ifont = instance().frameBuffer().infoFont();
-  const int lineHeight = Dialog::lineHeight(),
-            fontHeight = Dialog::fontHeight(),
-            fontWidth  = Dialog::fontWidth(),
-            VBORDER    = Dialog::vBorder(),
-            HBORDER    = Dialog::hBorder(),
-            VGAP       = Dialog::vGap();
-  const int INDENT = CheckboxWidget::prefixSize(_font);
-  const int lwidth = _font.getStringWidth("V-Size adjust "),
-            pwidth = _font.getStringWidth("Direct3D 12");
-  const int xpos = HBORDER;
-  int ypos = VBORDER;
   WidgetArray wid;
-  const int tabID = myTab->addTab(" Display ", TabWidget::AUTO_WIDTH);
 
-  // Video renderer
-  myRenderer = new PopUpWidget(myTab, _font, xpos, ypos, pwidth, lineHeight,
+  const int tabID = myTab->addTab(" Display ", TabWidget::AUTO_WIDTH);
+  auto* pane = new TabPaneWidget(myTab, _font);
+  myTab->setPaneWidget(tabID, pane);
+
+  // Video renderer.  The list is fixed for this dialog's life, so it sizes
+  // itself to the widest renderer the platform offers
+  myRendererLbl = new LabelWidget(pane, _font, "Renderer");
+  myRenderer = new PopUpWidget(pane, _font,
                                instance().frameBuffer().supportedRenderers(),
-                               "Renderer ", lwidth, kRendererChanged);
+                               Cmd::RendererChanged);
   myRenderer->setToolTip("Select renderer used for displaying screen.");
   wid.push_back(myRenderer);
-  const int swidth = myRenderer->getWidth() - lwidth;
-  ypos += lineHeight + VGAP;
+
+  myRendererDetected = new LabelWidget(pane, ifont, "Direct3D 11 detected");
 
   // TIA interpolation
-  myTIAInterpolate = new CheckboxWidget(myTab, _font, xpos, ypos + 1, "Interpolation ");
+  myTIAInterpolate = new CheckboxWidget(pane, _font, "Interpolation");
   myTIAInterpolate->setToolTip("Blur emulated display.", Event::ToggleInter);
   wid.push_back(myTIAInterpolate);
 
-  ypos += lineHeight + VGAP * 4;
-  // TIA zoom levels (will be dynamically filled later)
-  myTIAZoom = new SliderWidget(myTab, _font, xpos, ypos - 1, swidth, lineHeight,
-                               "Zoom ", lwidth, 0, fontWidth * 4, "%");
+  // TIA zoom levels (will be dynamically filled later).  The sliders take their
+  // track width from the renderer pop-up beside them, in the layout below
+  myTIAZoomLbl = new LabelWidget(pane, _font, "Zoom");
+  myTIAZoom = new SliderWidget(pane, _font, 1,
+                                GuiCmd::None, 4, "%");
   myTIAZoom->setMinValue(200); myTIAZoom->setStepValue(FrameBuffer::ZOOM_STEPS * 100);
   myTIAZoom->setToolTip(Event::VidmodeDecrease, Event::VidmodeIncrease);
   wid.push_back(myTIAZoom);
-  ypos += lineHeight + VGAP;
 
   // Fullscreen
-  myFullscreen = new CheckboxWidget(myTab, _font, xpos, ypos + 1, "Fullscreen", kFullScreenChanged);
+  myFullscreen = new CheckboxWidget(pane, _font, "Fullscreen", Cmd::FullScreenChanged);
   myFullscreen->setToolTip(Event::ToggleFullScreen);
   wid.push_back(myFullscreen);
-  ypos += lineHeight + VGAP;
 
   // FS stretch
-  myUseStretch = new CheckboxWidget(myTab, _font, xpos + INDENT, ypos + 1, "Stretch");
+  myUseStretch = new CheckboxWidget(pane, _font, "Stretch");
   myUseStretch->setToolTip("Stretch emulated display to fill whole screen.");
   wid.push_back(myUseStretch);
 
 #ifdef ADAPTABLE_REFRESH_SUPPORT
   // Adapt refresh rate
-  ypos += lineHeight + VGAP;
-  myRefreshAdapt = new CheckboxWidget(myTab, _font, xpos + INDENT, ypos + 1, "Adapt display refresh rate");
+  myRefreshAdapt = new CheckboxWidget(pane, _font, "Adapt display refresh rate");
   myRefreshAdapt->setToolTip("Select optimal display refresh rate for each ROM.", Event::ToggleAdaptRefresh);
   wid.push_back(myRefreshAdapt);
 #else
@@ -164,221 +173,293 @@ void VideoAudioDialog::addDisplayTab()
 #endif
 
   // FS overscan
-  ypos += lineHeight + VGAP;
-  myTVOverscan = new SliderWidget(myTab, _font, xpos + INDENT, ypos - 1, swidth, lineHeight,
-                                  "Overscan", lwidth - INDENT, kOverscanChanged, fontWidth * 3, "%");
+  myTVOverscanLbl = new LabelWidget(pane, _font, "Overscan");
+  myTVOverscan = new SliderWidget(pane, _font, 1, Cmd::OverscanChanged, 3, "%");
   myTVOverscan->setMinValue(0); myTVOverscan->setMaxValue(10);
   myTVOverscan->setTickmarkIntervals(2);
   myTVOverscan->setToolTip(Event::OverscanDecrease, Event::OverscanIncrease);
   wid.push_back(myTVOverscan);
 
   // Aspect ratio correction
-  ypos += lineHeight + VGAP * 4;
-  myCorrectAspect = new CheckboxWidget(myTab, _font, xpos, ypos + 1, "Correct aspect ratio (*)");
+  myCorrectAspect = new CheckboxWidget(pane, _font, "Correct aspect ratio (*)");
   myCorrectAspect->setToolTip("Uncheck to disable real world aspect ratio correction.",
     Event::ToggleCorrectAspectRatio);
   wid.push_back(myCorrectAspect);
 
   // Vertical size
-  ypos += lineHeight + VGAP;
-  myVSizeAdjust =
-    new SliderWidget(myTab, _font, xpos, ypos-1, swidth, lineHeight,
-                     "V-Size adjust", lwidth, kVSizeChanged, fontWidth * 7, "%", 0, true);
+  myVSizeAdjustLbl = new LabelWidget(pane, _font, "V-Size adjust");
+  myVSizeAdjust = new SliderWidget(pane, _font, 1, Cmd::VSizeChanged, 7, "%", 0, true);
   myVSizeAdjust->setMinValue(-5); myVSizeAdjust->setMaxValue(5);
   myVSizeAdjust->setTickmarkIntervals(2);
   myVSizeAdjust->setToolTip("Adjust vertical size to match emulated TV display.",
     Event::VSizeAdjustDecrease, Event::VSizeAdjustIncrease);
   wid.push_back(myVSizeAdjust);
 
-  // Add message concerning usage
-  ypos = myTab->getHeight() - fontHeight - ifont.getFontHeight() - VGAP - VBORDER;
-  const int iwidth =
-    ifont.getStringWidth("(*) Change may require an application restart");
-  new StaticTextWidget(myTab, ifont, xpos, ypos,
-                       std::min(iwidth, _w - HBORDER * 2), ifont.getFontHeight(),
+  // Message concerning usage; it sits at the foot of the tab
+  myDisplayInfo = new LabelWidget(pane, ifont,
                        "(*) Change may require an application restart");
 
-  // Add items for tab 0
   addToFocusList(wid, myTab, tabID);
+  pane->setHelpAnchor("VideoAudioDisplay");
 
-  myTab->parentWidget(tabID)->setHelpAnchor("VideoAudioDisplay");
+  // Describe the layout once; the pane runs it on every resize
+  pane->setLayout([this](GUI::BoxLayout& col) {
+    using GUI::BoxLayout;
+    using GUI::anchoredItem;
+    using GUI::labeledRow;
+    using GUI::indentedItem;
+    using GUI::indentedFill;
+    using GUI::alignedItem;
+    using GUI::HAlign;
+    using GUI::VAlign;
+    using Dir = BoxLayout::Dir;
+    const int fontWidth = Dialog::fontWidth(),
+              VGAP      = Dialog::vGap();
+    const int INDENT = CheckboxWidget::prefixSize(_font);
+
+    // The renderer's and the sliders' labels share one label column; the
+    // indented one declares its indent, which narrows its column to match
+    // so that all the tracks still line up
+    GUI::alignLabels({{myRendererLbl}, {myTIAZoomLbl},
+                      {myTVOverscanLbl, INDENT}, {myVSizeAdjustLbl}});
+
+    // The sliders' tracks span the renderer pop-up's box, so they end flush
+    GUI::alignTracks({myTIAZoom, myTVOverscan, myVSizeAdjust}, myRenderer);
+
+    // Renderer row, with what 'Auto' resolved to beside the pop-up
+    auto rendererRow = std::make_unique<BoxLayout>(Dir::Horizontal);
+    rendererRow->addAuto(labeledRow(myRendererLbl, myRenderer));
+    rendererRow->addSpace(fontWidth);
+    rendererRow->addStretch(alignedItem(myRendererDetected, HAlign::Fill, VAlign::Center));
+
+    col.addAuto(std::move(rendererRow));
+    col.addSpace(VGAP);
+    col.addAuto(anchoredItem(myTIAInterpolate));
+    col.addSpace(VGAP * 4);
+    col.addAuto(labeledRow(myTIAZoomLbl, myTIAZoom));
+    col.addSpace(VGAP);
+    col.addAuto(anchoredItem(myFullscreen));
+    col.addSpace(VGAP);
+    col.addAuto(indentedItem(myUseStretch, INDENT));
+#ifdef ADAPTABLE_REFRESH_SUPPORT
+    col.addSpace(VGAP);
+    col.addAuto(indentedItem(myRefreshAdapt, INDENT));
+#endif
+    col.addSpace(VGAP);
+    col.addAuto(labeledRow(myTVOverscanLbl, myTVOverscan, 0, INDENT));
+    col.addSpace(VGAP * 4);
+    col.addAuto(anchoredItem(myCorrectAspect));
+    col.addSpace(VGAP);
+    col.addAuto(labeledRow(myVSizeAdjustLbl, myVSizeAdjust));
+    // The note is anchored to the foot of the tab, whatever height it ends up
+    col.addStretchSpace();
+    col.addAuto(anchoredItem(myDisplayInfo));
+  });
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void VideoAudioDialog::addPaletteTab()
 {
-  const int lineHeight = Dialog::lineHeight(),
-            fontWidth  = Dialog::fontWidth(),
-            VBORDER    = Dialog::vBorder(),
-            HBORDER    = Dialog::hBorder(),
-            VGAP       = Dialog::vGap(),
-            INDENT     = Dialog::indent();
-  const int lwidth = _font.getStringWidth("  NTSC phase ");
-  const int pwidth = _font.getStringWidth("Standard");
-  int xpos = HBORDER,
-      ypos = VBORDER;
   WidgetArray wid;
   VariantList items;
+
   const int tabID = myTab->addTab(" Palettes ", TabWidget::AUTO_WIDTH);
+  auto* pane = new TabPaneWidget(myTab, _font);
+  myTab->setPaneWidget(tabID, pane);
 
   // TIA Palette
   items.clear();
   VarList::push_back(items, "Standard", PaletteHandler::SETTING_STANDARD);
   VarList::push_back(items, "z26", PaletteHandler::SETTING_Z26);
+  VarList::push_back(items, "Josho", PaletteHandler::SETTING_JOSHO);
   if(instance().checkUserPalette())
     VarList::push_back(items, "User", PaletteHandler::SETTING_USER);
   VarList::push_back(items, "Custom", PaletteHandler::SETTING_CUSTOM);
-  myTIAPalette = new PopUpWidget(myTab, _font, xpos, ypos, pwidth,
-                                 lineHeight, items, "Palette ", lwidth, kPaletteChanged);
+  myTIAPaletteLbl = new LabelWidget(pane, _font, "Palette");
+  myTIAPalette = new PopUpWidget(pane, _font, items, Cmd::PaletteChanged);
   myTIAPalette->setToolTip(Event::PaletteDecrease, Event::PaletteIncrease);
   wid.push_back(myTIAPalette);
-  ypos += lineHeight + VGAP;
 
-  const int swidth = myTIAPalette->getWidth() - lwidth;
-  const int plWidth = _font.getStringWidth("NTSC phase ");
-  const int pswidth = swidth - INDENT + lwidth - plWidth;
-  xpos += INDENT;
-
-  myPhaseShift =
-    new SliderWidget(myTab, _font, xpos, ypos - 1, pswidth, lineHeight,
-                     "NTSC phase", plWidth, kPhaseShiftChanged, fontWidth * 5);
+  // The phase shift and the R/G/B pairs are indented under the palette; every
+  // track width is set in the layout below, from the pop-up they sit beneath
+  myPhaseShiftLbl = new LabelWidget(pane, _font, "NTSC phase");
+  myPhaseShift = new SliderWidget(pane, _font, 1, Cmd::PhaseShiftChanged, 5);
   wid.push_back(myPhaseShift);
-  ypos += lineHeight + VGAP;
 
-  const int rgblWidth = _font.getStringWidth("R ");
-  const int rgbsWidth = (myTIAPalette->getWidth() - INDENT - rgblWidth - fontWidth * 5) / 2;
+  // Each R/G/B row is a saturation slider and a shift slider sharing the row
+  const auto scaleSlider = [&](GuiCmd::Code cmd, string_view tip) {
+    auto* s = new SliderWidget(pane, _font, 1, cmd, 4, "%");
+    s->setMinValue(0);
+    s->setMaxValue(100);
+    s->setTickmarkIntervals(2);
+    s->setToolTip(tip);
+    wid.push_back(s);
+    return s;
+  };
+  const auto shiftSlider = [&](GuiCmd::Code cmd, string_view tip) {
+    auto* s = new SliderWidget(pane, _font, 1, cmd, 6);
+    s->setMinValue((PaletteHandler::DEF_RGB_SHIFT - PaletteHandler::MAX_RGB_SHIFT) * 10);
+    s->setMaxValue((PaletteHandler::DEF_RGB_SHIFT + PaletteHandler::MAX_RGB_SHIFT) * 10);
+    s->setTickmarkIntervals(2);
+    s->setToolTip(tip);
+    wid.push_back(s);
+    return s;
+  };
 
-  myTVRedScale =
-    new SliderWidget(myTab, _font, xpos, ypos - 1, rgbsWidth, lineHeight,
-                     "R", rgblWidth, kPaletteUpdated, fontWidth * 4, "%");
-  myTVRedScale->setMinValue(0);
-  myTVRedScale->setMaxValue(100);
-  myTVRedScale->setTickmarkIntervals(2);
-  myTVRedScale->setToolTip("Adjust red saturation of 'Custom' palette.");
-  wid.push_back(myTVRedScale);
+  myTVRedScaleLbl = new LabelWidget(pane, _font, "R");
+  myTVRedScale   = scaleSlider(Cmd::PaletteUpdated,
+                               "Adjust red saturation of 'Custom' palette.");
+  myTVRedShift   = shiftSlider(Cmd::RedShiftChanged,
+                               "Adjust red shift of 'Custom' palette.");
+  myTVGreenScaleLbl = new LabelWidget(pane, _font, "G");
+  myTVGreenScale = scaleSlider(Cmd::PaletteUpdated,
+                               "Adjust green saturation of 'Custom' palette.");
+  myTVGreenShift = shiftSlider(Cmd::GreenShiftChanged,
+                               "Adjust green shift of 'Custom' palette.");
+  myTVBlueScaleLbl = new LabelWidget(pane, _font, "B");
+  myTVBlueScale  = scaleSlider(Cmd::PaletteUpdated,
+                               "Adjust blue saturation of 'Custom' palette.");
+  myTVBlueShift  = shiftSlider(Cmd::BlueShiftChanged,
+                               "Adjust blue shift of 'Custom' palette.");
 
-  const int xposr = myTIAPalette->getRight() - rgbsWidth;
-  myTVRedShift =
-    new SliderWidget(myTab, _font, xposr, ypos - 1, rgbsWidth, lineHeight,
-                     "", 0, kRedShiftChanged, fontWidth * 6);
-  myTVRedShift->setMinValue((PaletteHandler::DEF_RGB_SHIFT - PaletteHandler::MAX_RGB_SHIFT) * 10);
-  myTVRedShift->setMaxValue((PaletteHandler::DEF_RGB_SHIFT + PaletteHandler::MAX_RGB_SHIFT) * 10);
-  myTVRedShift->setTickmarkIntervals(2);
-  myTVRedShift->setToolTip("Adjust red shift of 'Custom' palette.");
-  wid.push_back(myTVRedShift);
-  ypos += lineHeight + VGAP;
+  CREATE_CUSTOM_SLIDER(Hue, "Hue", Cmd::PaletteUpdated)
+  CREATE_CUSTOM_SLIDER(Satur, "Saturation", Cmd::PaletteUpdated)
+  CREATE_CUSTOM_SLIDER(Contrast, "Contrast", Cmd::PaletteUpdated)
+  CREATE_CUSTOM_SLIDER(Bright, "Brightness", Cmd::PaletteUpdated)
+  CREATE_CUSTOM_SLIDER(Gamma, "Gamma", Cmd::PaletteUpdated)
 
-  myTVGreenScale =
-    new SliderWidget(myTab, _font, xpos, ypos - 1, rgbsWidth, lineHeight,
-                     "G", rgblWidth, kPaletteUpdated, fontWidth * 4, "%");
-  myTVGreenScale->setMinValue(0);
-  myTVGreenScale->setMaxValue(100);
-  myTVGreenScale->setTickmarkIntervals(2);
-  myTVGreenScale->setToolTip("Adjust green saturation of 'Custom' palette.");
-  wid.push_back(myTVGreenScale);
+  myAutodetectLbl = new LabelWidget(pane, _font, "Autodetection");
 
-  myTVGreenShift =
-    new SliderWidget(myTab, _font, xposr, ypos - 1, rgbsWidth, lineHeight,
-                     "", 0, kGreenShiftChanged, fontWidth * 6);
-  myTVGreenShift->setMinValue((PaletteHandler::DEF_RGB_SHIFT - PaletteHandler::MAX_RGB_SHIFT) * 10);
-  myTVGreenShift->setMaxValue((PaletteHandler::DEF_RGB_SHIFT + PaletteHandler::MAX_RGB_SHIFT) * 10);
-  myTVGreenShift->setTickmarkIntervals(2);
-  myTVGreenShift->setToolTip("Adjust green shift of 'Custom' palette.");
-  wid.push_back(myTVGreenShift);
-  ypos += lineHeight + VGAP;
+  myDetectPal60 = new CheckboxWidget(pane, _font, "PAL-60");
+  myDetectPal60->setToolTip("Enable autodetection of PAL-60 based on colors used.");
+  wid.push_back(myDetectPal60);
 
-  myTVBlueScale =
-    new SliderWidget(myTab, _font, xpos, ypos - 1, rgbsWidth, lineHeight,
-                     "B", rgblWidth, kPaletteUpdated, fontWidth * 4, "%");
-  myTVBlueScale->setMinValue(0);
-  myTVBlueScale->setMaxValue(100);
-  myTVBlueScale->setTickmarkIntervals(2);
-  myTVBlueScale->setToolTip("Adjust blue saturation of 'Custom' palette.");
-  wid.push_back(myTVBlueScale);
+  myDetectNtsc50 = new CheckboxWidget(pane, _font, "NTSC-50");
+  myDetectNtsc50->setToolTip("Enable autodetection of NTSC-50 based on colors used.");
+  wid.push_back(myDetectNtsc50);
 
-  myTVBlueShift =
-    new SliderWidget(myTab, _font, xposr, ypos - 1, rgbsWidth, lineHeight,
-                     "", 0, kBlueShiftChanged, fontWidth * 6);
-  myTVBlueShift->setMinValue((PaletteHandler::DEF_RGB_SHIFT - PaletteHandler::MAX_RGB_SHIFT) * 10);
-  myTVBlueShift->setMaxValue((PaletteHandler::DEF_RGB_SHIFT + PaletteHandler::MAX_RGB_SHIFT) * 10);
-  myTVBlueShift->setTickmarkIntervals(2);
-  myTVBlueShift->setToolTip("Adjust blue shift of 'Custom' palette.");
-  wid.push_back(myTVBlueShift);
-  ypos += lineHeight + VGAP * 2;
-  xpos -= INDENT;
+  // The resulting palette, shown beside the controls
+  createPaletteWidgets(pane);
 
-  CREATE_CUSTOM_SLIDERS(Hue, "Hue ", kPaletteUpdated)
-  CREATE_CUSTOM_SLIDERS(Satur, "Saturation ", kPaletteUpdated)
-  CREATE_CUSTOM_SLIDERS(Contrast, "Contrast ", kPaletteUpdated)
-  CREATE_CUSTOM_SLIDERS(Bright, "Brightness ", kPaletteUpdated)
-  CREATE_CUSTOM_SLIDERS(Gamma, "Gamma ", kPaletteUpdated)
-
-  ypos += VGAP;
-  const auto* s = new StaticTextWidget(myTab, _font, xpos, ypos + 1, "Autodetection");
-
-  myDetectPal60 = new CheckboxWidget(myTab, _font, s->getRight() + fontWidth * 2, ypos + 1, "PAL-60");
-  myDetectPal60 ->setToolTip("Enable autodetection of PAL-60 based on colors used.");
-  wid.push_back(myDetectPal60 );
-
-  myDetectNtsc50 = new CheckboxWidget(myTab, _font, myDetectPal60->getRight() + fontWidth * 2, ypos + 1, "NTSC-50");
-  myDetectNtsc50 ->setToolTip("Enable autodetection of NTSC-50 based on colors used.");
-  wid.push_back(myDetectNtsc50 );
-
-  // The resulting palette
-  xpos = myPhaseShift->getRight() + fontWidth * 2;
-  addPalette(xpos, VBORDER, _w - 2 * 2 - HBORDER - xpos,
-             myTVGamma->getBottom() -  myTIAPalette->getTop());
-
-  // Add items for tab 1
   addToFocusList(wid, myTab, tabID);
+  pane->setHelpAnchor("VideoAudioPalettes");
 
-  myTab->parentWidget(tabID)->setHelpAnchor("VideoAudioPalettes");
+  pane->setLayout([this](GUI::BoxLayout& col) {
+    using GUI::BoxLayout;
+    using GUI::anchoredItem;
+    using GUI::labeledRow;
+    using GUI::stretchedItem;
+    using GUI::indentedFill;
+    using Dir = BoxLayout::Dir;
+    const int fontWidth = Dialog::fontWidth(),
+              VGAP      = Dialog::vGap(),
+              INDENT    = Dialog::indent();
+
+    // One label column for the palette pop-up and everything that has its
+    // own label; the indented ones say so, so their columns narrow and all
+    // the tracks still line up
+    GUI::alignLabels({{myTIAPaletteLbl}, {myPhaseShiftLbl, INDENT},
+                      {myTVHueLbl}, {myTVSaturLbl}, {myTVContrastLbl},
+                      {myTVBrightLbl}, {myTVGammaLbl}});
+    // The R/G/B saturation sliders are a column of their own (the shift sliders
+    // beside them have no label at all)
+    GUI::alignLabels({{myTVRedScaleLbl}, {myTVGreenScaleLbl}, {myTVBlueScaleLbl}});
+
+    // Every track spans the pop-up's value box, so the controls end flush
+    GUI::alignTracks({myPhaseShift, myTVHue, myTVSatur, myTVContrast,
+                      myTVBright, myTVGamma}, myTIAPalette);
+
+    // Each R/G/B row's two sliders share the span under the pop-up, so the shift
+    // slider ends where the pop-up does, level with the phase slider above
+    const int rgbSpan = GUI::flushSpan(myTIAPalette, myTIAPaletteLbl, INDENT);
+    GUI::alignTracks({myTVRedScale, myTVRedShift}, {myTVRedScaleLbl, nullptr},
+                     rgbSpan, fontWidth);
+    GUI::alignTracks({myTVGreenScale, myTVGreenShift}, {myTVGreenScaleLbl, nullptr},
+                     rgbSpan, fontWidth);
+    GUI::alignTracks({myTVBlueScale, myTVBlueShift}, {myTVBlueScaleLbl, nullptr},
+                     rgbSpan, fontWidth);
+
+    const auto rgbRow = [&](LabelWidget* scaleLabel, SliderWidget* scale,
+                            SliderWidget* shift) {
+      auto row = std::make_unique<BoxLayout>(Dir::Horizontal);
+      row->addSpace(INDENT);
+      row->addAuto(labeledRow(scaleLabel, scale));
+      row->addSpace(fontWidth);
+      row->addAuto(anchoredItem(shift));
+      return row;
+    };
+
+    // The controls, with the palette itself beside them
+    auto controls = std::make_unique<BoxLayout>(Dir::Vertical);
+    controls->addAuto(labeledRow(myTIAPaletteLbl, myTIAPalette));
+    controls->addSpace(VGAP);
+    controls->addAuto(labeledRow(myPhaseShiftLbl, myPhaseShift, 0, INDENT));
+    controls->addSpace(VGAP);
+    controls->addAuto(rgbRow(myTVRedScaleLbl, myTVRedScale, myTVRedShift));
+    controls->addSpace(VGAP);
+    controls->addAuto(rgbRow(myTVGreenScaleLbl, myTVGreenScale, myTVGreenShift));
+    controls->addSpace(VGAP);
+    controls->addAuto(rgbRow(myTVBlueScaleLbl, myTVBlueScale, myTVBlueShift));
+    controls->addSpace(VGAP * 2);
+    controls->addAuto(labeledRow(myTVHueLbl, myTVHue));
+    controls->addSpace(VGAP);
+    controls->addAuto(labeledRow(myTVSaturLbl, myTVSatur));
+    controls->addSpace(VGAP);
+    controls->addAuto(labeledRow(myTVContrastLbl, myTVContrast));
+    controls->addSpace(VGAP);
+    controls->addAuto(labeledRow(myTVBrightLbl, myTVBright));
+    controls->addSpace(VGAP);
+    controls->addAuto(labeledRow(myTVGammaLbl, myTVGamma));
+
+    // The palette takes the leftover width but needs a couple of characters per
+    // luminance, which is what gives the tab (and dialog) its own width
+    auto main = std::make_unique<BoxLayout>(Dir::Horizontal);
+    main->addAuto(std::move(controls));
+    main->addSpace(fontWidth * 2);
+    main->addStretch(paletteLayout(), 1, NUM_LUMA * fontWidth * 2);
+
+    // The autodetection options sit below, on one line
+    auto detect = std::make_unique<BoxLayout>(Dir::Horizontal);
+    detect->addAuto(anchoredItem(myAutodetectLbl));
+    detect->addSpace(fontWidth * 2);
+    detect->addAuto(anchoredItem(myDetectPal60));
+    detect->addSpace(fontWidth * 2);
+    detect->addAuto(anchoredItem(myDetectNtsc50));
+
+    col.addAuto(std::move(main));
+    col.addSpace(VGAP * 2);
+    col.addAuto(std::move(detect));
+  });
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void VideoAudioDialog::addTVEffectsTab()
 {
-  const int lineHeight   = Dialog::lineHeight(),
-            fontWidth    = Dialog::fontWidth(),
-            buttonHeight = Dialog::buttonHeight(),
-            buttonWidth  = Dialog::buttonWidth("Clone Bad Adjust"),
-            VBORDER      = Dialog::vBorder(),
-            HBORDER      = Dialog::hBorder(),
-            VGAP         = Dialog::vGap();
-  const int INDENT = CheckboxWidget::prefixSize(_font);// fontWidth * 2;
-  int xpos = HBORDER,
-      ypos = VBORDER;
-  const int lwidth = _font.getStringWidth("Saturation ");
-  int pwidth = _font.getStringWidth("Bad adjust  ");
   WidgetArray wid;
   VariantList items;
+
   const int tabID = myTab->addTab("TV Effects", TabWidget::AUTO_WIDTH);
+  auto* pane = new TabPaneWidget(myTab, _font);
+  myTab->setPaneWidget(tabID, pane);
 
   items.clear();
-  VarList::push_back(items, "Disabled", static_cast<uInt32>(NTSCFilter::Preset::OFF));
-  VarList::push_back(items, "RGB", static_cast<uInt32>(NTSCFilter::Preset::RGB));
-  VarList::push_back(items, "S-Video", static_cast<uInt32>(NTSCFilter::Preset::SVIDEO));
-  VarList::push_back(items, "Composite", static_cast<uInt32>(NTSCFilter::Preset::COMPOSITE));
-  VarList::push_back(items, "Bad adjust", static_cast<uInt32>(NTSCFilter::Preset::BAD));
-  VarList::push_back(items, "Custom", static_cast<uInt32>(NTSCFilter::Preset::CUSTOM));
-  myTVMode = new PopUpWidget(myTab, _font, xpos, ypos, pwidth, lineHeight,
-                             items, "TV mode ", 0, kTVModeChanged);
+  VarList::push_back(items, "Disabled", U32(NTSCFilter::Preset::OFF));
+  VarList::push_back(items, "RGB", U32(NTSCFilter::Preset::RGB));
+  VarList::push_back(items, "S-Video", U32(NTSCFilter::Preset::SVIDEO));
+  VarList::push_back(items, "Composite", U32(NTSCFilter::Preset::COMPOSITE));
+  VarList::push_back(items, "Bad adjust", U32(NTSCFilter::Preset::BAD));
+  VarList::push_back(items, "Custom", U32(NTSCFilter::Preset::CUSTOM));
+  myTVModeLbl = new LabelWidget(pane, _font, "TV mode");
+  myTVMode = new PopUpWidget(pane, _font, items, Cmd::TvModeChanged);
   myTVMode->setToolTip(Event::PreviousVideoMode, Event::NextVideoMode);
   wid.push_back(myTVMode);
-  ypos += lineHeight + VGAP;
 
-  // Custom adjustables (using macro voodoo)
-  const int swidth = myTVMode->getWidth() - INDENT - lwidth;
-  xpos += INDENT;
-
-  CREATE_CUSTOM_SLIDERS(Sharp, "Sharpness ", 0)
-  CREATE_CUSTOM_SLIDERS(Res, "Resolution ", 0)
-  CREATE_CUSTOM_SLIDERS(Artifacts, "Artifacts ", 0)
-  CREATE_CUSTOM_SLIDERS(Fringe, "Fringing ", 0)
-  CREATE_CUSTOM_SLIDERS(Bleed, "Bleeding ", 0)
-
-  ypos += VGAP * 3;
-  xpos = HBORDER;
+  // Custom adjustables
+  CREATE_CUSTOM_SLIDER(Sharp, "Sharpness", GuiCmd::None)
+  CREATE_CUSTOM_SLIDER(Res, "Resolution", GuiCmd::None)
+  CREATE_CUSTOM_SLIDER(Artifacts, "Artifacts", GuiCmd::None)
+  CREATE_CUSTOM_SLIDER(Fringe, "Fringing", GuiCmd::None)
+  CREATE_CUSTOM_SLIDER(Bleed, "Bleeding", GuiCmd::None)
 
   // TV Phosphor effect
   items.clear();
@@ -386,25 +467,18 @@ void VideoAudioDialog::addTVEffectsTab()
   VarList::push_back(items, "always", PhosphorHandler::VALUE_ALWAYS);
   VarList::push_back(items, "auto on", PhosphorHandler::VALUE_AUTO_ON);
   VarList::push_back(items, "auto on/off", PhosphorHandler::VALUE_AUTO);
-  myTVPhosphor = new PopUpWidget(myTab, _font, xpos, ypos,
-                                 _font.getStringWidth("auto on/off"), lineHeight,
-                                 items, "Phosphor ", 0, kPhosphorChanged);
+  myTVPhosphorLbl = new LabelWidget(pane, _font, "Phosphor");
+  myTVPhosphor = new PopUpWidget(pane, _font, items, Cmd::PhosphorChanged);
   myTVPhosphor->setToolTip(Event::PhosphorModeDecrease, Event::PhosphorModeIncrease);
   wid.push_back(myTVPhosphor);
-  ypos += lineHeight + VGAP / 2;
 
   // TV Phosphor blend level
-  xpos += INDENT;
-  CREATE_CUSTOM_SLIDERS(PhosLevel, "Blend", kPhosBlendChanged)
-  ypos += VGAP;
+  CREATE_CUSTOM_SLIDER(PhosLevel, "Blend", Cmd::PhosphorBlendChanged)
 
   // Scanline intensity and interpolation
-  xpos -= INDENT;
-  myTVScanLabel = new StaticTextWidget(myTab, _font, xpos, ypos, "Scanlines:");
-  ypos += lineHeight + VGAP / 2;
+  myTVScanLbl = new LabelWidget(pane, _font, "Scanlines:");
 
-  xpos += INDENT;
-  CREATE_CUSTOM_SLIDERS(ScanIntense, "Intensity", kScanlinesChanged)
+  CREATE_CUSTOM_SLIDER(ScanIntense, "Intensity", Cmd::ScanlinesChanged)
   myTVScanIntense->setToolTip(Event::ScanlinesDecrease, Event::ScanlinesIncrease);
 
   items.clear();
@@ -413,231 +487,362 @@ void VideoAudioDialog::addTVEffectsTab()
   VarList::push_back(items, "Pixelated", TIASurface::SETTING_PIXELS);
   VarList::push_back(items, "Aperture Gr.", TIASurface::SETTING_APERTURE);
   VarList::push_back(items, "MAME", TIASurface::SETTING_MAME);
-
-  xpos = myTVScanIntense->getRight() + fontWidth * 2;
-  pwidth = _w - HBORDER - xpos - fontWidth * 5 - PopUpWidget::dropDownWidth(_font) - 2 * 2;
-  myTVScanMask = new PopUpWidget(myTab, _font, xpos,
-    myTVScanIntense->getTop() + 1, pwidth, lineHeight, items, "Mask ");
+  myTVScanMaskLbl = new LabelWidget(pane, _font, "Mask");
+  myTVScanMask = new PopUpWidget(pane, _font, items);
   myTVScanMask->setToolTip(Event::PreviousScanlineMask, Event::NextScanlineMask);
   wid.push_back(myTVScanMask);
 
-  // Create buttons in 2nd column
-  xpos = _w - HBORDER - 2 * 2 - buttonWidth;
-  ypos = VBORDER - VGAP / 2;
+  // Adjustable presets, in a column of their own
+#define CREATE_CLONE_BUTTON(obj, desc)                        \
+  myClone ## obj =                                            \
+    new ButtonWidget(pane, _font, desc, Cmd::Clone ## obj); \
+  wid.push_back(myClone ## obj);
 
-  // Adjustable presets
-#define CREATE_CLONE_BUTTON(obj, desc)                                 \
-  myClone ## obj =                                                     \
-    new ButtonWidget(myTab, _font, xpos, ypos, buttonWidth, buttonHeight,\
-                     desc, kClone ## obj ##Cmd);                       \
-  wid.push_back(myClone ## obj);                                       \
-  ypos += buttonHeight + VGAP;
-
-  ypos += VGAP;
   CREATE_CLONE_BUTTON(RGB, "Clone RGB")
   CREATE_CLONE_BUTTON(Svideo, "Clone S-Video")
   CREATE_CLONE_BUTTON(Composite, "Clone Composite")
   CREATE_CLONE_BUTTON(Bad, "Clone Bad adjust")
   CREATE_CLONE_BUTTON(Custom, "Revert")
 
-  // Add items for tab 2
   addToFocusList(wid, myTab, tabID);
+  pane->setHelpAnchor("VideoAudioEffects");
 
-  myTab->parentWidget(tabID)->setHelpAnchor("VideoAudioEffects");
+  pane->setLayout([this](GUI::BoxLayout& col) {
+    using GUI::BoxLayout;
+    using GUI::anchoredItem;
+    using GUI::labeledRow;
+    using GUI::indentedFill;
+    using Dir = BoxLayout::Dir;
+    const int fontWidth = Dialog::fontWidth(),
+              VGAP      = Dialog::vGap();
+    const int INDENT = CheckboxWidget::prefixSize(_font);
+
+    // The two pop-ups read as one column, so they share a label column and box width
+    GUI::alignLabels({{myTVModeLbl}, {myTVPhosphorLbl}});
+    GUI::alignPopUps({myTVMode, myTVPhosphor});
+
+    // The sliders, a level in, are a separate alignLabels() group from the pop-ups';
+    // naming one label from each lets alignTracks() bridge the two
+    GUI::alignLabels({{myTVSharpLbl}, {myTVResLbl}, {myTVArtifactsLbl},
+                      {myTVFringeLbl}, {myTVBleedLbl}, {myTVPhosLevelLbl},
+                      {myTVScanIntenseLbl}});
+    GUI::alignTracks({myTVSharp, myTVRes, myTVArtifacts, myTVFringe, myTVBleed,
+                      myTVPhosLevel, myTVScanIntense}, myTVMode, INDENT,
+                     myTVSharpLbl, myTVModeLbl);
+
+    // The mask pop-up is on its own, and a control in no group gets no clearance
+    // between its label and its box
+    GUI::alignLabels({{myTVScanMaskLbl}});
+
+    // Only the TV mode block and the clone buttons stand side by side; everything
+    // below them runs the full width of the tab
+    GUI::alignButtons({myCloneRGB, myCloneSvideo, myCloneComposite,
+                       myCloneBad, myCloneCustom});
+    auto clones = std::make_unique<BoxLayout>(Dir::Vertical, VGAP);
+    for(auto* b: {myCloneRGB, myCloneSvideo, myCloneComposite,
+                  myCloneBad, myCloneCustom})
+      clones->addAuto(anchoredItem(b));
+    clones->addStretchSpace();
+
+    auto modes = std::make_unique<BoxLayout>(Dir::Vertical);
+    modes->addAuto(labeledRow(myTVModeLbl, myTVMode));
+    modes->addSpace(VGAP);
+    modes->addAuto(labeledRow(myTVSharpLbl, myTVSharp, 0, INDENT));
+    modes->addSpace(VGAP);
+    modes->addAuto(labeledRow(myTVResLbl, myTVRes, 0, INDENT));
+    modes->addSpace(VGAP);
+    modes->addAuto(labeledRow(myTVArtifactsLbl, myTVArtifacts, 0, INDENT));
+    modes->addSpace(VGAP);
+    modes->addAuto(labeledRow(myTVFringeLbl, myTVFringe, 0, INDENT));
+    modes->addSpace(VGAP);
+    modes->addAuto(labeledRow(myTVBleedLbl, myTVBleed, 0, INDENT));
+
+    // Neither column fills, so send the tab's leftover width past the clone buttons
+    // rather than let "modes" swallow it and push the buttons out
+    auto main = std::make_unique<BoxLayout>(Dir::Horizontal);
+    main->addAuto(std::move(modes));
+    main->addSpace(fontWidth * 2);
+    main->addAuto(std::move(clones));
+    main->addStretchSpace();
+
+    // The scanline row: its intensity slider, then the mask pop-up filling the rest
+    // of the tab, which runs it out under the buttons
+    auto scanRow = std::make_unique<BoxLayout>(Dir::Horizontal);
+    scanRow->addSpace(INDENT);
+    scanRow->addAuto(labeledRow(myTVScanIntenseLbl, myTVScanIntense));
+    scanRow->addSpace(fontWidth * 2);
+    scanRow->addStretch(labeledRow(myTVScanMaskLbl, myTVScanMask, 0, 0, true));
+
+    col.addAuto(std::move(main));
+    col.addSpace(VGAP * 4);
+    col.addAuto(labeledRow(myTVPhosphorLbl, myTVPhosphor));
+    col.addSpace(VGAP);
+    col.addAuto(labeledRow(myTVPhosLevelLbl, myTVPhosLevel, 0, INDENT));
+    col.addSpace(VGAP * 2);
+    col.addAuto(anchoredItem(myTVScanLbl));
+    col.addSpace(VGAP);
+    col.addAuto(std::move(scanRow));
+  });
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void VideoAudioDialog::addBezelTab()
 {
-  const int lineHeight = Dialog::lineHeight(),
-            buttonHeight = Dialog::buttonHeight(),
-            fontWidth = Dialog::fontWidth(),
-            VBORDER = Dialog::vBorder(),
-            HBORDER = Dialog::hBorder(),
-            VGAP = Dialog::vGap();
-  const int INDENT = CheckboxWidget::prefixSize(_font);
-  int xpos = HBORDER,
-      ypos = VBORDER;
   WidgetArray wid;
+
   const int tabID = myTab->addTab(" Bezels ", TabWidget::AUTO_WIDTH);
+  auto* pane = new TabPaneWidget(myTab, _font);
+  myTab->setPaneWidget(tabID, pane);
 
   // Enable bezels
-  myBezelEnableCheckbox = new CheckboxWidget(myTab, _font, xpos, ypos,
-                                             "Enable bezels", kBezelEnableChanged);
+  myBezelEnableCheckbox =
+    new CheckboxWidget(pane, _font, "Enable bezels", Cmd::BezelEnableChanged);
   myBezelEnableCheckbox->setToolTip(Event::ToggleBezel);
   wid.push_back(myBezelEnableCheckbox);
-  xpos += INDENT;
-  ypos += lineHeight + VGAP;
 
   // Bezel path
-  const int bwidth = _font.getStringWidth("Bezel path" + ELLIPSIS) + fontWidth * 2 + 1;
-  myOpenBrowserButton = new ButtonWidget(myTab, _font, xpos, ypos, bwidth, buttonHeight,
-                                         "Bezel path" + ELLIPSIS, kChooseBezelDirCmd);
+  myOpenBrowserButton =
+    new ButtonWidget(pane, _font, "Bezel path" + ELLIPSIS, Cmd::ChooseBezelDir);
   myOpenBrowserButton->setToolTip("Select path for bezels.");
   wid.push_back(myOpenBrowserButton);
 
-  myBezelPath = new EditTextWidget(myTab, _font, xpos + bwidth + fontWidth,
-                                   ypos + (buttonHeight - lineHeight) / 2 - 1,
-                                   _w - xpos - bwidth - fontWidth - HBORDER - 2, lineHeight, "");
+  // The path widens with the tab, but it says how much room a path needs
+  myBezelPath = new EditTextWidget(pane, _font, 24);
   wid.push_back(myBezelPath);
 
-  ypos += lineHeight + VGAP * 3;
-  myBezelShowWindowed = new CheckboxWidget(myTab, _font, xpos, ypos,
-                                           "Windowed modes");
+  myBezelShowWindowed = new CheckboxWidget(pane, _font, "Windowed modes");
   myBezelShowWindowed->setToolTip("Enable bezels in windowed modes as well.");
   wid.push_back(myBezelShowWindowed);
 
   // Disable auto borders
-  ypos += lineHeight + VGAP * 1;
-  myManualWindow = new CheckboxWidget(myTab, _font, xpos, ypos,
-                                      "Manual emulation window", kAutoWindowChanged);
+  myManualWindow =
+    new CheckboxWidget(pane, _font, "Manual emulation window", Cmd::AutoWindowChanged);
   myManualWindow->setToolTip("Enable if automatic window detection fails.");
   wid.push_back(myManualWindow);
-  xpos += INDENT;
 
-  const int lWidth = _font.getStringWidth("Bottom ");
-  const int sWidth = myBezelPath->getRight() - xpos - lWidth - 4.5 * fontWidth; // _w - HBORDER - xpos - lwidth;
-  ypos += lineHeight + VGAP * 1;
-  myWinLeftSlider = new SliderWidget(myTab, _font, xpos, ypos, sWidth, lineHeight,
-                                     "Left   ", 0, 0, 4 * fontWidth, "%");
-  myWinLeftSlider->setMinValue(0); myWinLeftSlider->setMaxValue(40);
-  myWinLeftSlider->setTickmarkIntervals(4);
-  wid.push_back(myWinLeftSlider);
+  const auto winSlider = [&] {
+    auto* s = new SliderWidget(pane, _font, 1,  GuiCmd::None, 4, "%");
+    s->setMinValue(0);
+    s->setMaxValue(40);
+    s->setTickmarkIntervals(4);
+    wid.push_back(s);
+    return s;
+  };
+  myWinLeftSliderLbl = new LabelWidget(pane, _font, "Left");
+  myWinLeftSlider = winSlider();
+  myWinRightSliderLbl = new LabelWidget(pane, _font, "Right");
+  myWinRightSlider = winSlider();
+  myWinTopSliderLbl = new LabelWidget(pane, _font, "Top");
+  myWinTopSlider = winSlider();
+  myWinBottomSliderLbl = new LabelWidget(pane, _font, "Bottom");
+  myWinBottomSlider = winSlider();
 
-  ypos += lineHeight + VGAP * 1;
-  myWinRightSlider = new SliderWidget(myTab, _font, xpos, ypos, sWidth, lineHeight,
-                                      "Right  ", 0, 0, 4 * fontWidth, "%");
-  myWinRightSlider->setMinValue(0); myWinRightSlider->setMaxValue(40);
-  myWinRightSlider->setTickmarkIntervals(4);
-  wid.push_back(myWinRightSlider);
-
-  ypos += lineHeight + VGAP * 1;
-  myWinTopSlider = new SliderWidget(myTab, _font, xpos, ypos, sWidth, lineHeight,
-                                    "Top    ", 0, 0, 4 * fontWidth, "%");
-  myWinTopSlider->setMinValue(0); myWinTopSlider->setMaxValue(40);
-  myWinTopSlider->setTickmarkIntervals(4);
-  wid.push_back(myWinTopSlider);
-
-  ypos += lineHeight + VGAP;
-  myWinBottomSlider = new SliderWidget(myTab, _font, xpos, ypos, sWidth, lineHeight,
-                                       "Bottom ", 0, 0, 4 * fontWidth, "%");
-  myWinBottomSlider->setMinValue(0); myWinBottomSlider->setMaxValue(40);
-  myWinBottomSlider->setTickmarkIntervals(4);
-  wid.push_back(myWinBottomSlider);
-
-  // Add items for tab 3
   addToFocusList(wid, myTab, tabID);
+  pane->setHelpAnchor("VideoAudioBezels");
 
-  myTab->parentWidget(tabID)->setHelpAnchor("VideoAudioBezels");
+  pane->setLayout([this](GUI::BoxLayout& col) {
+    using GUI::BoxLayout;
+    using GUI::anchoredItem;
+    using GUI::indentedItem;
+    using GUI::labeledRow;
+    using GUI::stretchedItem;
+    using Dir = BoxLayout::Dir;
+    const int fontWidth = Dialog::fontWidth(),
+              VGAP      = Dialog::vGap();
+    const int INDENT = CheckboxWidget::prefixSize(_font);
+
+    // The four window sliders share one label column
+    GUI::alignLabels({{myWinLeftSliderLbl}, {myWinRightSliderLbl},
+                      {myWinTopSliderLbl}, {myWinBottomSliderLbl}});
+
+    // The path row: the browse button, then a field filling the rest
+    auto pathRow = std::make_unique<BoxLayout>(Dir::Horizontal);
+    pathRow->addSpace(INDENT);
+    pathRow->addAuto(anchoredItem(myOpenBrowserButton));
+    pathRow->addSpace(fontWidth);
+    pathRow->addStretch(stretchedItem(myBezelPath));
+
+    col.addAuto(anchoredItem(myBezelEnableCheckbox));
+    col.addSpace(VGAP);
+    col.addAuto(std::move(pathRow));
+    col.addSpace(VGAP * 3);
+    col.addAuto(indentedItem(myBezelShowWindowed, INDENT));
+    col.addSpace(VGAP);
+    col.addAuto(indentedItem(myManualWindow, INDENT));
+    col.addSpace(VGAP);
+    // The sliders fill the width they are given, so they end flush with the
+    // path field above them and no track width is stated
+    col.addAuto(labeledRow(myWinLeftSliderLbl, myWinLeftSlider, 0, INDENT * 2, true));
+    col.addSpace(VGAP);
+    col.addAuto(labeledRow(myWinRightSliderLbl, myWinRightSlider, 0, INDENT * 2, true));
+    col.addSpace(VGAP);
+    col.addAuto(labeledRow(myWinTopSliderLbl, myWinTopSlider, 0, INDENT * 2, true));
+    col.addSpace(VGAP);
+    col.addAuto(labeledRow(myWinBottomSliderLbl, myWinBottomSlider, 0, INDENT * 2, true));
+  });
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void VideoAudioDialog::addAudioTab()
 {
-  const int lineHeight = Dialog::lineHeight(),
-            fontWidth  = Dialog::fontWidth(),
-            VBORDER    = Dialog::vBorder(),
-            HBORDER    = Dialog::hBorder(),
-            VGAP       = Dialog::vGap();
-  const int INDENT = CheckboxWidget::prefixSize(_font);
-  int lwidth = _font.getStringWidth("Volume "), pwidth = 0;
   WidgetArray wid;
   VariantList items;
-  const int tabID = myTab->addTab(" Audio ", TabWidget::AUTO_WIDTH);
 
-  int xpos = HBORDER, ypos = VBORDER;
+  const int tabID = myTab->addTab(" Audio ", TabWidget::AUTO_WIDTH);
+  auto* pane = new TabPaneWidget(myTab, _font);
+  myTab->setPaneWidget(tabID, pane);
 
   // Enable sound
-  mySoundEnableCheckbox = new CheckboxWidget(myTab, _font, xpos, ypos,
-                                             "Enable sound", kSoundEnableChanged);
+  mySoundEnableCheckbox =
+    new CheckboxWidget(pane, _font, "Enable sound", Cmd::SoundEnableChanged);
   mySoundEnableCheckbox->setToolTip(Event::SoundToggle);
   wid.push_back(mySoundEnableCheckbox);
-  ypos += lineHeight + VGAP;
-  xpos += INDENT;
 
-  // Volume
-  myVolumeSlider = new SliderWidget(myTab, _font, xpos, ypos,
-                                    "Volume", lwidth, 0, 4 * fontWidth, "%");
+  // Volumes: each sizes its own track (they are not among the controls that
+  // must end flush with the Mode pop-up below)
+  myVolumeSliderLbl = new LabelWidget(pane, _font, "Master volume");
+  myVolumeSlider = new SliderWidget(pane, _font, 0,  GuiCmd::None, 4, "%");
   myVolumeSlider->setMinValue(1); myVolumeSlider->setMaxValue(100);
   myVolumeSlider->setTickmarkIntervals(4);
   myVolumeSlider->setToolTip(Event::VolumeDecrease, Event::VolumeIncrease);
   wid.push_back(myVolumeSlider);
-  ypos += lineHeight + VGAP;
+
+  myTiaVolumeSliderLbl = new LabelWidget(pane, _font, "TIA volume");
+  myTiaVolumeSlider = new SliderWidget(pane, _font, 0,  GuiCmd::None, 4, "%");
+  myTiaVolumeSlider->setMinValue(0); myTiaVolumeSlider->setMaxValue(100);
+  myTiaVolumeSlider->setTickmarkIntervals(4);
+  myTiaVolumeSlider->setToolTip("Relative to the master volume.  AtariVox\n"
+                                "speech and KidVid audio follow the master\n"
+                                "volume only.");
+  wid.push_back(myTiaVolumeSlider);
 
   // Mode
   items.clear();
-  VarList::push_back(items, "Low quality, medium lag", static_cast<int>(AudioSettings::Preset::lowQualityMediumLag));
-  VarList::push_back(items, "High quality, medium lag", static_cast<int>(AudioSettings::Preset::highQualityMediumLag));
-  VarList::push_back(items, "High quality, low lag", static_cast<int>(AudioSettings::Preset::highQualityLowLag));
-  VarList::push_back(items, "Ultra quality, minimal lag", static_cast<int>(AudioSettings::Preset::ultraQualityMinimalLag));
-  VarList::push_back(items, "Custom", static_cast<int>(AudioSettings::Preset::custom));
-  myModePopup = new PopUpWidget(myTab, _font, xpos, ypos,
-                                _font.getStringWidth("Ultra quality, minimal lag"), lineHeight,
-                                items, "Mode", lwidth, kModeChanged);
+  VarList::push_back(items, "Low quality, medium lag", I32(AudioSettings::Preset::lowQualityMediumLag));
+  VarList::push_back(items, "High quality, medium lag", I32(AudioSettings::Preset::highQualityMediumLag));
+  VarList::push_back(items, "High quality, low lag", I32(AudioSettings::Preset::highQualityLowLag));
+  VarList::push_back(items, "Ultra quality, minimal lag", I32(AudioSettings::Preset::ultraQualityMinimalLag));
+  VarList::push_back(items, "Custom", I32(AudioSettings::Preset::custom));
+  myModePopupLbl = new LabelWidget(pane, _font, "Mode");
+  myModePopup = new PopUpWidget(pane, _font, items, Cmd::ModeChanged);
   wid.push_back(myModePopup);
-  ypos += lineHeight + VGAP;
-  xpos += INDENT;
 
   // Output frequency
-  lwidth = _font.getStringWidth("Resampling quality ");
-  pwidth = myModePopup->getRight() - xpos - lwidth - PopUpWidget::dropDownWidth(_font);
   items.clear();
   VarList::push_back(items, "44100 Hz", 44100);
   VarList::push_back(items, "48000 Hz", 48000);
   VarList::push_back(items, "96000 Hz", 96000);
-  myFreqPopup = new PopUpWidget(myTab, _font, xpos, ypos,
-                                pwidth, lineHeight,
-                                items, "Sample rate", lwidth);
+  myFreqPopupLbl = new LabelWidget(pane, _font, "Sample rate");
+  myFreqPopup = new PopUpWidget(pane, _font, items);
   wid.push_back(myFreqPopup);
-  ypos += lineHeight + VGAP;
 
   // Resampling quality
   items.clear();
-  VarList::push_back(items, "Low", static_cast<int>(AudioSettings::ResamplingQuality::nearestNeighbour));
-  VarList::push_back(items, "High", static_cast<int>(AudioSettings::ResamplingQuality::lanczos_2));
-  VarList::push_back(items, "Ultra", static_cast<int>(AudioSettings::ResamplingQuality::lanczos_3));
-  myResamplingPopup = new PopUpWidget(myTab, _font, xpos, ypos,
-                                      pwidth, lineHeight,
-                                      items, "Resampling quality ", lwidth);
+  VarList::push_back(items, "Low", I32(AudioSettings::ResamplingQuality::nearestNeighbour));
+  VarList::push_back(items, "High", I32(AudioSettings::ResamplingQuality::lanczos_2));
+  VarList::push_back(items, "Ultra", I32(AudioSettings::ResamplingQuality::lanczos_3));
+  myResamplingPopupLbl = new LabelWidget(pane, _font, "Resampling quality");
+  myResamplingPopup = new PopUpWidget(pane, _font, items);
   wid.push_back(myResamplingPopup);
-  ypos += lineHeight + VGAP;
 
   // Param 1
-  int swidth = pwidth + PopUpWidget::dropDownWidth(_font);
-  myHeadroomSlider = new SliderWidget(myTab, _font, xpos, ypos, swidth, lineHeight,
-                                      "Headroom           ", 0, kHeadroomChanged, 10 * fontWidth);
-  myHeadroomSlider->setMinValue(0); myHeadroomSlider->setMaxValue(AudioSettings::MAX_HEADROOM);
+  myHeadroomSliderLbl = new LabelWidget(pane, _font, "Headroom");
+  myHeadroomSlider = new SliderWidget(pane, _font, 1, Cmd::HeadroomChanged, 10);
+  myHeadroomSlider->setMinValue(0);
+  myHeadroomSlider->setMaxValue(AudioSettings::MAX_HEADROOM);
   myHeadroomSlider->setTickmarkIntervals(5);
   wid.push_back(myHeadroomSlider);
-  ypos += lineHeight + VGAP;
 
   // Param 2
-  myBufferSizeSlider = new SliderWidget(myTab, _font, xpos, ypos, swidth, lineHeight,
-                                        "Buffer size        ", 0, kBufferSizeChanged, 10 * fontWidth);
-  myBufferSizeSlider->setMinValue(0); myBufferSizeSlider->setMaxValue(AudioSettings::MAX_BUFFER_SIZE);
+  myBufferSizeSliderLbl = new LabelWidget(pane, _font, "Buffer size");
+  myBufferSizeSlider = new SliderWidget(pane, _font, 1, Cmd::BufferSizeChanged, 10);
+  myBufferSizeSlider->setMinValue(0);
+  myBufferSizeSlider->setMaxValue(AudioSettings::MAX_BUFFER_SIZE);
   myBufferSizeSlider->setTickmarkIntervals(5);
   wid.push_back(myBufferSizeSlider);
-  ypos += lineHeight + VGAP;
 
   // Stereo sound
-  xpos -= INDENT;
-  myStereoSoundCheckbox = new CheckboxWidget(myTab, _font, xpos, ypos,
-                                             "Stereo for all ROMs");
+  myStereoSoundCheckbox = new CheckboxWidget(pane, _font, "Stereo for all ROMs");
   wid.push_back(myStereoSoundCheckbox);
-  ypos += lineHeight + VGAP;
 
-  swidth += INDENT - fontWidth * 4;
-  myDpcPitch = new SliderWidget(myTab, _font, xpos, ypos, swidth, lineHeight,
-                                "Pitfall II music pitch ", 0, 0, 5 * fontWidth);
-  myDpcPitch->setMinValue(10000); myDpcPitch->setMaxValue(30000);
+  // Low-pass filter
+  myLowPassCheckbox = new CheckboxWidget(pane, _font, "Filter high frequencies");
+  myLowPassCheckbox->setToolTip("Remove the high-pitched tone (about 15.7 kHz)\n"
+                                "some games produce, and soften the treble\n"
+                                "slightly.");
+  wid.push_back(myLowPassCheckbox);
+
+  myDpcPitchLbl = new LabelWidget(pane, _font, "Pitfall II music pitch");
+  myDpcPitch = new SliderWidget(pane, _font, 1,  GuiCmd::None, 5);
+  myDpcPitch->setMinValue(10000);
+  myDpcPitch->setMaxValue(30000);
   myDpcPitch->setStepValue(100);
   myDpcPitch->setTickmarkIntervals(2);
   wid.push_back(myDpcPitch);
 
-  // Add items for tab 4
   addToFocusList(wid, myTab, tabID);
+  pane->setHelpAnchor("VideoAudioAudio");
 
-  myTab->parentWidget(tabID)->setHelpAnchor("VideoAudioAudio");
+  pane->setLayout([this](GUI::BoxLayout& col) {
+    using GUI::BoxLayout;
+    using GUI::anchoredItem;
+    using GUI::labeledRow;
+    using Dir = BoxLayout::Dir;
+    const int VGAP = Dialog::vGap();
+    const int INDENT = CheckboxWidget::prefixSize(_font);
+
+    // Three columns, not one: the two volumes and Mode read as one, the four
+    // controls indented under Mode as another, and the pitch slider stands
+    // alone.  Merging them would push Mode's box out to the width of
+    // "Resampling quality"
+    GUI::alignLabels({{myVolumeSliderLbl}, {myTiaVolumeSliderLbl}, {myModePopupLbl}});
+    GUI::alignLabels({{myFreqPopupLbl}, {myResamplingPopupLbl},
+                      {myHeadroomSliderLbl}, {myBufferSizeSliderLbl}});
+    GUI::alignLabels({{myDpcPitchLbl}});
+
+    // Everything indented under Mode (except the volumes) ends flush with it, not the tab;
+    // naming one label from each alignLabels() group lets alignTracks() bridge them
+    GUI::alignTracks({myHeadroomSlider, myBufferSizeSlider}, myModePopup, INDENT,
+                     myHeadroomSliderLbl, myModePopupLbl);
+    // DpcPitch sits at Mode's OWN indent level (not a level further in), so only
+    // the label-column-width gap between its lone group and Mode's needs crossing
+    GUI::alignTracks({myDpcPitch}, myModePopup, 0, myDpcPitchLbl, myModePopupLbl);
+
+    // They sit a level further in than Mode, so the cell that reaches its
+    // right edge is that much narrower
+    const int flushWidth = GUI::flushSpan(myModePopup, myModePopupLbl, INDENT);
+
+    col.addAuto(anchoredItem(mySoundEnableCheckbox));
+    col.addSpace(VGAP);
+    col.addAuto(labeledRow(myVolumeSliderLbl, myVolumeSlider, 0, INDENT));
+    col.addSpace(VGAP);
+    col.addAuto(labeledRow(myTiaVolumeSliderLbl, myTiaVolumeSlider, 0, INDENT));
+    col.addSpace(VGAP);
+    auto modeRow = std::make_unique<BoxLayout>(Dir::Horizontal);
+    modeRow->addSpace(INDENT);
+    modeRow->addStretch(labeledRow(myModePopupLbl, myModePopup));
+    col.addAuto(std::move(modeRow));
+    col.addSpace(VGAP);
+    auto freqRow = std::make_unique<BoxLayout>(Dir::Horizontal);
+    freqRow->addSpace(INDENT * 2);
+    freqRow->addFixed(labeledRow(myFreqPopupLbl, myFreqPopup, 0, 0, true), flushWidth);
+    col.addAuto(std::move(freqRow));
+    col.addSpace(VGAP);
+    auto resamplingRow = std::make_unique<BoxLayout>(Dir::Horizontal);
+    resamplingRow->addSpace(INDENT * 2);
+    resamplingRow->addFixed(labeledRow(myResamplingPopupLbl, myResamplingPopup, 0, 0, true), flushWidth);
+    col.addAuto(std::move(resamplingRow));
+    col.addSpace(VGAP);
+    col.addAuto(labeledRow(myHeadroomSliderLbl, myHeadroomSlider, 0, INDENT * 2));
+    col.addSpace(VGAP);
+    col.addAuto(labeledRow(myBufferSizeSliderLbl, myBufferSizeSlider, 0, INDENT * 2));
+    col.addSpace(VGAP);
+    col.addAuto(anchoredItem(myStereoSoundCheckbox));
+    col.addSpace(VGAP);
+    col.addAuto(anchoredItem(myLowPassCheckbox));
+    col.addSpace(VGAP);
+    col.addAuto(labeledRow(myDpcPitchLbl, myDpcPitch, 0, INDENT));
+  });
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -647,7 +852,7 @@ void VideoAudioDialog::loadConfig()
 
   // Display tab
   // Renderer settings
-  myRenderer->setSelected(settings.getString("video"), "default");
+  myRenderer->setSelected(settings.getString("video"), "auto");
   handleRendererChanged();
 
   // TIA interpolation
@@ -666,6 +871,10 @@ void VideoAudioDialog::loadConfig()
 
   // Fullscreen
   myFullscreen->setState(settings.getBool("fullscreen"));
+#ifdef WINDOWED_SUPPORT
+  // Fullscreen and multiple windows don't mix (see FrameBuffer::toggleFullscreen())
+  myFullscreen->setEnabled(!instance().frameBuffer().secondaryWindowOpen());
+#endif
   // Fullscreen stretch setting
   myUseStretch->setState(settings.getBool("tia.fs_stretch"));
 #ifdef ADAPTABLE_REFRESH_SUPPORT
@@ -732,8 +941,7 @@ void VideoAudioDialog::loadConfig()
   /////////////////////////////////////////////////////////////////////////////
   // TV Effects tab
   // TV Mode
-  myTVMode->setSelected(
-    settings.getString("tv.filter"), "0");
+  myTVMode->setSelected(settings.getString("tv.filter"), "0");
   const int preset = settings.getInt("tv.filter");
   handleTVModeChange(static_cast<NTSCFilter::Preset>(preset));
 
@@ -774,17 +982,21 @@ void VideoAudioDialog::loadConfig()
   mySoundEnableCheckbox->setState(false);
 #endif
 
-  // Volume
+  // Volumes
   myVolumeSlider->setValue(audioSettings.volume());
+  myTiaVolumeSlider->setValue(audioSettings.tiaVolume());
 
   // Stereo
   myStereoSoundCheckbox->setState(audioSettings.stereo());
+
+  // Low-pass filter
+  myLowPassCheckbox->setState(audioSettings.lowPass());
 
   // DPC Pitch
   myDpcPitch->setValue(audioSettings.dpcPitch());
 
   // Preset / mode
-  myModePopup->setSelected(static_cast<int>(audioSettings.preset()));
+  myModePopup->setSelected(I32(audioSettings.preset()));
 
   updateSettingsWithPreset(instance().audioSettings());
 
@@ -806,7 +1018,7 @@ void VideoAudioDialog::updateSettingsWithPreset(AudioSettings& audioSettings)
   myBufferSizeSlider->setValue(audioSettings.bufferSize());
 
   // Resampling quality
-  myResamplingPopup->setSelected(static_cast<int>(audioSettings.resamplingQuality()));
+  myResamplingPopup->setSelected(I32(audioSettings.resamplingQuality()));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -871,8 +1083,10 @@ void VideoAudioDialog::saveConfig()
 
   // TV phosphor mode & blend
   settings.setValue(PhosphorHandler::SETTING_MODE, myTVPhosphor->getSelectedTag());
-  settings.setValue(PhosphorHandler::SETTING_BLEND, myTVPhosLevel->getValueLabel() == "Off"
-                    ? "0" : myTVPhosLevel->getValueLabel());
+  settings.setValue(PhosphorHandler::SETTING_BLEND,
+                    myTVPhosLevel->getValueLabel() == "Off"
+                      ? "0"
+                      : myTVPhosLevel->getValueLabel());
 
   // TV scanline intensity & mask
   settings.setValue("tv.scanlines", myTVScanIntense->getValueLabel());
@@ -917,12 +1131,16 @@ void VideoAudioDialog::saveConfig()
   audioSettings.setEnabled(mySoundEnableCheckbox->getState());
   instance().sound().setEnabled(mySoundEnableCheckbox->getState());
 
-  // Volume
+  // Volumes; the TIA's first, since setting the master volume applies both
+  audioSettings.setTiaVolume(myTiaVolumeSlider->getValue());
   audioSettings.setVolume(myVolumeSlider->getValue());
   instance().sound().setVolume(myVolumeSlider->getValue());
 
   // Stereo
   audioSettings.setStereo(myStereoSoundCheckbox->getState());
+
+  // Low-pass filter
+  audioSettings.setLowPass(myLowPassCheckbox->getState());
 
   // DPC Pitch
   audioSettings.setDpcPitch(myDpcPitch->getValue());
@@ -938,8 +1156,8 @@ void VideoAudioDialog::saveConfig()
       (myModePopup->getSelectedTag().toInt());
   audioSettings.setPreset(preset);
 
-  if(preset == AudioSettings::Preset::custom) {
-    // Fragsize
+  if(preset == AudioSettings::Preset::custom)
+  {
     audioSettings.setSampleRate(myFreqPopup->getSelectedTag().toInt());
     audioSettings.setHeadroom(myHeadroomSlider->getValue());
     audioSettings.setBufferSize(myBufferSizeSlider->getValue());
@@ -960,6 +1178,7 @@ void VideoAudioDialog::setDefaults()
     case 0:  // General
     {
       myRenderer->setSelectedIndex(0);
+      handleRendererChanged();
       myTIAInterpolate->setState(false);
       // screen size
       myFullscreen->setState(false);
@@ -1034,12 +1253,14 @@ void VideoAudioDialog::setDefaults()
 #endif
       mySoundEnableCheckbox->setState(AudioSettings::DEFAULT_ENABLED);
       myVolumeSlider->setValue(AudioSettings::DEFAULT_VOLUME);
+      myTiaVolumeSlider->setValue(AudioSettings::DEFAULT_TIA_VOLUME);
       myStereoSoundCheckbox->setState(AudioSettings::DEFAULT_STEREO);
+      myLowPassCheckbox->setState(AudioSettings::DEFAULT_LOW_PASS);
       myDpcPitch->setValue(AudioSettings::DEFAULT_DPC_PITCH);
-      myModePopup->setSelected(static_cast<int>(AudioSettings::DEFAULT_PRESET));
+      myModePopup->setSelected(I32(AudioSettings::DEFAULT_PRESET));
 
       if constexpr(AudioSettings::DEFAULT_PRESET == AudioSettings::Preset::custom) {
-        myResamplingPopup->setSelected(static_cast<int>(AudioSettings::DEFAULT_RESAMPLING_QUALITY));
+        myResamplingPopup->setSelected(I32(AudioSettings::DEFAULT_RESAMPLING_QUALITY));
         myFreqPopup->setSelected(AudioSettings::DEFAULT_SAMPLE_RATE);
         myHeadroomSlider->setValue(AudioSettings::DEFAULT_HEADROOM);
         myBufferSizeSlider->setValue(AudioSettings::DEFAULT_BUFFER_SIZE);
@@ -1059,10 +1280,15 @@ void VideoAudioDialog::handleTVModeChange(NTSCFilter::Preset preset)
 {
   const bool enable = preset == NTSCFilter::Preset::CUSTOM;
 
+  myTVSharpLbl->setEnabled(enable);
   myTVSharp->setEnabled(enable);
+  myTVResLbl->setEnabled(enable);
   myTVRes->setEnabled(enable);
+  myTVArtifactsLbl->setEnabled(enable);
   myTVArtifacts->setEnabled(enable);
+  myTVFringeLbl->setEnabled(enable);
   myTVFringe->setEnabled(enable);
+  myTVBleedLbl->setEnabled(enable);
   myTVBleed->setEnabled(enable);
   myCloneComposite->setEnabled(enable);
   myCloneSvideo->setEnabled(enable);
@@ -1088,6 +1314,21 @@ void VideoAudioDialog::handleRendererChanged()
 {
   const bool enable = myRenderer->getSelectedTag().toString() != "software";
   myTIAInterpolate->setEnabled(enable);
+
+  // Name what 'Auto' actually resolved to
+  string label;
+  if(myRenderer->getSelectedTag().toString() == "auto")
+  {
+    const string& detected = instance().settings().getString("video.detected");
+
+    for(const auto& renderer: instance().frameBuffer().supportedRenderers())
+      if(renderer.second.toString() == detected)
+      {
+        label = renderer.first + " detected";
+        break;
+      }
+  }
+  myRendererDetected->setLabel(label);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1095,11 +1336,15 @@ void VideoAudioDialog::handlePaletteChange()
 {
   const bool enable = myTIAPalette->getSelectedTag().toString() == "custom";
 
+  myPhaseShiftLbl->setEnabled(enable);
   myPhaseShift->setEnabled(enable);
+  myTVRedScaleLbl->setEnabled(enable);
   myTVRedScale->setEnabled(enable);
   myTVRedShift->setEnabled(enable);
+  myTVGreenScaleLbl->setEnabled(enable);
   myTVGreenScale->setEnabled(enable);
   myTVGreenShift->setEnabled(enable);
+  myTVBlueScaleLbl->setEnabled(enable);
   myTVBlueScale->setEnabled(enable);
   myTVBlueShift->setEnabled(enable);
 }
@@ -1149,7 +1394,7 @@ void VideoAudioDialog::handlePaletteUpdate()
   {
     instance().frameBuffer().tiaSurface().paletteHandler().setPalette();
 
-    for(auto& row: myColor)
+    for(const auto& row: myColor)
       for(auto* w: row)
         w->setDirty();
   }
@@ -1163,6 +1408,7 @@ void VideoAudioDialog::handleFullScreenChange()
 #ifdef ADAPTABLE_REFRESH_SUPPORT
   myRefreshAdapt->setEnabled(enable);
 #endif
+  myTVOverscanLbl->setEnabled(enable);
   myTVOverscan->setEnabled(enable);
 }
 
@@ -1181,7 +1427,9 @@ void VideoAudioDialog::handleOverscanChange()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void VideoAudioDialog::handlePhosphorChange()
 {
-  myTVPhosLevel->setEnabled(myTVPhosphor->getSelectedTag() != PhosphorHandler::VALUE_BYROM);
+  const bool enable = myTVPhosphor->getSelectedTag() != PhosphorHandler::VALUE_BYROM;
+  myTVPhosLevelLbl->setEnabled(enable);
+  myTVPhosLevel->setEnabled(enable);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1193,64 +1441,68 @@ void VideoAudioDialog::handleBezelChange()
   myOpenBrowserButton->setEnabled(enable);
   myBezelPath->setEnabled(enable);
   myBezelShowWindowed->setEnabled(enable);
+  myWinLeftSliderLbl->setEnabled(enable && nonAuto);
   myWinLeftSlider->setEnabled(enable && nonAuto);
+  myWinRightSliderLbl->setEnabled(enable && nonAuto);
   myWinRightSlider->setEnabled(enable && nonAuto);
+  myWinTopSliderLbl->setEnabled(enable && nonAuto);
   myWinTopSlider->setEnabled(enable && nonAuto);
+  myWinBottomSliderLbl->setEnabled(enable && nonAuto);
   myWinBottomSlider->setEnabled(enable && nonAuto);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void VideoAudioDialog::handleCommand(CommandSender* sender, int cmd,
+void VideoAudioDialog::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
                                      int data, int id)
 {
   switch(cmd)
   {
-    case GuiObject::kOKCmd:
+    case GuiObject::Cmd::OK:
       saveConfig();
       close();
       break;
 
-    case GuiObject::kCloseCmd:
+    case GuiObject::Cmd::Close:
       // restore palette settings
       instance().frameBuffer().tiaSurface().paletteHandler().setAdjustables(myPaletteAdj);
       instance().frameBuffer().tiaSurface().paletteHandler().setPalette(myPalette);
       Dialog::handleCommand(sender, cmd, data, 0);
       break;
 
-    case GuiObject::kDefaultsCmd:
+    case GuiObject::Cmd::Defaults:
       setDefaults();
       break;
 
-    case kPaletteChanged:
+    case Cmd::PaletteChanged:
       handlePaletteChange();
       handlePaletteUpdate();
       break;
 
-    case kPaletteUpdated:
+    case Cmd::PaletteUpdated:
       handlePaletteUpdate();
       break;
 
-    case kPhaseShiftChanged:
+    case Cmd::PhaseShiftChanged:
       handleShiftChanged(myPhaseShift);
       break;
 
-    case kRedShiftChanged:
+    case Cmd::RedShiftChanged:
       handleShiftChanged(myTVRedShift);
       break;
 
-    case kGreenShiftChanged:
+    case Cmd::GreenShiftChanged:
       handleShiftChanged(myTVGreenShift);
       break;
 
-    case kBlueShiftChanged:
+    case Cmd::BlueShiftChanged:
       handleShiftChanged(myTVBlueShift);
       break;
 
-    case kRendererChanged:
+    case Cmd::RendererChanged:
       handleRendererChanged();
       break;
 
-    case kVSizeChanged:
+    case Cmd::VSizeChanged:
     {
       const int adjust = myVSizeAdjust->getValue();
 
@@ -1263,48 +1515,50 @@ void VideoAudioDialog::handleCommand(CommandSender* sender, int cmd,
         myVSizeAdjust->setValueUnit("%");
       break;
     }
-    case kFullScreenChanged:
+    case Cmd::FullScreenChanged:
       handleFullScreenChange();
       break;
 
-    case kOverscanChanged:
+    case Cmd::OverscanChanged:
       handleOverscanChange();
       break;
 
-    case kTVModeChanged:
+    case Cmd::TvModeChanged:
       handleTVModeChange(static_cast<NTSCFilter::Preset>(myTVMode->getSelectedTag().toInt()));
       break;
 
-    case kCloneCompositeCmd: loadTVAdjustables(NTSCFilter::Preset::COMPOSITE);
+    case Cmd::CloneComposite: loadTVAdjustables(NTSCFilter::Preset::COMPOSITE);
       break;
-    case kCloneSvideoCmd: loadTVAdjustables(NTSCFilter::Preset::SVIDEO);
+    case Cmd::CloneSvideo: loadTVAdjustables(NTSCFilter::Preset::SVIDEO);
       break;
-    case kCloneRGBCmd: loadTVAdjustables(NTSCFilter::Preset::RGB);
+    case Cmd::CloneRGB: loadTVAdjustables(NTSCFilter::Preset::RGB);
       break;
-    case kCloneBadCmd: loadTVAdjustables(NTSCFilter::Preset::BAD);
+    case Cmd::CloneBad: loadTVAdjustables(NTSCFilter::Preset::BAD);
       break;
-    case kCloneCustomCmd: loadTVAdjustables(NTSCFilter::Preset::CUSTOM);
+    case Cmd::CloneCustom: loadTVAdjustables(NTSCFilter::Preset::CUSTOM);
       break;
 
-    case kScanlinesChanged:
+    case Cmd::ScanlinesChanged:
       if(myTVScanIntense->getValue() == 0)
       {
         myTVScanIntense->setValueLabel("Off");
         myTVScanIntense->setValueUnit("");
+        myTVScanMaskLbl->setEnabled(false);
         myTVScanMask->setEnabled(false);
       }
       else
       {
         myTVScanIntense->setValueUnit("%");
+        myTVScanMaskLbl->setEnabled(true);
         myTVScanMask->setEnabled(true);
       }
       break;
 
-    case kPhosphorChanged:
+    case Cmd::PhosphorChanged:
       handlePhosphorChange();
       break;
 
-    case kPhosBlendChanged:
+    case Cmd::PhosphorBlendChanged:
       if(myTVPhosLevel->getValue() == 0)
       {
         myTVPhosLevel->setValueLabel("Off");
@@ -1314,12 +1568,12 @@ void VideoAudioDialog::handleCommand(CommandSender* sender, int cmd,
         myTVPhosLevel->setValueUnit("%");
       break;
 
-    case kBezelEnableChanged:
-    case kAutoWindowChanged:
+    case Cmd::BezelEnableChanged:
+    case Cmd::AutoWindowChanged:
       handleBezelChange();
       break;
 
-    case kChooseBezelDirCmd:
+    case Cmd::ChooseBezelDir:
       BrowserDialog::show(this, _font, "Select Bezel Directory",
                           myBezelPath->getText(),
                           BrowserDialog::Mode::Directories,
@@ -1328,21 +1582,21 @@ void VideoAudioDialog::handleCommand(CommandSender* sender, int cmd,
                           });
       break;
 
-    case kSoundEnableChanged:
+    case Cmd::SoundEnableChanged:
       updateAudioEnabledState();
       break;
 
-    case kModeChanged:
+    case Cmd::ModeChanged:
       updatePreset();
       updateAudioEnabledState();
       break;
 
-    case kHeadroomChanged:
+    case Cmd::HeadroomChanged:
       myHeadroomSlider->setValueLabel(
         std::format("{:.1f} frames", 0.5 * myHeadroomSlider->getValue()));
       break;
 
-    case kBufferSizeChanged:
+    case Cmd::BufferSizeChanged:
       myBufferSizeSlider->setValueLabel(
         std::format("{:.1f} frames", 0.5 * myBufferSizeSlider->getValue()));
       break;
@@ -1354,34 +1608,56 @@ void VideoAudioDialog::handleCommand(CommandSender* sender, int cmd,
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void VideoAudioDialog::addPalette(int x, int y, int w, int h)
+void VideoAudioDialog::createPaletteWidgets(TabPaneWidget* pane)
 {
-  constexpr int NUM_LUMA = 8;
-  constexpr int NUM_CHROMA = 16;
   const GUI::Font& ifont = instance().frameBuffer().infoFont();
-  const int lwidth = ifont.getMaxCharWidth() * 1.5;
-  const float COLW = static_cast<float>(w - lwidth) / NUM_LUMA;
-  const float COLH = static_cast<float>(h) / NUM_CHROMA;
-  const int yofs = (COLH - ifont.getFontHeight() + 1) / 2;
 
   for(int idx = 0; idx < NUM_CHROMA; ++idx)
   {
-    myColorLbl[idx] = new StaticTextWidget(myTab, ifont, x, y + yofs + idx * COLH, " ");
+    // The chroma's hex digit; the real one is put in as the palette loads, so
+    // start out one digit wide
+    myColorLbl[idx] = new LabelWidget(pane, ifont, "1");
     for(int lum = 0; lum < NUM_LUMA; ++lum)
     {
-      myColor[idx][lum] = new ColorWidget(myTab, _font, x + lwidth + lum * COLW, y + idx * COLH,
-                                          COLW + 1, COLH + 1, 0, false);
-      myColor[idx][lum]->clearFlags(FLAG_CLEARBG | FLAG_RETAIN_FOCUS | FLAG_MOUSE_FOCUS | FLAG_BORDER);
+      myColor[idx][lum] = new ColorWidget(pane, _font, false);
+      myColor[idx][lum]->clearFlags(Flag::ClearBG | Flag::RetainFocus
+                                    | Flag::MouseFocus | Flag::Border);
     }
   }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+unique_ptr<GUI::Layout> VideoAudioDialog::paletteLayout()
+{
+  using GUI::GridLayout;
+  using GUI::widgetItem;
+  using GUI::anchoredItem;
+
+  const GUI::Font& ifont = instance().frameBuffer().infoFont();
+
+  // A chroma per row, a luminance per column, plus the chroma's hex digit; the
+  // swatches fill their cells, so the grid tiles its area exactly
+  auto grid = std::make_unique<GridLayout>(1 + NUM_LUMA, NUM_CHROMA);
+
+  grid->columnFixed(0, I32(ifont.getMaxCharWidth() * 1.5));
+  for(int lum = 0; lum < NUM_LUMA; ++lum)
+    grid->columnStretch(1 + lum);
+  for(int idx = 0; idx < NUM_CHROMA; ++idx)
+    grid->rowStretch(idx);
+
+  for(int idx = 0; idx < NUM_CHROMA; ++idx)
+  {
+    grid->place(0, idx, anchoredItem(myColorLbl[idx]));
+    for(int lum = 0; lum < NUM_LUMA; ++lum)
+      grid->place(1 + lum, idx, widgetItem(myColor[idx][lum]));
+  }
+
+  return grid;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void VideoAudioDialog::colorPalette()
 {
-  constexpr int NUM_CHROMA = std::tuple_size_v<decltype(myColor)>;
-  constexpr int NUM_LUMA = std::tuple_size_v<decltype(myColor)::value_type>;
-
   if(instance().hasConsole())
   {
     static constexpr int order[2][NUM_CHROMA] =
@@ -1401,10 +1677,13 @@ void VideoAudioDialog::colorPalette()
     }
   }
   else
-    // disable palette
-    for(const auto& row: myColor)
-      for(auto* w: row)
-        w->setEnabled(false);
+  {
+    // disable palette, and take its chroma digits away with it
+    for(auto* l: myColorLbl)
+      l->setLabel("");
+    for(auto* w: myColor | std::views::join)
+      w->setEnabled(false);
+  }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1415,16 +1694,27 @@ void VideoAudioDialog::updateAudioEnabledState()
       (myModePopup->getSelectedTag().toInt());
   const bool userMode = preset == AudioSettings::Preset::custom;
 
+  myVolumeSliderLbl->setEnabled(active);
   myVolumeSlider->setEnabled(active);
+  myTiaVolumeSliderLbl->setEnabled(active);
+  myTiaVolumeSlider->setEnabled(active);
   myStereoSoundCheckbox->setEnabled(active);
+  myLowPassCheckbox->setEnabled(active);
+  myModePopupLbl->setEnabled(active);
   myModePopup->setEnabled(active);
   // enable only for Pitfall II cart
-  myDpcPitch->setEnabled(active && instance().hasConsole() &&
-      instance().console().cartridge().name() == "CartridgeDPC");
+  const bool dpcEnable = active && instance().hasConsole() &&
+      instance().console().cartridge().name() == "CartridgeDPC";
+  myDpcPitchLbl->setEnabled(dpcEnable);
+  myDpcPitch->setEnabled(dpcEnable);
 
+  myFreqPopupLbl->setEnabled(active && userMode);
   myFreqPopup->setEnabled(active && userMode);
+  myResamplingPopupLbl->setEnabled(active && userMode);
   myResamplingPopup->setEnabled(active && userMode);
+  myHeadroomSliderLbl->setEnabled(active && userMode);
   myHeadroomSlider->setEnabled(active && userMode);
+  myBufferSizeSliderLbl->setEnabled(active && userMode);
   myBufferSizeSlider->setEnabled(active && userMode);
 }
 

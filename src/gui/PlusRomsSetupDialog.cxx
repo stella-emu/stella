@@ -28,7 +28,7 @@ PlusRomsSetupDialog::PlusRomsSetupDialog(OSystem& osystem, DialogContainer& pare
                                          const GUI::Font& font)
   : InputTextDialog(osystem, parent, font, StringList { "Nickname", "Device-ID" },
                     "PlusROM backends setup",
-                    static_cast<int>(string("Device-ID").length()) + ID_LEN + 2)
+                    I32(string("Device-ID").length()) + ID_LEN + 2)
 {
   const EditableWidget::TextFilter filter = [](char c) {
     return isalnum(c) || (c == ' ') || (c == '_') || (c == '.');
@@ -58,22 +58,22 @@ void PlusRomsSetupDialog::saveConfig()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void PlusRomsSetupDialog::handleCommand(CommandSender* sender, int cmd,
+void PlusRomsSetupDialog::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
                                         int data, int id)
 {
   switch(cmd)
   {
-    case GuiObject::kOKCmd:
-    case EditableWidget::kAcceptCmd:
+    case GuiObject::Cmd::OK:
+    case EditableWidget::Cmd::Accept:
       saveConfig();
       instance().eventHandler().leaveMenuMode();
       break;
 
-    case kCloseCmd:
+    case GuiObject::Cmd::Close:
       instance().eventHandler().leaveMenuMode();
       break;
 
-    case EditableWidget::kCancelCmd:
+    case EditableWidget::Cmd::Cancel:
       break;
 
     default:

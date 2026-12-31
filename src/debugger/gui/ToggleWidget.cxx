@@ -24,15 +24,15 @@
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 ToggleWidget::ToggleWidget(GuiObject* boss, const GUI::Font& font,
-                           int x, int y, int cols, int rows, int shiftBits)
-  : Widget(boss, font, x, y, 16, 16),
+                           int cols, int rows, int shiftBits)
+  : Widget(boss, font),
     CommandSender(boss),
     _rows{rows},
     _cols{cols},
     _shiftBits{shiftBits}
 {
-  _flags = Widget::FLAG_ENABLED | Widget::FLAG_CLEARBG | Widget::FLAG_RETAIN_FOCUS |
-           Widget::FLAG_WANTS_RAWDATA;
+  _flags = Widget::Flag::Enabled | Widget::Flag::ClearBG | Widget::Flag::RetainFocus |
+           Widget::Flag::WantsRawData;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -43,7 +43,7 @@ void ToggleWidget::handleMouseDown(int x, int y, MouseButton b, int clickCount)
 
   // First check whether the selection changed
   int newSelectedItem = findItem(x, y);
-  if(newSelectedItem > static_cast<int>(_stateList.size()) - 1)
+  if(newSelectedItem > I32(_stateList.size()) - 1)
     newSelectedItem = -1;
 
   if(_selectedItem != newSelectedItem)
@@ -68,7 +68,7 @@ void ToggleWidget::handleMouseUp(int x, int y, MouseButton b, int clickCount)
   {
     _stateList[_selectedItem] = !_stateList[_selectedItem];
     _changedList[_selectedItem] = !_changedList[_selectedItem];
-    sendCommand(ToggleWidget::kItemDataChangedCmd, _selectedItem, _id);
+    sendCommand(Cmd::ItemDataChanged, _selectedItem, _id);
     setDirty();
   }
 }
@@ -182,7 +182,7 @@ bool ToggleWidget::handleKeyDown(StellaKey key, StellaMod mod)
     {
       _stateList[_selectedItem] = !_stateList[_selectedItem];
       _changedList[_selectedItem] = !_changedList[_selectedItem];
-      sendCommand(ToggleWidget::kItemDataChangedCmd, _selectedItem, _id);
+      sendCommand(Cmd::ItemDataChanged, _selectedItem, _id);
       dialog().tooltip().hide();
     }
 
@@ -193,16 +193,13 @@ bool ToggleWidget::handleKeyDown(StellaKey key, StellaMod mod)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void ToggleWidget::handleCommand(CommandSender* sender, int cmd,
+void ToggleWidget::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
                                  int data, int id)
 {
-  if(cmd == GuiObject::kSetPositionCmd)
+  if(cmd == GuiObject::Cmd::SetPosition && _selectedItem != data)
   {
-    if(_selectedItem != data)
-    {
-      _selectedItem = data;
-      setDirty();
-    }
+    _selectedItem = data;
+    setDirty();
   }
 }
 
@@ -226,21 +223,21 @@ string ToggleWidget::getToolTip(const Common::Point& pos) const
   if(idx < 0)
     return {};
 
-  Int32 val = 0;
+  uInt32 val = 0;
 
   if(_swapBits)
     for(int col = _cols - 1; col >= 0; --col)
     {
-      val <<= 1;
+      val <<= 1U;
       val += _stateList[idx + col];
     }
   else
     for(int col = 0; col < _cols; ++col)
     {
-      val <<= 1;
+      val <<= 1U;
       val += _stateList[idx + col];
     }
-  val <<= _shiftBits;
+  val <<= U32(_shiftBits);  // TODO: this doesn't need to be signed
 
   string result = std::format("{}${} = #{}",
     _toolTipText,

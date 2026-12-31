@@ -32,9 +32,13 @@ class SqliteStatement {
 
     ~SqliteStatement();
 
-    // NOLINTBEGIN(google-explicit-constructor, hicpp-explicit-conversions)
+    // NOLINTBEGIN(google-explicit-constructor,hicpp-explicit-conversions,
+    //             cppcoreguidelines-explicit-constructor,
+    //             misc-explicit-constructor)
     operator sqlite3_stmt*() const { return myStmt; }
-    // NOLINTEND(google-explicit-constructor, hicpp-explicit-conversions)
+    // NOLINTEND(google-explicit-constructor,hicpp-explicit-conversions,
+    //           cppcoreguidelines-explicit-constructor,
+    //           misc-explicit-constructor)
 
     SqliteStatement& bind(int index, string_view value);
     SqliteStatement& bind(int index, Int32 value);
@@ -81,6 +85,7 @@ SqliteStatement::SqliteStatement(sqlite3* handle, string_view sql, T arg1, Ts...
 {
   char buffer[512];
 
+  // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg)
   if (snprintf(buffer, 512, string{sql}.c_str(), arg1, args...) >= 512)
     throw std::runtime_error("SQL statement too long");
 

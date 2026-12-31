@@ -90,7 +90,7 @@ bool StellaLIBRETRO::create(const SettingsLIBRETRO& cfg, bool logging)
   //fastscbios
   // Fast loading of Supercharger BIOS
 
-  settings.setValue("tv.filter", static_cast<int>(cfg.video_filter));
+  settings.setValue("tv.filter", I32(cfg.video_filter));
 
   settings.setValue("tv.phosphor", cfg.video_phosphor);
   settings.setValue("tv.phosblend", cfg.video_phosphor_blend);
@@ -101,11 +101,11 @@ bool StellaLIBRETRO::create(const SettingsLIBRETRO& cfg, bool logging)
   fs:2 hz:50 bs:314.4 -- not supported,      0 frame lag ideal
   fs:128 hz:50 bs:4.9 -- lowest supported, 0-1 frame lag measured
   */
-  settings.setValue(AudioSettings::SETTING_PRESET, static_cast<int>(AudioSettings::Preset::custom));
+  settings.setValue(AudioSettings::SETTING_PRESET, I32(AudioSettings::Preset::custom));
   settings.setValue(AudioSettings::SETTING_SAMPLE_RATE, getAudioRate());
   settings.setValue(AudioSettings::SETTING_BUFFER_SIZE, 8);
   settings.setValue(AudioSettings::SETTING_HEADROOM, 0);
-  settings.setValue(AudioSettings::SETTING_RESAMPLING_QUALITY, static_cast<int>(AudioSettings::ResamplingQuality::nearestNeighbour));
+  settings.setValue(AudioSettings::SETTING_RESAMPLING_QUALITY, I32(AudioSettings::ResamplingQuality::nearestNeighbour));
   settings.setValue(AudioSettings::SETTING_VOLUME, 100);
   settings.setValue(AudioSettings::SETTING_STEREO, cfg.audio_mode);
 
@@ -117,9 +117,20 @@ bool StellaLIBRETRO::create(const SettingsLIBRETRO& cfg, bool logging)
   // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
   console_timing = myOSystem->console().timing();
+  const Properties& props = myOSystem->console().properties();
+  rom_controller = {
+    Controller::getType(props.get(PropType::Controller_Left)),
+    Controller::getType(props.get(PropType::Controller_Right))
+  };
   phosphor_default = myOSystem->frameBuffer().tiaSurface().phosphorEnabled();
 
-  if(cfg.video_phosphor == "never") setVideoPhosphor("never", cfg.video_phosphor_blend);
+  Serializer state;
+  state_size = myOSystem->state().saveState(state)
+    ? state.size() + CONTROLLER_STATE_ROOM + Event::TRANSITIONS_STATE_ROOM : 0;
+
+  // Direct call, since setVideoPhosphor() is a no-op until system_ready is set
+  if(cfg.video_phosphor == "never")
+    myOSystem->frameBuffer().tiaSurface().enablePhosphor(false, cfg.video_phosphor_blend);
 
   // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
@@ -167,11 +178,14 @@ void StellaLIBRETRO::updateVideo()
 {
   TIA& tia = myOSystem->console().tia();
 
+  // Stop on any wrap, not just line 0: one instruction can cross a frame
+  // boundary, and a jammed CPU never advances the line at all
   while (true)
   {
+    const uInt32 line = tia.scanlines();
     tia.updateScanline();
 
-    if(tia.scanlines() == 0) break;
+    if(tia.scanlines() <= line) break;
   }
 
   video_ready = tia.newFramePending();
@@ -192,9 +206,23 @@ void StellaLIBRETRO::updateAudio()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Controller::Type StellaLIBRETRO::setController(Controller::Jack jack,
+                                               Controller::Type type)
+{
+  if(type == Controller::Type::Unknown)
+    type = rom_controller[std::to_underlying(jack)];
+  // Rebuilding the type already plugged in would only interrupt it (e.g. speech)
+  else if(type == getControllerType(jack))
+    return type;
+
+  return myOSystem->console().setController(jack, type);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool StellaLIBRETRO::loadState(const void* data, size_t size)
 {
-  Serializer state;
+  Serializer& state = state_buffer;
+  state.clear();
 
   state.putByteArray(std::span{reinterpret_cast<const uInt8*>(data), size});
   state.rewind();
@@ -205,7 +233,8 @@ bool StellaLIBRETRO::loadState(const void* data, size_t size)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool StellaLIBRETRO::saveState(void* data, size_t size) const
 {
-  Serializer state;
+  Serializer& state = state_buffer;
+  state.clear();
 
   if (!myOSystem->state().saveState(state))
     return false;
@@ -213,20 +242,12 @@ bool StellaLIBRETRO::saveState(void* data, size_t size) const
   if (state.size() > size)
     return false;
 
+  // Zero the unused tail, so equal states give equal buffers
+  const std::span buffer{static_cast<uInt8*>(data), size};
   state.rewind();
-  state.getByteArray(std::span{reinterpret_cast<uInt8*>(data), state.size()});
+  state.getByteArray(buffer.first(state.size()));
+  std::ranges::fill(buffer.subspan(state.size()), 0);
   return true;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-size_t StellaLIBRETRO::getStateSize() const
-{
-  Serializer state;
-
-  if (!myOSystem->state().saveState(state))
-    return 0;
-
-  return state.size();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -255,16 +276,8 @@ float StellaLIBRETRO::getVideoAspectPar(uInt32 aspect_ntsc, uInt32 aspect_pal) c
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void* StellaLIBRETRO::getVideoBuffer() const
 {
-  if (!render_surface)
-  {
-    const FBSurface& surface =
-        myOSystem->frameBuffer().tiaSurface().tiaSurface();
-
-    uInt32 pitch = 0;
-    surface.basePtr(render_surface, pitch);
-  }
-
-  return render_surface;
+  // Not cached: the surface is freed whenever the system is recreated
+  return myOSystem->frameBuffer().tiaSurface().surface().basePtr().pixels;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -294,7 +307,7 @@ void StellaLIBRETRO::setROM(const char* path, const void* data, size_t size)
 
   memcpy(rom_image.data(), data, size);
 
-  rom_size = static_cast<uInt32>(size);
+  rom_size = U32(size);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -302,7 +315,7 @@ void StellaLIBRETRO::setVideoFilter(NTSCFilter::Preset mode)
 {
   if (system_ready)
   {
-    myOSystem->settings().setValue("tv.filter", static_cast<int>(mode));
+    myOSystem->settings().setValue("tv.filter", I32(mode));
     myOSystem->frameBuffer().tiaSurface().setNTSC(mode);
   }
 }

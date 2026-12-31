@@ -27,7 +27,7 @@ void LatchedInput::reset()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void LatchedInput::vblank(uInt8 value)
 {
-  if (value & 0x40)
+  if (value & 0x40U)
     myModeLatched = true;
   else {
     myModeLatched = false;
@@ -46,6 +46,14 @@ uInt8 LatchedInput::inpt(bool pinState)
   }
 
   return value;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 LatchedInput::inptOob(bool pinState) const
+{
+  const uInt8 value = pinState ? 0 : 0x80;
+
+  return myModeLatched ? myLatchedValue & value : value;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

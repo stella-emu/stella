@@ -28,12 +28,11 @@
 #include "RomInfoWidget.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-RomInfoWidget::RomInfoWidget(GuiObject* boss, const GUI::Font& font,
-                             int x, int y, int w, int h)
-  : Widget(boss, font, x, y, w, h),
+RomInfoWidget::RomInfoWidget(GuiObject* boss, const GUI::Font& font)
+  : Widget(boss, font),
     CommandSender(boss)
 {
-  _flags = Widget::FLAG_ENABLED;
+  _flags = Widget::Flag::Enabled;
   _bgcolor = kDlgColor;
   _bgcolorlo = kBGColorLo;
 }
@@ -159,7 +158,7 @@ void RomInfoWidget::parseProperties(const FSNode& node, bool full)
         const size_t size = image.size();
         sizeSuffix = size < 1_KB
           ? std::format(" - {}B", size)
-          : std::format(" - {}K", std::lround(size / static_cast<float>(1_KB)));
+          : std::format(" - {}K", std::lround(size / FLT(1_KB)));
       }
       myRomInfo.push_back(std::format("Type: {}{}{}",
           Bankswitch::typeToDesc(Bankswitch::nameToType(bsDetected)),
@@ -185,8 +184,8 @@ void RomInfoWidget::handleMouseUp(int x, int y, MouseButton b, int clickCount)
   if(isEnabled() && isHighlighted()
     && x >= 0 && x < _w && y >= 0 && y < _h)
   {
-    clearFlags(Widget::FLAG_HILITED); // avoid double clicks and opened URLs
-    sendCommand(kClickedCmd, 0, _id);
+    clearFlags(Widget::Flag::Hilited); // avoid double clicks and opened URLs
+    sendCommand(Cmd::Clicked, 0, _id);
   }
 }
 
@@ -208,8 +207,7 @@ void RomInfoWidget::drawWidget(bool hilite)
   int ypos = _y + 5;
   for(const auto& info : myRomInfo)
   {
-    if(info.length() * _font.getMaxCharWidth() <=
-       static_cast<size_t>(std::max(_w - 16, 0)))
+    if(info.length() * _font.getMaxCharWidth() <= SZT(std::max(_w - 16, 0)))
     {
       // 1 line for next entry
       if(ypos + _font.getFontHeight() > _h + _y)

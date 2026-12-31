@@ -39,17 +39,13 @@ PointingDevice::PointingDevice(Jack jack, const Event& event,
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 PointingDevice::read()
 {
-  // SWCHA may be polled many times per frame, so the gray-code pins are sampled
-  // cycle-accurately on every read -- the motion is sub-window accurate by
-  // construction.  These motion pins deliberately do NOT use the Event
-  // transition schedule (which replays discrete user-input events): the encoder
-  // instead synthesizes an evenly-spaced pulse train from the whole-window mouse
-  // delta (see update()).  The fire button is event-bound separately in update()
+  // The gray-code pins are sampled cycle-accurately on every SWCHA read, from an
+  // evenly-spaced pulse train synthesized in update(), not from the Event schedule
 
   // Elapsed CPU cycles since the start of the current input window; this is
   // the controller's only notion of time, just as a real quadrature encoder
   // emits transitions purely as a function of elapsed time
-  const int elapsed = static_cast<int>(mySystem.cycles() - myWindowStartCycle);
+  const int elapsed = I32(mySystem.cycles() - myWindowStartCycle);
 
   // Loop over all missed changes
   while(myCycleCountH < elapsed)
@@ -71,15 +67,15 @@ uInt8 PointingDevice::read()
     myCycleCountV += myTrackBallCyclesV;
   }
 
-  myCountH &= 0b11;
-  myCountV &= 0b11;
+  myCountH &= 0b11U;
+  myCountV &= 0b11U;
 
   const uInt8 portA = ioPortA(myCountH, myCountV, myTrackBallLeft, myTrackBallDown);
 
-  setPin(DigitalPin::One,   portA & 0b0001);
-  setPin(DigitalPin::Two,   portA & 0b0010);
-  setPin(DigitalPin::Three, portA & 0b0100);
-  setPin(DigitalPin::Four,  portA & 0b1000);
+  setPin(DigitalPin::One,   portA & 0b0001U);
+  setPin(DigitalPin::Two,   portA & 0b0010U);
+  setPin(DigitalPin::Three, portA & 0b0100U);
+  setPin(DigitalPin::Four,  portA & 0b1000U);
 
   return portA;
 }
@@ -100,7 +96,7 @@ void PointingDevice::update()
   // trigger it.  Binding the pin (rather than a static setPin) lets the button
   // change within the input window like the other controllers
   std::array<Event::Type, MAX_PIN_EVENTS> fire{Event::LeftJoystickFire};
-  size_t n = 1;
+  auto n = 1UZ;
   if(myMouseEnabled)
   {
     fire[n++] = Event::MouseButtonLeftValue;
@@ -120,6 +116,47 @@ void PointingDevice::update()
   updateDirection(-myEvent.get(Event::MouseAxisYMove), cyclesLastWindow,
       myVCounterRemainder, myTrackBallDown, myTrackBallCyclesV,
       myCycleCountV, myFirstOffsetV);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool PointingDevice::save(Serializer& out) const
+{
+  out.putDouble(myHCounterRemainder);
+  out.putDouble(myVCounterRemainder);
+  out.putInt(myTrackBallCyclesH);
+  out.putInt(myTrackBallCyclesV);
+  out.putBool(myTrackBallLeft);
+  out.putBool(myTrackBallDown);
+  out.putByte(myCountH);
+  out.putByte(myCountV);
+  out.putInt(myCycleCountH);
+  out.putInt(myCycleCountV);
+  out.putLong(myWindowStartCycle);
+  out.putInt(myFirstOffsetH);
+  out.putInt(myFirstOffsetV);
+
+  return Controller::save(out);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool PointingDevice::load(Serializer& in)
+{
+  myHCounterRemainder = FLT(in.getDouble());
+  myVCounterRemainder = FLT(in.getDouble());
+  // read() steps by these, so they must stay positive
+  myTrackBallCyclesH = std::max(I32(in.getInt()), 1);
+  myTrackBallCyclesV = std::max(I32(in.getInt()), 1);
+  myTrackBallLeft = in.getBool();
+  myTrackBallDown = in.getBool();
+  myCountH = in.getByte();
+  myCountV = in.getByte();
+  myCycleCountH = I32(in.getInt());
+  myCycleCountV = I32(in.getInt());
+  myWindowStartCycle = in.getLong();
+  myFirstOffsetH = I32(in.getInt());
+  myFirstOffsetV = I32(in.getInt());
+
+  return Controller::load(in);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -149,7 +186,7 @@ void PointingDevice::updateDirection(int counter, uInt64 cyclesLastWindow,
 {
   // Apply sensitivity and calculate remainder
   const float fTrackBallCount = counter * mySensitivity * TB_SENSITIVITY + counterRemainder;
-  int trackBallCount = static_cast<int>(std::lround(fTrackBallCount));
+  int trackBallCount = I32(std::lround(fTrackBallCount));
   counterRemainder = fTrackBallCount - trackBallCount;
 
   if(trackBallCount)
@@ -159,14 +196,14 @@ void PointingDevice::updateDirection(int counter, uInt64 cyclesLastWindow,
 
     // Spread this window's movement evenly across the (estimated) length of an
     // input window, measured in CPU cycles instead of scanlines
-    trackBallCycles = static_cast<int>(cyclesLastWindow) / trackBallCount;
+    trackBallCycles = I32(cyclesLastWindow) / trackBallCount;
 
     // Set lower limit in case of (unrealistic) ultra fast mouse movements
     if(trackBallCycles == 0)
       trackBallCycles = 1;
 
     // Define cycle offset of first change
-    cycleCount = (trackBallCycles * firstOffset) >> 12;
+    cycleCount = U32(trackBallCycles * firstOffset) >> 12U;
   }
   else
   {
@@ -174,7 +211,7 @@ void PointingDevice::updateDirection(int counter, uInt64 cyclesLastWindow,
     cycleCount = INT_MAX;
 
     // Define offset factor for first change, move randomly forward by up to 1/8th
-    firstOffset = (((firstOffset << 3) + mySystem.randGenerator().next() %
-                  (1 << 12)) >> 3) & ((1 << 12) - 1);
+    firstOffset = (((U32(firstOffset) << 3U) + mySystem.randGenerator().next() %
+                  (1U << 12U)) >> 3U) & ((1U << 12U) - 1U);
   }
 }

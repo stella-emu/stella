@@ -4,7 +4,7 @@ CORE_DIR := $(LOCAL_PATH)/../../..
 
 include $(CORE_DIR)/os/libretro/Makefile.common
 
-COREFLAGS := -DANDROID -D__LIB_RETRO__ -DHAVE_STRINGS_H -DSOUND_SUPPORT $(INCFLAGS)
+COREFLAGS := -DANDROID -D__LIB_RETRO__ -DHAVE_STRINGS_H -DSOUND_SUPPORT -DZIP_SUPPORT $(INCFLAGS)
 
 GIT_VERSION := " $(shell git rev-parse --short HEAD || echo unknown)"
 ifneq ($(GIT_VERSION)," unknown")
@@ -14,6 +14,6 @@ endif
 include $(CLEAR_VARS)
 LOCAL_MODULE    := retro
 LOCAL_SRC_FILES := $(SOURCES_CXX) $(SOURCES_C)
-LOCAL_CXXFLAGS  := $(COREFLAGS) -std=c++20
+LOCAL_CXXFLAGS  := $(COREFLAGS) -std=c++23
 LOCAL_LDFLAGS   := -Wl,-version-script=$(CORE_DIR)/os/libretro/link.T,-z,max-page-size=16384
 include $(BUILD_SHARED_LIBRARY)

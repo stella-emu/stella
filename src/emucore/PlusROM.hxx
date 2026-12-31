@@ -18,6 +18,8 @@
 #ifndef PLUS_ROM_HXX
 #define PLUS_ROM_HXX
 
+#include <mutex>
+
 #include "bspf.hxx"
 #include "Serializable.hxx"
 #include "Cart.hxx"
@@ -50,8 +52,8 @@ class PlusROMRequest;
 class PlusROM : public Serializable
 {
   public:
-    PlusROM(const Settings& settings, const Cartridge& cart);
-    ~PlusROM() override = default;
+    explicit PlusROM(const Settings& settings);
+    ~PlusROM() override;
 
   public:
     /**
@@ -159,10 +161,7 @@ class PlusROM : public Serializable
     /**
       Set the callback for displaying messages
     */
-    void setMessageCallback(const Cartridge::messageCallback& callback)
-    {
-      myMsgCallback = callback;
-    }
+    void setMessageCallback(const Cartridge::messageCallback& callback);
 
   private:
     static bool isValidHost(string_view host);
@@ -180,7 +179,6 @@ class PlusROM : public Serializable
 
   private:
     const Settings& mySettings;
-    const Cartridge& myCart;
 
     bool myIsPlusROM{false};
     bool myIsEnabled{true};
@@ -194,8 +192,18 @@ class PlusROM : public Serializable
 
     std::shared_ptr<PlusROMRequest> myRequest;
 
-    // Callback to output messages
-    Cartridge::messageCallback myMsgCallback{nullptr};
+    // Callback to output messages, shared with the request's thread, which may
+    // outlive this object
+    struct MessageSink {
+      std::mutex mutex;
+      Cartridge::messageCallback callback{nullptr};
+
+      void show(const string& msg) {
+        const std::scoped_lock lock(mutex);
+        if(callback) callback(msg);
+      }
+    };
+    std::shared_ptr<MessageSink> myMessages{std::make_shared<MessageSink>()};
 
   private:
     // Following constructors and assignment operators not supported

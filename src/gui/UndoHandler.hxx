@@ -29,6 +29,7 @@
 class UndoHandler
 {
   public:
+    // 'size' is the maximum number of undo states kept
     explicit UndoHandler(size_t size = 100);
     ~UndoHandler() = default;
 
@@ -49,7 +50,7 @@ class UndoHandler
 
     // Get index into text of last different character
     static constexpr uInt32 lastDiff(string_view text, string_view oldText) {
-      auto pos = static_cast<uInt32>(text.size());
+      auto pos = U32(text.size());
 
       for(auto itn = text.crbegin(), ito = oldText.crbegin();
         itn != text.crend() && ito != oldText.crend(); ++itn, ++ito)
@@ -62,6 +63,7 @@ class UndoHandler
     }
 
   private:
+    // Past text states, newest first; myBuffer[myRedoCount] is the current one
     std::deque<string> myBuffer;
     // Undo buffer size
     size_t  mySize{0};

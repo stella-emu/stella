@@ -55,14 +55,14 @@ class Bankswitch
     // Number of schemes (excluding sentinel enum values)
     static constexpr size_t NumSchemes =
     #ifdef CUSTOM_ARM
-      static_cast<size_t>(Type::CUSTOM) + 1;
+      SZT(Type::CUSTOM) + 1;
     #else
-      static_cast<size_t>(Type::X07) + 1;
+      SZT(Type::X07) + 1;
     #endif
 
     // Number of multi-cart schemes
     static constexpr size_t NumMulti =
-      static_cast<size_t>(Type::_128IN1) - static_cast<size_t>(Type::_2IN1) + 1;
+      SZT(Type::_128IN1) - SZT(Type::_2IN1) + 1;
 
     struct SizesType {
       size_t minSize{0};
@@ -129,7 +129,7 @@ class Bankswitch
       { 1024_KB,
         Bankswitch::any_KB }, // MVC
       {  128_KB, 256_KB },    // SB
-      {  512_KB, 512_KB },    // TVBOY
+      {  512_KB,1024_KB },    // TVBOY
       {    8_KB,   8_KB },    // UA
       {    8_KB,   8_KB },    // UASW
       {    8_KB,   8_KB },    // WD
@@ -203,7 +203,7 @@ class Bankswitch
       { "MDM"     , "MDM (Menu Driven Megacart)"  },
       { "MVC"     , "MVC (Movie Cart)"            },
       { "SB"      , "SB (128-256K SUPERbank)"     },
-      { "TVBOY"   , "TV Boy (512K)"               },
+      { "TVBOY"   , "TV Boy, 208in1 (512K/1M)"    },
       { "UA"      , "UA (8K UA Ltd.)"             },
       { "UASW"    , "UASW (8K UA swapped banks)"  },
       { "WD"      , "WD (Pink Panther)"           },
@@ -218,12 +218,12 @@ class Bankswitch
   public:
     // Convert BSType enum to string_view
     static constexpr string_view typeToName(Bankswitch::Type type) {
-      return BSList[static_cast<size_t>(type)].name;
+      return BSList[std::to_underlying(type)].name;
     }
 
     // Convert BSType enum to description string_view
     static constexpr string_view typeToDesc(Bankswitch::Type type) {
-      return BSList[static_cast<size_t>(type)].desc;
+      return BSList[std::to_underlying(type)].desc;
     }
 
     // Convert string to BSType enum via binary search on sorted constexpr table
@@ -311,16 +311,15 @@ class Bankswitch
     // Key-value pair used in both sorted lookup tables
     using TypeEntry = std::pair<string_view, Bankswitch::Type>;
 
-    // Comparator used with std::lower_bound on sorted TypeEntry arrays
+    // Comparator for the order of the TypeEntry arrays
     static constexpr auto entryCmp = [](const TypeEntry& a, const TypeEntry& b) {
       return BSPF::compareIgnoreCase(a.first, b.first) < 0;
     };
 
     // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-    // Extension table — sorted case-insensitively for binary search.
-    // Precondition: entries below MUST remain in case-insensitive sorted order.
+    // Extension table: entries MUST stay sorted case-insensitively (binary search)
     // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-    static constexpr std::array<TypeEntry, 115> ourExtensions = {{
+    static constexpr auto ourExtensions = std::to_array<TypeEntry>({
       { "03E"   , Bankswitch::Type::_03E0   },
       { "03E0"  , Bankswitch::Type::_03E0   },
       { "084"   , Bankswitch::Type::_0840   },
@@ -366,8 +365,8 @@ class Bankswitch
       { "DFS"   , Bankswitch::Type::DFSC    },
       { "DFSC"  , Bankswitch::Type::DFSC    },
       { "DPC"   , Bankswitch::Type::DPC     },
-      { "DPP"   , Bankswitch::Type::DPCP    },
       { "DPCP"  , Bankswitch::Type::DPCP    },
+      { "DPP"   , Bankswitch::Type::DPCP    },
       { "E0"    , Bankswitch::Type::E0      },
       { "E7"    , Bankswitch::Type::E7      },
       { "E78"   , Bankswitch::Type::E7      },
@@ -411,13 +410,13 @@ class Bankswitch
     #ifdef ZIP_SUPPORT
       { "zip"   , Bankswitch::Type::AUTO    }
     #endif
-    }};
+    });
+    static_assert(std::ranges::is_sorted(ourExtensions, entryCmp));
 
     // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-    // Name-to-type table — sorted case-insensitively for binary search.
-    // Precondition: entries below MUST remain in case-insensitive sorted order.
+    // Name-to-type table: entries MUST stay sorted case-insensitively (binary search)
     // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-    static constexpr std::array<TypeEntry, 62> ourNameToTypes = {{
+    static constexpr auto ourNameToTypes = std::to_array<TypeEntry>({
       { "03E0"    , Bankswitch::Type::_03E0   },
       { "0840"    , Bankswitch::Type::_0840   },
       { "0FA0"    , Bankswitch::Type::_0FA0   },
@@ -482,7 +481,8 @@ class Bankswitch
     #ifdef CUSTOM_ARM
       { "CUSTOM"  , Bankswitch::Type::CUSTOM  }
     #endif
-    }};
+    });
+    static_assert(std::ranges::is_sorted(ourNameToTypes, entryCmp));
 
   private:
     // Following constructors and assignment operators not supported

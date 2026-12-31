@@ -21,8 +21,8 @@
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 CartridgeFEWidget::CartridgeFEWidget(
       GuiObject* boss, const GUI::Font& lfont, const GUI::Font& nfont,
-      int x, int y, int w, int h, CartridgeFE& cart)
-  : CartridgeEnhancedWidget(boss, lfont, nfont, x, y, w, h, cart)
+      CartridgeFE& cart)
+  : CartridgeEnhancedWidget(boss, lfont, nfont, cart)
 {
   initialize();
 }
@@ -42,5 +42,5 @@ string CartridgeFEWidget::description()
 string CartridgeFEWidget::hotspotStr(int bank, int, bool)
 {
   return std::format("(DATA = 11{}, D5 = {})",
-    static_cast<int>(!bank), static_cast<int>(!bank));
+    I32(!bank), I32(!bank));
 }

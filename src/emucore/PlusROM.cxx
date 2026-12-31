@@ -74,7 +74,7 @@ class PlusROMRequest {
       : myState{State::created},
         myDestination{destination},
         myId{id},
-        myRequestSize{static_cast<uInt8>(request.size())}
+        myRequestSize{U8(request.size())}
     {
       std::ranges::copy(request, myRequest.begin());
     }
@@ -184,10 +184,23 @@ class PlusROMRequest {
 };
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-PlusROM::PlusROM(const Settings& settings, const Cartridge& cart)
-  : mySettings{settings},
-    myCart{cart}
+PlusROM::PlusROM(const Settings& settings)
+  : mySettings{settings}
 {
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+PlusROM::~PlusROM()
+{
+  // A request may still be running, but there's nothing left to show messages
+  setMessageCallback(nullptr);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void PlusROM::setMessageCallback(const Cartridge::messageCallback& callback)
+{
+  const std::scoped_lock lock(myMessages->mutex);
+  myMessages->callback = callback;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -203,13 +216,13 @@ bool PlusROM::initialize(ByteSpan image)
     return myIsPlusROM = false;
 
   // Host and path are stored at the NMI vector
-  size_t i = ((image[size - 5] - 16) << 8) | image[size - 6];  // NMI @ $FFFA
+  size_t i = ((U64(image[size - 5]) - 16) << 8U) | image[size - 6];  // NMI @ $FFFA
   if(i >= size)
     return myIsPlusROM = false;  // Invalid NMI
 
   // Path stored first, 0-terminated
   const auto pathNull = std::ranges::find(image.subspan(i), uInt8{0});
-  const size_t pathLen = static_cast<size_t>(pathNull - (image.begin() + i));
+  const size_t pathLen = SZT(pathNull - (image.begin() + i));
   const string path(reinterpret_cast<const char*>(image.data() + i), pathLen);
   i += pathLen;
 
@@ -221,7 +234,7 @@ bool PlusROM::initialize(ByteSpan image)
 
   // Host stored next, 0-terminated
   const auto hostNull = std::ranges::find(image.subspan(i), uInt8{0});
-  const size_t hostLen = static_cast<size_t>(hostNull - (image.begin() + i));
+  const size_t hostLen = SZT(hostNull - (image.begin() + i));
   const string host(reinterpret_cast<const char*>(image.data() + i), hostLen);
   i += hostLen;
 
@@ -246,18 +259,16 @@ bool PlusROM::initialize(ByteSpan image)
 bool PlusROM::peekHotspot(uInt16 address, uInt8& value)
 {
 #ifdef HTTP_LIB_SUPPORT
-  if(myCart.hotspotsLocked()) return false;
-
-  switch(address & 0x1FFF)
+  switch(address & 0x1FFFU)
   {
     // invalid reads from write addresses
     case WRITE_TO_BUFFER:     // Write byte to Tx buffer
-      myTxBuffer[myTxPos++] = address & 0xff; // TODO: value is undetermined
+      myTxBuffer[myTxPos++] = address & 0xffU; // TODO: value is undetermined
       break;
 
     case WRITE_SEND_BUFFER:   // Write byte to Tx buffer and send to backend
                               // (and receive into Rx buffer)
-      myTxBuffer[myTxPos++] = address & 0xff; // TODO: value is undetermined
+      myTxBuffer[myTxPos++] = address & 0xffU; // TODO: value is undetermined
       send();
       break;
 
@@ -284,9 +295,7 @@ bool PlusROM::peekHotspot(uInt16 address, uInt8& value)
 bool PlusROM::pokeHotspot(uInt16 address, uInt8 value)
 {
 #ifdef HTTP_LIB_SUPPORT
-  if(myCart.hotspotsLocked()) return false;
-
-  switch(address & 0x1FFF)
+  switch(address & 0x1FFFU)
   {
     // valid writes
     case WRITE_TO_BUFFER:     // Write byte to Tx buffer
@@ -380,8 +389,8 @@ bool PlusROM::isValidHost(string_view host)
     return false;
 
   // Each dot-separated label must be 1..63 characters (RFC 1035)
-  size_t start = 0;
-  for(size_t i = 0; i <= host.size(); ++i)
+  auto start = 0UZ;
+  for(auto i = 0UZ; i <= host.size(); ++i)
   {
     if(i == host.size() || host[i] == '.')
     {
@@ -410,11 +419,11 @@ void PlusROM::send()
   switch(myRequest->getState())
   {
     case PlusROMRequest::State::pending:
-      myMsgCallback("Ignoring new PlusROM request made while another is pending");
+      myMessages->show("Ignoring new PlusROM request made while another is pending");
       return;
 
     case PlusROMRequest::State::created:
-      myMsgCallback("Ignoring new PlusROM request made while another is ready to be sent");
+      myMessages->show("Ignoring new PlusROM request made while another is ready to be sent");
       return;
 
     case PlusROMRequest::State::done:
@@ -446,19 +455,19 @@ void PlusROM::send()
     // The lambda will retain a copy of the shared_ptr that is alive as long
     // as the thread is running. Thus, the request can only be destructed once
     // the thread has finished, and we can safely evict it from the class at
-    // any time. The callback is captured by value so the thread doesn't
+    // any time. The same goes for the message callback, so the thread doesn't
     // depend on 'this' remaining alive.
-    std::thread thread([msgCallback = myMsgCallback](const shared_ptr<PlusROMRequest>& request)
+    std::thread thread([messages = myMessages](const shared_ptr<PlusROMRequest>& request)
     {
       request->execute();
       switch(request->getState())
       {
         case PlusROMRequest::State::failed:
-          msgCallback("PlusROM data sending failed!");
+          messages->show("PlusROM data sending failed!");
           break;
 
         case PlusROMRequest::State::done:
-          msgCallback("PlusROM data sent successfully");
+          messages->show("PlusROM data sent successfully");
           break;
 
         default:
@@ -478,11 +487,11 @@ void PlusROM::receive()
   switch(myRequest->getState())
   {
     case PlusROMRequest::State::failed:
-      myMsgCallback("PlusROM data receiving failed!");
+      myMessages->show("PlusROM data receiving failed!");
       break;
     case PlusROMRequest::State::done:
     {
-      myMsgCallback("PlusROM data received successfully");
+      myMessages->show("PlusROM data received successfully");
       // Request has finished successfully; consume the response.
       const ByteSpan response = myRequest->getResponse();
 
@@ -511,7 +520,7 @@ ByteArray PlusROM::getReceive() const
 {
   const uInt8 rxReadPos = myRxReadPos != myRxWritePos ? myRxReadPos : myLastRxReadPos;
   ByteArray arr;
-  arr.reserve(static_cast<uInt8>(myRxWritePos - rxReadPos));  // wrapping subtraction gives correct count
+  arr.reserve(U8(myRxWritePos - rxReadPos));  // wrapping subtraction gives correct count
 
   // uInt8 index wraps past 255 back to 0 intentionally
   for(uInt8 i = rxReadPos; i != myRxWritePos; ++i)

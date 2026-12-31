@@ -95,12 +95,12 @@ class CompuMateCassette
     bool isPlaying() const { return myCasStartCycle != UINT64_MAX; }
 
     /**
-      Arm FSK recording.  The expected save size is derived from any
-      previously loaded cassette data (0x804 if that was the loaded size;
-      0x604 otherwise).  Decoded bytes update myCasData in place; bytes
-      that fail to decode retain their loaded values.
+      Arm FSK recording.  The ROM saves 0x804 bytes from the graphics
+      screen and 0x604 otherwise, so the caller passes which one to expect.
+      Decoded bytes update myCasData in place; bytes that fail to decode
+      retain their loaded values.
     */
-    void startRecord();
+    void startRecord(ConsoleTiming timing, bool extended);
 
     /**
       Called by CartCM whenever SWCHA bit 6 (D6, audio-out/CLK) transitions.
@@ -130,6 +130,7 @@ class CompuMateCassette
     bool save(const FSNode& destFile);
 
   private:
+    void setTiming(ConsoleTiming timing);
     void finalizeSaveByte();
     void finalizeSave();
 

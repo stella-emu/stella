@@ -94,19 +94,37 @@ class Cartridge3E : public CartridgeEnhanced
     */
     string name() const override { return "Cartridge3E"; }
 
+    bool supportsSaveDisassembly() const override { return true; }
+
   #ifdef DEBUGGER_SUPPORT
     /**
       Get debugger widget responsible for accessing the inner workings
       of the cart.
     */
     CartDebugWidget* debugWidget(GuiObject* boss, const GUI::Font& lfont,
-        const GUI::Font& nfont, int x, int y, int w, int h) override
+        const GUI::Font& nfont) override
     {
-      return new Cartridge3EWidget(boss, lfont, nfont, x, y, w, h, *this);
+      return new Cartridge3EWidget(boss, lfont, nfont, *this);
     }
   #endif
 
-    uInt16 hotspot() const override { return 0x013F; } // mirrors outside ZP area
+    /**
+      Get the byte at the specified address
+
+      @return The byte at the specified address
+    */
+    uInt8 peek(uInt16 address) override;
+    uInt8 peekOob(uInt16 address) override;
+
+    /**
+      Change the byte at the specified address to the given value
+
+      @param address The address where the value should be stored
+      @param value The value to be stored at the address
+      @return  True if the poke changed the device address space, else false
+    */
+    bool poke(uInt16 address, uInt8 value) override;
+    bool pokeOob(uInt16 address, uInt8 value) override;
 
   private:
     bool checkSwitchBank(uInt16 address, uInt8 value) override;
@@ -119,7 +137,7 @@ class Cartridge3E : public CartridgeEnhanced
     static constexpr uInt16 RAM_BANKS = 32;
 
     // RAM size
-    static constexpr size_t RAM_SIZE = RAM_BANKS << (BANK_SHIFT - 1); // = 32K = 0x8000;
+    static constexpr size_t RAM_SIZE = U32(RAM_BANKS) << U32(BANK_SHIFT - 1); // = 32K = 0x8000;
 
     // Write port for extra RAM is at high address
     static constexpr bool RAM_HIGH_WP = true;

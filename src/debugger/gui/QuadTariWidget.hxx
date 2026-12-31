@@ -18,23 +18,38 @@
 #ifndef QUADTARI_WIDGET_HXX
 #define QUADTARI_WIDGET_HXX
 
+class QuadTari;
+
 #include "Control.hxx"
 #include "ControllerWidget.hxx"
 
 class QuadTariWidget: public ControllerWidget
 {
   public:
-    QuadTariWidget(GuiObject* boss, const GUI::Font& font, int x, int y,
+    QuadTariWidget(GuiObject* boss, const GUI::Font& font,
                    Controller& controller);
     ~QuadTariWidget() override = default;
 
     void loadConfig() override;
 
-  private:
-    StaticTextWidget* myPointer{nullptr};
+    // Point the embedded widgets at a rebuilt QuadTari's controllers;
+    // false if either embedded controller type has changed
+    bool rebindEmbedded(const QuadTari& qt);
 
-    void addController(GuiObject* boss, int x, int y,
-                       Controller& controller, bool second);
+  protected:
+    // The two embedded controllers side by side, with the active-controller
+    // pointer between them; the row lays each of them out via its own setArea()
+    void layoutContent(GUI::BoxLayout& col) override;
+
+  private:
+    ControllerWidget* addController(GuiObject* boss, Controller& controller,
+                                    bool second);
+
+    LabelWidget* myPointer{nullptr};
+    ControllerWidget* myFirst{nullptr};
+    ControllerWidget* mySecond{nullptr};
+    // The embedded controller types the two widgets were built for
+    Controller::Type myFirstType{}, mySecondType{};
 
     // Following constructors and assignment operators not supported
     QuadTariWidget() = delete;

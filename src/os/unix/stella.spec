@@ -1,5 +1,5 @@
 %define name    stella
-%define version 7.0
+%define version 8.0
 %define rel     1
 
 %define enable_sound 1
@@ -100,6 +100,9 @@ rm -rf $RPM_BUILD_DIR/%{name}-%{version}
 %_datadir/icons/large/%{name}.png
 
 %changelog
+* Fri Jan 15 2027 Stephen Anthony <sa666666@gmail.com> 8.0-1
+- Version 8.0 release
+
 * Sat Oct 5 2024 Stephen Anthony <sa666666@gmail.com> 7.0-1
 - Version 7.0 release
 

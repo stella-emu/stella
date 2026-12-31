@@ -79,6 +79,9 @@ class CartridgeAR : public Cartridge
     static constexpr size_t RAM_SIZE  = 3 * BANK_SIZE;
     static constexpr size_t LOAD_SIZE = 8448;
 
+    static constexpr uInt16 BANK_COUNT = 4;  // RAM banks 0-2, then the ROM
+    static constexpr uInt16 ROM_BANK   = 3;
+
   public:
     /**
       Create a new cartridge using the specified image and size
@@ -91,21 +94,26 @@ class CartridgeAR : public Cartridge
 
     /**
       Create a new cartridge for sound-load mode.  The caller supplies the
-      real Supercharger BIOS ROM (exactly 2K) and pre-conditioned mono PCM
-      samples decoded from a WAV or MP3 file.  The BIOS receives tape bits
-      via the $1FF9 register, timed to the emulated CPU clock.
+      real NTSC and PAL Supercharger BIOS ROMs (exactly 2K each) and
+      pre-conditioned mono PCM samples decoded from a WAV or MP3 file.  The
+      BIOS matching the console's display format is installed on each reset.
+      The BIOS receives tape bits via the $1FF9 register, timed to the
+      emulated CPU clock.
 
-      @param biosImage  Span of the 2K Supercharger BIOS ROM
+      @param ntscBios   Span of the 2K NTSC Supercharger BIOS ROM
+      @param palBios    Span of the 2K PAL Supercharger BIOS ROM
       @param pcmData    Conditioned mono PCM samples (threshold 0.0)
       @param sampleRate Audio sample rate of pcmData (Hz)
       @param tapeStarts Sample offset in pcmData where each tape begins (the
                         first element is 0); its size is the number of tapes
+      @param loadLog    Human-readable log of the tape(s) CartCreator located
+                        and concatenated, shown verbatim by the debugger widget
       @param md5        The md5sum of the source audio file
       @param settings   A reference to the various settings (read-only)
     */
-    CartridgeAR(ByteSpan biosImage, vector<float> pcmData, uInt32 sampleRate,
-                vector<size_t> tapeStarts, string_view md5,
-                const Settings& settings);
+    CartridgeAR(ByteSpan ntscBios, ByteSpan palBios, vector<float> pcmData,
+                uInt32 sampleRate, vector<size_t> tapeStarts, string loadLog,
+                string_view md5, const Settings& settings);
     ~CartridgeAR() override = default;
 
   public:
@@ -123,12 +131,14 @@ class CartridgeAR : public Cartridge
     void install(System& system) override;
 
     /**
-      Install pages for the specified bank in the system.
+      Install pages for the specified bank in the system.  The hardware only
+      supports some pairs of banks, so the other segment may change as well.
 
       @param bank     The bank that should be installed in the system
       @param segment  The segment the bank should be using
 
-      @return  true, if bank has changed
+      @return  true, if bank has changed; false if it is already installed, or
+               can't be used in that segment (ROM in the lower one)
     */
     bool bank(uInt16 bank, uInt16 segment = 0) override;
 
@@ -140,9 +150,20 @@ class CartridgeAR : public Cartridge
     uInt16 getBank(uInt16 address = 0) const override;
 
     /**
-      Query the number of banks supported by the cartridge.
+      Query the number of banks supported by the cartridge.  The RAM banks
+      are included, since that is where the code runs.
     */
-    uInt16 romBankCount() const override;
+    uInt16 romBankCount() const override { return BANK_COUNT; }
+
+    /**
+      Get the number of segments supported by the cartridge.
+    */
+    uInt16 segmentCount() const override { return 2; }
+
+    /**
+      Get the default startup bank; the BIOS always starts from ROM.
+    */
+    uInt16 startBank() const override { return ROM_BANK; }
 
     /**
       Get the size of a bank.
@@ -150,7 +171,14 @@ class CartridgeAR : public Cartridge
       @param bank  The bank to get the size for
       @return  The bank's size
     */
-    uInt16 bankSize(uInt16 bank) const override { return static_cast<uInt16>(4_KB); }
+    uInt16 bankSize(uInt16 bank) const override { return U16(BANK_SIZE); }
+
+    /**
+      Get what is currently mapped into the cart's address space.
+
+      @return  The windows, sorted by address, without gaps or overlaps
+    */
+    AddressWindows addressWindows() const override;
 
     /**
       Patch the cartridge ROM.
@@ -166,7 +194,7 @@ class CartridgeAR : public Cartridge
 
       @return  A const span to the internal ROM image data
     */
-    ByteSpan getImage() const override;
+    ByteSpan getImage(ImageScope scope = ImageScope::FULL) const override;
 
     /**
       Save the current state of this cart to the given Serializer.
@@ -191,15 +219,35 @@ class CartridgeAR : public Cartridge
     */
     string name() const override { return "CartridgeAR"; }
 
+    /**
+      A sound-load tape shows only the BIOS screen until the game is loaded,
+      so its early frames say nothing about the game's format.
+    */
+    bool canAutodetectFormat() const override { return !myIsSoundLoad; }
+
   #ifdef DEBUGGER_SUPPORT
+    /**
+      Get the address (without mirrors) of a byte which isn't mapped currently.
+
+      @param source  Either PROGRAM or RAM
+      @param offset  The offset within the source
+      @return  The read/write addresses; not valid if there are none or several
+    */
+    Common::RwAddress unmappedAddress(WindowSource source, uInt32 offset) const override;
+
+    /**
+      The pages of this cart have no counters, so the banks don't either.
+    */
+    Device::AccessCounter getBankAccessCounter(uInt16, uInt16) const override { return 0; }
+
     /**
       Get debugger widget responsible for accessing the inner workings
       of the cart.
     */
     CartDebugWidget* debugWidget(GuiObject* boss, const GUI::Font& lfont,
-        const GUI::Font& nfont, int x, int y, int w, int h) override
+        const GUI::Font& nfont) override
     {
-      return new CartridgeARWidget(boss, lfont, nfont, x, y, w, h, *this);
+      return new CartridgeARWidget(boss, lfont, nfont, *this);
     }
 
     /**
@@ -207,14 +255,22 @@ class CartridgeAR : public Cartridge
 
       @param address  The address to query
     */
-    Device::AccessFlags getAccessFlags(uInt16 address) const override;
+    Device::AccessType getAccessFlags(uInt16 address) const override;
     /**
       Change the given address to use the given access flags.
 
       @param address  The address to modify
       @param flags    A bitfield of AccessType directives for the given address
     */
-    void setAccessFlags(uInt16 address, Device::AccessFlags flags) override;
+    void setAccessFlags(uInt16 address, Device::AccessType flags) override;
+    /**
+      Increase the given address's access counter.  Writes aren't counted here,
+      since the cart ignores them; see handleHotspot() for how it stores data.
+
+      @param address The address to modify
+      @param flag    One flag indicating the kind of access (e.g. CODE, DATA, WRITE)
+    */
+    void increaseAccessCounter(uInt16 address, AccessType flag = NONE) override;
   #endif
 
   public:
@@ -232,6 +288,7 @@ class CartridgeAR : public Cartridge
       @return The byte at the specified address
     */
     uInt8 peek(uInt16 address) override;
+    uInt8 peekOob(uInt16 address) override;
 
     /**
       Change the byte at the specified address to the given value
@@ -241,6 +298,7 @@ class CartridgeAR : public Cartridge
       @return  True if the poke changed the device address space, else false
     */
     bool poke(uInt16 address, uInt8 value) override;
+    bool pokeOob(uInt16 address, uInt8 value) override;
 
   private:
     // Handle a change to the bank configuration
@@ -270,7 +328,7 @@ class CartridgeAR : public Cartridge
     // address, selecting the lower ($F000-$F7FF) or upper ($F800-$FFFF) 2K
     // window's currently-mapped bank offset
     size_t imageIndex(uInt16 address) const {
-      return (address & 0x07FF) + myImageOffset[(address & 0x0800) ? 1 : 0];
+      return (address & 0x07FFU) + myImageOffset[(address & 0x0800U) ? 1 : 0];
     }
 
   private:
@@ -313,7 +371,7 @@ class CartridgeAR : public Cartridge
     // Indicates if a write is pending or not
     bool myWritePending{false};
 
-    // Indicates which bank is currently active
+    // The current 5-bit bank configuration (not a bank number)
     uInt16 myCurrentBank{0};
 
     // Sound-load mode: PCM samples streamed to the real BIOS via $1FF9
@@ -322,6 +380,12 @@ class CartridgeAR : public Cartridge
     // Precomputed ratio: sampleRate / cpuFreq; avoids repeated division in peek()
     double myPCMSamplesPerCycle{0.0};
     bool myIsSoundLoad{false};
+    // Sound-load mode: real NTSC and PAL BIOS ROMs, one installed per reset
+    std::array<std::array<uInt8, BANK_SIZE>, 2> myBIOS{};
+    // Sound-load mode: tape(s) located/concatenated (CartCreator) plus
+    // playback start/exhaustion events (peek()/finalizeSoundLoad()), appended
+    // as they occur; shown verbatim by the debugger widget
+    string myLoadLog;
     // CPU cycle when tape playback began (latched after play-delay expires)
     uInt64 myPCMStartCycle{0};
     bool myPCMStarted{false};

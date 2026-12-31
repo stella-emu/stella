@@ -72,6 +72,11 @@ class KidVid : public Controller
     void update() override;
 
     /**
+      Stop any tape audio still playing.
+    */
+    void close() override;
+
+    /**
       Saves the current state of this controller to the given Serializer.
 
       @param out The serializer device to save to.
@@ -95,6 +100,10 @@ class KidVid : public Controller
   private:
     // Get name of the current sample file
     string getFileName() const;
+
+    // Path into KidVidAudio.zip in the base directory, holding the current
+    // tape's sample files; empty if they aren't found
+    string sampleDir() const;
 
     // Map myTape (1-4) + myGame to an index
     uInt32 tapeIndex() const;

@@ -18,7 +18,6 @@
 #include "OSystem.hxx"
 #include "Serializer.hxx"
 #include "System.hxx"
-#include "TimerManager.hxx"
 #include "CartCTY.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -28,18 +27,19 @@ CartridgeCTY::CartridgeCTY(ByteSpan image, string_view md5,
 {
   // Copy the ROM image into my buffer
   const size_t size = image.size();
-  std::copy_n(image.data(), std::min(32_KB, size), myImage.data());
+  std::copy_n(image.data(), std::min(myImage.size(), size), myImage.data());
   createRomAccessArrays(32_KB);
 
-  // Default to no tune data in case user is utilizing an old ROM
-  myTuneData.fill(0);
-
-  // Extract tune data if it exists
-  if(size > 32_KB)
-    std::copy_n(image.data() + 32_KB, size - 32_KB, myTuneData.begin());
+  // Subspan for the tune data, which is empty for old 32K ROMs
+  myTuneData = ByteSpan{myImage}.subspan(32_KB);
 
   // Subspan pointing to the first tune
   myFrequencyImage = myTuneData;
+
+  // Store image scopes to be accessible by getImage()
+  myImageScopes[ImageScope::FULL] =
+    ByteSpan{myImage}.first(std::clamp(size, 32_KB, myImage.size()));
+  myImageScopes[ImageScope::PROGRAM] = ByteSpan{myImage}.first(32_KB);
 
   myMusicCounters.fill(0);
   myMusicFrequencies.fill(0);
@@ -100,13 +100,8 @@ void CartridgeCTY::install(System& system)
 uInt8 CartridgeCTY::peek(uInt16 address)
 {
   const uInt16 peekAddress = address;
-  address &= 0x0FFF;
+  address &= 0x0FFFU;
   const uInt8 peekValue = myImage[myBankOffset + address];
-
-  // In debugger/bank-locked mode, we ignore all hotspots and in general
-  // anything that can change the internal state of the cart
-  if(hotspotsLocked())
-    return peekValue;
 
   // Check for aliasing to 'LDA #$F2'
   if(myLDAimmediate && peekValue == 0xF2)
@@ -126,10 +121,10 @@ uInt8 CartridgeCTY::peek(uInt16 address)
      lsl     r2, r2, #2
     */
 
-    i = myMusicCounters[0] >> 31;
-    i = i + (myMusicCounters[1] >> 31);
-    i = i + (myMusicCounters[2] >> 31);
-    i <<= 2;
+    i = myMusicCounters[0] >> 31U;
+    i = i + (myMusicCounters[1] >> 31U);
+    i = i + (myMusicCounters[2] >> 31U);
+    i <<= 2U;
 
     return i;
 
@@ -150,13 +145,13 @@ uInt8 CartridgeCTY::peek(uInt16 address)
       case 0x00:  // Error code after operation
         return myRAM[0];
       case 0x01:  // Get next Random Number (8-bit LFSR)
-        myRandomNumber = ((myRandomNumber & (1<<10)) ? 0x10adab1e: 0x00) ^
-                         ((myRandomNumber >> 11) | (myRandomNumber << 21));
-        return myRandomNumber & 0xFF;
+        myRandomNumber = ((myRandomNumber & (1U<<10U)) ? 0x10adab1eU: 0x00U) ^
+                         ((myRandomNumber >> 11U) | (myRandomNumber << 21U));
+        return myRandomNumber & 0xFFU;
       case 0x02:  // Get Tune position (low byte)
-        return myTunePosition & 0xFF;
+        return myTunePosition & 0xFFU;
       case 0x03:  // Get Tune position (high byte)
-        return (myTunePosition >> 8) & 0xFF;
+        return (U32(myTunePosition) >> 8U) & 0xFFU;
       default:
         return myRAM[address];
     }
@@ -190,10 +185,16 @@ uInt8 CartridgeCTY::peek(uInt16 address)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 CartridgeCTY::peekOob(uInt16 address)
+{
+  return myImage[myBankOffset + (address & 0x0FFFU)];
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeCTY::poke(uInt16 address, uInt8 value)
 {
   const uInt16 pokeAddress = address;
-  address &= 0x0FFF;
+  address &= 0x0FFFU;
 
   if(address < 0x0040)  // Write port is at $1000 - $103F (64 bytes)
   {
@@ -248,20 +249,28 @@ bool CartridgeCTY::poke(uInt16 address, uInt8 value)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool CartridgeCTY::pokeOob(uInt16 address, uInt8 value)
+{
+  // The registers and RAM can be changed by the user, but skip the hotspots
+  return (address & 0x0FFFU) < 0x0040 && poke(address, value);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeCTY::bank(uInt16 bank, uInt16)
 {
-  if(hotspotsLocked()) return false;
-
   // Remember what bank we're in
-  myBankOffset = bank << 12;
+  // Constrain to a valid bank so a corrupt bank value (e.g. from a
+  // tampered save state) can never offset myImage[] out of bounds
+  myBankOffset = (U32(bank) % romBankCount()) << 12U;
 
   // Setup the page access methods for the current bank
   System::PageAccess access(this, System::PageAccessType::READ);
   for(uInt16 addr = 0x1080; addr < 0x2000; addr += System::PAGE_SIZE)
   {
-    access.romAccessBase = &myRomAccessBase[myBankOffset + (addr & 0x0FFF)];
-    access.romPeekCounter = &myRomAccessCounter[myBankOffset + (addr & 0x0FFF)];
-    access.romPokeCounter = &myRomAccessCounter[myBankOffset + (addr & 0x0FFF) + myAccessSize];
+    access.romAccessBase = &myRomAccessBase[myBankOffset + (addr & 0x0FFFU)];
+    access.romCodePeekCounter = &myRomCodePeekCounter[myBankOffset + (addr & 0x0FFFU)];
+    access.romDataPeekCounter = &myRomDataPeekCounter[myBankOffset + (addr & 0x0FFFU)];
+    access.romPokeCounter = &myRomPokeCounter[myBankOffset + (addr & 0x0FFFU)];
     mySystem->setPageAccess(addr, access);
   }
   return myBankChanged = true;
@@ -270,7 +279,7 @@ bool CartridgeCTY::bank(uInt16 bank, uInt16)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt16 CartridgeCTY::getBank(uInt16) const
 {
-  return myBankOffset >> 12;
+  return myBankOffset >> 12U;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -280,27 +289,36 @@ uInt16 CartridgeCTY::romBankCount() const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Cartridge::AddressWindows CartridgeCTY::addressWindows() const
+{
+  using enum WindowSource;
+
+  // The first 4 addresses of both RAM ports are registers
+  return {
+    {0x1000, 0x04},
+    {0x1004, 0x3C, RAM, 4, false, true},
+    {0x1040, 0x04},
+    {0x1044, 0x3C, RAM, 4, true, false},
+    {0x1080, 0xF80, PROGRAM, myBankOffset + 0x80U, true, false}
+  };
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeCTY::patch(uInt16 address, uInt8 value)
 {
-  address &= 0x0FFF;
+  address &= 0x0FFFU;
 
   if(address < 0x0080)
   {
     // Normally, a write to the read port won't do anything
     // However, the patch command is special in that ignores such
     // cart restrictions
-    myRAM[address & 0x003F] = value;
+    myRAM[address & 0x003FU] = value;
   }
   else
     myImage[myBankOffset + address] = value;
 
   return myBankChanged = true;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-ByteSpan CartridgeCTY::getImage() const
-{
-  return myImage;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -320,6 +338,7 @@ bool CartridgeCTY::save(Serializer& out) const
     out.putIntArray(myMusicCounters);
     out.putIntArray(myMusicFrequencies);
     out.putLong(myFrequencyImage.data() - myTuneData.data());
+    out.putLong(myRamAccessTimeout);
   }
   catch(...)
   {
@@ -347,7 +366,20 @@ bool CartridgeCTY::load(Serializer& in)
     myFractionalClocks = in.getDouble();
     in.getIntArray(myMusicCounters);
     in.getIntArray(myMusicFrequencies);
-    myFrequencyImage = ByteSpan{myTuneData}.subspan(in.getLong());
+
+    // Validate the tune offset from the save file before indexing myTuneData;
+    // a corrupt offset would otherwise build an out-of-bounds subspan.  A valid
+    // tune is always 4K and 4K-aligned, so require a full tune to remain
+    const uInt64 tuneOffset = in.getLong();
+    if(tuneOffset > myTuneData.size() - 4_KB)
+      return false;
+    myFrequencyImage = ByteSpan{myTuneData}.subspan(tuneOffset);
+
+    // Guard the tune position so note indexing stays within the current tune
+    if((SZT(myTunePosition) + 1) * 3 > myFrequencyImage.size())
+      myTunePosition = 0;
+
+    myRamAccessTimeout = in.getLong();
   }
   catch(...)
   {
@@ -383,21 +415,19 @@ uInt8 CartridgeCTY::ramReadWrite()
        1 s for write).
   */
 
-  if(hotspotsLocked()) return 0xff;
-
   // First access sets the timer
   if(myRamAccessTimeout == 0)
   {
     // Opcode and value in form of XXXXYYYY (from myOperationType), where:
     //    XXXX = index and YYYY = operation
-    const uInt8 index = myOperationType >> 4;
-    switch(myOperationType & 0xf)
+    const uInt8 index = myOperationType >> 4U;
+    switch(myOperationType & 0xfU)
     {
       case 1:  // Load tune (index = tune)
         if(index < 7)
         {
           // Add 0.5 s delay for read
-          myRamAccessTimeout = TimerManager::getTicks() + 500000;
+          myRamAccessTimeout = mySystem->cycles() + U64(myClockRate / 2);
           loadTune(index);
         }
         break;
@@ -405,7 +435,7 @@ uInt8 CartridgeCTY::ramReadWrite()
         if(index < 4)
         {
           // Add 0.5 s delay for read
-          myRamAccessTimeout = TimerManager::getTicks() + 500000;
+          myRamAccessTimeout = mySystem->cycles() + U64(myClockRate / 2);
           loadScore(index);
         }
         break;
@@ -413,13 +443,13 @@ uInt8 CartridgeCTY::ramReadWrite()
         if(index < 4)
         {
           // Add 1 s delay for write
-          myRamAccessTimeout = TimerManager::getTicks() + 1000000;
+          myRamAccessTimeout = mySystem->cycles() + U64(myClockRate);
           saveScore(index);
         }
         break;
       case 4:  // Wipe all score tables
         // Add 1 s delay for write
-        myRamAccessTimeout = TimerManager::getTicks() + 1000000;
+        myRamAccessTimeout = mySystem->cycles() + U64(myClockRate);
         wipeAllScores();
         break;
 
@@ -427,22 +457,22 @@ uInt8 CartridgeCTY::ramReadWrite()
         break;
     }
     // Bit 6 is 1, busy
-    return myImage[myBankOffset + 0xFF4] | 0x40;
+    return myImage[myBankOffset + 0xFF4] | 0x40U;
   }
   else
   {
     // Have we reached the timeout value yet?
-    if(TimerManager::getTicks() >= myRamAccessTimeout)
+    if(mySystem->cycles() >= myRamAccessTimeout)
     {
       myRamAccessTimeout = 0;  // Turn off timer
       myRAM[0] = 0;            // Successful operation
 
       // Bit 6 is 0, ready/success
-      return myImage[myBankOffset + 0xFF4] & ~0x40;
+      return myImage[myBankOffset + 0xFF4] & ~0x40U;
     }
     else
       // Bit 6 is 1, busy
-      return myImage[myBankOffset + 0xFF4] | 0x40;
+      return myImage[myBankOffset + 0xFF4] | 0x40U;
   }
 }
 
@@ -452,7 +482,7 @@ void CartridgeCTY::loadTune(uInt8 index)
   // Each tune is offset by 4096 bytes
   // Instead of copying non-modifiable data around (as would happen on the
   // Harmony), we simply point to the appropriate tune
-  myFrequencyImage = ByteSpan{myTuneData}.subspan(index << 12);
+  myFrequencyImage = ByteSpan{myTuneData}.subspan(index << 12U);
 
   // Reset to beginning of tune
   myTunePosition = 0;
@@ -492,22 +522,31 @@ void CartridgeCTY::updateTune()
 //  beq     WaitAddrChangeA
 //  b       NewAddress
 
+  // Notes outside of the table are only found in invalid tune data
+  const auto frequency = [](uInt8 note) {
+    return note < ourFrequencyTable.size() ? ourFrequencyTable[note] : 0;
+  };
+
+  // Restart a tune without an end marker, instead of reading beyond the data
+  if((SZT(myTunePosition) + 1) * 3 > myFrequencyImage.size())
+    myTunePosition = 0;
+
   myTunePosition += 1;
   const uInt16 songPosition = (myTunePosition - 1) *3;
 
   uInt8 note = myFrequencyImage[songPosition + 0];
   if (note)
-    myMusicFrequencies[0] = ourFrequencyTable[note];
+    myMusicFrequencies[0] = frequency(note);
 
   note = myFrequencyImage[songPosition + 1];
   if (note)
-    myMusicFrequencies[1] = ourFrequencyTable[note];
+    myMusicFrequencies[1] = frequency(note);
 
   note = myFrequencyImage[songPosition + 2];
+  if (note)
+    myMusicFrequencies[2] = frequency(note);
   if (note == 1)
     myTunePosition = 0;
-  else
-    myMusicFrequencies[2] = ourFrequencyTable[note];
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -527,7 +566,7 @@ void CartridgeCTY::loadScore(uInt8 index)
     }
 
     // Grab 60B slice @ given index (first 4 bytes are ignored)
-    std::copy_n(scoreRAM.begin() + (index << 6) + 4, 60, myRAM.begin() + 4);
+    std::copy_n(scoreRAM.begin() + (index << 6U) + 4, 60, myRAM.begin() + 4);
   }
 }
 
@@ -549,7 +588,7 @@ void CartridgeCTY::saveScore(uInt8 index)
     }
 
     // Add 60B RAM to score table @ given index (first 4 bytes are ignored)
-    std::copy_n(myRAM.begin() + 4, 60, scoreRAM.begin() + (index << 6) + 4);
+    std::copy_n(myRAM.begin() + 4, 60, scoreRAM.begin() + (index << 6U) + 4);
 
     // Save score RAM
     serializer.rewind();
@@ -560,7 +599,7 @@ void CartridgeCTY::saveScore(uInt8 index)
     catch(...)
     {
       // Maybe add logging here that save failed?
-      cerr << name() << ": ERROR saving score table " << static_cast<int>(index) << '\n';
+      cerr << name() << ": ERROR saving score table " << I32(index) << '\n';
     }
   }
 }
@@ -589,13 +628,13 @@ void CartridgeCTY::wipeAllScores()
 FORCE_INLINE void CartridgeCTY::updateMusicModeDataFetchers()
 {
   // Calculate the number of cycles since the last update
-  const auto cycles = static_cast<uInt32>(mySystem->cycles() - myAudioCycles);
+  const auto cycles = U32(mySystem->cycles() - myAudioCycles);
   myAudioCycles = mySystem->cycles();
 
   // Calculate the number of CTY OSC clocks since the last update
   const double clocks = ((20000.0 * cycles) / myClockRate) + myFractionalClocks;
-  const auto wholeClocks = static_cast<uInt32>(clocks);
-  myFractionalClocks = clocks - static_cast<double>(wholeClocks);
+  const auto wholeClocks = U32(clocks);
+  myFractionalClocks = clocks - DBL(wholeClocks);
 
   // Let's update counters and flags of the music mode data fetchers
   if(wholeClocks > 0)

@@ -52,9 +52,9 @@ void CartridgeSB::install(System& system)
 bool CartridgeSB::checkSwitchBank(uInt16 address, uInt8)
 {
   // Switch banks if necessary
-  if((address & 0x1800) == 0x0800)
+  if((address & 0x1800U) == 0x0800)
   {
-    bank(address & (romBankCount() - 1));
+    bank(address & (romBankCount() - 1U));
     return true;
   }
   return false;
@@ -63,15 +63,15 @@ bool CartridgeSB::checkSwitchBank(uInt16 address, uInt8)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 CartridgeSB::peek(uInt16 address)
 {
-  address &= (0x17FF + romBankCount());
+  address &= (0x17FFU + romBankCount());
 
   checkSwitchBank(address, 0);
 
-  if(!(address & 0x1000))
+  if(!(address & 0x1000U))
   {
     // Because of the way we've set up accessing above, we can only
     // get here when the addresses are from 0x800 - 0xFFF
-    const int hotspot = ((address & 0x0F00) >> 8) - 8;
+    const int hotspot = ((address & 0x0F00U) >> 8U) - 8;
     return myHotSpotPageAccess[hotspot].device->peek(address);
   }
 
@@ -81,16 +81,36 @@ uInt8 CartridgeSB::peek(uInt16 address)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeSB::poke(uInt16 address, uInt8 value)
 {
-  address &= (0x17FF + romBankCount());
+  address &= (0x17FFU + romBankCount());
 
   checkSwitchBank(address, 0);
 
-  if(!(address & 0x1000))
+  if(!(address & 0x1000U))
   {
     // Because of the way we've set up accessing above, we can only
     // get here when the addresses are from 0x800 - 0xFFF
-    const int hotspot = ((address & 0x0F00) >> 8) - 8;
+    const int hotspot = ((address & 0x0F00U) >> 8U) - 8;
     myHotSpotPageAccess[hotspot].device->poke(address, value);
   }
+  return false;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 CartridgeSB::peekOob(uInt16 address)
+{
+  // Skip the hotspots; the TIA and RIOT need out-of-band accesses too
+  address &= (0x17FFU + romBankCount());
+
+  return (address & 0x1000U) ? 0 : myHotSpotPageAccess[((address & 0x0F00U) >> 8U) - 8].device->peekOob(address);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool CartridgeSB::pokeOob(uInt16 address, uInt8 value)
+{
+  address &= (0x17FFU + romBankCount());
+
+  if(!(address & 0x1000U))
+    myHotSpotPageAccess[((address & 0x0F00U) >> 8U) - 8].device->pokeOob(address, value);
+
   return false;
 }

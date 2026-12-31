@@ -69,6 +69,7 @@
 #include "CartX07.hxx"
 #include "CartELF.hxx"
 #include "MD5.hxx"
+#include "Logger.hxx"
 #include "Settings.hxx"
 
 #include "CartDetector.hxx"
@@ -88,7 +89,7 @@ namespace  // anonymous namespace, to keep these functions private
   */
   unique_ptr<Cartridge>
   createFromImage(ByteSpan image, Bankswitch::Type type, string_view md5,
-                  Settings& settings)
+                  const Settings& settings)
   {
     // We should know the cart's type by now so let's create it
     switch(type)
@@ -194,7 +195,10 @@ namespace  // anonymous namespace, to keep these functions private
     else  /* default */
       type = Bankswitch::Type::_4K;
 
-    return createFromImage(slice, type, md5, settings);
+    auto cartridge = createFromImage(slice, type, md5, settings);
+    cartridge->setFile(image, i * size);
+
+    return cartridge;
   }
 
   /**
@@ -203,7 +207,7 @@ namespace  // anonymous namespace, to keep these functions private
   */
   string_view stripCollectionPrefix(string_view stem)
   {
-    size_t p = 0;
+    auto p = 0UZ;
     while(p < stem.size() && std::isdigit(static_cast<unsigned char>(stem[p])))
       ++p;
     if(p > 0 && p + 2 < stem.size() && stem.substr(p, 3) == " - ")
@@ -240,9 +244,8 @@ namespace  // anonymous namespace, to keep these functions private
       while(nEnd < s.size() &&
             std::isdigit(static_cast<unsigned char>(s[nEnd]))) ++nEnd;
       const int num = BSPF::stoi(s.substr(nStart, nEnd - nStart));
-      // Return only the prefix before the token — the suffix can differ
-      // between companion tapes (e.g. per-side subtitles), so we must not
-      // include it in the comparison key.
+      // Return only the prefix before the token, since the suffix can differ between
+      // companion tapes (e.g. per-side subtitles)
       return {string{s.substr(0, pos)}, num};
     }
     return {"", 0};
@@ -331,7 +334,7 @@ namespace  // anonymous namespace, to keep these functions private
     const string& fullPath = firstTape.getPath();
     const string dirPath = fullPath.substr(0, fullPath.size() - fileName.size());
 
-    int seqEnd = static_cast<int>(stem.size()) - 1;
+    int seqEnd = I32(stem.size()) - 1;
     while(seqEnd >= 0)
     {
       if(!std::isdigit(static_cast<unsigned char>(stem[seqEnd])))
@@ -369,62 +372,98 @@ namespace  // anonymous namespace, to keep these functions private
 
   /**
     Create a CartridgeAR in sound-load mode from a WAV or MP3 tape file.
-    Locates the Supercharger BIOS ROM in baseDir, loads and concatenates all
-    companion tapes, and returns the ready-to-run cartridge.  Returns nullptr
+    Reads the NTSC and PAL Supercharger BIOS ROMs from SCBIOS.zip (beside the
+    tape, else in baseDir), loads and concatenates all companion tapes, and
+    returns the ready-to-run cartridge.  Returns nullptr
     if the file is not a WAV/MP3, the BIOS is missing, or PCM loading fails.
   */
   unique_ptr<Cartridge>
   createFromSoundLoad(const FSNode& file, string& md5,
-                      Settings& settings, const FSNode& baseDir)
+                      const Settings& settings, const FSNode& baseDir)
   {
     if(!file.hasExtension({".mp3", ".wav"}))
       return nullptr;
 
+    // Both BIOS images come from one ZIP, beside the tape or in the base dir
+    static constexpr string_view biosZip = "SCBIOS.zip";
     static constexpr std::array<string_view, 2> biosNames{
       "SUPERCHARGER_BIOS_NTSC.BIN", "SUPERCHARGER_BIOS_PAL.BIN"
     };
 
-    ByteArray biosData;
+    std::array<ByteArray, 2> bios;
+    string zipPath;
+  #ifdef ZIP_SUPPORT
     for(const FSNode& searchDir : { file.getParent(), baseDir })
     {
-      for(const auto& name : biosNames)
+      for(size_t i = 0; i < biosNames.size(); ++i)
       {
-        FSNode biosFile{searchDir};
-        biosFile /= name;
-        ByteArray tmp;
-        if(biosFile.isFile() && biosFile.read(tmp) == 2048)
-        {
-          biosData = std::move(tmp);
-          break;
-        }
+        FSNode biosFile{searchDir.getPath(), FSNode::ZipMode::Data};
+        biosFile /= biosZip;
+        biosFile /= biosNames[i];
+        if(ByteArray tmp; biosFile.isFile() && biosFile.read(tmp) == 2_KB)
+          bios[i] = std::move(tmp);
       }
-      if(!biosData.empty())
+      if(!bios[0].empty() || !bios[1].empty())
+      {
+        FSNode zipFile{searchDir};
+        zipFile /= biosZip;
+        zipPath = zipFile.getPath();
         break;
+      }
     }
+  #else
+    // Without ZIP support the path above would match loose files
+    Logger::error("CartCreator: Supercharger tapes need ZIP support\n");
+    throw std::runtime_error("Supercharger BIOS needs ZIP support");
+  #endif
 
-    if(biosData.empty())
+    if(bios[0].empty() && bios[1].empty())
     {
-      cerr << std::format(
+      Logger::error(std::format(
         "CartCreator: Supercharger BIOS not found in '{}' or '{}'\n"
-        " (searched for SUPERCHARGER_BIOS_NTSC.BIN, SUPERCHARGER_BIOS_PAL.BIN)\n",
-        file.getParent().getPath(), baseDir.getPath());
+        " (searched {} for {}, {})\n",
+        file.getParent().getPath(), baseDir.getPath(), biosZip,
+        biosNames[0], biosNames[1]));
       throw std::runtime_error("Supercharger BIOS not found");
     }
 
     auto [pcmData, sampleRate] = CartridgeAR::loadPCM(file);
     if(pcmData.empty())
     {
-      cerr << std::format("CartCreator: failed to load PCM from '{}'\n", file.getPath());
+      Logger::error(std::format("CartCreator: failed to load PCM from '{}'\n",
+                                file.getPath()));
       return nullptr;
     }
-    cerr << std::format("CartCreator: tape 1: '{}' ({} samples @ {} Hz)\n",
-                        file.getName(), pcmData.size(), sampleRate);
+
+    // Every message here also goes to the cart's own load log, which the
+    // debugger widget shows verbatim
+    string log;
+    const auto record = [&log](string_view msg) {
+      Logger::debug(std::format("CartCreator: {}\n", msg));
+      log += msg;
+      log += '\n';
+    };
+
+    record(std::format("BIOS: '{}'", zipPath));
+    // With only one image in the ZIP, it serves both formats
+    for(size_t i = 0; i < bios.size(); ++i)
+    {
+      if(bios[i].empty())
+      {
+        record(std::format("{} missing; using {} for both formats",
+                           biosNames[i], biosNames[1 - i]));
+        bios[i] = bios[1 - i];
+      }
+    }
+
+    record(std::format("tape 1: '{}' ({} samples @ {} Hz)",
+                       file.getName(), pcmData.size(), sampleRate));
 
     // Probe for sequentially-numbered companion tapes and concatenate them
     // with a ~2-second silence gap so the BIOS can sync to each in turn.
     const auto companions = findCompanionTapes(file);
     if(companions.empty())
-      cerr << "CartCreator: no companion tapes found\n";
+      record("no companion tapes found");
 
     // Sample offset in the PCM stream where each tape's data begins; the first
     // tape always starts at 0.  CartridgeAR uses these to capture each tape
@@ -436,28 +475,26 @@ namespace  // anonymous namespace, to keep these functions private
       auto [nextPCM, nextRate] = CartridgeAR::loadPCM(companion);
       if(nextPCM.empty() || nextRate != sampleRate)
       {
-        cerr << std::format(
-          "CartCreator: skipping companion tape '{}' (load failed or "
-          "sample rate mismatch)\n", companion.getName());
+        record(std::format("skipping companion tape '{}' (load failed or "
+                           "sample rate mismatch)", companion.getName()));
         break;
       }
-      const size_t silenceSamples = static_cast<size_t>(sampleRate) * 2;
+      const size_t silenceSamples = SZT(sampleRate) * 2;
       pcmData.reserve(pcmData.size() + silenceSamples + nextPCM.size());
       pcmData.insert(pcmData.end(), silenceSamples, 1.F);
       tapeStarts.push_back(pcmData.size());  // this tape begins after the silence
       pcmData.insert(pcmData.end(), nextPCM.begin(), nextPCM.end());
-      cerr << std::format("CartCreator: tape {}: '{}' ({} samples @ {} Hz)\n",
-                          tapeNum++, companion.getName(), nextPCM.size(), nextRate);
+      record(std::format("tape {}: '{}' ({} samples @ {} Hz)",
+                         tapeNum++, companion.getName(), nextPCM.size(), nextRate));
     }
-    cerr << std::format("CartCreator: total PCM stream: {} samples ({:.1f}s)\n",
-                        pcmData.size(),
-                        static_cast<double>(pcmData.size()) / sampleRate);
+    record(std::format("total PCM stream: {} samples ({:.1f}s)",
+                       pcmData.size(), DBL(pcmData.size()) / sampleRate));
 
     auto cart = std::make_unique<CartridgeAR>(
-      ByteSpan{biosData}, std::move(pcmData), sampleRate, std::move(tapeStarts),
-      md5, settings);
+      ByteSpan{bios[0]}, ByteSpan{bios[1]}, std::move(pcmData), sampleRate,
+      std::move(tapeStarts), std::move(log), md5, settings);
     // One 8448-byte load per tape, so the size matches the equivalent BIN
-    cart->setAbout(std::format("AR ({}K) ", cart->getImage().size() / 1_KB),
+    cart->setAbout(std::format("AR ({}K)", cart->getImage().size() / 1_KB),
                    "AR", "");
     return cart;
   }
@@ -490,9 +527,9 @@ unique_ptr<Cartridge> CartCreator::create(const FSNode& file, ByteSpan image,
   {
     detectedType = CartDetector::autodetectType(image);
     if(type != Bankswitch::Type::AUTO && type != detectedType)
-      cerr << "Auto-detection not consistent: "
-           << Bankswitch::typeToName(type) << ", "
-           << Bankswitch::typeToName(detectedType) << '\n';
+      Logger::error(std::format("Auto-detection not consistent: {}, {}\n",
+                                Bankswitch::typeToName(type),
+                                Bankswitch::typeToName(detectedType)));
 
     type = detectedType;
     autodetected = true;
@@ -546,6 +583,7 @@ unique_ptr<Cartridge> CartCreator::create(const FSNode& file, ByteSpan image,
 
     default:
       cartridge = createFromImage(image, detectedType, md5, settings);
+      cartridge->setFile(image);
       break;
   }
 
@@ -572,7 +610,7 @@ unique_ptr<Cartridge> CartCreator::create(const FSNode& file, ByteSpan image,
   const string detectedSuffix = showDetectedType
       ? std::format(" {}", detectedTypeName) : "";
 
-  const string about = std::format("{}{} ({}{}) ",
+  const string about = std::format("{}{} ({}{})",
       typeName, autodetected ? "*" : "", sizeStr, detectedSuffix);
 
   cartridge->setAbout(about, typeName, id);

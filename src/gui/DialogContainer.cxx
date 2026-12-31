@@ -20,6 +20,7 @@
 #include "ToolTip.hxx"
 #include "Stack.hxx"
 #include "EventHandler.hxx"
+#include "FBMessageHandler.hxx"
 #include "FrameBuffer.hxx"
 #include "FBSurface.hxx"
 #include "bspf.hxx"
@@ -27,12 +28,23 @@
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 DialogContainer::DialogContainer(OSystem& osystem)
-  : myOSystem{osystem}
+  : myOSystem{osystem},
+    myWindow{&osystem.frameBuffer().primaryWindow()}
 {
   S_DOUBLE_CLICK_DELAY = osystem.settings().getInt("mdouble");
   S_REPEAT_INITIAL_DELAY = osystem.settings().getInt("ctrldelay");
   setControllerRate(osystem.settings().getInt("ctrlrate"));
   reset();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+DialogContainer::~DialogContainer()
+{
+  // A companion container owns the window openSecondaryWindow() made for it.
+  // The derived class's dialogs, and with them their surfaces, are already
+  // gone by now
+  if(myOSystem.hasFrameBuffer() && myWindow->container == this)
+    myOSystem.frameBuffer().destroySecondaryWindow(*this);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -153,14 +165,20 @@ bool DialogContainer::baseDialogIsActive() const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool DialogContainer::repeatEnabled() const
+{
+  return !myDialogStack.empty() && myDialogStack.top()->repeatEnabled();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 int DialogContainer::addDialog(Dialog* d)
 {
-  const Common::Rect& r = myOSystem.frameBuffer().imageRect();
-  const uInt32 scale = myOSystem.frameBuffer().hidpiScaleFactor();
+  const Common::Rect& r = FrameBuffer::imageRect(*myWindow);
+  const uInt32 scale = myOSystem.frameBuffer().hidpiScaleFactor(*myWindow);
 
-  if(static_cast<uInt32>(d->getWidth()  * scale) > r.w() ||
-     static_cast<uInt32>(d->getHeight() * scale) > r.h())
-    myOSystem.frameBuffer().showTextMessage(
+  if(U32(d->getWidth()  * scale) > r.w() ||
+     U32(d->getHeight() * scale) > r.h())
+    myWindow->msgHandler->showText(
       "Unable to show dialog box; FIX THE CODE", MessagePosition::BottomCenter, true);
   else
   {
@@ -171,7 +189,7 @@ int DialogContainer::addDialog(Dialog* d)
     d->setDirty();
     myDialogStack.push(d);
   }
-  return static_cast<int>(myDialogStack.size());
+  return I32(myDialogStack.size());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -184,9 +202,42 @@ void DialogContainer::removeDialog()
   #endif
     myDialogStack.pop();
 
-    // Inform the frame buffer that it has to render all surfaces
-    myOSystem.frameBuffer().setPendingRender();
+    FrameBuffer::setPendingRender(*myWindow);
   }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void DialogContainer::requestResize()
+{
+  // Re-flow every dialog in the stack for the new window size
+  myDialogStack.applyAll([](Dialog*& d) { d->relayout(); });
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void DialogContainer::relayout()
+{
+  myDialogStack.applyAll([](Dialog*& d) { d->relayout(); });
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void DialogContainer::refreshFont()
+{
+  // Re-font every registered dialog, open or not; relayout() no-ops while hidden,
+  // so a closed dialog just has its metrics ready for when it is next shown
+  for(auto* d: myAllDialogs)
+    d->refreshFont();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void DialogContainer::registerDialog(Dialog* d)
+{
+  myAllDialogs.push_back(d);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void DialogContainer::deregisterDialog(const Dialog* d)
+{
+  std::erase(myAllDialogs, d);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -344,7 +395,7 @@ void DialogContainer::handleJoyBtnEvent(int stick, int button, bool pressed)
       myCurrentButtonDown.stick = stick;
       myCurrentButtonDown.button = button;
       myButtonRepeatTime = myTime + (activeDialog->repeatEnabled() ? S_REPEAT_INITIAL_DELAY : S_REPEAT_NONE);
-      myButtonLongPressTime = myTime + S_LONG_PRESS_DELAY;
+      myButtonLongPressTime = myTime + (activeDialog->repeatEnabled() ? S_LONG_PRESS_DELAY : S_REPEAT_NONE);
 
       activeDialog->handleJoyDown(stick, button);
     }
@@ -423,6 +474,8 @@ void DialogContainer::handleJoyHatEvent(int stick, int hat, JoyHatDir hdir, int 
     myCurrentHatDown.hdir = hdir;
     myHatRepeatTime = myTime + (activeDialog->repeatEnabled() ? S_REPEAT_INITIAL_DELAY : S_REPEAT_NONE);
   }
+  if(hdir != JoyHatDir::CENTER)
+    myIgnoreButtonUp = true; // prevent button released events
   activeDialog->handleJoyHat(stick, hat, hdir, button);
 }
 
@@ -431,6 +484,13 @@ void DialogContainer::handleEvent(Event::Type event)
 {
   if(myDialogStack.empty())
     return;
+
+  // A reload concerns all open dialogs
+  if(event == Event::UIReload)
+  {
+    myDialogStack.applyAll([event](Dialog*& d) { d->handleEvent(event); });
+    return;
+  }
 
   // Send the event to the dialog box on the top of the stack
   Dialog* activeDialog = myDialogStack.top();
@@ -447,4 +507,26 @@ void DialogContainer::reset()
   myCurrentHatDown    = { -1, -1, JoyHatDir::CENTER };
 
   myLastClick = { 0, 0, 0, 0 };
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void DialogContainer::handleWindowResized(int width, int height)
+{
+  FrameBuffer& fb = myOSystem.frameBuffer();
+  if(fb.resizeSecondaryWindow(*this, width, height))
+    fb.renderSecondaryWindow(*this, FrameBuffer::UpdateMode::RERENDER);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void DialogContainer::handleWindowExposed()
+{
+  // Only marks dirty; the window redraws on its next render
+  if(baseDialog())
+    baseDialog()->loadConfig();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void DialogContainer::handleWindowClose()
+{
+  myOSystem.frameBuffer().closeSecondaryWindow(*this);
 }

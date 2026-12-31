@@ -36,7 +36,7 @@
   - bits 0..3: mapped 1K bank (0..3 = ROM bank, 4..f = RAM bank)
   - bit 5: 0 = read, 1 = write (RAM only)
   Initially bank 0 is mapped to all four segments.
-  The scheme supports 4K ROM and 2K RAM.
+  The scheme supports 4K ROM and 12K RAM.
 
   $0c80.. and $0d80.. control the modem (not implemented, except for PROM access).
 
@@ -74,11 +74,47 @@ class CartridgeGL : public CartridgeEnhanced
     void install(System& system) override;
 
     /**
+      Install pages for the specified bank in the system.
+
+      @param bank     The bank that should be installed in the system
+      @param segment  The segment the bank should be using
+
+      @return  true, if bank has changed
+    */
+    bool bank(uInt16 bank, uInt16 segment = 0) override;
+
+    /**
+      Get what is currently mapped into the cart's address space.
+
+      @return  The windows, sorted by address, without gaps or overlaps
+    */
+    AddressWindows addressWindows() const override;
+
+    /**
+      Save the current state of this device to the given Serializer.
+
+      @param out  The Serializer object to use
+      @return  False on any errors, else true
+    */
+    bool save(Serializer& out) const override;
+
+    /**
+      Load the current state of this device from the given Serializer.
+
+      @param in  The Serializer object to use
+      @return  False on any errors, else true
+    */
+    bool load(Serializer& in) override;
+
+    /**
       Get a descriptor for the device name (used in error checking).
 
       @return The name of the object
     */
     string name() const override { return "CartridgeGL"; }
+
+    // 6K files also contain RAM data, which isn't saved
+    bool supportsSaveDisassembly() const override { return myInitialRAM.empty(); }
 
   #ifdef DEBUGGER_SUPPORT
     /**
@@ -86,10 +122,20 @@ class CartridgeGL : public CartridgeEnhanced
       of the cart.
     */
     CartDebugWidget* debugWidget(GuiObject* boss, const GUI::Font& lfont,
-        const GUI::Font& nfont, int x, int y, int w, int h) override
+        const GUI::Font& nfont) override
     {
-      return new CartridgeGLWidget(boss, lfont, nfont, x, y, w, h, *this);
+      return new CartridgeGLWidget(boss, lfont, nfont, *this);
     }
+
+    /**
+      Increase the given address's access counter.  The claimed RIOT pages
+      are used for bankswitching only and never reach the RIOT, so there
+      is nothing to count.
+
+      @param address The address to modify
+      @param flag    One flag indicating the kind of access (e.g. CODE, DATA, WRITE)
+    */
+    void increaseAccessCounter(uInt16 address, AccessType flag = NONE) override { }
   #endif
 
   public:
@@ -99,6 +145,7 @@ class CartridgeGL : public CartridgeEnhanced
       @return The byte at the specified address
     */
     uInt8 peek(uInt16 address) override;
+    uInt8 peekOob(uInt16 address) override;
 
   private:
     bool checkSwitchBank(uInt16 address, uInt8) override;
@@ -117,9 +164,8 @@ class CartridgeGL : public CartridgeEnhanced
     // Initial RAM data from the cart (doesn't always exist)
     ByteArray myInitialRAM;
 
+    // Whether the PROM is visible at $1FC0
     bool myEnablePROM{false};
-
-    System::PageAccess myOrgAccess;
 
   private:
     // Following constructors and assignment operators not supported

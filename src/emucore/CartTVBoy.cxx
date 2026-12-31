@@ -20,19 +20,29 @@
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 CartridgeTVBoy::CartridgeTVBoy(ByteSpan image, string_view md5,
                                const Settings& settings, size_t bsSize)
-  : CartridgeEnhanced(image, md5, settings, bsSize)
+  : CartridgeEnhanced(image, md5, settings,
+                      bsSize != 0 ? bsSize : image.size() > 512_KB ? 1024_KB : 512_KB)
 {
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void CartridgeTVBoy::reset()
+{
+  // Unlock first, otherwise we can't switch back to the menu
+  myBankingDisabled = false;
+
+  CartridgeEnhanced::reset();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeTVBoy::checkSwitchBank(uInt16 address, uInt8)
 {
   // Switch banks if necessary
-  if((address & ADDR_MASK) >= 0x1800 && (address & ADDR_MASK) <= 0x187F)
-  {
-    bank(address & (romBankCount() - 1));
-    return true;
-  }
+  const uInt16 lastBank = romBankCount() - 1;
+  if((address & ADDR_MASK) >= 0x1800 && (address & ADDR_MASK) <= 0x1800 + lastBank)
+    // Once locked, these are normal ROM addresses
+    return bank(address & lastBank);
+
   return false;
 }
 
@@ -54,7 +64,8 @@ bool CartridgeTVBoy::bank(uInt16 bank, uInt16)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeTVBoy::save(Serializer& out) const
 {
-  CartridgeEnhanced::save(out);
+  if(!CartridgeEnhanced::save(out))
+    return false;
   try
   {
     out.putBool(myBankingDisabled);
@@ -71,7 +82,11 @@ bool CartridgeTVBoy::save(Serializer& out) const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeTVBoy::load(Serializer& in)
 {
-  CartridgeEnhanced::load(in);
+  // Unlock first, otherwise we can't switch to the saved bank
+  myBankingDisabled = false;
+
+  if(!CartridgeEnhanced::load(in))
+    return false;
   try
   {
     myBankingDisabled = in.getBool();

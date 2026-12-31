@@ -20,7 +20,7 @@
 #include "jsonDefinitions.hxx"
 #include "Logger.hxx"
 
-using json = nlohmann::json;
+using nlohmann::json;
 
 namespace {
   string jsonName(EventMode eventMode) {
@@ -47,13 +47,27 @@ void PhysicalJoystick::initialize(int index, string_view desc,
   numButtons = buttons;
   numHats    = hats;
   axisLastValue.resize(numAxes, 0);
+  axisEvent.resize(numAxes, Event::NoType);
+  axisMapStart.resize(numAxes, 0);
+  hatEvent.resize(numHats);
 
-  // Erase the mappings
-  for(const auto mode: {
-    EventMode::kMenuMode, EventMode::kJoystickMode, EventMode::kPaddlesMode,
-    EventMode::kKeyboardMode, EventMode::kDrivingMode, EventMode::kCommonMode
-  })
-    eraseMap(mode);
+  eraseAllMaps();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void PhysicalJoystick::setAdaptorPort(bool left)
+{
+  const size_t pos = name.find(" (emulates ");
+  if(pos != string::npos)
+    name.erase(pos);
+
+  if(BSPF::containsIgnoreCase(name, "Stelladaptor"))
+    type = left ? Type::LEFT_STELLADAPTOR : Type::RIGHT_STELLADAPTOR;
+  else
+    type = left ? Type::LEFT_2600DAPTOR : Type::RIGHT_2600DAPTOR;
+
+  name += left ? " (emulates left joystick port)"
+               : " (emulates right joystick port)";
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -82,7 +96,8 @@ bool PhysicalJoystick::setMap(const json& map)
       continue;
     if(entry.key() == "port")
     {
-      port = getPort(string{entry.value()});  // json doesn't support string_view
+      if(entry.value().is_string())
+        port = getPort(entry.value().get<string>());
       continue;
     }
 
@@ -155,6 +170,16 @@ void PhysicalJoystick::eraseMap(EventMode mode)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void PhysicalJoystick::eraseAllMaps()
+{
+  for(const auto mode: {
+    EventMode::kMenuMode, EventMode::kJoystickMode, EventMode::kPaddlesMode,
+    EventMode::kKeyboardMode, EventMode::kDrivingMode, EventMode::kCommonMode
+  })
+    eraseMap(mode);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void PhysicalJoystick::eraseEvent(Event::Type event, EventMode mode)
 {
   joyMap.eraseEvent(event, mode);
@@ -168,6 +193,6 @@ string PhysicalJoystick::about() const
   };
   return std::format("'{}' in {} port with: {} axes, {} buttons, {} hats",
     name,
-    PORT_NAMES[static_cast<uInt8>(port)],
+    PORT_NAMES[std::to_underlying(port)],
     numAxes, numButtons, numHats);
 }

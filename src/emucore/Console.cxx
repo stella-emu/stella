@@ -88,14 +88,14 @@ namespace {
     speed = std::abs(speed);
 
     return BSPF::clamp(
-      static_cast<int>(std::round(100 * (speed >= 1 ? speed - 1 : -1 / speed + 1))),
+      I32(std::round(100 * (speed >= 1 ? speed - 1 : -1 / speed + 1))),
       MIN_SPEED, MAX_SPEED
     );
   }
 
   constexpr float unmapSpeed(int speed)
   {
-    const float f_speed = static_cast<float>(speed) / 100;
+    const float f_speed = FLT(speed) / 100;
 
     return speed < 0 ? -1 / (f_speed - 1) : 1 + f_speed;
   }
@@ -116,7 +116,6 @@ Console::Console(OSystem& osystem, unique_ptr<Cartridge>& cart,
     myDisplayFormat{myProperties.get(PropType::Display_Format)}
 {
   myEmulationTiming = std::make_shared<EmulationTiming>();
-  myCart->setProperties(&myProperties);
 
   // Create subsystems for the console
   my6502 = std::make_unique<M6502>(myOSystem.settings());
@@ -130,32 +129,36 @@ Console::Console(OSystem& osystem, unique_ptr<Cartridge>& cart,
       std::format("Phosphor effect automatically {}", enable ? "enabled" : "disabled"));
   #endif
   };
-  myTIA  = std::make_unique<TIA>(*this, [this]() { return timing(); }, myOSystem.settings(), callback);
-  myFrameManager = std::make_unique<FrameManager>();
+  myTIA  = std::make_unique<TIA>(*this, [this] { return timing(); }, myOSystem.settings(), callback);
+
+  // Reinitialize the RNG; with '-seed', every run starts the same way
+  const int seed = myOSystem.settings().getInt("seed");
+  myOSystem.random().initSeed(seed != 0 ? U32(seed) : U32(TimerManager::getTicks()));
+
+  myFrameManager = std::make_unique<FrameManager>(myOSystem.random().next());
   mySwitches = std::make_unique<Switches>(myEvent, myProperties, myOSystem.settings());
 
   myTIA->setFrameManager(myFrameManager.get());
   myOSystem.sound().stopWav();
 
-  // Reinitialize the RNG
-  myOSystem.random().initSeed(static_cast<uInt32>(TimerManager::getTicks()));
-
   // Construct the system and components
   mySystem = std::make_unique<System>(myOSystem.random(), *my6502, *myRiot, *myTIA, *myCart);
 
-  // The real controllers for this console will be added later
-  // For now, we just add dummy joystick controllers, since autodetection
-  // runs the emulation for a while, and this may interfere with 'smart'
-  // controllers such as the AVox and SaveKey
+  // Placeholders until setControllers() adds the real controllers, which
+  // autodetection needs (smart controllers check System::autodetectMode())
   myLeftControl  = std::make_unique<Joystick>(Controller::Jack::Left, myEvent, *mySystem);
   myRightControl = std::make_unique<Joystick>(Controller::Jack::Right, myEvent, *mySystem);
 
   // Let the cart know how to query for the 'Cartridge.StartBank' property
-  myCart->setStartBankFromPropsFunc([this]() {
+  myCart->setStartBankFromPropsFunc([this] {
     const string_view startbank = myProperties.get(PropType::Cart_StartBank);
     return (startbank.empty() || BSPF::equalsIgnoreCase(startbank, "AUTO"))
         ? -1 : BSPF::stoi(startbank);
   });
+
+  // Let the cart know the display format actually in use; the property
+  // stays 'AUTO' when the filename, signature or autodetection decides it
+  myCart->setDisplayFormatFunc([this] { return myDisplayFormat; });
 
   // We can only initialize after all the devices/components have been created
   mySystem->initialize();
@@ -258,6 +261,14 @@ void Console::setConsoleTiming()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Console::autodetectFrameLayout(bool reset)
 {
+  // Without anything to measure, an unknown format defaults to NTSC
+  if(!myCart->canAutodetectFormat())
+  {
+    if(myDisplayFormat == "AUTO")
+      myDisplayFormat = "NTSC";
+    return;
+  }
+
   // Run the TIA, looking for PAL scanline patterns
   // We turn off the SuperCharger progress bars, otherwise the SC BIOS
   // will take over 250 frames!
@@ -305,11 +316,21 @@ void Console::autodetectFrameLayout(bool reset)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Console::redetectFrameLayout()
 {
+  // Detection runs the emulation ahead and then restores it, so emulated time
+  // runs on; the raw stream mustn't see the restore as a jump
+  RawStream* const rawStream = myTIA->rawStream();
+  myTIA->setRawStream(nullptr);
+
   Serializer s;
 
   save(s);
   autodetectFrameLayout(false);
-  load(s);
+  // Reading and writing share one position, so read back from the start
+  s.rewind();
+  if(!load(s))
+    cerr << "ERROR: Console::redetectFrameLayout\n";
+
+  myTIA->setRawStream(rawStream);
 
   initializeAudio();
 }
@@ -317,26 +338,32 @@ void Console::redetectFrameLayout()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 string Console::formatFromFilename() const
 {
-  static const BSPF::array2D<string, 8, 2> Pattern = {{
-    { R"([ _\-(\[<]+NTSC[ _-]?50)",          "NTSC50"  },
-    { R"([ _\-(\[<]+PAL[ _-]?N[ _\-)\]>.])", "NTSC50"  }, // PAL-N == NTSC50
-    { R"([ _\-(\[<]+PAL[ _-]?60)",           "PAL60"   },
-    { R"([ _\-(\[<]+SECAM[ _-]?60)",         "SECAM60" },
-    { R"([ _\-(\[<]+NTSC[ _\-)\]>.])",       "NTSC"    },
-    { R"([ _\-(\[<]+PAL[ _-]?M[ _\-)\]>.])", "NTSC"    }, // PAL-M == NTSC
-    { R"([ _\-(\[<]+PAL[ _\-)\]>.])",        "PAL"     },
-    { R"([ _\-(\[<]+SECAM[ _\-)\]>.])",      "SECAM"   }
+  struct Pattern {
+    std::regex rgx;
+    string_view format;
+  };
+  static constexpr auto icase = std::regex_constants::icase;
+
+  // Compiling a regex is much slower than searching with it, so do it only once
+  static const std::array<Pattern, 8> Patterns = {{
+    { std::regex{R"([ _\-(\[<]+NTSC[ _-]?50)", icase},          "NTSC50"  },
+    { std::regex{R"([ _\-(\[<]+PAL[ _-]?N[ _\-)\]>.])", icase}, "NTSC50"  }, // PAL-N == NTSC50
+    { std::regex{R"([ _\-(\[<]+PAL[ _-]?60)", icase},           "PAL60"   },
+    { std::regex{R"([ _\-(\[<]+SECAM[ _-]?60)", icase},         "SECAM60" },
+    { std::regex{R"([ _\-(\[<]+NTSC[ _\-)\]>.])", icase},       "NTSC"    },
+    { std::regex{R"([ _\-(\[<]+PAL[ _-]?M[ _\-)\]>.])", icase}, "NTSC"    }, // PAL-M == NTSC
+    { std::regex{R"([ _\-(\[<]+PAL[ _\-)\]>.])", icase},        "PAL"     },
+    { std::regex{R"([ _\-(\[<]+SECAM[ _\-)\]>.])", icase},      "SECAM"   }
   }};
 
   // Get filename, and search using regex's above
   const string_view filename = myOSystem.romFile().getName();
-  for(const auto& pat: Pattern)
+  for(const auto& pat: Patterns)
   {
     try
     {
-      const std::regex rgx(pat[0], std::regex_constants::icase);
-      if(std::regex_search(filename.cbegin(), filename.cend(), rgx))
-        return pat[1];
+      if(std::regex_search(filename.cbegin(), filename.cend(), pat.rgx))
+        return string{pat.format};
     }
     catch(...)
     {
@@ -349,7 +376,7 @@ string Console::formatFromFilename() const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-string Console::formatFromSignature() const
+string_view Console::formatFromSignature() const
 {
   static constexpr std::array<uInt8, 5> PAL60_v1 = { 'P', 'A', 'L', '6', '0' };
   static constexpr std::array<uInt8, 6> PAL60_v2 = { 'P', 'A', 'L', ' ', '6', '0' };
@@ -374,9 +401,11 @@ bool Console::save(Serializer& out) const
     if(!mySystem->save(out))
       return false;
 
-    // Now save the console controllers and switches
-    if(!(myLeftControl->save(out) && myRightControl->save(out) &&
-         mySwitches->save(out)))
+    // Now save the console controllers, as sections, switches and input window
+    if(!(Controller::saveSection(out, *myLeftControl) &&
+         Controller::saveSection(out, *myRightControl) &&
+         mySwitches->save(out) &&
+         myEvent.save(out)))
       return false;
   }
   catch(...)
@@ -397,10 +426,18 @@ bool Console::load(Serializer& in)
     if(!mySystem->load(in))
       return false;
 
-    // Then load the console controllers and switches
-    if(!(myLeftControl->load(in) && myRightControl->load(in) &&
-         mySwitches->load(in)))
+    // Then load the console controllers, switches and input window; a
+    // controller saved as another type is skipped, so the current one stays
+    myControllersKept = false;
+    if(!(Controller::loadSection(in, *myLeftControl, myControllersKept) &&
+         Controller::loadSection(in, *myRightControl, myControllersKept) &&
+         mySwitches->load(in) &&
+         myEvent.load(in)))
       return false;
+
+    // A skipped section, here or in a QuadTari, leaves the TIA's analog
+    // inputs as saved from another controller; for the rest this is a no-op
+    myTIA->bindToControllers();
   }
   catch(...)
   {
@@ -541,7 +578,7 @@ void Console::enableColorLoss(bool state)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Console::toggleInter(bool toggle)
 {
-  if(myOSystem.settings().getString("video") != "software")
+  if(myOSystem.settings().getString("video.detected") != "software")
   {
     bool enabled = myOSystem.settings().getBool("tia.inter");
 
@@ -635,7 +672,7 @@ void Console::cyclePhosphorMode(int direction)
   if(direction)
   {
     mode = static_cast<PhosphorHandler::PhosphorMode>
-      (BSPF::clampw(mode + direction, 0, static_cast<int>(PhosphorHandler::NumTypes - 1)));
+      (BSPF::clampw(mode + direction, 0, PhosphorHandler::NumTypes - 1));
     switch(mode)
     {
       case PhosphorHandler::Always:
@@ -822,7 +859,7 @@ void Console::toggleCorrectAspectRatio(bool toggle)
 void Console::setTIAProperties()
 {
   const Int32 vcenter = BSPF::clamp(
-    static_cast<Int32>(BSPF::stoi(myProperties.get(PropType::Display_VCenter))),
+    I32(BSPF::stoi(myProperties.get(PropType::Display_VCenter))),
                                   TIAConstants::minVcenter, TIAConstants::maxVcenter);
 
   if(gameRefreshRate() == 60)
@@ -860,20 +897,24 @@ void Console::createAudioQueue()
 void Console::setControllers(string_view romMd5)
 {
   // Check for CompuMate scheme; it is special in that a handler creates both
-  // controllers for us, and associates them with the bankswitching class
+  // controllers for us, and associates them with the bankswitching class.
+  // It is built only once, since a rebuild would lose the cassette state
   if(myCart->detectedType() == "CM")
   {
-    myCMHandler = std::make_shared<CompuMate>(myOSystem, *this, myEvent, *mySystem);
+    if(!myCMHandler)
+    {
+      myCMHandler = std::make_shared<CompuMate>(myOSystem, *this, myEvent, *mySystem);
 
-    // A somewhat ugly bit of code that casts to CartridgeCM to
-    // add the CompuMate, and then back again for the actual
-    // Cartridge
-    unique_ptr<CartridgeCM> cartcm(static_cast<CartridgeCM*>(myCart.release()));
-    cartcm->setCompuMate(myCMHandler);
-    myCart = std::move(cartcm);
+      // A somewhat ugly bit of code that casts to CartridgeCM to
+      // add the CompuMate, and then back again for the actual
+      // Cartridge
+      unique_ptr<CartridgeCM> cartcm(static_cast<CartridgeCM*>(myCart.release()));
+      cartcm->setCompuMate(myCMHandler);
+      myCart = std::move(cartcm);
 
-    myLeftControl  = std::move(myCMHandler->leftController());
-    myRightControl = std::move(myCMHandler->rightController());
+      myLeftControl  = std::move(myCMHandler->leftController());
+      myRightControl = std::move(myCMHandler->rightController());
+    }
     myOSystem.eventHandler().defineKeyControllerMappings(
         Controller::Type::CompuMate, Controller::Jack::Left, myProperties);
     myOSystem.eventHandler().defineJoyControllerMappings(
@@ -881,6 +922,11 @@ void Console::setControllers(string_view romMd5)
   }
   else
   {
+    // Close the outgoing controllers before creating new ones, which may use
+    // the same resources
+    myLeftControl->close();
+    myRightControl->close();
+
     // Setup the controllers based on properties
     Controller::Type leftType =
         Controller::getType(myProperties.get(PropType::Controller_Left));
@@ -925,40 +971,70 @@ void Console::setControllers(string_view romMd5)
   myOSystem.eventHandler().enableEmulationJoyMappings();
 
   myOSystem.eventHandler().setMouseControllerMode(myOSystem.settings().getString("usemouse"));
+
+  // A light gun shows the cursor; while constructing, OSystem sets it later
+  if(myOSystem.hasConsole() && &myOSystem.console() == this)
+    myOSystem.frameBuffer().setCursorState();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Controller::Type Console::setController(Controller::Jack jack,
+                                        Controller::Type type)
+{
+  const PropType prop = jack == Controller::Jack::Left
+    ? PropType::Controller_Left : PropType::Controller_Right;
+
+  // Rebuilding the same controller would only interrupt it (e.g. speech)
+  if(Controller::getType(myProperties.get(prop)) != type)
+  {
+    myProperties.set(prop, Controller::getPropName(type));
+    setControllers(myProperties.get(PropType::Cart_MD5));
+  }
+  return controllerFor(jack).type();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Console::changeLeftController(int direction)
 {
-  auto type =
-    static_cast<uInt8>(Controller::getType(myProperties.get(PropType::Controller_Left)));
-  if(!type)
-    type = static_cast<uInt8>(Controller::getType(leftController().name()));
-  type = BSPF::clampw(type + direction,
-                      1, static_cast<uInt8>(Controller::Type::LastType) - 1);
-
-  myProperties.set(PropType::Controller_Left, Controller::getPropName(Controller::Type{type}));
-  setControllers(myProperties.get(PropType::Cart_MD5));
-
-  myOSystem.frameBuffer().showTextMessage(
-    std::format("Left controller {}", Controller::getName(Controller::Type{type})));
+  changeController(Controller::Jack::Left, direction);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Console::changeRightController(int direction)
 {
-  auto type =
-    static_cast<uInt8>(Controller::getType(myProperties.get(PropType::Controller_Right)));
-  if(!type)
-    type = static_cast<uInt8>(Controller::getType(rightController().name()));
-  type = BSPF::clampw(type + direction,
-                      1, static_cast<uInt8>(Controller::Type::LastType) - 1);
+  changeController(Controller::Jack::Right, direction);
+}
 
-  myProperties.set(PropType::Controller_Right, Controller::getPropName(Controller::Type{type}));
-  setControllers(myProperties.get(PropType::Cart_MD5));
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Console::changeController(Controller::Jack jack, int direction)
+{
+  const bool left = jack == Controller::Jack::Left;
+  const string_view side = left ? "Left" : "Right";
+
+  // A CompuMate cart always uses its own controllers
+  if(myCart->detectedType() == "CM")
+  {
+    myOSystem.frameBuffer().showTextMessage(
+      std::format("{} controller is fixed for CompuMate", side));
+    return;
+  }
+
+  // Start from the property, or from the detected controller when automatic
+  const PropType prop = left ? PropType::Controller_Left : PropType::Controller_Right;
+  auto type = std::to_underlying(Controller::getType(myProperties.get(prop)));
+  if(!type)
+    type = std::to_underlying(controllerFor(jack).type());
+
+  // CompuMate is skipped, since only a CompuMate cart can use it
+  do
+    type = BSPF::clampw(type + direction,
+                        1, std::to_underlying(Controller::Type::LastType) - 1);
+  while(Controller::Type{type} == Controller::Type::CompuMate);
+
+  setController(jack, Controller::Type{type});
 
   myOSystem.frameBuffer().showTextMessage(
-    std::format("Right controller {}", Controller::getName(Controller::Type{type})));
+    std::format("{} controller {}", side, Controller::getName(Controller::Type{type})));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1022,8 +1098,7 @@ unique_ptr<Controller> Console::getControllerPort(
 
     case Controller::Type::AtariVox:
     {
-      FSNode nvramfile = myOSystem.nvramDir();
-      nvramfile /= "atarivox_eeprom.dat";
+      const FSNode nvramfile = SaveKey::eepromFile(myOSystem.nvramDir());
       const Controller::onMessageCallback callback = [&os = myOSystem]
       (string_view msg)
         {
@@ -1031,14 +1106,13 @@ unique_ptr<Controller> Console::getControllerPort(
           if(os.settings().getBool(devSettings ? "dev.extaccess" : "plr.extaccess"))
             os.frameBuffer().showTextMessage(msg);
         };
-      controller = std::make_unique<AtariVox>(port, myEvent, *mySystem,
+      controller = std::make_unique<AtariVox>(port, myEvent, myOSystem, *mySystem,
           myOSystem.settings().getString("avoxport"), nvramfile, callback);
       break;
     }
     case Controller::Type::SaveKey:
     {
-      FSNode nvramfile = myOSystem.nvramDir();
-      nvramfile /= "savekey_eeprom.dat";
+      const FSNode nvramfile = SaveKey::eepromFile(myOSystem.nvramDir());
       const Controller::onMessageCallback callback = [&os = myOSystem]
       (string_view msg)
         {
@@ -1170,6 +1244,8 @@ void Console::changePaddleAxesRange(int direction)
 
   // Format is "MODE" or "MODE range"
   const auto spacePos = axisStr.find(' ');
+  if(!axisStr.empty() && spacePos != 0)
+    mode = axisStr.substr(0, spacePos);
   if(spacePos != string_view::npos)
   {
     const string_view rangeStr = axisStr.substr(spacePos + 1);
@@ -1191,17 +1267,18 @@ void Console::changePaddleAxesRange(int direction)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Console::toggleAutoFire(bool toggle)
 {
-  bool enabled = myOSystem.settings().getBool("autofire");
+  int rate = myOSystem.settings().getInt("autofire");
 
   if(toggle)
   {
-    enabled = !enabled;
-    myOSystem.settings().setValue("autofire", enabled);
-    Controller::setAutoFire(enabled);
+    // Off, or back on at the last rate used
+    rate = rate > 0 ? 0 : Controller::lastAutoFireRate();
+    myOSystem.settings().setValue("autofire", rate);
+    Controller::setAutoFireRate(rate);
   }
 
-  myOSystem.frameBuffer().showTextMessage(
-    std::format("Autofire {}", enabled ? "enabled" : "disabled"));
+  myOSystem.frameBuffer().showTextMessage(rate > 0
+    ? std::format("Autofire enabled ({} Hz)", rate) : "Autofire disabled");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1210,18 +1287,12 @@ void Console::changeAutoFireRate(int direction)
   const Int32 scanlines = std::max<Int32>(tia().scanlinesLastFrame(), 240);
   const bool isNTSC = scanlines <= 287;
 
-  int rate = myOSystem.settings().getInt("autofirerate");
+  int rate = myOSystem.settings().getInt("autofire");
 
   rate = BSPF::clamp(rate + direction, 0, isNTSC ? 30 : 25);
 
-  myOSystem.settings().setValue("autofirerate", rate);
+  myOSystem.settings().setValue("autofire", rate);
   Controller::setAutoFireRate(rate);
-
-  if(rate)
-  {
-    myOSystem.settings().setValue("autofire", true);
-    Controller::setAutoFire(true);
-  }
 
   myOSystem.frameBuffer().showGaugeMessage("Autofire rate",
     rate ? std::format("{} Hz", rate) : "Off",
@@ -1345,7 +1416,7 @@ void Console::changeJitterSense(int direction) const
   if(!myTIA->toggleJitter(3))
     direction = 0;
 
-  sensitivity = BSPF::clamp(static_cast<Int32>(sensitivity + direction),
+  sensitivity = BSPF::clamp(I32(sensitivity + direction),
     JitterEmulation::MIN_SENSITIVITY, JitterEmulation::MAX_SENSITIVITY);
   myOSystem.settings().setValue(prefix + "tv.jitter", enabled);
 
@@ -1380,7 +1451,7 @@ void Console::changeJitterRecovery(int direction) const
   if(!myTIA->toggleJitter(3))
     direction = 0;
 
-  recovery = BSPF::clamp(static_cast<Int32>(recovery + direction),
+  recovery = BSPF::clamp(I32(recovery + direction),
     JitterEmulation::MIN_RECOVERY, JitterEmulation::MAX_RECOVERY);
   myOSystem.settings().setValue(prefix + "tv.jitter", enabled);
 

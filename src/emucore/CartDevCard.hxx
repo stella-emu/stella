@@ -63,20 +63,18 @@ class CartridgeDevCard : public Cartridge
     uInt8 peek(uInt16) override { return 0; }
     bool poke(uInt16, uInt8) override { return false; }
     //uInt16 bankSize(uInt16 bank) const override;
+    AddressWindows addressWindows() const override;
     bool patch(uInt16 address, uInt8 value) override;
     //bool bankChanged() { return true; };
-    ByteSpan getImage() const override;
     bool save(Serializer& out) const override;
     bool load(Serializer& in) override;
     string name() const override { return "CartridgeDevCard"; }
 
   #ifdef DEBUGGER_SUPPORT
-    uInt16 bankOrigin(uInt16 bank, uInt16 PC = 0) const override;
-
     CartDebugWidget* debugWidget(GuiObject* boss, const GUI::Font& lfont,
-        const GUI::Font& nfont, int x, int y, int w, int h) override
+        const GUI::Font& nfont) override
     {
-      return new CartridgeDevCardWidget(boss, lfont, nfont, x, y, w, h, *this);
+      return new CartridgeDevCardWidget(boss, lfont, nfont, *this);
     }
   #endif
 
@@ -93,7 +91,7 @@ class CartridgeDevCard : public Cartridge
     // Map a CPU address to its RAM offset
     static uInt32 ramOffset(uInt16 address) {
       // Windows are at x000 for x in {5,7,9,B,D,F}:
-      const uInt32 windowIdx = (static_cast<uInt32>(address >> 12) - 5U) / 2U;
+      const uInt32 windowIdx = (U32(address >> 12U) - 5U) / 2U;
       return windowIdx < NUM_WINDOWS
         ? windowIdx * WINDOW_SIZE + (address & (WINDOW_SIZE - 1))
         : 0;

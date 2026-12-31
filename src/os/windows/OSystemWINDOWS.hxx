@@ -49,6 +49,11 @@ class OSystemWINDOWS : public OSystemStandalone
     void getBaseDirectories(string& basedir, string& homedir,
                             bool useappdir, string_view usedir) override;
 
+    /**
+      Return the folders where this port may find the installed manual.
+    */
+    StringList getDocsDirectories() const override;
+
   private:
     // Following constructors and assignment operators not supported
     OSystemWINDOWS(const OSystemWINDOWS&) = delete;

@@ -32,8 +32,13 @@ Serializer::Serializer(string_view filename, FileMode fm)
       mode |= std::ios::trunc;
   }
 
+  // Reading and writing doesn't create a missing file, unless it's truncated
+  const FSNode node(filename);
+  if(fm == FileMode::ReadWrite && !node.exists())
+    mode |= std::ios::trunc;
+
   myFile.emplace();
-  myFile->stream = FSNode(filename).openFStream(mode);
+  myFile->stream = node.openFStream(mode);
   if(myFile->stream.is_open())
     myFile->stream.exceptions(std::ios::failbit | std::ios::badbit);
   else
@@ -73,9 +78,46 @@ void Serializer::setPosition(size_t pos)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+size_t Serializer::position()
+{
+  if(myMemory)
+    return myMemory->pos;
+  else if(myFile)
+  {
+    // A file stream has one position for reading and writing
+    myFile->flushBuffer();
+    return SZT(myFile->stream.tellg());
+  }
+  else
+    throw std::runtime_error("Serializer not initialized");
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Serializer::rewind()
 {
   setPosition(0);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Serializer::clear()
+{
+  if(!myMemory)
+    throw std::runtime_error("Serializer is not a memory stream");
+
+  myMemory->pos = myMemory->size = 0;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+size_t Serializer::swapBuffer(vector<std::byte>& buffer)
+{
+  if(!myMemory)
+    throw std::runtime_error("Serializer is not a memory stream");
+
+  const size_t written = myMemory->size;
+  std::swap(myMemory->buffer, buffer);
+  myMemory->pos = myMemory->size = 0;
+
+  return written;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -94,7 +136,7 @@ size_t Serializer::size()
     const auto end = myFile->stream.tellg();
     myFile->stream.seekg(curG);
     myFile->stream.seekp(curP);
-    return static_cast<size_t>(end);
+    return SZT(end);
   }
   else
     return 0;
@@ -206,7 +248,7 @@ void Serializer::getShortArray(ShortMSpan arr)
                                                   arr.size_bytes()));
   if constexpr(std::endian::native != std::endian::little)
     for(auto& val: arr)
-      val = byteswap(val);
+      val = std::byteswap(val);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -222,7 +264,7 @@ void Serializer::getIntArray(IntMSpan arr)
                          arr.size_bytes()));
   if constexpr(std::endian::native != std::endian::little)
     for(auto& val: arr)
-      val = byteswap(val);
+      val = std::byteswap(val);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -246,7 +288,7 @@ bool Serializer::getBool()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 string Serializer::getString()
 {
-  const uInt32 len = getInt();
+  const uInt16 len = getShort();
 
   // A serialized string cannot be larger than the entire stream.  Reject a
   // corrupt/hostile length before allocating, to avoid a huge allocation
@@ -336,7 +378,10 @@ void Serializer::putDouble(double value)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Serializer::putString(string_view str)
 {
-  putInt(static_cast<uInt32>(str.size()));
+  if(str.size() > 0xFFFF)
+    throw std::runtime_error("Serializer: string too long");
+
+  putShort(U16(str.size()));
   putByteArray(ByteSpan(reinterpret_cast<const uInt8*>(str.data()), str.size()));
 }
 

@@ -57,13 +57,13 @@ class System : public Serializable
     static constexpr uInt16 PAGE_SHIFT = 6;
 
     // Size of a page
-    static constexpr uInt16 PAGE_SIZE = (1 << PAGE_SHIFT);
+    static constexpr uInt16 PAGE_SIZE = (1U << PAGE_SHIFT);
 
     // Mask to apply to an address to obtain its page offset
     static constexpr uInt16 PAGE_MASK = PAGE_SIZE - 1;
 
     // Maximum number of pages (sized for full 16-bit address space)
-    static constexpr uInt16 MAX_NUM_PAGES = 1 << (16 - PAGE_SHIFT);
+    static constexpr uInt16 MAX_NUM_PAGES = 1U << (16U - PAGE_SHIFT);
 
   public:
     // Determines the number of address lines to use for this System
@@ -74,9 +74,9 @@ class System : public Serializable
       from a cartridge's install() method before any pages are installed.
     */
     void setAddressBits(AddressSpace space) {
-      const auto bits = static_cast<uInt16>(space);
-      myAddressMask   = static_cast<uInt16>((1U << bits) - 1);
-      myNumPages      = static_cast<uInt16>(1U << (bits - PAGE_SHIFT));
+      const auto bits = U16(space);
+      myAddressMask   = U16((1U << bits) - 1);
+      myNumPages      = U16(1U << U32(bits - PAGE_SHIFT));
     }
 
     // The current address mask (0x1FFF for 13-bit, 0xFFFF for 16-bit)
@@ -200,21 +200,23 @@ class System : public Serializable
       @param flags    Access type hint for the debugger (CODE, DATA, GFX, etc.)
       @return The byte at the address
     */
-    uInt8 peek(uInt16 address, Device::AccessFlags flags = Device::NONE)
+    uInt8 peek(uInt16 address, Device::AccessType flags = Device::NONE)
     {
       return peekImpl<false>(address, flags);
     }
 
     /**
       Read the byte at the specified address out-of-band (e.g. from the
-      debugger or high-score manager).  Skips bus-stuffing overdrive and
-      calls the device's peekOob() so it can suppress emulation side-effects.
+      debugger or high-score manager).  Skips bus-stuffing overdrive, leaves
+      the data bus state alone and calls the device's peekOob() so it can
+      suppress emulation side-effects.  Nothing is recorded without access
+      flags, and access counters are never increased.
 
       @param address  The address to read
       @param flags    Access type hint for the debugger (CODE, DATA, GFX, etc.)
       @return The byte at the address
     */
-    uInt8 peekOob(uInt16 address, Device::AccessFlags flags = Device::NONE)
+    uInt8 peekOob(uInt16 address, Device::AccessType flags = Device::NONE)
     {
       return peekImpl<true>(address, flags);
     }
@@ -228,36 +230,26 @@ class System : public Serializable
       @param value    The byte to write
       @param flags    Access type hint for the debugger
     */
-    void poke(uInt16 address, uInt8 value, Device::AccessFlags flags = Device::NONE)
+    void poke(uInt16 address, uInt8 value, Device::AccessType flags = Device::NONE)
     {
       pokeImpl<false>(address, value, flags);
     }
 
     /**
       Write a byte to the specified address out-of-band (e.g. from the
-      debugger).  Skips bus-stuffing overdrive and calls the device's
-      pokeOob() so it can suppress emulation side-effects.
+      debugger).  Skips bus-stuffing overdrive, leaves the data bus state
+      alone and calls the device's pokeOob() so it can suppress emulation
+      side-effects.  Access flags are still recorded, but access counters
+      are not increased.
 
       @param address  The address to write
       @param value    The byte to write
       @param flags    Access type hint for the debugger
     */
-    void pokeOob(uInt16 address, uInt8 value, Device::AccessFlags flags = Device::NONE)
+    void pokeOob(uInt16 address, uInt8 value, Device::AccessType flags = Device::NONE)
     {
       pokeImpl<true>(address, value, flags);
     }
-
-    /**
-      Lock/unlock the data bus. When the bus is locked, peek() and
-      poke() don't update the bus state. The bus should be unlocked
-      while the CPU is running (normal emulation, or when the debugger
-      is stepping/advancing). It should be locked while the debugger
-      is active but not running the CPU. This is so the debugger can
-      use System.peek() to examine memory/registers without changing
-      the state of the system.
-    */
-    void lockDataBus()   { myDataBusLocked = true;  }
-    void unlockDataBus() { myDataBusLocked = false; }
 
   #ifdef DEBUGGER_SUPPORT
     /**
@@ -265,15 +257,17 @@ class System : public Serializable
       address.  Note that while any flag can be used, the disassembly
       only really acts on CODE/GFX/PGFX/COL/PCOL/BCOL/AUD/DATA/ROW.
     */
-    Device::AccessFlags getAccessFlags(uInt16 address) const;
-    void setAccessFlags(uInt16 address, Device::AccessFlags flags) const;
+    Device::AccessType getAccessFlags(uInt16 address) const;
+
+    void setAccessFlags(uInt16 address, Device::AccessType flags) const;
 
     /**
       Increase the given address's access counter
 
-      @param address The address to modify
+      @param address  The address to modify
+      @param flag     One flag indicating the kind of access (e.g. CODE, DATA, WRITE)
     */
-    void increaseAccessCounter(uInt16 address, bool isWrite) const;
+    void increaseAccessCounter(uInt16 address, Device::AccessType flag) const;
 
     /**
       Get the read-access counter for the given address.
@@ -289,8 +283,8 @@ class System : public Serializable
       Describes how a page can be accessed
     */
     enum class PageAccessType: uInt8 {
-      READ      = 1 << 0,
-      WRITE     = 1 << 1,
+      READ      = 1U,
+      WRITE     = 2U,
       READWRITE = READ | WRITE
     };
 
@@ -326,15 +320,17 @@ class System : public Serializable
         data is read. This is used by the debugger/disassembler to format
         address sections accordingly.
       */
-      Device::AccessFlags* romAccessBase{nullptr};
+      Device::AccessType* romAccessBase{nullptr};
 
       /**
         Per-address read-access counter indexed by page offset.  Tracks how
         many times each address has been read; used by the debugger to show
         access frequencies.  Null for device-mapped pages that manage their
         own counters.
+        We differentiate between data reads and program counter (code) accesses.
       */
-      Device::AccessCounter* romPeekCounter{nullptr};
+      Device::AccessCounter* romDataPeekCounter{nullptr};
+      Device::AccessCounter* romCodePeekCounter{nullptr};
 
       /**
         Per-address write-access counter indexed by page offset.  Tracks how
@@ -368,7 +364,7 @@ class System : public Serializable
       @param access The accessing methods to be used by the page
     */
     void setPageAccess(uInt16 addr, const PageAccess& access) {
-      myPageAccessTable[(addr & myAddressMask) >> PAGE_SHIFT] = access;
+      myPageAccessTable[pageIndex(addr)] = access;
     }
 
     /**
@@ -378,7 +374,7 @@ class System : public Serializable
       @return The accessing methods used by the page
     */
     const PageAccess& getPageAccess(uInt16 addr) const {
-      return myPageAccessTable[(addr & myAddressMask) >> PAGE_SHIFT];
+      return myPageAccessTable[pageIndex(addr)];
     }
 
     /**
@@ -388,7 +384,7 @@ class System : public Serializable
       @return  The type of page that contains the given address
     */
     System::PageAccessType getPageAccessType(uInt16 addr) const {
-      return myPageAccessTable[(addr & myAddressMask) >> PAGE_SHIFT].type;
+      return myPageAccessTable[pageIndex(addr)].type;
     }
 
     /**
@@ -397,7 +393,7 @@ class System : public Serializable
       @param addr  Determines the page that is dirty
     */
     void setDirtyPage(uInt16 addr) {
-      myPageIsDirtyTable[(addr & myAddressMask) >> PAGE_SHIFT] = true;
+      myPageIsDirtyTable[pageIndex(addr)] = true;
     }
 
     /**
@@ -432,6 +428,18 @@ class System : public Serializable
 
   private:
     /**
+      Convert the given address to its index into myPageAccessTable and
+      myPageIsDirtyTable.
+
+      @param addr  The address to convert
+
+      @return  The page index
+    */
+    uInt16 pageIndex(uInt16 addr) const {
+      return U16(U32(addr & myAddressMask) >> PAGE_SHIFT);
+    }
+
+    /**
       Get the byte at the specified address.  No masking of the
       address occurs before it's sent to the device mapped at
       the address.
@@ -445,7 +453,7 @@ class System : public Serializable
       @return The byte at the specified address
     */
     template<bool oob = false>
-    uInt8 peekImpl(uInt16 address, Device::AccessFlags flags);
+    uInt8 peekImpl(uInt16 address, Device::AccessType flags);
 
     /**
       Change the byte at the specified address to the given value.
@@ -463,7 +471,7 @@ class System : public Serializable
       @param value    The value to be stored at the address
     */
     template<bool oob = false>
-    void pokeImpl(uInt16 address, uInt8 value, Device::AccessFlags flags);
+    void pokeImpl(uInt16 address, uInt8 value, Device::AccessType flags);
 
   private:
     // The system RNG
@@ -500,11 +508,6 @@ class System : public Serializable
     // The current state of the Data Bus
     uInt8 myDataBusState{0};
 
-    // Whether or not peek() updates the data bus state. This
-    // is true during normal emulation, and false when the
-    // debugger is active.
-    bool myDataBusLocked{false};
-
     // Whether autodetection is currently running (ie, the emulation
     // core is attempting to autodetect display settings, cart modes, etc)
     // Some parts of the codebase need to act differently in such a case
@@ -525,29 +528,34 @@ class System : public Serializable
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 template<bool oob>
-inline uInt8 System::peekImpl(uInt16 addr, Device::AccessFlags flags)
+inline uInt8 System::peekImpl(uInt16 addr, Device::AccessType flags)
 {
-  const uInt16 pageOffset = addr & PAGE_MASK;
-  const uInt16 page       = (addr & myAddressMask) >> PAGE_SHIFT;
+  const uInt16 pageOffset  = addr & PAGE_MASK;
+  const uInt16 page        = pageIndex(addr);
   const PageAccess& access = myPageAccessTable[page];
 
 #ifdef DEBUGGER_SUPPORT
-  // Set access type
-  if(access.romAccessBase)
-    *(access.romAccessBase + pageOffset) |= (flags | (addr & Device::HADDR));
-  else
-    access.device->setAccessFlags(addr, flags);
-  // Increase access counter
-  if(flags != Device::NONE)
+  // Set access type; just looking at an address must not count as using it
+  if(!oob || flags != Device::NONE)
   {
-    if(access.romPeekCounter)
-      *(access.romPeekCounter + pageOffset) += 1;
+    if(access.romAccessBase)
+      Device::recordAccess(*(access.romAccessBase + pageOffset), flags, addr);
     else
-      access.device->increaseAccessCounter(addr);
+      access.device->setAccessFlags(addr, flags);
+  }
+  // Increase access counter (out-of-band accesses aren't counted)
+  if constexpr(!oob)
+  {
+    if((flags == Device::DATA) && access.romDataPeekCounter)
+      *(access.romDataPeekCounter + pageOffset) += 1;
+    else if((flags == Device::CODE) && access.romCodePeekCounter)
+      *(access.romCodePeekCounter + pageOffset) += 1;
+    else if(flags != Device::NONE)
+      access.device->increaseAccessCounter(addr, flags);
   }
 #endif
 
-  const uInt8 result = [&]() -> uInt8 {
+  const uInt8 result = [&] -> uInt8 {
     uInt8 val;  // NOLINT(cppcoreguidelines-init-variables)
     if(access.directPeekBase) [[likely]]
       val = *(access.directPeekBase + pageOffset);
@@ -561,9 +569,7 @@ inline uInt8 System::peekImpl(uInt16 addr, Device::AccessFlags flags)
     return val;
   }();
 
-#ifdef DEBUGGER_SUPPORT
-  if(!myDataBusLocked)
-#endif
+  if constexpr(!oob)
     myDataBusState = result;
 
   return result;
@@ -571,28 +577,35 @@ inline uInt8 System::peekImpl(uInt16 addr, Device::AccessFlags flags)
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 template<bool oob>
-inline void System::pokeImpl(uInt16 addr, uInt8 value, Device::AccessFlags flags)
+inline void System::pokeImpl(uInt16 addr, uInt8 value, Device::AccessType flags)
 {
-  if(!oob && myCartridgeDoesBusStuffing) [[unlikely]]
-    value = myCart.overdrivePoke(addr, value);
+  if constexpr(!oob)
+    if(myCartridgeDoesBusStuffing) [[unlikely]]
+      value = myCart.overdrivePoke(addr, value);
 
-  const uInt16 pageOffset = addr & PAGE_MASK;
-  const uInt16 page = (addr & myAddressMask) >> PAGE_SHIFT;
+  const uInt16 pageOffset  = addr & PAGE_MASK;
+  const uInt16 page        = pageIndex(addr);
   const PageAccess& access = myPageAccessTable[page];
 
 #ifdef DEBUGGER_SUPPORT
-  // Set access type
-  if(access.romAccessBase)
-    *(access.romAccessBase + pageOffset) |= (flags | (addr & Device::HADDR));
-  else
-    access.device->setAccessFlags(addr, flags);
-  // Increase access counter
-  if(flags != Device::NONE)
+  // Set access type; as for reads, changes made by the debugger don't count
+  if(!oob || flags != Device::NONE)
   {
-    if(access.romPokeCounter)
-      *(access.romPokeCounter + pageOffset) += 1;
+    if(access.romAccessBase)
+      Device::recordAccess(*(access.romAccessBase + pageOffset), flags, addr);
     else
-      access.device->increaseAccessCounter(addr, true);
+      access.device->setAccessFlags(addr, flags);
+  }
+  // Increase access counter (out-of-band accesses aren't counted)
+  if constexpr(!oob)
+  {
+    if(flags != Device::NONE)
+    {
+      if(access.romPokeCounter)
+        *(access.romPokeCounter + pageOffset) += 1;
+      else
+        access.device->increaseAccessCounter(addr, Device::WRITE);
+    }
   }
 #endif
 
@@ -609,9 +622,7 @@ inline void System::pokeImpl(uInt16 addr, uInt8 value, Device::AccessFlags flags
       myPageIsDirtyTable[page] = access.device->poke(addr, value);
   }
 
-#ifdef DEBUGGER_SUPPORT
-  if(!myDataBusLocked)
-#endif
+  if constexpr(!oob)
     myDataBusState = value;
 }
 

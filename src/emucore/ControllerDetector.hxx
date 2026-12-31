@@ -100,6 +100,9 @@ class ControllerDetector
     // Returns true if an Amiga Mouse table is found.
     static bool isProbablyAmigaMouse(ByteSpan image);
 
+    // Returns true if an AtariVox code pattern is found.
+    static bool isProbablyAtariVox(ByteSpan image, Controller::Jack port);
+
     // Returns true if a SaveKey code pattern is found.
     static bool isProbablySaveKey(ByteSpan image, Controller::Jack port);
 

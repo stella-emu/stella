@@ -29,30 +29,23 @@
 #include "Dialog.hxx"
 #include "ToolTip.hxx"
 #include "ContextMenu.hxx"
-#include "FrameManager.hxx"
 #include "TiaZoomWidget.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-TiaZoomWidget::TiaZoomWidget(GuiObject* boss, const GUI::Font& font,
-                             int x, int y, int w, int h)
-  : Widget(boss, font, x, y, 16, 16),
+TiaZoomWidget::TiaZoomWidget(GuiObject* boss, const GUI::Font& font)
+  : Widget(boss, font),
     CommandSender(boss)
 {
-  _flags = Widget::FLAG_ENABLED | Widget::FLAG_CLEARBG |
-           Widget::FLAG_RETAIN_FOCUS | Widget::FLAG_TRACK_MOUSE;
+  _flags = Widget::Flag::Enabled | Widget::Flag::ClearBG |
+           Widget::Flag::RetainFocus | Widget::Flag::TrackMouse;
   _bgcolor = _bgcolorhi = kDlgColor;
-
-  // Use all available space, up to the maximum bounds of the TIA image
-  _w = std::min(w, 320);
-  _h = std::min(h, static_cast<int>(FrameManager::Metrics::maxHeight));
 
   addFocusWidget(this);
 
-  // Initialize positions
-  // NOLINTBEGIN(cppcoreguidelines-prefer-member-initializer)
-  myNumCols = (_w - 4) / myZoomLevel;  // must initialize after _w
-  myNumRows = (_h - 4) / myZoomLevel;  // must initialize after _h
-  // NOLINTEND(cppcoreguidelines-prefer-member-initializer)
+  // Until setArea() gives the real size, count the grid from a placeholder area big
+  // enough for a sane row and column count
+  constexpr int PLACEHOLDER_AREA = 16;
+  recomputeGrid(PLACEHOLDER_AREA, PLACEHOLDER_AREA);
 
   // Create context menu for zoom levels
   VariantList l;
@@ -63,7 +56,7 @@ TiaZoomWidget::TiaZoomWidget(GuiObject* boss, const GUI::Font& font,
   VarList::push_back(l, "8x zoom", "8");
   myMenu = std::make_unique<ContextMenu>(this, font, l);
 
-  setHelpAnchor("TIAZoom", true);
+  setHelpAnchor("TIAZoom");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -76,10 +69,33 @@ void TiaZoomWidget::loadConfig()
 void TiaZoomWidget::setPos(int x, int y)
 {
   // Center on given x,y point
-  myOffX = x - (myNumCols >> 1);
-  myOffY = y - (myNumRows >> 1);
+  myOffX = x - (U32(myNumCols) >> 1U);
+  myOffY = y - (U32(myNumRows) >> 1U);
 
   recalc();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void TiaZoomWidget::setArea(int x, int y, int w, int h)
+{
+  // Our setPos(int,int) override is hijacked to re-centre the zoom on a TIA
+  // pixel, so move the widget itself via the geometry setPos explicitly
+  Widget::setPos(Common::Point(x, y));
+  recomputeGrid(w, h);
+  recalc();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void TiaZoomWidget::recomputeGrid(int w, int h)
+{
+  // Use all the space available; the zoom view need not preserve the TIA aspect
+  // ratio, and once the view outgrows the image drawWidget() simply stops at the
+  // image's edge, leaving the rest of the view blank
+  _w = w;
+  _h = h;
+
+  myNumCols = (_w - 4) / myZoomLevel;
+  myNumRows = (_h - 4) / myZoomLevel;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -89,13 +105,12 @@ void TiaZoomWidget::zoom(int level)
     return;
 
   // zoom towards mouse position
-  const auto clickx = static_cast<double>(myClickX),
-             clicky = static_cast<double>(myClickY);
+  const auto clickx = DBL(myClickX), clicky = DBL(myClickY);
   myOffX = round(myOffX + clickx / myZoomLevel - clickx / level);
   myOffY = round(myOffY + clicky / myZoomLevel - clicky / level);
 
   myZoomLevel = level;
-  myNumCols = (_w - 4) / myZoomLevel & 0xfffe; // must be even!
+  myNumCols = U32((_w - 4) / myZoomLevel) & 0xfffeU; // must be even!
   myNumRows = (_h - 4) / myZoomLevel;
 
   recalc();
@@ -107,9 +122,11 @@ void TiaZoomWidget::recalc()
   const int tw = instance().console().tia().width(),
             th = instance().console().tia().height();
 
-  // Don't go past end of framebuffer
-  myOffX = BSPF::clamp(myOffX, 0, (tw << 1) - myNumCols);
-  myOffY = BSPF::clamp(myOffY, 0, th - myNumRows);
+  // Don't go past end of framebuffer.  When the viewport is larger than the
+  // image (e.g. the companion TIA window at low zoom), the available range can
+  // go negative, so pin the upper bound at 0 to keep the offset at top-left.
+  myOffX = BSPF::clamp(myOffX, 0, std::max(0, I32(U32(tw) << 1U) - myNumCols));
+  myOffY = BSPF::clamp(myOffY, 0, std::max(0, th - myNumRows));
 
   setDirty();
 }
@@ -242,9 +259,10 @@ bool TiaZoomWidget::handleEvent(Event::Type event)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void TiaZoomWidget::handleCommand(CommandSender* sender, int cmd, int data, int id)
+void TiaZoomWidget::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
+                                  int data, int id)
 {
-  if(cmd == ContextMenu::kItemSelectedCmd)
+  if(cmd == ContextMenu::Cmd::ItemSelected)
   {
     const uInt32 startLine = instance().console().tia().startLine();
     const string& rmb = myMenu->getSelectedTag().toString();
@@ -259,7 +277,7 @@ void TiaZoomWidget::handleCommand(CommandSender* sender, int cmd, int data, int 
       {
         const string message = instance().debugger().parser().run(
           std::format("scanline #{}", lines));
-        instance().frameBuffer().showTextMessage(message);
+        dialog().showTextMessage(message);
       }
     }
     else if(rmb == "bp")
@@ -267,7 +285,7 @@ void TiaZoomWidget::handleCommand(CommandSender* sender, int cmd, int data, int 
       const int scanline = myClickY / myZoomLevel + myOffY + startLine;
       const string message = instance().debugger().parser().run(
         std::format("breakif _scan==#{}", scanline));
-      instance().frameBuffer().showTextMessage(message);
+      dialog().showTextMessage(message);
     }
     else
     {
@@ -281,9 +299,11 @@ void TiaZoomWidget::handleCommand(CommandSender* sender, int cmd, int data, int 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Common::Point TiaZoomWidget::getToolTipIndex(const Common::Point& pos) const
 {
-  const Int32 width = instance().console().tia().width() * 2;
+  // A native TIA pixel is drawn 'myZoomLevel << 1' wide and myOffX counts
+  // doubled pixels, so 'col' is a native column, as getToolTip() indexes with
+  const Int32 width = instance().console().tia().width();
   const Int32 height = instance().console().tia().height();
-  const int col = (pos.x - 1 - getAbsX()) / (myZoomLevel << 1) + (myOffX >> 1);
+  const int col = (pos.x - 1 - getAbsX()) / I32(U32(myZoomLevel) << 1U) + (U32(myOffX) >> 1U);
   const int row = (pos.y - 1 - getAbsY()) / myZoomLevel + myOffY;
 
   if(col < 0 || col >= width || row < 0 || row >= height)
@@ -331,7 +351,8 @@ void TiaZoomWidget::drawWidget(bool hilite)
   // and I don't have time to make it faster :)
   const uInt8* currentFrame  = instance().console().tia().outputBuffer();
   const int width = instance().console().tia().width(),
-            wzoom = myZoomLevel << 1,
+            height = instance().console().tia().height(),
+            wzoom = U32(myZoomLevel) << 1U,
             hzoom = myZoomLevel;
 
   // Get current scanline position
@@ -340,12 +361,17 @@ void TiaZoomWidget::drawWidget(bool hilite)
   instance().console().tia().electronBeamPos(scanx, scany);
   const uInt32 scanoffset = width * scany + scanx;
 
-  for(int y = myOffY, row = 0; y < myNumRows+myOffY; ++y, row += hzoom)
+  // The view may be larger than the image, in which case it shows all of it and
+  // leaves the rest blank; never read beyond the frame buffer
+  const int xEnd = std::min(I32(U32(myNumCols + myOffX) >> 1U), width),
+            yEnd = std::min(myNumRows + myOffY, height);
+
+  for(int y = myOffY, row = 0; y < yEnd; ++y, row += hzoom)
   {
-    for(int x = myOffX >> 1, col = 0; x < (myNumCols+myOffX) >> 1; ++x, col += wzoom)
+    for(int x = U32(myOffX) >> 1U, col = 0; x < xEnd; ++x, col += wzoom)
     {
       const uInt32 idx = std::max(y * width + x, 0);
-      const auto color = static_cast<ColorId>(currentFrame[idx] | (idx > scanoffset ? 1 : 0));
+      const auto color = static_cast<ColorId>(currentFrame[idx] | (idx > scanoffset ? 1U : 0U));
       s.fillRect(_x + col + 1, _y + row + 1, wzoom, hzoom, color);
     }
   }

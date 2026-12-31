@@ -33,10 +33,10 @@ class BilinearBlitter : public Blitter {
 
     void reinitialize(
       SDL_Rect srcRect, SDL_Rect destRect, bool enableBlend,
-      uInt8 blendLevel, SDL_Surface* staticData = nullptr
+      uInt8 blendLevel, bool isStatic
     ) override;
 
-    void blit(SDL_Surface& surface) override;
+    void blit(SDL_Surface& surface, bool upload) override;
 
   private:
     FBBackendSDL& myFB;
@@ -48,19 +48,36 @@ class BilinearBlitter : public Blitter {
     SDL_FRect mySrcFRect{};
     SDL_FRect myDstFRect{};
 
+    // Allocated texture dimensions.  The textures are only recreated when the
+    // source grows beyond this; a shrinking source reuses the existing texture
+    // and renders a sub-rect, so a live window resize does not thrash textures.
+    int myTexW{0};
+    int myTexH{0};
+
     bool myEnableBlend{false};
     uInt8 myBlendLevel{100};
     bool myInterpolate{false};
     bool myTexturesAreAllocated{false};
     bool myRecreateTextures{false};
 
-    SDL_Surface* myStaticData{nullptr};
+    // Static data changes rarely, so it gets a single texture created as
+    // SDL_TEXTUREACCESS_STATIC rather than a double-buffered streaming pair
+    bool myIsStatic{false};
+
+    // The textures don't hold the surface's current source rect yet, so the
+    // next blit must upload regardless of whether the pixels changed
+    bool myUploadPending{true};
+
+    // The texel past the source's right/bottom edges must be cleared
+    bool myClearBorder{true};
 
   private:
 
     void free();
 
     void recreateTexturesIfNecessary();
+
+    void clearBorder(SDL_Texture* texture) const;
 
   private:
     BilinearBlitter(const BilinearBlitter&) = delete;

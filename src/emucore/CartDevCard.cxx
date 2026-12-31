@@ -27,6 +27,9 @@ CartridgeDevCard::CartridgeDevCard(ByteSpan image, string_view md5,
   // copy towards end of buffer (supports smaller ROMs):
   std::ranges::copy(image.first(len), myImage.end() - len);
   createRomAccessArrays(RAM_SIZE);
+
+  // Store image scope to be accessible by getImage()
+  myImageScopes[ImageScope::FULL] = myImage;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -45,9 +48,9 @@ void CartridgeDevCard::install(System& system)
 
   System::PageAccess access(this, System::PageAccessType::READWRITE);
 
-  for(size_t win = 0; win < NUM_WINDOWS; ++win)
+  for(auto win = 0UZ; win < NUM_WINDOWS; ++win)
   {
-    const auto winBase = static_cast<uInt32>(win * WINDOW_SIZE);
+    const auto winBase = U32(win * WINDOW_SIZE);
     for(uInt32 addr = WINDOWS[win]; addr < WINDOWS[win] + WINDOW_SIZE;
         addr += System::PAGE_SIZE)
     {
@@ -55,9 +58,10 @@ void CartridgeDevCard::install(System& system)
       access.directPeekBase = myRAM.data() + offset;
       access.directPokeBase = myRAM.data() + offset;
       access.romAccessBase  = myRomAccessBase.get() + offset;
-      access.romPeekCounter = myRomAccessCounter.get() + offset;
-      access.romPokeCounter = myRomAccessCounter.get() + offset + RAM_SIZE;
-      mySystem->setPageAccess(static_cast<uInt16>(addr), access);
+      access.romCodePeekCounter = myRomCodePeekCounter.get() + offset;
+      access.romDataPeekCounter = myRomDataPeekCounter.get() + offset;
+      access.romPokeCounter = myRomPokeCounter.get() + offset;
+      mySystem->setPageAccess(U16(addr), access);
     }
   }
 }
@@ -70,16 +74,22 @@ void CartridgeDevCard::install(System& system)
 //}
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool CartridgeDevCard::patch(uInt16 address, uInt8 value)
+Cartridge::AddressWindows CartridgeDevCard::addressWindows() const
 {
-  myRAM[ramOffset(address)] = value;
-  return true;
+  // The image is copied into RAM on reset, and can be modified there
+  AddressWindows windows;
+  for(const auto start: WINDOWS)
+    windows.push_back({start, U16(WINDOW_SIZE), WindowSource::PROGRAM, ramOffset(start)});
+
+  return windows;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-ByteSpan CartridgeDevCard::getImage() const
+bool CartridgeDevCard::patch(uInt16 address, uInt8 value)
 {
-  return myImage;
+  // The RAM is loaded from the image again on reset
+  myRAM[ramOffset(address)] = myImage[ramOffset(address)] = value;
+  return true;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -111,12 +121,3 @@ bool CartridgeDevCard::load(Serializer& in)
   }
   return true;
 }
-
-#ifdef DEBUGGER_SUPPORT
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt16 CartridgeDevCard::bankOrigin(uInt16 /*bank*/, uInt16 PC) const
-{
-  const uInt32 win = (static_cast<uInt32>(PC >> 12) - 5U) / 2U;
-  return win < NUM_WINDOWS ? WINDOWS[win] : WINDOWS[0];
-}
-#endif

@@ -24,8 +24,8 @@
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 CartridgeDevCardWidget::CartridgeDevCardWidget(
       GuiObject* boss, const GUI::Font& lfont, const GUI::Font& nfont,
-      int x, int y, int w, int h, CartridgeDevCard& cart)
-  : CartDebugWidget(boss, lfont, nfont, x, y, w, h),
+      CartridgeDevCard& cart)
+  : CartDebugWidget(boss, lfont, nfont),
     myCart{cart}
 {
   constexpr string_view info =
@@ -34,7 +34,9 @@ CartridgeDevCardWidget::CartridgeDevCardWidget(
     "$B000-$BFFF  $D000-$DFFF  $F000-$FFFF\n"
     "All windows readable and writable; no bankswitching.";
 
-  addBaseInformation(CartridgeDevCard::RAM_SIZE, "Atari (DevKit)", info);
+  // This tab is nothing but the ROM info block; reflow() lays it out
+  createBaseInformation(CartridgeDevCard::RAM_SIZE, "Atari (DevKit)", info);
+  reflow();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -54,8 +56,8 @@ uInt32 CartridgeDevCardWidget::internalRamSize()
 uInt32 CartridgeDevCardWidget::internalRamRPort(int start)
 {
   // Map sequential RAM index back to the CPU address in the appropriate window
-  const uInt32 windowIdx = static_cast<uInt32>(start) / CartridgeDevCard::WINDOW_SIZE;
-  const uInt32 offset    = static_cast<uInt32>(start) % CartridgeDevCard::WINDOW_SIZE;
+  const uInt32 windowIdx = U32(start) / CartridgeDevCard::WINDOW_SIZE;
+  const uInt32 offset    = U32(start) % CartridgeDevCard::WINDOW_SIZE;
   return CartridgeDevCard::WINDOWS[windowIdx] + offset;
 }
 
@@ -101,5 +103,5 @@ uInt8 CartridgeDevCardWidget::internalRamGetValue(int addr)
 string CartridgeDevCardWidget::internalRamLabel(int addr)
 {
   const CartDebug& dbg = instance().debugger().cartDebug();
-  return dbg.getLabel(static_cast<uInt16>(internalRamRPort(addr)), false);
+  return dbg.getLabel(U16(internalRamRPort(addr)), false);
 }

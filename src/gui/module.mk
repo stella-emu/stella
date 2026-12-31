@@ -18,8 +18,10 @@ MODULE_OBJS := \
         src/gui/FavoritesManager.o \
         src/gui/FileListWidget.o \
         src/gui/Font.o \
+        src/gui/FontManager.o \
         src/gui/GameInfoDialog.o \
         src/gui/GlobalPropsDialog.o \
+        src/gui/GuiObject.o \
         src/gui/HelpDialog.o \
         src/gui/HighScoresDialog.o \
         src/gui/InputDialog.o \
@@ -28,11 +30,10 @@ MODULE_OBJS := \
         src/gui/LauncherDialog.o \
         src/gui/LauncherFileListWidget.o \
         src/gui/Launcher.o \
+        src/gui/Layout.o \
         src/gui/ListWidget.o \
         src/gui/LoggerDialog.o \
         src/gui/MessageBox.o \
-        src/gui/MessageDialog.o \
-        src/gui/MinUICommandDialog.o \
         src/gui/NavigationWidget.o \
         src/gui/OptionsDialog.o \
         src/gui/OverlayMenu.o \
@@ -44,10 +45,12 @@ MODULE_OBJS := \
         src/gui/RomAuditDialog.o \
         src/gui/RomImageWidget.o \
         src/gui/RomInfoWidget.o \
+        src/gui/ScrollBarHWidget.o \
         src/gui/ScrollBarWidget.o \
         src/gui/SnapshotDialog.o \
         src/gui/StellaSettingsDialog.o \
         src/gui/StringListWidget.o \
+        src/gui/TabPaneWidget.o \
         src/gui/TabWidget.o \
         src/gui/TimeLineWidget.o \
         src/gui/TimeMachineDialog.o \
@@ -55,9 +58,11 @@ MODULE_OBJS := \
         src/gui/ToolTip.o \
         src/gui/UndoHandler.o \
         src/gui/UIDialog.o \
+        src/gui/UpdateDialog.o \
         src/gui/VideoAudioDialog.o \
         src/gui/WhatsNewDialog.o \
-        src/gui/Widget.o
+        src/gui/Widget.o \
+        src/gui/WrappedTextWidget.o
 
 MODULE_TEST_OBJS =
 

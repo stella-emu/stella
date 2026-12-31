@@ -46,11 +46,11 @@ class System;
     pin 2   D5  PIA SWCHA               D1  PIA SWCHA
     pin 3   D6  PIA SWCHA               D2  PIA SWCHA
     pin 4   D7  PIA SWCHA               D3  PIA SWCHA
-    pin 5   D7  TIA INPT1 (Dumped)      D7  TIA INPT3 (Dumped)
+    pin 5   D7  TIA INPT0 (Dumped)      D7  TIA INPT2 (Dumped)
     pin 6   D7  TIA INPT4 (Latched)     D7  TIA INPT5 (Latched)
     pin 7   +5                          +5
     pin 8   GND                         GND
-    pin 9   D7  TIA INPT0 (Dumped)      D7  TIA INPT2 (Dumped)
+    pin 9   D7  TIA INPT1 (Dumped)      D7  TIA INPT3 (Dumped)
 
   Each of the pins connected to the PIA can be configured as an
   input or output pin.  The "dumped" TIA pins are used to charge
@@ -221,9 +221,9 @@ class Controller : public Serializable
     virtual void reset() { }
 
     /**
-      Notification method invoked by the system indicating that the
-      console is about to be destroyed.  It may be necessary to override
-      this method for controllers that need cleanup before exiting.
+      Notification method invoked by the system indicating that this
+      controller is about to be replaced, or the console destroyed.  It may
+      be necessary to override this method for controllers that need cleanup.
     */
     virtual void close() { }
 
@@ -271,6 +271,28 @@ class Controller : public Serializable
       @return The result of the load.  True on success, false on failure.
     */
     bool load(Serializer& in) override;
+
+    /**
+      Saves a controller as a section: its type, the size of its state, then
+      its state, so a load into another controller type can skip it.
+
+      @param out         The serializer device to save to
+      @param controller  The controller to save
+      @return  True on success, false on failure
+    */
+    static bool saveSection(Serializer& out, const Controller& controller);
+
+    /**
+      Loads a section saved by saveSection().  The state is loaded only when
+      the saved type matches the controller's; otherwise it is skipped, and
+      the controller is left as it is.
+
+      @param in          The serializer device to load from
+      @param controller  The controller to load into
+      @param skipped     Set to true when the section was skipped
+      @return  False on corrupt data, otherwise true
+    */
+    static bool loadSection(Serializer& in, Controller& controller, bool& skipped);
 
     /**
       Inject a callback to be notified on analog pin updates.
@@ -343,15 +365,6 @@ class Controller : public Serializable
     }
 
     /**
-      Set auto fire state.
-
-      @param enable The new autofire state
-    */
-    static void setAutoFire(bool enable) {
-      AUTO_FIRE = enable;
-    }
-
-    /**
       Sets the auto fire rate. 0 disables auto fire.
 
       @param rate   Auto fire rate (0..30/25) in Hz
@@ -360,7 +373,14 @@ class Controller : public Serializable
     static void setAutoFireRate(int rate, bool isNTSC = true) {
       rate = BSPF::clamp(rate, 0, isNTSC ? 30 : 25);
       AUTO_FIRE_RATE = 32 * 1024 * rate / (isNTSC ? 60 : 50);
+      if(rate > 0)
+        AUTO_FIRE_LAST_RATE = rate;
     }
+
+    /**
+      The last non-zero auto fire rate set, in Hz, for toggling auto fire back on.
+    */
+    static int lastAutoFireRate() { return AUTO_FIRE_LAST_RATE; }
 
   protected:
     /**
@@ -369,11 +389,11 @@ class Controller : public Serializable
     */
     bool setPin(DigitalPin pin, bool value) {
       // A static value overrides any event binding on this pin
-      myDigitalPinEvent[static_cast<int>(pin)].fill(Event::NoType);
-      return myDigitalPinState[static_cast<int>(pin)] = value;
+      myDigitalPinEvent[std::to_underlying(pin)].fill(Event::NoType);
+      return myDigitalPinState[std::to_underlying(pin)] = value;
     }
     bool getPin(DigitalPin pin) const {
-      return myDigitalPinState[static_cast<int>(pin)];
+      return myDigitalPinState[std::to_underlying(pin)];
     }
 
     /**
@@ -385,11 +405,11 @@ class Controller : public Serializable
       sources, e.g. a fire button that the mouse buttons also trigger.
     */
     bool bindPin(DigitalPin pin, SpanOf<Event::Type> events) {
-      auto& bound = myDigitalPinEvent[static_cast<int>(pin)];
+      auto& bound = myDigitalPinEvent[std::to_underlying(pin)];
       bound.fill(Event::NoType);
 
       bool pressed = false;
-      size_t i = 0;
+      auto i = 0UZ;
       for(const Event::Type event: events)
       {
         bound[i++] = event;
@@ -397,7 +417,7 @@ class Controller : public Serializable
       }
 
       // Keep the static state current for getPin()/debugger display
-      return myDigitalPinState[static_cast<int>(pin)] = !pressed;
+      return myDigitalPinState[std::to_underlying(pin)] = !pressed;
     }
 
     bool bindPin(DigitalPin pin, Event::Type event) {
@@ -405,13 +425,13 @@ class Controller : public Serializable
     }
 
     void setPin(AnalogPin pin, AnalogReadout::Connection value) {
-      myAnalogPinValue[static_cast<int>(pin)] = value;
+      myAnalogPinValue[std::to_underlying(pin)] = value;
       if(myOnAnalogPinUpdateCallback)
         myOnAnalogPinUpdateCallback(pin);
     }
 
     AnalogReadout::Connection getPin(AnalogPin pin) const {
-      return myAnalogPinValue[static_cast<int>(pin)];
+      return myAnalogPinValue[std::to_underlying(pin)];
     }
 
     void resetDigitalPins() {
@@ -440,7 +460,7 @@ class Controller : public Serializable
       generates its own timing and is set via setPin() rather than bound to an
       event for replay within the input window.
     */
-    static bool autoFireActive() { return AUTO_FIRE && AUTO_FIRE_RATE; }
+    static bool autoFireActive() { return AUTO_FIRE_RATE != 0; }
 
     /**
       Drive a digital "fire" button from one or more events (the fire event
@@ -498,11 +518,11 @@ class Controller : public Serializable
 
     inline static int MOUSE_SENSITIVITY{-1};
 
-    /// Defines the state of auto fire
-    inline static bool AUTO_FIRE{false};
-
-    /// Defines the speed of auto fire
+    /// Defines the speed of auto fire (0 = off)
     inline static int AUTO_FIRE_RATE{0};
+
+    /// The last non-zero auto fire rate in Hz, restored by toggling auto fire on
+    inline static int AUTO_FIRE_LAST_RATE{1};
 
     /// Delay[frames] until the next fire event
     int myFireDelay{0};
@@ -511,7 +531,7 @@ class Controller : public Serializable
   private:
     static bool autoFireCheck(bool pressed, int& delay)
     {
-      if(AUTO_FIRE && AUTO_FIRE_RATE && pressed)
+      if(AUTO_FIRE_RATE && pressed)
       {
         delay -= AUTO_FIRE_RATE;
         if(delay <= 0)
@@ -561,7 +581,7 @@ class Controller : public Serializable
         { "QuadTari",      "QUADTARI"      },
         { "Joy 2B+",       "JOY_2B+"       }
     });
-    static_assert(CONTROLLER_INFO.size() == static_cast<size_t>(Type::LastType),
+    static_assert(CONTROLLER_INFO.size() == std::to_underlying(Type::LastType),
         "CONTROLLER_INFO must have an entry for each Controller::Type");
 
   private:

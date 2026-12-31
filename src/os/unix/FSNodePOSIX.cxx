@@ -34,12 +34,12 @@ FSNodePOSIX::FSNodePOSIX(string_view path, bool verify)
   if(_path[0] == '~')
   {
     // Skip the '/' after '~' if present to avoid double slash
-    const size_t replaceLen = (_path.size() > 1 && _path[1] == '/') ? 2 : 1;
+    const auto replaceLen = (_path.size() > 1 && _path[1] == '/') ? 2UZ : 1UZ;
     _path.replace(0, replaceLen, XDGPaths::instance().home());
   }
   else if(_path[0] == '.')
   {
-    if(auto resolved = std::unique_ptr<char, decltype(&free)>
+    if(const auto resolved = std::unique_ptr<char, decltype(&free)>
         (realpath(_path.c_str(), nullptr), free))
       _path = resolved.get();
   }
@@ -183,7 +183,7 @@ bool FSNodePOSIX::makeDir()
 {
   if(mkdir(_path.c_str(), 0777) == 0)
   {
-    if(auto resolved = std::unique_ptr<char, decltype(&free)>
+    if(const auto resolved = std::unique_ptr<char, decltype(&free)>
         (realpath(_path.c_str(), nullptr), free))
       _path = resolved.get();
 
@@ -201,7 +201,7 @@ bool FSNodePOSIX::rename(string_view newfile)
   {
     _path = std::move(newPath);
 
-    if(auto resolved = std::unique_ptr<char, decltype(&free)>
+    if(const auto resolved = std::unique_ptr<char, decltype(&free)>
         (realpath(_path.c_str(), nullptr), free))
       _path = resolved.get();
 

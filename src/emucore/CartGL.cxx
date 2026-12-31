@@ -15,6 +15,7 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
+#include "Serializer.hxx"
 #include "System.hxx"
 #include "CartGL.hxx"
 
@@ -37,6 +38,8 @@ CartridgeGL::CartridgeGL(ByteSpan image, string_view md5,
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CartridgeGL::reset()
 {
+  myEnablePROM = false;
+
   CartridgeEnhanced::reset();
 
   // Initially bank 0 is mapped into all four segments
@@ -45,8 +48,6 @@ void CartridgeGL::reset()
   bank(0, 2);
   bank(0, 3);
   myBankChanged = true;
-
-  myOrgAccess = mySystem->getPageAccess(0x1fc0);
 
   initializeRAM(myRAM);
   if(!myInitialRAM.empty())
@@ -72,6 +73,70 @@ void CartridgeGL::install(System& system)
   mySystem->setPageAccess(0xd80, access);
 
   myReadOffset = myWriteOffset = 0;
+
+#ifdef DEBUGGER_SUPPORT
+  myRamPeekAccessOffset = U32(4_KB);
+  myRamPokeAccessOffset = U32(4_KB);
+#endif
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Cartridge::AddressWindows CartridgeGL::addressWindows() const
+{
+  AddressWindows windows = CartridgeEnhanced::addressWindows();
+
+  // The PROM claims the last page
+  if(myEnablePROM)
+  {
+    windows.back().size -= System::PAGE_SIZE;
+    windows.push_back({0x1FC0, System::PAGE_SIZE, WindowSource::OTHER, 0, true, false});
+  }
+  return windows;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool CartridgeGL::bank(uInt16 bank, uInt16 segment)
+{
+  const bool changed = CartridgeEnhanced::bank(bank, segment);
+
+  // The PROM stays visible in the last segment, whatever is mapped there
+  if(myEnablePROM && segment == 3)
+    mySystem->setPageAccess(0x1fc0, System::PageAccess(this, System::PageAccessType::READ));
+
+  return changed;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool CartridgeGL::save(Serializer& out) const
+{
+  try
+  {
+    out.putBool(myEnablePROM);
+  }
+  catch(...)
+  {
+    cerr << "ERROR: CartridgeGL::save\n";
+    return false;
+  }
+
+  return CartridgeEnhanced::save(out);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool CartridgeGL::load(Serializer& in)
+{
+  try
+  {
+    // Must be known before the banks are restored, see bank()
+    myEnablePROM = in.getBool();
+  }
+  catch(...)
+  {
+    cerr << "ERROR: CartridgeGL::load\n";
+    return false;
+  }
+
+  return CartridgeEnhanced::load(in);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -81,7 +146,7 @@ bool CartridgeGL::checkSwitchBank(uInt16 address, uInt8)
   bool control = false;
 
   // Switch banks if necessary
-  switch(address & 0x1f80)
+  switch(address & 0x1f80U)
   {
     case 0x480:
       slice = 0;
@@ -104,16 +169,13 @@ bool CartridgeGL::checkSwitchBank(uInt16 address, uInt8)
   if(slice >= 0)
   {
     //const bool isWrite = address & 0x20; // could be checked, but not necessary for known GL ROMs
-    bank(address & 0xf, slice);
+    bank(address & 0xfU, slice);
     return true;
   }
   if(control)
   {
-    myEnablePROM = (address & 0x30) == 0x30;
-    if(myEnablePROM)
-      mySystem->setPageAccess(0x1fc0, System::PageAccess(this, System::PageAccessType::READ));
-    else
-      mySystem->setPageAccess(0x1fc0, myOrgAccess);
+    myEnablePROM = (address & 0x30U) == 0x30;
+    bank(getBank(U16(3U << myBankShift)), 3);
     return true;
   }
   return false;
@@ -129,5 +191,15 @@ uInt8 CartridgeGL::peek(uInt16 address)
 
   checkSwitchBank(address, 0);
 
-  return myRWPRandomValues[address & 0xFF];
+  return myRWPRandomValues[address & 0xFFU];
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 CartridgeGL::peekOob(uInt16 address)
+{
+  // Same values as peek(), but skip the hotspots
+  if(myEnablePROM && ((address & ADDR_MASK) >= 0x1fc0) && ((address & ADDR_MASK) <= 0x1fdf))
+    return 0;
+
+  return myRWPRandomValues[address & 0xFFU];
 }

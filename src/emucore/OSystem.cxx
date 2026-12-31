@@ -15,6 +15,8 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
+#include <random>
+
 #include "bspf.hxx"
 #include "Logger.hxx"
 
@@ -29,6 +31,7 @@
 #endif
 #ifdef GUI_SUPPORT
   #include "BrowserDialog.hxx"
+  #include "MessageBox.hxx"
   #include "OverlayMenu.hxx"
   #include "Launcher.hxx"
   #include "TimeMachine.hxx"
@@ -54,9 +57,12 @@
 #include "TimerManager.hxx"
 #ifdef GUI_SUPPORT
   #include "HighScoresManager.hxx"
+  #include "FontManager.hxx"
+  #include "UpdateChecker.hxx"
 #endif
 #include "Version.hxx"
 #include "TIA.hxx"
+#include "RawStream.hxx"
 #include "DispatchResult.hxx"
 #include "EmulationWorker.hxx"
 #include "AudioSettings.hxx"
@@ -104,11 +110,12 @@ OSystem::OSystem()
 OSystem::~OSystem()
 {
 #ifdef GUI_SUPPORT
-  // BrowserDialog is a special dialog that is statically allocated
-  // So we need to make sure that it is destroyed in the normal d'tor chain;
-  // not at the very end of program exit, when some objects it requires
-  // have already been destroyed
+  // BrowserDialog/MessageBox are special dialogs that are statically
+  // allocated.  So we need to make sure that they are destroyed in the
+  // normal d'tor chain; not at the very end of program exit, when some
+  // objects they require have already been destroyed
   BrowserDialog::hide();
+  GUI::MessageBox::hide();
 #endif
 }
 
@@ -127,17 +134,27 @@ bool OSystem::initialize(const Settings::Options& options)
     "State directory:    '{}'\n"
     "NVRam directory:    '{}'\n"
     "Persistence:        '{}'\n"
+#ifdef CHEATCODE_SUPPORT
     "Cheat file:         '{}'\n"
+#endif
     "Palette file:       '{}'\n",
     STELLA_VERSION,
     myFeatures,
     myBuildInfo,
-    AsciiFold::toAscii(myBaseDir.getShortPath()),
-    AsciiFold::toAscii(myStateDir.getShortPath()),
-    AsciiFold::toAscii(myNVRamDir.getShortPath()),
+    AsciiFold::toAscii(baseDir().getShortPath()),
+    AsciiFold::toAscii(stateDir().getShortPath()),
+    AsciiFold::toAscii(nvramDir().getShortPath()),
     AsciiFold::toAscii(describePersistence()),
-    AsciiFold::toAscii(myCheatFile.getShortPath()),
-    AsciiFold::toAscii(myPaletteFile.getShortPath())));
+#ifdef CHEATCODE_SUPPORT
+    AsciiFold::toAscii(cheatFile().getShortPath()),
+#endif
+    AsciiFold::toAscii(paletteFile().getShortPath())));
+
+#ifdef GUI_SUPPORT
+  // The fonts come first, since the framebuffer sizes itself from the
+  // dialog font.  Nothing here touches the video hardware
+  myFontManager = std::make_unique<FontManager>(settings());
+#endif
 
   // NOTE: The framebuffer MUST be created before any other object!!!
   // Get relevant information about the video hardware
@@ -159,7 +176,6 @@ bool OSystem::initialize(const Settings::Options& options)
   myEventHandler->initialize();
 
   myStateManager = std::make_unique<StateManager>(*this);
-  myTimerManager = std::make_unique<TimerManager>();
 
   myAudioSettings = std::make_unique<AudioSettings>(*mySettings);
 
@@ -170,7 +186,7 @@ bool OSystem::initialize(const Settings::Options& options)
 
   // Create random number generator
   const int seed = mySettings->getInt("seed");
-  myRandom = std::make_unique<Random>(seed ? seed : static_cast<uInt32>(TimerManager::getTicks()));
+  myRandom = std::make_unique<Random>(seed ? seed : U32(TimerManager::getTicks()));
 
 #ifdef CHEATCODE_SUPPORT
   myCheatManager = std::make_unique<CheatManager>(*this);
@@ -180,6 +196,7 @@ bool OSystem::initialize(const Settings::Options& options)
 #ifdef GUI_SUPPORT
   // Create various subsystems (menu and launcher GUI objects, etc)
   myHighScoresManager = std::make_unique<HighScoresManager>(*this);
+  myUpdateChecker = std::make_unique<UpdateChecker>(settings());
   myOverlayMenu = std::make_unique<OverlayMenu>(*this);
   myTimeMachine = std::make_unique<TimeMachine>(*this);
   myLauncher = std::make_unique<Launcher>(*this);
@@ -194,14 +211,15 @@ bool OSystem::initialize(const Settings::Options& options)
   myJPGLib = std::make_unique<JPGLibrary>(*this);
 #endif
 
-  // Detect serial port for AtariVox-USB
-  // If a previously set port is defined, use it;
-  // otherwise use the first one found (if any)
-  const string_view avoxport = mySettings->getString("avoxport");
-  const StringList ports = MediaFactory::createSerialPort()->portNames();
+  // With a real AtariVox chosen and no port set, use the first port found
+  if(mySettings->getString("avoxmode") == "device" &&
+     mySettings->getString("avoxport").empty())
+  {
+    const StringList ports = MediaFactory::createSerialPort()->portNames();
 
-  if(avoxport.empty() && !ports.empty())
-    mySettings->setValue("avoxport", ports[0]);
+    if(!ports.empty())
+      mySettings->setValue("avoxport", ports[0]);
+  }
 
   return true;
 }
@@ -366,8 +384,88 @@ void OSystem::setUserDir(string_view path)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+string OSystem::manualURL(string_view anchor)
+{
+  // Manual page holding each context-help anchor; any other is in index.html
+  static constexpr auto PAGES = std::to_array<std::pair<string_view, string_view>>({
+    { "CommandMenu",             "getting-started"  },
+    { "Hotkeys",                 "hotkeys"          },
+    { "Options",                 "options"          },
+    { "BasicSettings",           "options"          },
+    { "VideoAudio",              "options"          },
+    { "VideoAudioDisplay",       "options"          },
+    { "VideoAudioPalettes",      "options"          },
+    { "VideoAudioEffects",       "options"          },
+    { "VideoAudioBezels",        "options"          },
+    { "VideoAudioAudio",         "options"          },
+    { "Emulation",               "options"          },
+    { "UserInterface",           "options"          },
+    { "Snapshots",               "options"          },
+    { "Remapping",               "options"          },
+    { "Combo",                   "options"          },
+    { "DevicesPorts",            "options"          },
+    { "Mouse",                   "options"          },
+    { "ROMInfo",                 "options"          },
+    { "PowerOn",                 "options"          },
+    { "ROMAudit",                "options"          },
+    { "Debugger",                "options"          },
+    { "DeveloperEmulator",       "options"          },
+    { "DeveloperTIA",            "options"          },
+    { "DeveloperVideo",          "options"          },
+    { "DeveloperTimeMachine",    "options"          },
+    { "DeveloperDebugger",       "options"          },
+    { "TimeMachine",             "features"         },
+    { "HighScores",              "features"         },
+    { "Cheats",                  "features"         },
+    { "Logs",                    "features"         },
+    { "Properties",              "properties"       },
+    { "EmulationProps",          "properties"       },
+    { "ConsoleProps",            "properties"       },
+    { "ControllerProps",         "properties"       },
+    { "Quadtari",                "properties"       },
+    { "CartridgeProps",          "properties"       },
+    { "HighScoreProps",          "properties"       },
+    { "HowToDebugger",           "debugger"         },
+    { "GlobalButtons",           "debugger"         },
+    { "PromptTab",               "debugger-prompt"  },
+    { "TIATab",                  "debugger-widgets" },
+    { "IOTab",                   "debugger-widgets" },
+    { "AudioTab",                "debugger-widgets" },
+    { "TIADisplay",              "debugger-widgets" },
+    { "TIAInfo",                 "debugger-widgets" },
+    { "TIAZoom",                 "debugger-widgets" },
+    { "CPURegisters",            "debugger-widgets" },
+    { "DataOpButtons",           "debugger-widgets" },
+    { "M6532",                   "debugger-widgets" },
+    { "M6532Search",             "debugger-widgets" },
+    { "Disassembly",             "debugger-widgets" },
+    { "DisassemblySettings",     "debugger-widgets" },
+    { "DisassemblyColors",       "debugger-widgets" },
+    { "BankswitchInformation",   "debugger-widgets" },
+    { "CartridgeRAMInformation", "debugger-widgets" },
+    { "MemoryView",              "debugger-widgets" },
+  });
+
+  // NOLINTNEXTLINE(readability-qualified-auto)
+  const auto it = std::ranges::find(PAGES, anchor, &decltype(PAGES)::value_type::first);
+  const string_view page = it != PAGES.end() ? it->second : "index";
+
+  return std::format("{}{}.html#{}", MANUAL_URL, page, anchor);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool OSystem::openURL(string_view url)
+{
+  return MediaFactory::openURL(string{url});
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool OSystem::checkUserPalette(bool outputError) const
 {
+  // A fresh node, since the file may have been added while running
+  if(!FSNode(paletteFile().getPath()).isFile())
+    return false;
+
   try
   {
     ByteArray palette;
@@ -429,6 +527,40 @@ FBInitStatus OSystem::createFrameBuffer()
   return fbstatus;
 }
 
+#ifdef GUI_SUPPORT
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void OSystem::refreshFonts()
+{
+  // Re-resolve every role; the font objects are mutated in place, so nothing
+  // holding a font reference has to be told about the new descriptor
+  myFontManager->loadConfig(settings());
+
+  // ...but every dialog's CACHED font-derived state (widget metrics, layout)
+  // is now stale, and each container knows only about its own dialogs
+  myLauncher->refreshFont();
+  myOverlayMenu->refreshFont();
+  myTimeMachine->refreshFont();
+#ifdef DEBUGGER_SUPPORT
+  // Only exists once a console has been created
+  if(myDebugger)
+    myDebugger->refreshFont();
+#endif
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void OSystem::relayoutDialogs()
+{
+  myLauncher->relayout();
+  myOverlayMenu->relayout();
+  myTimeMachine->relayout();
+#ifdef DEBUGGER_SUPPORT
+  // Only exists once a console has been created
+  if(myDebugger)
+    myDebugger->relayout();
+#endif
+}
+#endif
+
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void OSystem::createSound()
 {
@@ -468,10 +600,26 @@ string OSystem::createConsole(const FSNode& rom, string_view md5sum, bool newrom
 
   // Create an instance of the 2600 game console
   myEventHandler->handleConsoleStartupEvents();
+
+  // One raw stream for the whole run; it must exist before the framebuffer
+  // is created, since that is when the palette is set
+  if(!myRawStream && !mySettings->getString("rawstream").empty())
+  {
+    myRawStream = std::make_unique<RawStream>(mySettings->getString("rawstream"));
+    if(!myRawStream->isOpen())
+      myRawStream.reset();
+  }
+
   try
   {
-    closeConsole();
-    myConsole = openConsole(myRomFile, myRomMD5);
+    // Build the replacement console before tearing down the current one, so a ROM that
+    // fails to load (by throwing or returning null) leaves the running session intact
+    auto newConsole = openConsole(myRomFile, myRomMD5);
+    if(newConsole)
+    {
+      closeConsole();
+      myConsole = std::move(newConsole);
+    }
   }
   catch(const std::runtime_error& e)
   {
@@ -483,6 +631,12 @@ string OSystem::createConsole(const FSNode& rom, string_view md5sum, bool newrom
   if(myConsole)
   {
   #ifdef DEBUGGER_SUPPORT
+  #ifdef GUI_SUPPORT
+    // Drop dialogs cached from the outgoing debugger before it's replaced below
+    // Otherwise we can get a segfault in certain situations
+    BrowserDialog::hide();
+    GUI::MessageBox::hide();
+  #endif
     myDebugger = std::make_unique<Debugger>(*this, *myConsole);
     myDebugger->initialize();
     myConsole->attachDebugger(*myDebugger);
@@ -499,6 +653,12 @@ string OSystem::createConsole(const FSNode& rom, string_view md5sum, bool newrom
       return "ERROR: Couldn't create framebuffer for console";
     }
     myConsole->initializeAudio();
+
+    if(myRawStream)
+    {
+      myRawStream->setRom(myRomFile.getName(), myRomMD5);
+      myConsole->tia().setRawStream(myRawStream.get());
+    }
 
     const string saveOnExit = settings().getString("saveonexit");
     const bool devSettings = settings().getBool("dev.settings");
@@ -556,12 +716,21 @@ string OSystem::createConsole(const FSNode& rom, string_view md5sum, bool newrom
     {
       if(settings().getString("plusroms.fixedid").empty())
       {
-        // Make sure there always is an id
+        // Make sure there always is an id. This identifies the installation
+        // to PlusROM backends, so it needs real entropy across its full
+        // length: seed mt19937's entire state from random_device, rather
+        // than from a single value, so the ID isn't bottlenecked on a
+        // 32-bit seed.
         constexpr string_view HEX_DIGITS{"0123456789ABCDEF"};
         std::array<char, 32> id_chr{};
-        const Random rnd;
+        std::random_device rd;
+        std::array<std::random_device::result_type, std::mt19937::state_size> seedData{};
+        std::ranges::generate(seedData, std::ref(rd));
+        std::seed_seq seedSeq(seedData.begin(), seedData.end());
+        std::mt19937 gen(seedSeq);
+        std::uniform_int_distribution<int> dist(0, 15);
         std::ranges::generate(id_chr,
-          [&]{ return HEX_DIGITS[rnd.next() % 16]; });
+          [&]{ return HEX_DIGITS[dist(gen)]; });
 
         settings().setValue("plusroms.fixedid",
                             string_view{id_chr.data(), id_chr.size()});
@@ -569,13 +738,12 @@ string OSystem::createConsole(const FSNode& rom, string_view md5sum, bool newrom
         myEventHandler->changeStateByEvent(Event::PlusRomsSetupMode);
       }
 
-      string id = settings().getString("plusroms.id");
-
-      if(id.empty())
-        id = settings().getString("plusroms.fixedid");
-
-      Logger::info(std::format("PlusROM Nick: {}, ID: {}",
-        settings().getString("plusroms.nick"), id));
+      // The Device-ID is a long-lived identifier a PlusROM backend uses to
+      // recognize this installation; it isn't logged in full so it can't
+      // leak through a shared log file. The full ID is always visible to
+      // the user themselves via the PlusROM setup dialog.
+      Logger::info(std::format("PlusROM Nick: {}, ID: <redacted>",
+        settings().getString("plusroms.nick")));
     }
   }
 
@@ -788,6 +956,14 @@ void OSystem::closeConsole()
     // If a previous console existed, save cheats before creating a new one
     myCheatManager->saveCheats(myConsole->properties().get(PropType::Cart_MD5));
   #endif
+  #ifdef DEBUGGER_SUPPORT
+    // The debugger lives on without a console (the launcher keeps it until the
+    // next ROM replaces it), so let it drop what points into this one.  The
+    // object itself must NOT be destroyed here: we can be reached from its own
+    // call stack, and freeing it would pull the ground out from under callers
+    if(myDebugger)
+      myDebugger->detach();
+  #endif
     myConsole.reset();
   }
 }
@@ -961,8 +1137,7 @@ double OSystem::dispatchEmulation(EmulationWorker& emulationWorker)
     myConsole->fry();
 
   // Return the 6507 time used in seconds
-  return static_cast<double>(totalCycles) /
-      static_cast<double>(timing.cyclesPerSecond());
+  return DBL(totalCycles) / DBL(timing.cyclesPerSecond());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -990,7 +1165,14 @@ void OSystem::mainLoop()
 
     double timesliceSeconds;  // NOLINT(cppcoreguidelines-init-variables)
 
-    if (myEventHandler->state() == EventHandlerState::EMULATION)
+    if (myEventHandler->state() == EventHandlerState::EMULATION &&
+        myRawStream && myRawStream->isBacklogged()) [[unlikely]]
+    {
+      // Hold off emulating until the raw stream's writer catches up, so the
+      // UI stays responsive meanwhile
+      timesliceSeconds = 1. / 60.;
+    }
+    else if (myEventHandler->state() == EventHandlerState::EMULATION)
     {
       // Dispatch emulation and render frame (if applicable)
       timesliceSeconds = dispatchEmulation(emulationWorker);
@@ -1008,8 +1190,8 @@ void OSystem::mainLoop()
     else if(myEventHandler->state() == EventHandlerState::PLAYBACK)
     {
       // Playback at emulation speed
-      timesliceSeconds = static_cast<double>(myConsole->tia().scanlinesLastFrame() * 76) /
-        static_cast<double>(myConsole->emulationTiming().cyclesPerSecond());
+      timesliceSeconds = DBL(myConsole->tia().scanlinesLastFrame() * 76) /
+        DBL(myConsole->emulationTiming().cyclesPerSecond());
       myFrameBuffer->update();
     }
     else
@@ -1019,6 +1201,13 @@ void OSystem::mainLoop()
       myFrameBuffer->update();
     }
 
+  #ifdef DEBUGGER_SUPPORT
+    // Render the open companion windows.  Not gated on DEBUGGER state: the
+    // memory-view window stays open while emulating, to show live effects.
+    if(myDebugger)
+      myDebugger->renderSecondaryWindow();
+  #endif
+
     const duration<double> timeslice(timesliceSeconds);
     virtualTime += duration_cast<high_resolution_clock::duration>(timeslice);
     const time_point<high_resolution_clock> now = high_resolution_clock::now();
@@ -1026,8 +1215,8 @@ void OSystem::mainLoop()
     // We allow 6507 time to lag behind by one frame max
     const double maxLag = myConsole
       ? (
-        static_cast<double>(myConsole->emulationTiming().cyclesPerFrame()) /
-        static_cast<double>(myConsole->emulationTiming().cyclesPerSecond())
+        DBL(myConsole->emulationTiming().cyclesPerFrame()) /
+        DBL(myConsole->emulationTiming().cyclesPerSecond())
       )
       : 0;
 

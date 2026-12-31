@@ -15,7 +15,6 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include <regex>
 #include "EventHandler.hxx"
 #include "Dialog.hxx"
 #include "FBSurface.hxx"
@@ -30,17 +29,42 @@
 #include "RomImageWidget.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-RomImageWidget::RomImageWidget(GuiObject* boss, const GUI::Font& font,
-                               int x, int y, int w, int h)
-  : Widget(boss, font, x, y, w, h),
-    myImageHeight{_h - labelHeight(font) - font.getFontHeight() / 4 - 1}
+RomImageWidget::RomImageWidget(GuiObject* boss, const GUI::Font& font)
+  : Widget(boss, font)
 {
-  _flags = Widget::FLAG_ENABLED | Widget::FLAG_TRACK_MOUSE; // | FLAG_WANTS_RAWDATA;
+  _flags = Widget::Flag::Enabled | Widget::Flag::TrackMouse; // | Flag::WantsRawData;
   _bgcolor = kDlgColor;
   _bgcolorlo = kBGColorLo;
 
+  // myImageHeight and the zoom rect follow the area, which setArea() gives us
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void RomImageWidget::setArea(int x, int y, int w, int h)
+{
+  setPos(x, y);
+  setSize(w, h);
+
+  myImageHeight = _h - labelHeight(_font) - _font.getFontHeight() / 4 - 1;
   myZoomRect = Common::Rect(_w * 7 / 16, myImageHeight * 7 / 16,
                             _w * 9 / 16, myImageHeight * 9 / 16);
+
+  // Resize the navigation overlay (redrawn from scratch in drawWidget())
+  const uInt32 scale = instance().frameBuffer().hidpiScaleFactor(dialog().window());
+  if(myNavSurface)
+  {
+    myNavSurface->resize(_w, myImageHeight);
+    myNavSurface->setDstSize(_w * scale, myImageHeight * scale);
+  }
+
+#ifdef IMAGE_SUPPORT
+  // Rescale the current image to the new area (the image is held at its native
+  // resolution, so this stays crisp without reloading)
+  if(mySurface && mySurfaceIsValid && !myIsZoomed)
+    zoomSurfaces(false, true);
+#endif
+
+  setDirty();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -94,15 +118,16 @@ void RomImageWidget::reloadProperties(const FSNode& node)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void RomImageWidget::parseProperties(const FSNode& node, bool full)
 {
-  FrameBuffer& fb = instance().frameBuffer();
+  const FrameBuffer& fb = instance().frameBuffer();
   const uInt64 startTime = TimerManager::getTicks() / 1000;
 
   if(myNavSurface == nullptr)
   {
     // Create navigation surface
-    const uInt32 scale = fb.hidpiScaleFactor();
+    const uInt32 scale = fb.hidpiScaleFactor(dialog().window());
 
-    myNavSurface = fb.allocateSurface(_w, myImageHeight);
+    myNavSurface = FrameBuffer::allocateSurface(dialog().window(),
+                                                _w, myImageHeight);
     myNavSurface->setDstSize(_w * scale, myImageHeight * scale);
     myNavSurface->setBlendLevel(60);
     myNavSurface->enableBlend(true);
@@ -113,11 +138,14 @@ void RomImageWidget::parseProperties(const FSNode& node, bool full)
   // only draw certain parts of it
   if(mySurface == nullptr)
   {
-    mySurface = fb.allocateSurface(_w, myImageHeight, ScalingInterpolation::blur);
-    myFrameSurface = fb.allocateSurface(1, 1, ScalingInterpolation::sharp);
+    mySurface = FrameBuffer::allocateSurface(dialog().window(),
+                                             _w, myImageHeight,
+                                             ScalingInterpolation::blur);
+    myFrameSurface = FrameBuffer::allocateSurface(dialog().window(), 1, 1,
+                                                  ScalingInterpolation::sharp);
     myFrameSurface->setVisible(true);
 
-    dialog().addRenderCallback([this]() {
+    dialog().addRenderCallback([this] {
       if(mySurfaceIsValid)
       {
         if(myIsZoomed)
@@ -136,7 +164,7 @@ void RomImageWidget::parseProperties(const FSNode& node, bool full)
   {
     myImageIdx = 0;
     myImageList.clear();
-    myLabel.clear();
+    myLbl.clear();
 
     // Get a valid filename representing a snapshot file for this rom and load the snapshot
     const string& path = instance().snapshotLoadDir().getPath();
@@ -147,7 +175,7 @@ void RomImageWidget::parseProperties(const FSNode& node, bool full)
     if(!mySurfaceIsValid)
     {
       // 2. If none exists, try to load first snapshot by ROM file name
-      fileName = path + node.getName();
+      fileName = path + node.getBaseName();
       tryImageFormats(fileName);
     }
     if(mySurfaceIsValid)
@@ -189,7 +217,7 @@ void RomImageWidget::parseProperties(const FSNode& node, bool full)
 
   // Update maximum load time
   myMaxLoadTime = std::min(
-    static_cast<uInt64>(500ULL / timeFactor),
+    U64(500ULL / timeFactor),
     std::max(myMaxLoadTime, TimerManager::getTicks() / 1000 - startTime));
 }
 
@@ -209,7 +237,6 @@ bool RomImageWidget::changeImage(int direction)
 void RomImageWidget::toggleImageZoom()
 {
 #ifdef IMAGE_SUPPORT
-  myMousePos = Common::Point(_w >> 1, myImageHeight >> 1);
   myZoomMode = !myIsZoomed;
   myZoomTimer = myZoomMode ? DELAY_TIME * REQUEST_SPEED : 0;
   zoomSurfaces(!myIsZoomed);
@@ -221,14 +248,24 @@ void RomImageWidget::toggleImageZoom()
 bool RomImageWidget::getImageList(const string& propName, const string& romName,
                                   const string& oldFileName)
 {
-  const std::regex symbols{R"([-[\]{}()*+?.,\^$|#])"}; // \s
-  const string rgxPropName = std::regex_replace(propName, symbols, R"(\$&)");
-  const string rgxRomName  = std::regex_replace(romName,  symbols, R"(\$&)");
   // Look for <name.png|jpg> or <name_#.png|jpg> (# is a number)
-  const std::regex rgx("^(" + rgxPropName + "|" + rgxRomName + ")(_\\d+)?\\.(png|jpg)$");
+  const auto matches = [](string_view file, string_view name) {
+    if(!file.starts_with(name))
+      return false;
+    file.remove_prefix(name.size());
+
+    if(file.starts_with('_'))
+    {
+      const size_t end = file.find_first_not_of("0123456789", 1);
+      if(end == 1 || end == string_view::npos)
+        return false;
+      file.remove_prefix(end);
+    }
+    return file == ".png" || file == ".jpg";
+  };
 
   const FSNode::NameFilter filter = ([&](const FSNode& node) {
-      return std::regex_match(node.getName(), rgx);
+      return matches(node.getName(), propName) || matches(node.getName(), romName);
     }
   );
 
@@ -276,7 +313,12 @@ bool RomImageWidget::loadImage(const string& fileName)
 {
   mySurfaceErrorMsg.clear();
 
-  if(fileName.ends_with(".png"))
+  if(!FSNode(fileName).isFile())
+  {
+    mySurfaceIsValid = false;
+    mySurfaceErrorMsg = "No image found";
+  }
+  else if(fileName.ends_with(".png"))
     mySurfaceIsValid = loadPng(fileName);
   else
     mySurfaceIsValid = loadJpg(fileName);
@@ -305,17 +347,17 @@ bool RomImageWidget::loadPng(const string& fileName)
     PNGLibrary::loadImage(fileName, *mySurface, metaData);
 
     // Retrieve label for loaded image
-    myLabel.clear();
+    myLbl.clear();
     for(const auto& data: metaData)
     {
       if(data.first == "Title")
       {
-        myLabel = data.second.toString();
+        myLbl = data.second.toString();
         break;
       }
       if(data.first == "Software"
           && data.second.toString().starts_with("Stella"))
-        myLabel = "Snapshot"; // default for Stella snapshots with missing "Title" meta data
+        myLbl = "Snapshot"; // default for Stella snapshots with missing "Title" meta data
     }
     return true;
   }
@@ -335,12 +377,12 @@ bool RomImageWidget::loadJpg(const string& fileName)
     instance().jpg().loadImage(fileName, *mySurface, metaData);
 
     // Retrieve label for loaded image
-    myLabel.clear();
+    myLbl.clear();
     for(const auto& data: metaData)
     {
       if(data.first == "ImageDescription")
       {
-        myLabel = data.second.toString();
+        myLbl = data.second.toString();
         break;
       }
     }
@@ -358,7 +400,7 @@ void RomImageWidget::zoomSurfaces(bool zoomed, bool force)
 {
   if(zoomed != myIsZoomed || force)
   {
-    const uInt32 scaleDpi = instance().frameBuffer().hidpiScaleFactor();
+    const uInt32 scaleDpi = instance().frameBuffer().hidpiScaleFactor(dialog().window());
 
     myIsZoomed = zoomed;
 
@@ -366,8 +408,8 @@ void RomImageWidget::zoomSurfaces(bool zoomed, bool force)
     {
       // Scale surface to available widget area
       const float scale = std::min(
-        static_cast<float>(_w - 2) / mySrcRect.w(),
-        static_cast<float>(myImageHeight - 1) / mySrcRect.h()) * scaleDpi;
+        FLT(_w - 2) / mySrcRect.w(),
+        FLT(myImageHeight - 1) / mySrcRect.h()) * scaleDpi;
       const uInt32 w = mySrcRect.w() * scale;
       const uInt32 h = mySrcRect.h() * scale;
 
@@ -376,19 +418,16 @@ void RomImageWidget::zoomSurfaces(bool zoomed, bool force)
     else
     {
       // Scale surface to available launcher area
-      myZoomPos = myMousePos; // remember initial zoom position
-
       const Int32 b = 3 * scaleDpi;
       const Common::Size maxSize = instance().frameBuffer().fullScreen()
-        ? instance().frameBuffer().screenSize()
+        ? FrameBuffer::screenSize(dialog().window())
         : dialog().surface().dstRect().size();
       const Int32 lw = maxSize.w - b * 2;
       const Int32 lh = maxSize.h - b * 2;
       const Int32 iw = mySrcRect.w() * scaleDpi;
       const Int32 ih = mySrcRect.h() * scaleDpi;
-      const float zoom = std::min({1.F, // do not zoom beyond original size
-                                   static_cast<float>(lw) / iw,
-                                   static_cast<float>(lh) / ih});
+      // do not zoom beyond original size
+      const float zoom = std::min({1.F, FLT(lw) / iw, FLT(lh) / ih});
       const Int32 w = iw * zoom;
       const Int32 h = ih * zoom;
 
@@ -411,40 +450,35 @@ void RomImageWidget::positionSurfaces()
   // Make sure when positioning the image surface that we take
   // the dialog surface position into account
   const Common::Rect& s_dst = dialog().surface().dstRect();
-  const Int32 scaleDpi = instance().frameBuffer().hidpiScaleFactor();
+  const Int32 scaleDpi = instance().frameBuffer().hidpiScaleFactor(dialog().window());
   const Int32 w = mySurface->dstRect().w();
   const Int32 h = mySurface->dstRect().h();
+
+  // The image is centered in the image area, whether zoomed or not
+  // Note: Using Int32 to avoid more casting
+  const Int32 ax = I32(s_dst.x()) + _x * scaleDpi;
+  const Int32 ay = I32(s_dst.y()) + _y * scaleDpi + 1;
+  const Int32 cx = ax + (_w * scaleDpi - w) / 2;
+  const Int32 cy = ay + (myImageHeight * scaleDpi - h) / 2;
 
   if(!myIsZoomed)
   {
     // Position image and navigation surface
-    const uInt32 x = s_dst.x() + _x * scaleDpi;
-    const uInt32 y = s_dst.y() + _y * scaleDpi + 1;
-
-    mySurface->setDstPos(x + ((_w * scaleDpi - w) >> 1),
-                         y + ((myImageHeight * scaleDpi - h) >> 1));
-    myNavSurface->setDstPos(x, y);
+    mySurface->setDstPos(cx, cy);
+    myNavSurface->setDstPos(ax, ay);
   }
   else
   {
-    // Display zoomed image centered over mouse position, considering launcher borders
-    // Note: Using Int32 to avoid more casting
-    const Int32 zx = myZoomPos.x;
-    const Int32 zy = myZoomPos.y;
+    // Keep a zoomed image larger than the image area within the launcher borders
     const Int32 b = 3 * scaleDpi;
     const bool fs = instance().frameBuffer().fullScreen();
     const Common::Size maxSize = fs
-      ? instance().frameBuffer().screenSize()
+      ? FrameBuffer::screenSize(dialog().window())
       : dialog().surface().dstRect().size();
     const Int32 lw = maxSize.w - b * 2;
     const Int32 lh = maxSize.h - b * 2;
-    // Position at right top
-    const Int32 x = std::min(
-      static_cast<Int32>(s_dst.x()) + (_x + zx) * scaleDpi - w / 2 + b,
-      lw - w + b);
-    const Int32 y = std::min(
-      lh - h + b,
-      std::max(static_cast<Int32>(s_dst.y()) + (zy + _y) * scaleDpi - h / 2 + b, b));
+    const Int32 x = std::min(cx, lw - w + b);
+    const Int32 y = std::min(std::max(cy, b), lh - h + b);
 
     mySurface->setDstPos(x, y);
     myFrameSurface->setDstPos(x - b, y - b);
@@ -496,11 +530,9 @@ void RomImageWidget::handleMouseMoved(int x, int y)
 {
   const Area oldArea = myMouseArea;
 
-  myMousePos = Common::Point{x, y};
-
   if(myZoomRect.contains(x, y))
     myMouseArea = Area::ZOOM;
-  else if(x < _w >> 1)
+  else if(x < _w / 2)
     myMouseArea = Area::LEFT;
   else
     myMouseArea = Area::RIGHT;
@@ -556,8 +588,8 @@ void RomImageWidget::drawWidget(bool hilite)
 #endif
     if(!mySurfaceErrorMsg.empty())
     {
-      const uInt32 x = _x + ((_w - _font.getStringWidth(mySurfaceErrorMsg)) >> 1);
-      const uInt32 y = _y + ((myImageHeight - _font.getLineHeight()) >> 1);
+      const uInt32 x = _x + (_w - _font.getStringWidth(mySurfaceErrorMsg)) / 2;
+      const uInt32 y = _y + (myImageHeight - _font.getLineHeight()) / 2;
       s.drawString(_font, mySurfaceErrorMsg, x, y, _w - 10, _textcolor);
     }
 
@@ -567,8 +599,8 @@ void RomImageWidget::drawWidget(bool hilite)
   const int yText = _y + _h - _font.getFontHeight() * 10 / 8;
 
   s.fillRect(_x, yText, _w, _font.getFontHeight(), _bgcolor);
-  if(!myLabel.empty())
-    s.drawString(_font, myLabel, _x + 8, yText, _w - wText - 16 - _font.getMaxCharWidth() * 2, _textcolor);
+  if(!myLbl.empty())
+    s.drawString(_font, myLbl, _x + 8, yText, _w - wText - 16 - _font.getMaxCharWidth() * 2, _textcolor);
   if(!myImageList.empty())
     s.drawString(_font, buf, _x + _w - wText, yText, wText, _textcolor);
 
@@ -588,7 +620,7 @@ void RomImageWidget::drawWidget(bool hilite)
         const int w = _w / 64;
         const int w2 = 1; // w / 2;
         const int ax = !dir ? _w / 12 - w / 2 : _w - _w / 12 - w / 2;
-        const int ay = myImageHeight >> 1;
+        const int ay = myImageHeight / 2;
         const int dx = (_w / 32) * (!dir ? 1 : -1);
         const int dy = myImageHeight / 16;
 

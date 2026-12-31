@@ -60,12 +60,12 @@ void KidVid::update()
   if(myContinueSong)
   {
     // Continue playing song after state load
-    const uInt8 temp = ourSongPositions[mySongPointer - 1] & 0x7f;
+    const uInt8 temp = ourSongPositions[mySongPointer - 1] & 0x7fU;
     assert(std::cmp_less(temp + 1, ourSongStart.size()));
     const uInt32 songLength = ourSongStart[temp + 1] - ourSongStart[temp] - (262 * ClickFrames);
 
     // Play the remaining WAV file
-    const string fileName = myBasePath + ((temp < 10) ? "KVSHARED.WAV": getFileName());
+    const string fileName = sampleDir() + ((temp < 10) ? "KVSHARED.WAV": getFileName());
     myOSystem.sound().playWav(fileName, ourSongStart[temp] + (songLength - mySongLength), mySongLength);
 
     myContinueSong = false;
@@ -77,15 +77,13 @@ void KidVid::update()
     myFilesFound = mySongPlaying = false;
     myOSystem.sound().stopWav();
   }
-  else if(myEvent.get(Event::RightKeyboard6) || myEvent.get(Event::ConsoleSelect) ||
-          (myOSystem.hasConsole() && !myOSystem.console().switches().tvColor()))
-  {
-    // Some first songs trigger a sequence of timed actions, they cannot be skipped
-    if(mySongPointer &&
-        ourSongPositions[mySongPointer - 1] != 0 && // First song of all BBears games
-        ourSongPositions[mySongPointer - 1] != 11)  // First song of Harmony Smurf
-      myOSystem.sound().stopWav();
-  }
+  // Some first songs trigger a sequence of timed actions, they cannot be skipped
+  else if((myEvent.get(Event::RightKeyboard6) || myEvent.get(Event::ConsoleSelect) ||
+           (myOSystem.hasConsole() && !myOSystem.console().switches().tvColor())) &&
+          mySongPointer &&
+          ourSongPositions[mySongPointer - 1] != 0 && // First song of all BBears games
+          ourSongPositions[mySongPointer - 1] != 11)  // First song of Harmony Smurf
+    myOSystem.sound().stopWav();
 
   if(!myTape)
   {
@@ -114,8 +112,8 @@ void KidVid::update()
     if(myTape)
     {
       static constexpr std::array<string_view, 6> gameName = {
-        "Harmony Smurf", "Handy Smurf", "Greedy Smurf",
-        "Big Number Hunt", "Great Letter Roundup", "Spooky Spelling Bee"
+        "Greedy Smurf", "Harmony Smurf", "Handy Smurf",
+        "Spooky Spelling Bee", "Big Number Hunt", "Great Letter Roundup"
       };
 
       myIdx = myGame == Game::BBears ? NumBlockBits : 0; // KVData48/KVData44
@@ -132,10 +130,10 @@ void KidVid::update()
   if(myTape && getPin(DigitalPin::One) && !myTapeBusy)
   {
     setPin(DigitalPin::Four,
-           static_cast<uInt8>(ourData[myIdx >> 3] << (myIdx & 0x07)) & 0x80U);
+           U8(ourData[myIdx >> 3U] << (myIdx & 0x07U)) & 0x80U);
 
   #ifdef DEBUG_BUILD
-    cerr << (static_cast<uInt8>(ourData[myIdx >> 3] << (myIdx & 0x07)) & 0x80U ? "X" : ".");
+    cerr << (U8(ourData[myIdx >> 3] << (myIdx & 0x07)) & 0x80U ? "X" : ".");
   #endif
 
     // increase to next bit
@@ -189,6 +187,13 @@ void KidVid::update()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void KidVid::close()
+{
+  if(myEnabled)
+    myOSystem.sound().stopWav();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool KidVid::save(Serializer& out) const
 {
   // Save WAV player state
@@ -223,7 +228,23 @@ bool KidVid::load(Serializer& in)
   myBlockIdx = in.getInt();
   myBlock = in.getInt();
 
+  // Reject a corrupt save state whose indices would read past the read-only
+  // KidVid data tables: myTape drives tapeIndex()/ourBlocks[], mySongPointer
+  // indexes ourSongPositions[], (myIdx >> 3) indexes ourData[], and
+  // myBlockIdx == 0 with a tape running would underflow on the next update()
+  // tick, permanently defeating the periodic re-clamp that otherwise keeps
+  // myIdx in range.  Legitimately, mySongPointer is one past the end after
+  // the last song, and myBlockIdx is 0 until a tape is started
+  if(myTape > 4 ||
+     mySongPointer > ourSongPositions.size() ||
+     (myIdx >> 3U) >= ourData.size() ||
+     (myTape != 0 && myBlockIdx == 0) || myBlockIdx > NumBlockBits)
+    return false;
+
   myContinueSong = myFilesFound && mySongPlaying;
+  // The song-continue path in update() indexes ourSongPositions[mySongPointer - 1]
+  if(mySongPointer == 0)
+    myContinueSong = false;
 
   return Controller::load(in);
 }
@@ -237,6 +258,21 @@ string KidVid::getFileName() const
   };
 
   return string{fileNames[tapeIndex()]};
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+string KidVid::sampleDir() const
+{
+  // Loose files are not accepted; without ZIP support a plain path would
+  // match a folder named like the ZIP, so the games play silently
+#ifdef ZIP_SUPPORT
+  string zip = myBasePath + "KidVidAudio.zip" + FSNode::PATH_SEPARATOR;
+  if(FSNode(zip + getFileName(), FSNode::ZipMode::Data).exists() &&
+     FSNode(zip + "KVSHARED.WAV", FSNode::ZipMode::Data).exists())
+    return zip;
+#endif
+
+  return {};
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -272,8 +308,7 @@ void KidVid::openSampleFiles()
 
   if(!myFilesFound)
   {
-    myFilesFound = FSNode(myBasePath + getFileName()).exists() &&
-                   FSNode(myBasePath + "KVSHARED.WAV").exists();
+    myFilesFound = !sampleDir().empty();
 
   #ifdef DEBUG_BUILD
     if(myFilesFound)
@@ -291,17 +326,18 @@ void KidVid::openSampleFiles()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void KidVid::setNextSong()
 {
-  if(myFilesFound)
+  // After the last song there is nothing more to play
+  if(myFilesFound && mySongPointer < ourSongPositions.size())
   {
-    myBeep = (ourSongPositions[mySongPointer] & 0x80) == 0;
+    myBeep = (ourSongPositions[mySongPointer] & 0x80U) == 0;
 
-    const uInt8 temp = ourSongPositions[mySongPointer] & 0x7f;
+    const uInt8 temp = ourSongPositions[mySongPointer] & 0x7fU;
     assert(std::cmp_less(temp + 1, ourSongStart.size()));
     mySongLength = ourSongStart[temp + 1] - ourSongStart[temp] - (262 * ClickFrames);
 
     // Play the WAV file
     const string fileName = (temp < 10) ? "KVSHARED.WAV" : getFileName();
-    myOSystem.sound().playWav(myBasePath + fileName,
+    myOSystem.sound().playWav(sampleDir() + fileName,
                               ourSongStart[temp], mySongLength);
     myCallback(std::format("Read song #{} ({})",
                            mySongPointer, fileName), false);

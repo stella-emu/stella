@@ -81,11 +81,13 @@ class CartridgeX07 : public CartridgeEnhanced
       of the cart.
     */
     CartDebugWidget* debugWidget(GuiObject* boss, const GUI::Font& lfont,
-        const GUI::Font& nfont, int x, int y, int w, int h) override
+        const GUI::Font& nfont) override
     {
-      return new CartridgeX07Widget(boss, lfont, nfont, x, y, w, h, *this);
+      return new CartridgeX07Widget(boss, lfont, nfont, *this);
     }
   #endif
+
+    bool supportsSaveDisassembly() const override { return true; }
 
   public:
     /**
@@ -94,6 +96,7 @@ class CartridgeX07 : public CartridgeEnhanced
       @return The byte at the specified address
     */
     uInt8 peek(uInt16 address) override;
+    uInt8 peekOob(uInt16 address) override;
 
     /**
       Change the byte at the specified address to the given value
@@ -103,6 +106,7 @@ class CartridgeX07 : public CartridgeEnhanced
       @return  True if the poke changed the device address space, else false
     */
     bool poke(uInt16 address, uInt8 value) override;
+    bool pokeOob(uInt16 address, uInt8 value) override;
 
   private:
     bool checkSwitchBank(uInt16 address, uInt8) override;

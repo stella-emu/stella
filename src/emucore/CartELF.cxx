@@ -23,7 +23,6 @@
 #include "ElfLinker.hxx"
 #include "ElfEnvironment.hxx"
 #include "Logger.hxx"
-#include "Props.hxx"
 #include "Settings.hxx"
 #include "exception/FatalEmulationError.hxx"
 
@@ -45,17 +44,17 @@ namespace {
   {
     stream << "\nELF sections:\n\n";
 
-    size_t i = 0;
+    auto i = 0UZ;
     for (const auto& section: elf.getSections()) {
       if (section.type != 0x00) stream << i << " " << section << '\n';
       i++;
     }
 
-    auto symbols = elf.getSymbols();
+    const auto& symbols = elf.getSymbols();
     stream << "\nELF symbols:\n\n";
     if (!symbols.empty()) {
       i = 0;
-      for (auto& symbol: symbols)
+      for (const auto& symbol: symbols)
         stream << (i++) << " " << symbol << '\n';
     }
 
@@ -68,7 +67,7 @@ namespace {
         << "\nELF relocations for section "
         << section.name << ":\n\n";
 
-      for (auto& rel: *rels) stream << rel << '\n';
+      for (const auto& rel: *rels) stream << rel << '\n';
     }
   }
 
@@ -88,7 +87,7 @@ namespace {
     const auto& sections = parser.getSections();
     const auto& relocatedSections = linker.getRelocatedSections();
 
-    for (size_t i = 0; i < sections.size(); i++) {
+    for (auto i = 0UZ; i < sections.size(); i++) {
       if (!relocatedSections[i]) continue;
 
       stream
@@ -103,7 +102,7 @@ namespace {
     const auto& symbols = parser.getSymbols();
     const auto& relocatedSymbols = linker.getRelocatedSymbols();
 
-    for (size_t i = 0; i < symbols.size(); i++) {
+    for (auto i = 0UZ; i < symbols.size(); i++) {
       if (!relocatedSymbols[i]) continue;
 
       stream
@@ -160,11 +159,12 @@ namespace {
     constexpr size_t IMAGE_SIZE = 4L * 0x00100000;
     static constexpr string_view IMAGE_FILE_NAME = "elf_executable_image.bin";
 
-    auto binary = std::make_unique<uInt8[]>(IMAGE_SIZE);
+    const auto binary = std::make_unique<uInt8[]>(IMAGE_SIZE);
     std::fill_n(binary.get(), IMAGE_SIZE, uInt8{0});
 
-    for (auto segment: {ElfLinker::SegmentType::text, ElfLinker::SegmentType::data,
-                        ElfLinker::SegmentType::rodata})
+    for (const auto segment: {ElfLinker::SegmentType::text,
+                              ElfLinker::SegmentType::data,
+                              ElfLinker::SegmentType::rodata})
       std::copy_n(linker.getSegmentData(segment),
                   linker.getSegmentSize(segment),
                   binary.get() + linker.getSegmentBase(segment));
@@ -177,12 +177,8 @@ namespace {
     cout << "wrote executable image to " << IMAGE_FILE_NAME << '\n';
   }
 
-  SystemType determineSystemType(const Properties* props)
+  SystemType determineSystemType(string_view displayFormat)
   {
-    if (!props) return SystemType::ntsc;
-
-    string_view displayFormat = props->get(PropType::Display_Format);
-
     if(displayFormat == "PAL" || displayFormat == "SECAM") return SystemType::pal;
     if(displayFormat == "PAL60") return SystemType::pal60;
 
@@ -231,6 +227,9 @@ CartridgeELF::CartridgeELF(ByteSpan image, string_view md5,
   myImage.assign(image.size(), 0);
   std::copy_n(image.data(), image.size(), myImage.data());
 
+  // Store image scope to be accessible by getImage()
+  myImageScopes[ImageScope::FULL] = myImage;
+
   myLastPeekResult.assign(0x1000, 0);
 
   createRomAccessArrays(0x1000);
@@ -246,6 +245,10 @@ void CartridgeELF::reset()
 
   setupConfig();
   resetWithConfig();
+
+  // Not in resetWithConfig(), which a state load also runs: drawing from
+  // the system RNG there would change its sequence after the load
+  myVcsLib.seedRandom(mySystem->randGenerator().next());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -255,8 +258,9 @@ void CartridgeELF::install(System& system)
 
   for (uInt16 addr = 0; addr < 0x1000; addr += System::PAGE_SIZE) {
     System::PageAccess access(this, System::PageAccessType::READ);
-    access.romPeekCounter = &myRomAccessCounter[addr];
-    access.romPokeCounter = &myRomAccessCounter[addr];
+    access.romCodePeekCounter = &myRomCodePeekCounter[addr];
+    access.romDataPeekCounter = &myRomDataPeekCounter[addr];
+    access.romPokeCounter = &myRomPokeCounter[addr];
 
     mySystem->setPageAccess(0x1000 + addr, access);
   }
@@ -268,14 +272,14 @@ bool CartridgeELF::save(Serializer& out) const
   try {
     out.putBool(myConfigStrictMode);
     out.putInt(myConfigMips);
-    out.putByte(static_cast<uInt8>(myConfigSystemType));
+    out.putByte(std::to_underlying(myConfigSystemType));
 
     out.putBool(myIsBusDriven);
     out.putByte(myDriveBusValue);
     out.putLong(myArmCyclesOffset);
-    out.putByte(static_cast<uInt8>(myExecutionStage));
+    out.putByte(std::to_underlying(myExecutionStage));
     out.putInt(myInitFunctionIndex);
-    out.putByte(static_cast<uInt8>(myConsoleTiming));
+    out.putByte(std::to_underlying(myConsoleTiming));
 
     out.putByteArray(myLastPeekResult);
 
@@ -296,6 +300,8 @@ bool CartridgeELF::save(Serializer& out) const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeELF::load(Serializer& in)
 {
+  myCortexEmu.holdRecompile();
+
   try {
     myConfigStrictMode = in.getBool();
     myConfigMips = in.getInt();
@@ -309,6 +315,7 @@ bool CartridgeELF::load(Serializer& in)
     myExecutionStage = static_cast<ExecutionStage>(in.getByte());
     myInitFunctionIndex = in.getInt();
     myConsoleTiming = static_cast<ConsoleTiming>(in.getByte());
+    myArmCyclesPer6502Cycle = armCyclesPer6502Cycle();
 
     in.getByteArray(ByteMSpan{myLastPeekResult});
 
@@ -320,8 +327,12 @@ bool CartridgeELF::load(Serializer& in)
   }
   catch(...) {
     cerr << "ERROR: failed to load ELF\n";
+    myCortexEmu.recompile();
+
     return false;
   }
+
+  myCortexEmu.recompile();
 
   return true;
 }
@@ -336,7 +347,7 @@ uInt8 CartridgeELF::peek(uInt16 address)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 CartridgeELF::peekOob(uInt16 address)
 {
-  return myLastPeekResult[address & 0xfff];
+  return myLastPeekResult[address & 0xfffU];
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -349,12 +360,18 @@ bool CartridgeELF::poke(uInt16 address, uInt8 value)
 void CartridgeELF::consoleChanged(ConsoleTiming timing)
 {
   myConsoleTiming = timing;
+
+  // The ARM clock is fixed but the 6502 clock follows the console timing;
+  // rebase the offset so the current time in ARM cycles stays continuous
+  const uInt64 armCycles = getVcsCyclesArm() - myArmCyclesOffset;
+  myArmCyclesPer6502Cycle = armCyclesPer6502Cycle();
+  syncArmTime(armCycles);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-ByteSpan CartridgeELF::getImage() const
+uInt32 CartridgeELF::armCyclesPer6502Cycle() const
 {
-  return myImage;
+  return (myConfigMips * 1000000) / get6502SpeedHz(myConsoleTiming);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -362,9 +379,9 @@ uInt8 CartridgeELF::overdrivePeek(uInt16 address, uInt8 value)
 {
   value = driveBus(address, value);
 
-  if (address & 0x1000) {
+  if (address & 0x1000U) {
     if (!myIsBusDriven) value = mySystem->getDataBusState();
-    myLastPeekResult[address & 0xfff] = value;
+    myLastPeekResult[address & 0xfffU] = value;
   }
 
   return value;
@@ -379,16 +396,16 @@ uInt8 CartridgeELF::overdrivePoke(uInt16 address, uInt8 value)
 #ifdef DEBUGGER_SUPPORT
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 CartDebugWidget* CartridgeELF::debugWidget(
-  GuiObject* boss, const GUI::Font& lfont, const GUI::Font& nfont, int x, int y, int w, int h
+  GuiObject* boss, const GUI::Font& lfont, const GUI::Font& nfont
 ) {
-  return new CartridgeELFStateWidget(boss, lfont, nfont, x, y, w, h, *this);
+  return new CartridgeELFStateWidget(boss, lfont, nfont, *this);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 CartDebugWidget* CartridgeELF::infoWidget(
-  GuiObject* boss, const GUI::Font& lfont, const GUI::Font& nfont, int x, int y, int w, int h
+  GuiObject* boss, const GUI::Font& lfont, const GUI::Font& nfont
 ) {
-  return new CartridgeELFWidget(boss, lfont, nfont, x, y, w, h, *this);
+  return new CartridgeELFWidget(boss, lfont, nfont, *this);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -428,6 +445,10 @@ ByteArray CartridgeELF::getArmImage() const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 inline uInt8 CartridgeELF::driveBus(uInt16 address, uInt8 value)
 {
+  // The ARM only advances on bus accesses, so after a stretch without any
+  // (e.g. a WSYNC halt) it must catch up before this access is served
+  runArm();
+
   const auto* nextTransaction = myTransactionQueue.getNextTransaction(address,
     mySystem->cycles() * myArmCyclesPer6502Cycle - myArmCyclesOffset);
   if (nextTransaction) {
@@ -609,7 +630,7 @@ void CartridgeELF::runArm()
   )
     return;
 
-  const auto cyclesGoal = static_cast<uInt32>(
+  const auto cyclesGoal = U32(
     (mySystem->cycles() + ARM_RUNAHED_MAX) * myArmCyclesPer6502Cycle - getArmCycles());
   uInt32 cycles = 0;
 
@@ -639,7 +660,7 @@ void CartridgeELF::runArm()
 CortexM0::err_t CartridgeELF::BusFallbackDelegate::fetch16(
   uInt32 address, uInt16& value, uInt8& op, CortexM0& cortex
 ) {
-  if (address == (RETURN_ADDR & ~1)) return CortexM0::errCustom(ERR_RETURN);
+  if (address == (RETURN_ADDR & ~1U)) return CortexM0::errCustom(ERR_RETURN);
 
   return handleError("fetch16", address, CortexM0::ERR_UNMAPPED_FETCH16, cortex);
 }
@@ -707,7 +728,7 @@ void CartridgeELF::setupConfig()
 
   myConfigStrictMode = devMode && mySettings.getBool("dev.thumb.trapfatal");
   myConfigMips = devMode ? mySettings.getInt("dev.arm.mips") : MIPS_MAX;
-  myConfigSystemType = determineSystemType(myProperties);
+  myConfigSystemType = determineSystemType(myDisplayFormatFunc());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -717,7 +738,7 @@ void CartridgeELF::resetWithConfig()
   myIsBusDriven = false;
   myDriveBusValue = 0;
   myArmCyclesOffset = 0;
-  myArmCyclesPer6502Cycle = (myConfigMips * 1000000) / get6502SpeedHz(myConsoleTiming);
+  myArmCyclesPer6502Cycle = armCyclesPer6502Cycle();
 
   myLinker->relink(externalSymbols(myConfigSystemType));
 

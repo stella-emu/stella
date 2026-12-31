@@ -71,6 +71,27 @@ class CartridgeFA2 : public CartridgeFA
     string name() const override { return "CartridgeFA2"; }
 
     /**
+      Reset device to its power-on state
+    */
+    void reset() override;
+
+    /**
+      Save the current state of this device to the given Serializer.
+
+      @param out  The Serializer object to use
+      @return  False on any errors, else true
+    */
+    bool save(Serializer& out) const override;
+
+    /**
+      Load the current state of this device from the given Serializer.
+
+      @param in  The Serializer object to use
+      @return  False on any errors, else true
+    */
+    bool load(Serializer& in) override;
+
+    /**
       Informs the cartridge about the name of the nvram file it will use.
 
       @param path  The full path of the nvram file
@@ -83,9 +104,9 @@ class CartridgeFA2 : public CartridgeFA
       of the cart.
     */
     CartDebugWidget* debugWidget(GuiObject* boss, const GUI::Font& lfont,
-        const GUI::Font& nfont, int x, int y, int w, int h) override
+        const GUI::Font& nfont) override
     {
-      return new CartridgeFA2Widget(boss, lfont, nfont, x, y, w, h, *this);
+      return new CartridgeFA2Widget(boss, lfont, nfont, *this);
     }
   #endif
 
@@ -130,7 +151,7 @@ class CartridgeFA2 : public CartridgeFA
     void flash(uInt8 operation);
 
   private:
-    // The time after which the first request of a load/save operation
+    // The time (in CPU cycles) after which the first request of a load/save operation
     // will actually be completed
     // Due to flash RAM constraints, a read/write isn't instantaneous,
     // so we need to emulate the delay as well

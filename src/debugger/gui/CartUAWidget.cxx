@@ -23,8 +23,8 @@ using Common::Base;
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 CartridgeUAWidget::CartridgeUAWidget(
       GuiObject* boss, const GUI::Font& lfont, const GUI::Font& nfont,
-      int x, int y, int w, int h, CartridgeUA& cart, bool swapHotspots)
-  : CartridgeEnhancedWidget(boss, lfont, nfont, x, y, w, h, cart),
+      CartridgeUA& cart, bool swapHotspots)
+  : CartridgeEnhancedWidget(boss, lfont, nfont, cart),
     mySwappedHotspots{swapHotspots}
 {
   myHotspotDelta = 0x20;
@@ -42,8 +42,8 @@ string CartridgeUAWidget::description()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 string CartridgeUAWidget::hotspotStr(int bank, int, bool prefix)
 {
-  const uInt16 hotspot = myCart.hotspot() + (bank ^ (mySwappedHotspots ? 1 : 0)) * myHotspotDelta;
+  const uInt16 hotspot = myCart.hotspot() + (U32(bank) ^ (mySwappedHotspots ? 1U : 0U)) * myHotspotDelta;
   return std::format("({}${}, ${}, ${})",
     prefix ? "hotspot " : "",
-    Base::hex4(hotspot), Base::hex4(hotspot | 0x80), Base::hex4(hotspot | 0xD90));
+    Base::hex4(hotspot), Base::hex4(hotspot | 0x80U), Base::hex4(hotspot | 0xD90U));
 }

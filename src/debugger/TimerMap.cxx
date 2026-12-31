@@ -43,7 +43,7 @@ uInt32 TimerMap::add(uInt16 addr, uInt8 bank, bool mirrors, bool anyBank)
   {
     // complete a partial timer:
     it->setTo(tp, mirrors, anyBank);
-    return static_cast<uInt32>(it - myList.begin());
+    return U32(it - myList.begin());
   }
 }
 
@@ -85,7 +85,7 @@ bool TimerMap::save(Serializer& out) const
 {
   try
   {
-    out.putInt(static_cast<uInt32>(myList.size()));
+    out.putInt(U32(myList.size()));
     for(const auto& t: myList)
       t.save(out);
   }
@@ -105,6 +105,10 @@ bool TimerMap::load(Serializer& in)
   {
     clear();
     const uInt32 count = in.getInt();
+    // Sanity cap: timers are hand-created in the debugger, so a huge count is
+    // a corrupt save file.  Reject rather than attempt a giant allocation
+    if(count > 0x10000)
+      return false;
     myList.resize(count);
     for(auto& t: myList)
       t.load(in);

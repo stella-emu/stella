@@ -89,6 +89,11 @@ class AnalogReadout : public Serializable
     uInt8 inpt(uInt64 timestamp);
 
     /**
+      Same as inpt(), but without storing the updated charge.
+     */
+    uInt8 inptOob(uInt64 timestamp) const;
+
+    /**
       Update the connection type; called when a controller event changes the
       paddle resistance or connection state.
      */
@@ -133,6 +138,11 @@ class AnalogReadout : public Serializable
       Advance the RC charge simulation to the given timestamp.
      */
     void updateCharge(uInt64 timestamp);
+
+    /**
+      Calculate the capacitor voltage at the given timestamp.
+     */
+    double chargeAt(uInt64 timestamp) const;
 
   private:
     // Comparator threshold voltage (derived from TRIPPOINT_LINES)

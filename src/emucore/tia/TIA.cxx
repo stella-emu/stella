@@ -22,35 +22,12 @@
 #include "DelayQueueIteratorImpl.hxx"
 #include "TIAConstants.hxx"
 #include "AudioQueue.hxx"
+#include "RawStream.hxx"
 #include "DispatchResult.hxx"
 #include "PhosphorHandler.hxx"
 #include "Base.hxx"
 
 namespace {
-  // Per-object collision bit patterns. Chosen so that, for any two distinct
-  // objects A and B, A & B is a single unique bit appearing in no other
-  // object's mask. Each object's mask is exactly the union of those unique
-  // pair bits — i.e. the set of pair collisions it participates in.
-  //
-  // Examples:
-  //   player0 & playfield = bit 10   (P0-PF)
-  //   player0 & ball      = bit 11   (P0-BL)
-  //   missile0 & missile1 = bit 14   (M0-M1)
-  //
-  // This lets updateCollision() compute all 15 pair collisions with a single
-  // 15-bit AND across all six objects; see TIA::updateCollision for the
-  // correctness argument and TIA::collCX* for how individual pair bits are
-  // extracted on read. Bit 15 is reserved by each sprite as a "visible this
-  // clock" latch (see TIA::renderPixel / sprite::isOn).
-  enum CollisionMask: uInt16 {
-    player0   = 0b0111110000000000,
-    player1   = 0b0100001111000000,
-    missile0  = 0b0010001000111000,
-    missile1  = 0b0001000100100110,
-    ball      = 0b0000100010010101,
-    playfield = 0b0000010001001011
-  };
-
   // Per-register color-clock delays applied when a TIA write is pushed onto
   // the DelayQueue. Some games rely on these on real hardware (e.g. GRP0/1
   // takes effect one clock after the write); see TIA::poke for which writes
@@ -71,8 +48,8 @@ namespace {
     vblank = 1
   };
 
-  // RESPx/RESMx/RESBL counter targets — depend on whether the strobe lands
-  // in late HBLANK, regular HBLANK, or the visible region (see TIA::resxCounter).
+  // RESPx/RESMx/RESBL counter targets, by whether the strobe lands in late HBLANK,
+  // regular HBLANK or the visible region (see TIA::resxCounter)
   enum ResxCounter: uInt8 {
     hblank = 159,
     lateHblank = 158,
@@ -83,10 +60,8 @@ namespace {
   constexpr bool bmBool(T v) noexcept { return Bitmask::Enum{v}.any(); }
 }  // namespace
 
-// Flags the last possible RESx write during extended HBLANK — CPU cycle 75.
-// Selects ResxCounter::lateHblank (158) vs ResxCounter::hblank (159) so that
-// the strobe lands on the correct sprite counter relative to the HMOVE
-// movement clocks (MOTCK).
+// The last possible RESx write during extended HBLANK (CPU cycle 75), choosing
+// lateHblank (158) or hblank (159) so the strobe lands right relative to MOTCK
 static constexpr uInt8 resxLateHblankThreshold = 73;
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -96,16 +71,16 @@ TIA::TIA(ConsoleIO& console, const ConsoleTimingProvider& timingProvider,
     myTimingProvider{timingProvider},
     mySettings{settings},
     // Each sprite's "disabled" collision mask is constructed as
-    //   ~CollisionMask::self & 0x7FFF
+    //   ~CollisionMask::self & ~CollisionMask::VISIBLE
     // so that when the sprite is silent it contributes ones everywhere
-    // except its own pair bits (and bit 15 — the visibility latch — is
-    // also cleared). See the CollisionMask enum above.
-    myPlayfield{~CollisionMask::playfield & 0x7FFF},
-    myMissile0{~CollisionMask::missile0 & 0x7FFF},
-    myMissile1{~CollisionMask::missile1 & 0x7FFF},
-    myPlayer0{~CollisionMask::player0 & 0x7FFF},
-    myPlayer1{~CollisionMask::player1 & 0x7FFF},
-    myBall{~CollisionMask::ball & 0x7FFF},
+    // except its own pair bits (VISIBLE, the visibility latch, is also
+    // cleared). See the CollisionMask enum in TIAConstants.hxx.
+    myPlayfield{~CollisionMask::playfield & ~CollisionMask::VISIBLE},
+    myMissile0{~CollisionMask::missile0 & ~CollisionMask::VISIBLE},
+    myMissile1{~CollisionMask::missile1 & ~CollisionMask::VISIBLE},
+    myPlayer0{~CollisionMask::player0 & ~CollisionMask::VISIBLE},
+    myPlayer1{~CollisionMask::player1 & ~CollisionMask::VISIBLE},
+    myBall{~CollisionMask::ball & ~CollisionMask::VISIBLE},
     myPhosphorCallback{callback}
 {
   myBackground.setTIA(this);
@@ -127,13 +102,12 @@ void TIA::setFrameManager(AbstractFrameManager* frameManager, bool layoutDetecto
   myFrameManager = frameManager;
   myIsLayoutDetector = layoutDetector;
 
+  // Frame layout detection runs the emulation ahead; keep it out of the stream
+  myAudio.setRawStream(layoutDetector ? nullptr : myRawStream);
+
   myFrameManager->setHandlers(
-    [this] () {
-      onFrameStart();
-    },
-    [this] () {
-      onFrameComplete();
-    }
+    [this] { onFrameStart();    },
+    [this] { onFrameComplete(); }
   );
 
   myFrameManager->enableJitter(myEnableJitter);
@@ -151,6 +125,13 @@ void TIA::setAudioQueue(const shared_ptr<AudioQueue>& queue)
 void TIA::setAudioRewindMode(bool enable)
 {
   myAudio.setAudioRewindMode(enable);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void TIA::setRawStream(RawStream* stream)
+{
+  myRawStream = stream;
+  myAudio.setRawStream(myIsLayoutDetector ? nullptr : myRawStream);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -172,7 +153,7 @@ void TIA::initialize()
   myMovementClock = 0;
   myPriority = Priority::normal;
   myHstate = HState::blank;
-  myCollisionMask = 0;
+  myCollisionMask = CollisionMask::NONE;
   myLinesSinceChange = 0;
   myColorLossEnabled = myColorLossActive = false;
   myColorHBlank = 0;
@@ -182,7 +163,8 @@ void TIA::initialize()
   myXAtRenderingStart = 0;
 
   myShadowRegisters.fill(0);
-  for (auto reg: {HMP0, HMP1, HMM0, HMM1, HMBL}) myShadowRegisters[reg] = 0x80;
+  for (const auto reg: {HMP0, HMP1, HMM0, HMM1, HMBL})
+    myShadowRegisters[reg] = 0x80;
 
   myBackground.reset();
   myPlayfield.reset();
@@ -207,6 +189,9 @@ void TIA::initialize()
 #ifdef DEBUGGER_SUPPORT
   myCyclesAtFrameStart = 0;
   myFrameWsyncCycles = 0;
+  myBusyRateWsyncCycles = 0;
+  myBusyRateTotalCycles = 0;
+  myBusyRateFrames = 0;
 #endif
 
   if (myFrameManager)
@@ -258,21 +243,28 @@ void TIA::reset()
   // from the constructor
   initialize();
 
+  if(myRawStream && !myIsLayoutDetector)
+    myRawStream->jump(RawStream::Jump::reset);
+
   if(myRandomize && !mySystem->autodetectMode())
   {
     for(uInt32 i = 0; i < 0x4000; ++i)
     {
-      const uInt16 address = mySystem->randGenerator().next() & 0x3F;
+      const uInt16 address = mySystem->randGenerator().next() & 0x3FU;
 
       if(address <= 0x2F)
       {
         poke(address, mySystem->randGenerator().next());
-        cycle(1 + (mySystem->randGenerator().next() & 7)); // process delay queue
+        cycle(1 + (mySystem->randGenerator().next() & 7U)); // process delay queue
       }
     }
     cycle(76 * 3); // just to be sure :)
     myTimestamp = 0;
   }
+
+  // The readouts were reset to 'disconnected'; get the actual connections
+  for(uInt8 i = 0; i < 4; ++i)
+    updateAnalogReadout(i);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -297,11 +289,7 @@ void TIA::installDelegate(System& system, Device& device)
     if((addr & TIA_BIT) == 0x0000)
       mySystem->setPageAccess(addr, access);
 
-  mySystem->m6502().setOnHaltCallback(
-    [this] () {
-      onHalt();
-    }
-  );
+  mySystem->m6502().setOnHaltCallback([this] { onHalt(); });
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -309,7 +297,7 @@ bool TIA::save(Serializer& out) const
 {
   try
   {
-    if(!myDelayQueue.save(out))   return false;
+    if(!myDelayQueue.save(out))    return false;
     if(!myFrameManager->save(out)) return false;
 
     if(!myBackground.save(out)) return false;
@@ -321,19 +309,24 @@ bool TIA::save(Serializer& out) const
     if(!myBall.save(out))       return false;
     if(!myAudio.save(out))      return false;
 
-    for (const AnalogReadout& analogReadout : myAnalogReadouts)
+    for (const AnalogReadout& analogReadout: myAnalogReadouts)
       if(!analogReadout.save(out)) return false;
+
+    // Cache of the last analog connection pushed to each readout; preserved so
+    // the change-detection in updateAnalogReadout() stays consistent on reload
+    for(const auto& conn: myLastAnalogConnections)
+      if(!conn.save(out)) return false;
 
     if(!myInput0.save(out)) return false;
     if(!myInput1.save(out)) return false;
 
-    out.putInt(static_cast<int>(myHstate));
+    out.putInt(std::to_underlying(myHstate));
 
     out.putInt(myHctr);
     out.putInt(myHctrDelta);
     out.putInt(myXAtRenderingStart);
 
-    out.putInt(myCollisionMask);
+    out.putShort(Bitmask::to_underlying(myCollisionMask));
 
     out.putInt(myMovementClock);
     out.putBool(myMovementInProgress);
@@ -341,7 +334,7 @@ bool TIA::save(Serializer& out) const
 
     out.putInt(myLinesSinceChange);
 
-    out.putInt(static_cast<int>(myPriority));
+    out.putInt(std::to_underlying(myPriority));
 
     out.putByte(mySubClock);
     out.putLong(myLastCycle);
@@ -358,6 +351,9 @@ bool TIA::save(Serializer& out) const
   #ifdef DEBUGGER_SUPPORT
     out.putLong(myCyclesAtFrameStart);
     out.putLong(myFrameWsyncCycles);
+    out.putLong(myBusyRateWsyncCycles);
+    out.putLong(myBusyRateTotalCycles);
+    out.putInt(myBusyRateFrames);
   #endif
 
     out.putInt(myFrameBufferScanlines);
@@ -367,6 +363,12 @@ bool TIA::save(Serializer& out) const
     out.putByte(myPFColorDelay);
     out.putByte(myBKColorDelay);
     out.putByte(myPlSwapDelay);
+
+    // Dump-ports state; dumpPortsCycles() (used by e.g. QuadTari to pick a
+    // sub-controller) is measured relative to myDumpPortsCycles, so both must
+    // be preserved across save/load
+    out.putBool(myArePortsDumped);
+    out.putLong(myDumpPortsCycles);
   }
   catch(...)
   {
@@ -397,6 +399,9 @@ bool TIA::load(Serializer& in)
     for (AnalogReadout& analogReadout : myAnalogReadouts)
       if(!analogReadout.load(in)) return false;
 
+    for(auto& conn: myLastAnalogConnections)
+      if(!conn.load(in)) return false;
+
     if(!myInput0.load(in)) return false;
     if(!myInput1.load(in)) return false;
 
@@ -406,7 +411,7 @@ bool TIA::load(Serializer& in)
     myHctrDelta = in.getInt();
     myXAtRenderingStart = in.getInt();
 
-    myCollisionMask = in.getInt();
+    myCollisionMask = Bitmask::from_underlying<CollisionMask>(in.getShort());
 
     myMovementClock = in.getInt();
     myMovementInProgress = in.getBool();
@@ -431,6 +436,9 @@ bool TIA::load(Serializer& in)
   #ifdef DEBUGGER_SUPPORT
     myCyclesAtFrameStart = in.getLong();
     myFrameWsyncCycles = in.getLong();
+    myBusyRateWsyncCycles = in.getLong();
+    myBusyRateTotalCycles = in.getLong();
+    myBusyRateFrames = in.getInt();
   #endif
 
     myFrameBufferScanlines = in.getInt();
@@ -441,14 +449,23 @@ bool TIA::load(Serializer& in)
     myBKColorDelay = in.getByte();
     myPlSwapDelay = in.getByte();
 
+    myArePortsDumped = in.getBool();
+    myDumpPortsCycles = in.getLong();
+
     // Re-apply dev settings
     applyDeveloperSettings();
 
     // myCurrentRowPtr is derived state not stored in the save file; recompute
     // it from the restored y so renderPixel() writes to the correct scanline,
-    // including when the debugger saves and loads state mid-scanline
-    myCurrentRowPtr = myBackBuffer.data() +
-      static_cast<size_t>(myFrameManager->getY()) * TIAConstants::H_PIXEL;
+    // including when the debugger saves and loads state mid-scanline.  Clamp y
+    // to the buffer height so a corrupt save file can't push the row pointer
+    // (and thus renderPixel's writes) past the end of myBackBuffer
+    const uInt32 y = std::min(myFrameManager->getY(),
+                              TIAConstants::frameBufferHeight - 1);
+    myCurrentRowPtr = myBackBuffer.data() + SZT(y) * TIAConstants::H_PIXEL;
+
+    if(myRawStream && !myIsLayoutDetector)
+      myRawStream->jump(RawStream::Jump::stateLoad);
   }
   catch(...)
   {
@@ -469,11 +486,11 @@ void TIA::bindToControllers()
       switch (pin) {
         using enum Controller::AnalogPin;
         case Five:
-          updateAnalogReadout(1);
+          updateAnalogReadout(0);
           break;
 
         case Nine:
-          updateAnalogReadout(0);
+          updateAnalogReadout(1);
           break;
 
         default:
@@ -489,11 +506,11 @@ void TIA::bindToControllers()
       switch (pin) {
         using enum Controller::AnalogPin;
         case Five:
-          updateAnalogReadout(3);
+          updateAnalogReadout(2);
           break;
 
         case Nine:
-          updateAnalogReadout(2);
+          updateAnalogReadout(3);
           break;
 
         default:
@@ -509,6 +526,19 @@ void TIA::bindToControllers()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 TIA::peek(uInt16 address)
 {
+  return peekImpl<false>(address);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 TIA::peekOob(uInt16 address)
+{
+  return peekImpl<true>(address);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+template<bool oob>
+FORCE_INLINE uInt8 TIA::peekImpl(uInt16 address)
+{
   // Catch the TIA simulation up to the current system clock so the read
   // observes correct collision/INPT state.
   updateEmulation();
@@ -518,68 +548,79 @@ uInt8 TIA::peek(uInt16 address)
   // one register); CXBLPF and INPT* only use D7.
   uInt8 result = 0b0000000;
 
-  switch (address & 0x0F) {
+  // The controllers report any change of connection themselves, so there is
+  // nothing to update for an out-of-band read
+  const auto readAnalog = [this](uInt8 idx) {
+    if constexpr(oob)
+      return myAnalogReadouts[idx].inptOob(myTimestamp);
+    else {
+      updateAnalogReadout(idx);
+      return myAnalogReadouts[idx].inpt(myTimestamp);
+    }
+  };
+
+  switch (address & 0x0FU) {
     case CXM0P:
-      result = collCXM0P() & 0b11000000;
+      result = collCXM0P() & 0b11000000U;
       break;
 
     case CXM1P:
-      result = collCXM1P() & 0b11000000;
+      result = collCXM1P() & 0b11000000U;
       break;
 
     case CXP0FB:
-      result = collCXP0FB() & 0b11000000;
+      result = collCXP0FB() & 0b11000000U;
       break;
 
     case CXP1FB:
-      result = collCXP1FB() & 0b11000000;
+      result = collCXP1FB() & 0b11000000U;
       break;
 
     case CXM0FB:
-      result = collCXM0FB() & 0b11000000;
+      result = collCXM0FB() & 0b11000000U;
       break;
 
     case CXM1FB:
-      result = collCXM1FB() & 0b11000000;
+      result = collCXM1FB() & 0b11000000U;
       break;
 
     case CXPPMM:
-      result = collCXPPMM() & 0b11000000;
+      result = collCXPPMM() & 0b11000000U;
       break;
 
     case CXBLPF:
-      result = collCXBLPF() & 0b10000000;
+      result = collCXBLPF() & 0b10000000U;
       break;
 
     case INPT0:
-      updateAnalogReadout(0);
-      result = myAnalogReadouts[0].inpt(myTimestamp) & 0b10000000;
+      result = readAnalog(0) & 0b10000000U;
       break;
 
     case INPT1:
-      updateAnalogReadout(1);
-      result = myAnalogReadouts[1].inpt(myTimestamp) & 0b10000000;
+      result = readAnalog(1) & 0b10000000U;
       break;
 
     case INPT2:
-      updateAnalogReadout(2);
-      result = myAnalogReadouts[2].inpt(myTimestamp) & 0b10000000;
+      result = readAnalog(2) & 0b10000000U;
       break;
 
     case INPT3:
-      updateAnalogReadout(3);
-      result = myAnalogReadouts[3].inpt(myTimestamp) & 0b10000000;
+      result = readAnalog(3) & 0b10000000U;
       break;
 
     case INPT4:
-      result = myInput0.inpt(!myConsole.leftController().read(Controller::DigitalPin::Six))
-          & 0b10000000;
+    {
+      const bool pinState = !myConsole.leftController().read(Controller::DigitalPin::Six);
+      result = (oob ? myInput0.inptOob(pinState) : myInput0.inpt(pinState)) & 0b10000000U;
       break;
+    }
 
     case INPT5:
-      result = myInput1.inpt(!myConsole.rightController().read(Controller::DigitalPin::Six))
-          & 0b10000000;
+    {
+      const bool pinState = !myConsole.rightController().read(Controller::DigitalPin::Six);
+      result = (oob ? myInput1.inptOob(pinState) : myInput1.inpt(pinState)) & 0b10000000U;
       break;
+    }
 
     default:
       break;
@@ -589,8 +630,9 @@ uInt8 TIA::peek(uInt16 address)
   // them so whatever the CPU put on the bus last cycle (or random noise
   // on real chips with weaker pull-downs) shows up. The 'tiapinsdriven'
   // setting picks random noise to surface games that read these bits.
-  return result | ((!myTIAPinsDriven ? mySystem->getDataBusState() :
-    mySystem->randGenerator().next()) & 0b00111111);
+  // Out-of-band reads must not advance the random number generator.
+  return result | ((oob || !myTIAPinsDriven ? mySystem->getDataBusState() :
+    mySystem->randGenerator().next()) & 0b00111111U);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -609,7 +651,7 @@ bool TIA::poke(uInt16 address, uInt8 value)
   //   - Pipelined writes (PFx/GRPx/ENAxx/HMxx/HMOVE/REFPx/VBLANK/...) that
   //     go through myDelayQueue with a per-register color-clock delay
   //     defined in the Delay enum above; delayedWrite() dispatches them.
-  address &= 0x3F;
+  address &= 0x3FU;
 
   switch (address)
   {
@@ -618,15 +660,14 @@ bool TIA::poke(uInt16 address, uInt8 value)
       break;
 
     case RSYNC:
-      // RSYNC rewinds the horizontal counter and zeroes the rest of the
-      // line — anything cached for this line is no longer correct.
+      // RSYNC rewinds the horizontal counter, invalidating the cached line
       flushLineCache();
       applyRsync();
       myShadowRegisters[address] = value;
       break;
 
     case VSYNC:
-      myFrameManager->setVsync(value & 0x02, myTimestamp / 3);
+      myFrameManager->setVsync(value & 0x02U, myTimestamp / 3);
       myShadowRegisters[address] = value;
       break;
 
@@ -719,7 +760,7 @@ bool TIA::poke(uInt16 address, uInt8 value)
 
     case COLUBK:
     {
-      value &= 0xFE;
+      value &= 0xFEU;
       if(myBKColorDelay)
         myDelayQueue.push(COLUBK, value, 1);
       else
@@ -737,7 +778,7 @@ bool TIA::poke(uInt16 address, uInt8 value)
 
     case COLUP0:
     {
-      value &= 0xFE;
+      value &= 0xFEU;
       myPlayfield.setColorP0(value);
       myMissile0.setColor(value);
       myPlayer0.setColor(value);
@@ -752,7 +793,7 @@ bool TIA::poke(uInt16 address, uInt8 value)
 
     case COLUP1:
     {
-      value &= 0xFE;
+      value &= 0xFEU;
       myPlayfield.setColorP1(value);
       myMissile1.setColor(value);
       myPlayer1.setColor(value);
@@ -766,12 +807,10 @@ bool TIA::poke(uInt16 address, uInt8 value)
     }
 
     case CTRLPF:
-      // Priority encoder mode, playfield reflect / color mode, and ball
-      // width can all change here — any of these may alter pixels already
-      // rendered on the current line.
+      // Priority, playfield reflect/color mode and ball width may all change the line
       flushLineCache();
-      myPriority = (value & 0x04) ? Priority::pfp :
-                   (value & 0x02) ? Priority::score : Priority::normal;
+      myPriority = (value & 0x04U) ? Priority::pfp :
+                   (value & 0x02U) ? Priority::score : Priority::normal;
       myPlayfield.ctrlpf(value);
       myBall.ctrlpf(value);
       myShadowRegisters[address] = value;
@@ -783,7 +822,7 @@ bool TIA::poke(uInt16 address, uInt8 value)
       // to "only when value differs and PF/BL is emitting" like the
       // per-sprite setColor guards, but isn't.)
       flushLineCache();
-      value &= 0xFE;
+      value &= 0xFEU;
       if(myPFColorDelay)
         myDelayQueue.push(COLUPF, value, 1);
       else
@@ -842,8 +881,7 @@ bool TIA::poke(uInt16 address, uInt8 value)
       break;
 
     case RESM0:
-      // Missile position counter is being reset — anything already drawn
-      // for this line was drawn with the old counter.
+      // Resetting the missile position counter invalidates the cached line
       flushLineCache();
       myMissile0.resm(resxCounter(), myHstate == HState::blank,
         myHstate == HState::blank && myMovementInProgress && myMovementClock == 0);
@@ -851,7 +889,7 @@ bool TIA::poke(uInt16 address, uInt8 value)
       break;
 
     case RESM1:
-      // Same as RESM0 — counter reset invalidates the cached line.
+      // Same as RESM0: the counter reset invalidates the cached line
       flushLineCache();
       myMissile1.resm(resxCounter(), myHstate == HState::blank,
         myHstate == HState::blank && myMovementInProgress && myMovementClock == 0);
@@ -878,7 +916,7 @@ bool TIA::poke(uInt16 address, uInt8 value)
       break;
 
     case NUSIZ1:
-      // Same as NUSIZ0 — copy count / size change invalidates the line.
+      // Same as NUSIZ0: a copy count or size change invalidates the line
       flushLineCache();
       myMissile1.nusiz(value);
       myPlayer1.nusiz(value, myHstate == HState::blank);
@@ -923,9 +961,7 @@ bool TIA::poke(uInt16 address, uInt8 value)
     }
 
     case RESP0:
-      // Player position counter reset — any pixels already drawn used the
-      // old position; render-counter rewind in Player::resp may also
-      // affect this scanline.
+      // A player position reset (and Player::resp's rewind) invalidates the cached line
       flushLineCache();
       myPlayer0.resp(resxCounter(),
         myHstate == HState::blank && myMovementInProgress && myMovementClock == 0);
@@ -971,7 +1007,7 @@ bool TIA::poke(uInt16 address, uInt8 value)
       break;
 
     case RESBL:
-      // Ball position counter reset — same reasoning as RESPx/RESMx.
+      // A ball position reset, for the same reason as RESPx/RESMx
       flushLineCache();
       myBall.resbl(resxCounter(),
         myHstate == HState::blank && myMovementInProgress && myMovementClock == 0);
@@ -992,7 +1028,7 @@ bool TIA::poke(uInt16 address, uInt8 value)
       // line will observe; flush so updateCollision rebuilds them from
       // the rewound counters rather than from a cloned line.
       flushLineCache();
-      myCollisionMask = 0;
+      myCollisionMask = CollisionMask::NONE;
       myShadowRegisters[address] = value;
       break;
 
@@ -1171,7 +1207,7 @@ bool TIA::enableColorLoss(bool enabled)
   if(allowColorLoss && enabled)
   {
     myColorLossEnabled = true;
-    myColorLossActive = myFrameManager->scanlinesLastFrame() & 0x1;
+    myColorLossActive = myFrameManager->scanlinesLastFrame() & 0x1U;
   }
   else
   {
@@ -1316,7 +1352,7 @@ bool TIA::enableFixedColors(bool enable)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool TIA::setFixedColorPalette(string_view colors)
 {
-  for(size_t i = 0; i < std::max<size_t>(6, colors.size()); ++i)
+  for(auto i = 0UZ; i < std::min(6UZ, colors.size()); ++i)
   {
     switch(colors[i])
     {
@@ -1474,7 +1510,7 @@ void TIA::updateEmulation()
     throw std::runtime_error("subclock exceeds range");
 
   const uInt32 cyclesToRun = TIAConstants::CYCLE_CLOCKS *
-      static_cast<uInt32>(systemCycles - myLastCycle) + mySubClock;
+      U32(systemCycles - myLastCycle) + mySubClock;
 
   mySubClock = 0;
   myLastCycle = systemCycles;
@@ -1487,27 +1523,30 @@ void TIA::onFrameStart()
 {
   myXAtRenderingStart = 0;
 #ifdef DEBUGGER_SUPPORT
+  // Add the number of WSYNC-skipped cycles of this frame to the total counter
+  // for the 'busyRate' debug command
+  myBusyRateWsyncCycles += myFrameWsyncCycles;
+  myBusyRateFrames++;
   myFrameWsyncCycles = 0;
+  // Let the RIOT update the total timer read cycles (-> busyRate)
+  mySystem->m6532().updateBusyRateTimReadCycles();
   mySystem->m6532().resetTimReadCycles();
 #endif
 
   // Check for colour-loss emulation
-  if (myColorLossEnabled)
+  // Only activate it when necessary, since changing colours in
+  // the graphical object forces the TIA cached line to be flushed
+  if (myColorLossEnabled && myFrameManager->scanlineParityChanged())
   {
-    // Only activate it when necessary, since changing colours in
-    // the graphical object forces the TIA cached line to be flushed
-    if (myFrameManager->scanlineParityChanged())
-    {
-      myColorLossActive = myFrameManager->scanlinesLastFrame() & 0x1;
+    myColorLossActive = myFrameManager->scanlinesLastFrame() & 0x1U;
 
-      myMissile0.applyColorLoss();
-      myMissile1.applyColorLoss();
-      myPlayer0.applyColorLoss();
-      myPlayer1.applyColorLoss();
-      myBall.applyColorLoss();
-      myPlayfield.applyColorLoss();
-      myBackground.applyColorLoss();
-    }
+    myMissile0.applyColorLoss();
+    myMissile1.applyColorLoss();
+    myPlayer0.applyColorLoss();
+    myPlayer1.applyColorLoss();
+    myBall.applyColorLoss();
+    myPlayfield.applyColorLoss();
+    myBackground.applyColorLoss();
   }
 }
 
@@ -1516,6 +1555,7 @@ void TIA::onFrameComplete()
 {
   mySystem->m6502().stop();
 #ifdef DEBUGGER_SUPPORT
+  myBusyRateTotalCycles += frameCycles();
   myCyclesAtFrameStart = mySystem->cycles();
 #endif
 
@@ -1526,12 +1566,19 @@ void TIA::onFrameComplete()
   const Int32 missingScanlines = myFrameManager->missingScanlines();
   if (missingScanlines > 0)
     std::fill_n(myBackBuffer.begin() +
-      static_cast<size_t>(TIAConstants::H_PIXEL * myFrameManager->getY()),
+      SZT(TIAConstants::H_PIXEL * myFrameManager->getY()),
       missingScanlines * TIAConstants::H_PIXEL, 0);
 
   myFrontBuffer = myBackBuffer;
 
   myFrontBufferScanlines = scanlinesLastFrame();
+
+  // Every emulated frame, including the ones the screen never shows
+  if(myRawStream && !myIsLayoutDetector)
+    myRawStream->frame(myFrontBuffer.data(), myFrameManager->height(),
+                       myFrameManager->startLine(), myFrontBufferScanlines,
+                       myFrameManager->frameCount(), mySystem->cycles(),
+                       myTimingProvider(), mySystem->m6532().getRAM());
 
   if(myAutoPhosphorEnabled)
   {
@@ -1594,13 +1641,11 @@ void TIA::onFrameComplete()
         }
       }
     }
-    else if(myFlickerCount)
+    // NOLINTNEXTLINE(bugprone-inc-dec-in-conditions)
+    else if(myFlickerCount && --myFlickerCount == 0 && myAutoPhosphorActive)
     {
-      if(--myFlickerCount == 0 && myAutoPhosphorActive)
-      {
-        myAutoPhosphorActive = false;
-        myPhosphorCallback(false);
-      }
+      myAutoPhosphorActive = false;
+      myPhosphorCallback(false);
     }
     //cerr << "|" << myFlickerCount;
     //if(myAutoPhosphorActive)
@@ -1633,16 +1678,41 @@ void TIA::onHalt()
 //      then either the HBLANK or visible-frame tick for each sprite, then
 //      accumulate collisions (skipped during VBLANK to match real hardware).
 //   3. Advance the master horizontal counter; wrap into next scanline at 228.
-//   4. Tick audio (sums per-clock volumes; the two-phase clock fires at 4
-//      of 228 positions per scanline — see Audio::tick).
+//
+// Audio is processed up front for the whole batch: nothing in the loop touches audio
+// state, and the audio clock free-runs on total color clocks (see Audio::tick).
 //
 // The full sprite path (step 2) is bypassed once myLinesSinceChange reaches
 // 2: subsequent lines are memcpy clones of the previous one until the next
 // state change calls flushLineCache(). This is the line cache fast path.
+// When it is active and no delayed writes are pending, no per-clock work
+// remains at all, so the loop skips to the next line boundary in one step.
 void TIA::cycle(uInt32 colorClocks)
 {
-  for (uInt32 i = 0; i < colorClocks; ++i)
+#ifdef SOUND_SUPPORT
+  myAudio.tick(colorClocks);
+#endif
+
+  while (colorClocks > 0)
   {
+    if (myLinesSinceChange >= 2 && myDelayQueue.empty())
+    {
+      // Once empty, the delay queue stays empty for the rest of the batch
+      // (only poke() pushes entries), so nothing can change until the next
+      // line boundary
+      const uInt32 chunk =
+        std::min(colorClocks, U32(TIAConstants::H_CLOCKS - myHctr));
+
+      myHctr = U8(myHctr + chunk);
+      myTimestamp += chunk;
+      colorClocks -= chunk;
+
+      if (myHctr >= TIAConstants::H_CLOCKS)
+        nextLine();
+
+      continue;
+    }
+
     myDelayQueue.execute(
       [this] (uInt8 address, uInt8 value) {delayedWrite(address, value);}
     );
@@ -1655,32 +1725,26 @@ void TIA::cycle(uInt32 colorClocks)
       else
         tickHframe();
 
-      // Collisions are only latched during the visible portion of each
-      // scanline on real hardware — VBLANK gates the collision latches.
+      // On real hardware VBLANK gates the collision latches
       if (!myFrameManager->vblank()) updateCollision();
     }
 
     if (++myHctr >= TIAConstants::H_CLOCKS) [[unlikely]]
       nextLine();
 
-  #ifdef SOUND_SUPPORT
-    myAudio.tick();
-  #endif
-
     ++myTimestamp;
+    --colorClocks;
   }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-// HMOVE distributes movement clocks at 1/4 of the color-clock rate (only
-// on color-clocks where the low 2 bits of myHctr are zero). The movement
-// counter saturates at 15 — beyond that no further per-sprite tick is
-// signalled, matching the HMxx high-nibble interpretation.
+// HMOVE sends movement clocks at 1/4 the color-clock rate (myHctr's low 2 bits
+// zero); the counter saturates at 15, matching the HMxx high nibble
 FORCE_INLINE void TIA::tickMovement()
 {
   if (!myMovementInProgress) [[likely]] return;
 
-  if ((myHctr & 0x03) == 0) {
+  if ((myHctr & 0x03U) == 0) {
     const bool hblank = myHstate == HState::blank;
     const uInt8 movementCounter = myMovementClock > 15 ? 0 : myMovementClock;
 
@@ -1702,11 +1766,8 @@ FORCE_INLINE void TIA::tickMovement()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-// During HBLANK each sprite's F1 latch still receives the CLKP color clock
-// (used to latch the display signal); tickClkpInHblank updates each
-// sprite's collision/visibility latch without advancing its counter or
-// sample logic — see Player::tickClkpInHblank / Missile::tickClkpInHblank
-// / Ball::tickClkpInHblank for the per-sprite split.
+// During HBLANK each sprite's F1 latch still gets CLKP, so tickClkpInHblank updates
+// its collision/visibility latch without advancing its counter (see each sprite's)
 //
 // HBLANK is normally 68 color clocks (H_BLANK_CLOCKS); HMOVE extends it
 // by 8 (myExtendedHblank). When extended, the playfield still starts
@@ -1742,9 +1803,8 @@ FORCE_INLINE void TIA::tickHblank()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-// Visible-frame per-color-clock tick. Missiles take the associated player
-// as an argument so their RESMP "lock to player" tracking can sample the
-// player's main-copy scan counter — see Missile::resmpTick.
+// Visible-frame per-color-clock tick; missiles take their player so RESMP locking
+// can sample its main-copy scan counter (see Missile::resmpTick)
 FORCE_INLINE void TIA::tickHframe()
 {
   const uInt32 x = myHctr - TIAConstants::H_BLANK_CLOCKS - myHctrDelta;
@@ -1769,7 +1829,7 @@ void TIA::applyRsync()
   myHctrDelta = TIAConstants::H_CLOCKS - 3 - myHctr;
   if (myFrameManager->isRendering())
     std::fill_n(myBackBuffer.begin() +
-      static_cast<size_t>(myFrameManager->getY() * TIAConstants::H_PIXEL + x),
+      SZT(myFrameManager->getY() * TIAConstants::H_PIXEL + x),
       TIAConstants::H_PIXEL - x, 0);
 
   myHctr = TIAConstants::H_CLOCKS - 3;
@@ -1795,7 +1855,7 @@ FORCE_INLINE void TIA::nextLine()
   // y only advances here, so this is the single correct update point for the
   // precomputed row pointer used in renderPixel()
   myCurrentRowPtr = myBackBuffer.data() +
-    static_cast<size_t>(myFrameManager->getY()) * TIAConstants::H_PIXEL;
+    SZT(myFrameManager->getY()) * TIAConstants::H_PIXEL;
 
   myMissile0.nextLine();
   myMissile1.nextLine();
@@ -1806,8 +1866,7 @@ FORCE_INLINE void TIA::nextLine()
 
   if(myFrameManager->isRendering())
   {
-    // First rendered line of a new frame — discard any cache carried over
-    // from the previous frame so y=0 is rebuilt from a clean replay.
+    // On a new frame's first line, drop any cache carried over so y=0 is replayed cleanly
     if(myFrameManager->getY() == 0)
       flushLineCache();
 
@@ -1841,9 +1900,9 @@ FORCE_INLINE void TIA::nextLine()
         myPosBL[y][myFlickerFrame] = myBall.getPosition();
       // Note: code checks only right side of playfield
       myPatPF[y][myFlickerFrame] =
-          (static_cast<uInt32>(registerValue(PF0))) << 16
-        | (static_cast<uInt32>(registerValue(PF1))) << 8
-        | (static_cast<uInt32>(registerValue(PF2)));
+          U32(registerValue(PF0)) << 16U
+        | U32(registerValue(PF1)) << 8U
+        | U32(registerValue(PF2));
       // Define end of frame for faster auto-phosphor calculation
       if(!cloned)
         myFrameEnd = y;
@@ -1982,9 +2041,8 @@ FORCE_INLINE void TIA::renderPixel(uInt32 x)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-// Drop the line-cache fast path and replay the partial current line so
-// subsequent ticks see correct sprite-counter state. Always safe to call —
-// when nothing has actually changed, replay just rebuilds the same state.
+// Drop the line-cache fast path and replay the partial current line, so later ticks
+// see correct sprite counters; always safe, as a no-op change rebuilds the same state.
 //
 // Call sites that guard with "if (newValue != oldValue)" or similar are
 // doing so as an optimization (avoiding a needless replay), not because
@@ -2012,7 +2070,7 @@ void TIA::clearHmoveComb()
 {
   if (myFrameManager->isRendering() && myHstate == HState::blank)
     std::fill_n(myBackBuffer.begin() +
-      static_cast<size_t>(myFrameManager->getY() * TIAConstants::H_PIXEL),
+      SZT(myFrameManager->getY() * TIAConstants::H_PIXEL),
       8, myColorHBlank);
 }
 
@@ -2130,13 +2188,11 @@ void TIA::delayedWrite(uInt8 address, uInt8 value)
       // VBLANK gates updateCollision and (via the frame manager) the visible
       // window; a mid-line transition changes what subsequent pixels do.
       flushLineCache();
-      myFrameManager->setVblank(value & 0x02, myTimestamp / 3);
+      myFrameManager->setVblank(value & 0x02U, myTimestamp / 3);
       break;
 
     case HMOVE:
-      // HMOVE extends HBLANK by 8 clocks, paints the comb pattern, and
-      // arms movement on every sprite — none of these can be reused from
-      // a cloned line.
+      // HMOVE's HBLANK extension, comb and sprite movement can't come from a cloned line
       flushLineCache();
 
       myMovementClock = 0;
@@ -2255,19 +2311,19 @@ void TIA::updateAnalogReadout(uInt8 idx)
   AnalogReadout::Connection connection{};
   switch (idx) {
     case 0:
-      connection = myConsole.leftController().read(Controller::AnalogPin::Nine);
-      break;
-
-    case 1:
       connection = myConsole.leftController().read(Controller::AnalogPin::Five);
       break;
 
+    case 1:
+      connection = myConsole.leftController().read(Controller::AnalogPin::Nine);
+      break;
+
     case 2:
-      connection = myConsole.rightController().read(Controller::AnalogPin::Nine);
+      connection = myConsole.rightController().read(Controller::AnalogPin::Five);
       break;
 
     case 3:
-      connection = myConsole.rightController().read(Controller::AnalogPin::Five);
+      connection = myConsole.rightController().read(Controller::AnalogPin::Nine);
       break;
 
     default:
@@ -2297,8 +2353,8 @@ uInt8 TIA::resxCounter()
 uInt8 TIA::collCXM0P() const
 {
   return (
-    ((myCollisionMask & CollisionMask::missile0 & CollisionMask::player0) ? 0x40 : 0) |
-    ((myCollisionMask & CollisionMask::missile0 & CollisionMask::player1) ? 0x80 : 0)
+    (bmBool(myCollisionMask & CollisionMask::missile0 & CollisionMask::player0) ? 0x40U : 0U) |
+    (bmBool(myCollisionMask & CollisionMask::missile0 & CollisionMask::player1) ? 0x80U : 0U)
   );
 }
 
@@ -2306,8 +2362,8 @@ uInt8 TIA::collCXM0P() const
 uInt8 TIA::collCXM1P() const
 {
   return (
-    ((myCollisionMask & CollisionMask::missile1 & CollisionMask::player1) ? 0x40 : 0) |
-    ((myCollisionMask & CollisionMask::missile1 & CollisionMask::player0) ? 0x80 : 0)
+    (bmBool(myCollisionMask & CollisionMask::missile1 & CollisionMask::player1) ? 0x40U : 0U) |
+    (bmBool(myCollisionMask & CollisionMask::missile1 & CollisionMask::player0) ? 0x80U : 0U)
   );
 }
 
@@ -2315,8 +2371,8 @@ uInt8 TIA::collCXM1P() const
 uInt8 TIA::collCXP0FB() const
 {
   return (
-    ((myCollisionMask & CollisionMask::player0 & CollisionMask::ball) ? 0x40 : 0) |
-    ((myCollisionMask & CollisionMask::player0 & CollisionMask::playfield) ? 0x80 : 0)
+    (bmBool(myCollisionMask & CollisionMask::player0 & CollisionMask::ball) ? 0x40U : 0U) |
+    (bmBool(myCollisionMask & CollisionMask::player0 & CollisionMask::playfield) ? 0x80U : 0U)
   );
 }
 
@@ -2324,8 +2380,8 @@ uInt8 TIA::collCXP0FB() const
 uInt8 TIA::collCXP1FB() const
 {
   return (
-    ((myCollisionMask & CollisionMask::player1 & CollisionMask::ball) ? 0x40 : 0) |
-    ((myCollisionMask & CollisionMask::player1 & CollisionMask::playfield) ? 0x80 : 0)
+    (bmBool(myCollisionMask & CollisionMask::player1 & CollisionMask::ball) ? 0x40U : 0U) |
+    (bmBool(myCollisionMask & CollisionMask::player1 & CollisionMask::playfield) ? 0x80U : 0U)
   );
 }
 
@@ -2333,8 +2389,8 @@ uInt8 TIA::collCXP1FB() const
 uInt8 TIA::collCXM0FB() const
 {
   return (
-    ((myCollisionMask & CollisionMask::missile0 & CollisionMask::ball) ? 0x40 : 0) |
-    ((myCollisionMask & CollisionMask::missile0 & CollisionMask::playfield) ? 0x80 : 0)
+    (bmBool(myCollisionMask & CollisionMask::missile0 & CollisionMask::ball) ? 0x40U : 0U) |
+    (bmBool(myCollisionMask & CollisionMask::missile0 & CollisionMask::playfield) ? 0x80U : 0U)
   );
 }
 
@@ -2342,8 +2398,8 @@ uInt8 TIA::collCXM0FB() const
 uInt8 TIA::collCXM1FB() const
 {
   return (
-    ((myCollisionMask & CollisionMask::missile1 & CollisionMask::ball) ? 0x40 : 0) |
-    ((myCollisionMask & CollisionMask::missile1 & CollisionMask::playfield) ? 0x80 : 0)
+    (bmBool(myCollisionMask & CollisionMask::missile1 & CollisionMask::ball) ? 0x40U : 0U) |
+    (bmBool(myCollisionMask & CollisionMask::missile1 & CollisionMask::playfield) ? 0x80U : 0U)
   );
 }
 
@@ -2351,15 +2407,15 @@ uInt8 TIA::collCXM1FB() const
 uInt8 TIA::collCXPPMM() const
 {
   return (
-    ((myCollisionMask & CollisionMask::missile0 & CollisionMask::missile1) ? 0x40 : 0) |
-    ((myCollisionMask & CollisionMask::player0 & CollisionMask::player1) ? 0x80 : 0)
+    (bmBool(myCollisionMask & CollisionMask::missile0 & CollisionMask::missile1) ? 0x40U : 0U) |
+    (bmBool(myCollisionMask & CollisionMask::player0 & CollisionMask::player1) ? 0x80U : 0U)
   );
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 TIA::collCXBLPF() const
 {
-  return (myCollisionMask & CollisionMask::ball & CollisionMask::playfield) ? 0x80 : 0;
+  return bmBool(myCollisionMask & CollisionMask::ball & CollisionMask::playfield) ? 0x80U : 0U;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -2455,7 +2511,7 @@ void TIA::toggleCollBLPF()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void TIA::updateDumpPorts(uInt8 value)
 {
-  const bool newIsDumped = value & 0x80;
+  const bool newIsDumped = value & 0x80U;
 
   if(myArePortsDumped != newIsDumped)
   {
@@ -2480,13 +2536,13 @@ void TIA::createAccessArrays()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-Device::AccessFlags TIA::getAccessFlags(uInt16 address) const
+Device::AccessType TIA::getAccessFlags(uInt16 address) const
 {
   return myAccessBase[address & TIA_MASK];
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void TIA::setAccessFlags(uInt16 address, Device::AccessFlags flags)
+void TIA::setAccessFlags(uInt16 address, Device::AccessType flags)
 {
   // ignore none flag
   if (flags != Device::NONE) {
@@ -2502,9 +2558,9 @@ void TIA::setAccessFlags(uInt16 address, Device::AccessFlags flags)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void TIA::increaseAccessCounter(uInt16 address, bool isWrite)
+void TIA::increaseAccessCounter(uInt16 address, Device::AccessType flag)
 {
-  if(isWrite)
+  if(flag == Device::WRITE)
   {
     // the first two write accesses are assumed as initialization
     if(myAccessDelay[address & TIA_MASK])
@@ -2527,7 +2583,7 @@ string TIA::getAccessCounters() const
       Common::Base::toString(addr, Common::Base::Fmt::_16_4),
       Common::Base::toString(myAccessCounter[TIA_SIZE + addr],
                              Common::Base::Fmt::_10_8));
-  out += "\n";
+  out += '\n';
 
   out += "TIA writes:\n";
   for(uInt16 addr = 0x00; addr < TIA_SIZE; ++addr)
@@ -2535,7 +2591,7 @@ string TIA::getAccessCounters() const
       Common::Base::toString(addr, Common::Base::Fmt::_16_4),
       Common::Base::toString(myAccessCounter[addr],
                              Common::Base::Fmt::_10_8));
-  out += "\n";
+  out += '\n';
 
   return out;
 }

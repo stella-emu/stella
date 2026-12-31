@@ -32,8 +32,14 @@
 namespace {
   // Compute the sum of the array of bytes
   constexpr uInt8 checksum(ByteSpan s) {
-    return static_cast<uInt8>(std::accumulate(s.begin(), s.end(), 0));
+    return U8(std::accumulate(s.begin(), s.end(), 0));
   }
+
+  // Banks in the lower and upper 2K segment, for each value of D4-D2 of the
+  // configuration byte (see bankConfiguration())
+  constexpr BSPF::array2D<uInt8, 8, 2> SEGMENT_BANKS = {{
+    {2, 3}, {0, 3}, {2, 0}, {0, 2}, {2, 3}, {1, 3}, {2, 1}, {1, 2}
+  }};
 }  // namespace
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -45,7 +51,7 @@ CartridgeAR::CartridgeAR(ByteSpan image, string_view md5,
   myLoadImages.assign(loadSize, 0);
 
   // NOLINTNEXTLINE(cppcoreguidelines-prefer-member-initializer)
-  myNumberOfLoadImages = static_cast<uInt8>(myLoadImages.size() / LOAD_SIZE);
+  myNumberOfLoadImages = U8(myLoadImages.size() / LOAD_SIZE);
 
   // Copy the given image and add header if not present
   std::ranges::copy(image, myLoadImages.begin());
@@ -58,20 +64,22 @@ CartridgeAR::CartridgeAR(ByteSpan image, string_view md5,
   //
   // Instead, access will be through the getAccessFlags and setAccessFlags
   // methods below
-  createRomAccessArrays(myLoadImages.size());
+  createRomAccessArrays(myImage.size());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-CartridgeAR::CartridgeAR(ByteSpan biosImage, vector<float> pcmData,
-                         uInt32 sampleRate, vector<size_t> tapeStarts,
+CartridgeAR::CartridgeAR(ByteSpan ntscBios, ByteSpan palBios,
+                         vector<float> pcmData, uInt32 sampleRate,
+                         vector<size_t> tapeStarts, string loadLog,
                          string_view md5, const Settings& settings)
   : Cartridge(settings, md5),
-    myNumberOfLoadImages{static_cast<uInt8>(tapeStarts.size())},
+    myNumberOfLoadImages{U8(tapeStarts.size())},
     myTapeStartSamples{std::move(tapeStarts)},
     myPCMData{std::move(pcmData)},
     myPCMSampleRate{sampleRate},
-    myPCMSamplesPerCycle{static_cast<double>(sampleRate) / 1190000.0},
-    myIsSoundLoad{true}
+    myPCMSamplesPerCycle{DBL(sampleRate) / 1190000.0},
+    myIsSoundLoad{true},
+    myLoadLog{std::move(loadLog)}
 {
   // Lay the load image out as one 8448-byte slot per tape, matching the
   // standard multi-load BIN format: 6K RAM + 2K blank (the copyrighted BIOS is
@@ -86,8 +94,9 @@ CartridgeAR::CartridgeAR(ByteSpan biosImage, vector<float> pcmData,
   // Access arrays need to cover the full 8K image (6K RAM + 2K ROM)
   createRomAccessArrays(myImage.size());
 
-  // Install the real BIOS into the ROM area
-  std::ranges::copy(biosImage, myImage.begin() + RAM_SIZE);
+  // The BIOS matching the display format goes into the ROM area on reset
+  std::ranges::copy(ntscBios.first(BANK_SIZE), myBIOS[0].begin());
+  std::ranges::copy(palBios.first(BANK_SIZE), myBIOS[1].begin());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -95,11 +104,17 @@ void CartridgeAR::reset()
 {
   Cartridge::reset();
 
-  // Zero the RAM banks; preserve the ROM area (real BIOS in sound-load mode,
-  // or rewritten by initializeROM() in fast-load mode)
+  // Zero the RAM banks; the ROM area is rewritten below
   std::fill(myImage.begin(), myImage.begin() + RAM_SIZE, 0);
 
-  if(!myIsSoundLoad)
+  if(myIsSoundLoad)
+  {
+    // PAL and SECAM consoles are 50 Hz, as is the PAL BIOS
+    const string format = myDisplayFormatFunc();
+    const bool pal = format.starts_with("PAL") || format.starts_with("SECAM");
+    std::ranges::copy(myBIOS[pal ? 1 : 0], myImage.begin() + RAM_SIZE);
+  }
+  else
     initializeROM();
 
   myWriteEnabled = false;
@@ -133,11 +148,6 @@ void CartridgeAR::install(System& system)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 CartridgeAR::peek(uInt16 addr)
 {
-  // In debugger/bank-locked mode, we ignore all hotspots and in general
-  // anything that can change the internal state of the cart
-  if(hotspotsLocked())
-    return myImage[imageIndex(addr)];
-
   if(myIsSoundLoad)
   {
     // In sound-load mode, feed the current PCM bit to the real BIOS via $1FF9.
@@ -146,7 +156,7 @@ uInt8 CartridgeAR::peek(uInt16 addr)
     // reads without advancing the PCM index.  This gives the BIOS time to
     // display "REWIND TAPE / PRESS PLAY" and enter its sync loop before PCM
     // streaming starts from position 0.
-    if((addr & 0x1FFF) == 0x1FF9)
+    if((addr & 0x1FFFU) == 0x1FF9)
     {
       if(myPCMData.empty())
         return 0x01;
@@ -163,14 +173,17 @@ uInt8 CartridgeAR::peek(uInt16 addr)
       {
         myPCMStarted = true;
         myPCMStartCycle = now;
-        cerr << std::format("CartridgeAR: PCM stream started at cycle {}, "
-                            "{} samples @ {} Hz\n",
-                            myPCMStartCycle, myPCMData.size(), myPCMSampleRate);
+
+        const auto info = std::format("PCM stream started at cycle {}, "
+                                      "{} samples @ {} Hz\n",
+                                      myPCMStartCycle, myPCMData.size(), myPCMSampleRate);
+        Logger::debug("CartridgeAR: " + info);
+        myLoadLog += info;
       }
 
       const uInt64 elapsed = now - myPCMStartCycle;
-      const double rawIdx = static_cast<double>(elapsed) * myPCMSamplesPerCycle;
-      if(rawIdx >= static_cast<double>(myPCMData.size()))
+      const double rawIdx = DBL(elapsed) * myPCMSamplesPerCycle;
+      if(rawIdx >= DBL(myPCMData.size()))
       {
         finalizeSoundLoad();
         return 0x01;
@@ -178,20 +191,20 @@ uInt8 CartridgeAR::peek(uInt16 addr)
       // Once playback reaches the next tape's data, finalise the just-completed
       // load and direct subsequent RAM mirroring into the next load block
       while(myCurrentLoadBlock + 1 < myTapeStartSamples.size() &&
-            rawIdx >= static_cast<double>(myTapeStartSamples[myCurrentLoadBlock + 1]))
+            rawIdx >= DBL(myTapeStartSamples[myCurrentLoadBlock + 1]))
       {
         finalizeLoad(myCurrentLoadBlock);
         ++myCurrentLoadBlock;
       }
-      return (myPCMData[static_cast<size_t>(rawIdx)] >= 0.F) ? 0x01 : 0x00;
+      return (myPCMData[SZT(rawIdx)] >= 0.F) ? 0x01 : 0x00;
     }
   }
   // Fake-BIOS fast-load hotspot (not used in sound-load mode)
-  else if(((addr & 0x1FFF) == 0x1850) && (myImageOffset[1] == RAM_SIZE))
+  else if(((addr & 0x1FFFU) == 0x1850) && (myImageOffset[1] == RAM_SIZE))
   {
     // BIOS places load number at 0x80
     loadIntoRAM(mySystem->peek(0x0080));
-    return myImage[(addr & 0x07FF) + myImageOffset[1]];
+    return myImage[(addr & 0x07FFU) + myImageOffset[1]];
   }
 
   if(handleHotspot(addr))
@@ -201,9 +214,22 @@ uInt8 CartridgeAR::peek(uInt16 addr)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 CartridgeAR::peekOob(uInt16 addr)
+{
+  return myImage[imageIndex(addr)];
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeAR::poke(uInt16 addr, uInt8)
 {
   return handleHotspot(addr);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool CartridgeAR::pokeOob(uInt16, uInt8)
+{
+  // The cart only reacts to the address, which is all hotspots
+  return false;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -217,31 +243,31 @@ void CartridgeAR::finalizeLoad(uInt32 block)
 
   // Try to recover the bank-switch config and start address the real BIOS
   // stored in zero-page RAM; fall back to 0 if unavailable.
-  myHeader[0] = mySystem->peek(0x00fe);  // bank-switch byte
-  myHeader[1] = mySystem->peek(0x00ff);  // start address lo
-  myHeader[2] = mySystem->peek(0x00fd);  // start address hi (convention)
+  myHeader[0] = mySystem->peekOob(0x00fe);  // bank-switch byte
+  myHeader[1] = mySystem->peekOob(0x00ff);  // start address lo
+  myHeader[2] = mySystem->peekOob(0x00fd);  // start address hi (convention)
 
   static constexpr size_t NUM_PAGES = 24;  // 3 banks × 8 pages
-  myHeader[3] = static_cast<uInt8>(NUM_PAGES);
+  myHeader[3] = U8(NUM_PAGES);
 
   // Page-map: page j in the block lives at bank (j/8), page (j%8) in bank
-  for(size_t j = 0; j < NUM_PAGES; ++j)
-    myHeader[16 + j] = static_cast<uInt8>(((j % 8) << 2) | (j / 8));
+  for(auto j = 0UZ; j < NUM_PAGES; ++j)
+    myHeader[16 + j] = U8(((j % 8) << 2U) | (j / 8));
 
   // Per-page checksums: must satisfy checksum(data) + map + ck == 0x55
-  const size_t base = static_cast<size_t>(block) * LOAD_SIZE;
-  for(size_t j = 0; j < NUM_PAGES; ++j)
+  const size_t base = SZT(block) * LOAD_SIZE;
+  for(auto j = 0UZ; j < NUM_PAGES; ++j)
   {
     const ByteSpan src = ByteSpan{myLoadImages}.subspan(base + j * 256, 256);
-    myHeader[64 + j] = static_cast<uInt8>(
+    myHeader[64 + j] = U8(
       0x55U - checksum(src) - myHeader[16 + j]);
   }
 
   // Header checksum: first 8 bytes must sum to 0x55; patch byte 7
-  const auto partial = static_cast<uInt8>(
+  const auto partial = U8(
     myHeader[0] + myHeader[1] + myHeader[2] + myHeader[3] +
     myHeader[4] + myHeader[5] + myHeader[6]);
-  myHeader[7] = static_cast<uInt8>(0x55U - partial);
+  myHeader[7] = U8(0x55U - partial);
 
   // Commit header into the block's header area
   std::ranges::copy(myHeader, myLoadImages.begin() + base + myImage.size());
@@ -253,8 +279,10 @@ void CartridgeAR::finalizeSoundLoad()
   // Finalise the load that was streaming in when the PCM ran out
   finalizeLoad(myCurrentLoadBlock);
 
-  cerr << std::format("CartridgeAR: PCM exhausted at cycle {}, "
-                      "finalising load image\n", mySystem->cycles());
+  const auto info = std::format("PCM exhausted at cycle {}, finalising load image\n",
+                                mySystem->cycles());
+  Logger::debug("CartridgeAR: " + info);
+  myLoadLog += info;
 
   // Free the (potentially large) PCM buffer; myIsSoundLoad stays true so that
   // the real BIOS remains active and the fake $1850 hotspot stays suppressed.
@@ -274,14 +302,14 @@ bool CartridgeAR::handleHotspot(uInt16 addr)
   }
 
   // Is the data hold register being set?
-  if(!(addr & 0x0F00) && (!myWriteEnabled || !myWritePending))
+  if(!(addr & 0x0F00U) && (!myWriteEnabled || !myWritePending))
   {
-    myDataHoldRegister = static_cast<uInt8>(addr);
+    myDataHoldRegister = U8(addr);
     myNumberOfDistinctAccesses = mySystem->m6502().distinctAccesses();
     myWritePending = true;
   }
   // Is the bank configuration hotspot being accessed?
-  else if((addr & 0x1FFF) == 0x1FF8)
+  else if((addr & 0x1FFFU) == 0x1FF8)
   {
     myWritePending = false;
     bankConfiguration(myDataHoldRegister);
@@ -291,18 +319,20 @@ bool CartridgeAR::handleHotspot(uInt16 addr)
       (mySystem->m6502().distinctAccesses() == (myNumberOfDistinctAccesses + 5)))
   {
     bool written = false;
-    if((addr & 0x0800) == 0)
+    if((addr & 0x0800U) == 0)
     {
-      const size_t offset = (addr & 0x07FF) + myImageOffset[0];
+      const size_t offset = (addr & 0x07FFU) + myImageOffset[0];
       myImage[offset] = myDataHoldRegister;
+      ++myRomPokeCounter[offset];
       if(myIsSoundLoad && offset < RAM_SIZE)
         myLoadImages[myCurrentLoadBlock * LOAD_SIZE + offset] = myDataHoldRegister;
       written = true;
     }
     else if(myImageOffset[1] != (3 * BANK_SIZE))    // Can't poke to ROM :-)
     {
-      const size_t offset = (addr & 0x07FF) + myImageOffset[1];
+      const size_t offset = (addr & 0x07FFU) + myImageOffset[1];
       myImage[offset] = myDataHoldRegister;
+      ++myRomPokeCounter[offset];
       if(myIsSoundLoad && offset < RAM_SIZE)
         myLoadImages[myCurrentLoadBlock * LOAD_SIZE + offset] = myDataHoldRegister;
       written = true;
@@ -316,15 +346,33 @@ bool CartridgeAR::handleHotspot(uInt16 addr)
 
 #ifdef DEBUGGER_SUPPORT
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-Device::AccessFlags CartridgeAR::getAccessFlags(uInt16 address) const
+Common::RwAddress CartridgeAR::unmappedAddress(WindowSource source, uInt32 offset) const
+{
+  // The RAM banks can be mapped into both segments, ROM only into the upper one
+  return {source == WindowSource::PROGRAM && offset >= RAM_SIZE,
+    U32(0x1800 + offset % BANK_SIZE)};
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Device::AccessType CartridgeAR::getAccessFlags(uInt16 address) const
 {
   return myRomAccessBase[imageIndex(address)];
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void CartridgeAR::setAccessFlags(uInt16 address, Device::AccessFlags flags)
+void CartridgeAR::setAccessFlags(uInt16 address, Device::AccessType flags)
 {
-  myRomAccessBase[imageIndex(address)] |= flags;
+  // Include the address bits, which bankMirror() needs
+  Device::recordAccess(myRomAccessBase[imageIndex(address)], flags, address);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void CartridgeAR::increaseAccessCounter(uInt16 address, Device::AccessType flag)
+{
+  if(flag == Device::CODE)
+    ++myRomCodePeekCounter[imageIndex(address)];
+  else if(flag == Device::DATA)
+    ++myRomDataPeekCounter[imageIndex(address)];
 }
 #endif
 
@@ -348,25 +396,17 @@ bool CartridgeAR::bankConfiguration(uInt8 configuration)
   //    to happen.  0 = disabled, and the cart acts like ROM.)
   //  p = ROM Power (0 = enabled, 1 = off.)  Only power the ROM if you're
   //    wanting to access the ROM for multiloads.  Otherwise set to 1.
-  static constexpr uInt32 OFFSET_0[8] = {
-    2 * BANK_SIZE, 0 * BANK_SIZE, 2 * BANK_SIZE, 0 * BANK_SIZE,
-    2 * BANK_SIZE, 1 * BANK_SIZE, 2 * BANK_SIZE, 1 * BANK_SIZE
-  };
-  static constexpr uInt32 OFFSET_1[8] = {
-    3 * BANK_SIZE, 3 * BANK_SIZE, 0 * BANK_SIZE, 2 * BANK_SIZE,
-    3 * BANK_SIZE, 3 * BANK_SIZE, 1 * BANK_SIZE, 2 * BANK_SIZE
-  };
-  const int bankConfig = (configuration & 0b11100) >> 2;
+  const auto& banks = SEGMENT_BANKS[(configuration & 0b11100U) >> 2U];
 
-  myCurrentBank = configuration & 0b11111; // remember for the bank() method
+  myCurrentBank = configuration & 0b11111U; // remember for the bank() method
 
   // Handle ROM power configuration
-  myPower = !(configuration & 0b00001);
+  myPower = !(configuration & 0b00001U);
 
-  myWriteEnabled = configuration & 0b00010;
+  myWriteEnabled = configuration & 0b00010U;
 
-  myImageOffset[0] = OFFSET_0[bankConfig];
-  myImageOffset[1] = OFFSET_1[bankConfig];
+  myImageOffset[0] = U32(banks[0] * BANK_SIZE);
+  myImageOffset[1] = U32(banks[1] * BANK_SIZE);
 
   return myBankChanged = true;
 }
@@ -432,10 +472,10 @@ void CartridgeAR::loadIntoRAM(uInt8 load)
       // past myHeader (page/checksum tables) or myLoadImages
       bool invalidPageChecksumSeen = false;
       const size_t numPages = std::min<size_t>(myHeader[3], RAM_SIZE / 256);
-      for(size_t j = 0; j < numPages; ++j)
+      for(auto j = 0UZ; j < numPages; ++j)
       {
-        const size_t bank = myHeader[16 + j] & 0b00011;
-        const size_t page = (myHeader[16 + j] & 0b11100) >> 2;
+        const size_t bank = myHeader[16 + j] & 0b00011U;
+        const size_t page = (myHeader[16 + j] & 0b11100U) >> 2U;
         const ByteSpan src = ByteSpan{myLoadImages}.subspan(image_off + j * 256, 256);
         const uInt8 sum = checksum(src) + myHeader[16 + j] + myHeader[64 + j];
 
@@ -469,24 +509,41 @@ void CartridgeAR::loadIntoRAM(uInt8 load)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool CartridgeAR::bank(uInt16 bank, uInt16)
+bool CartridgeAR::bank(uInt16 bank, uInt16 segment)
 {
-  if(!hotspotsLocked())
-    return bankConfiguration(static_cast<uInt8>(bank));
-  else
+  segment &= 1U;
+  if(myImageOffset[segment] / BANK_SIZE == bank)
     return false;
+
+  // Find a pair with that bank, preferably one which keeps the other segment
+  const uInt16 other = segment ^ 1U, otherBank = U16(myImageOffset[other] / BANK_SIZE);
+  int found = -1;
+  for(int i = 0; std::cmp_less(i, SEGMENT_BANKS.size()); ++i)
+    if(SEGMENT_BANKS[i][segment] == bank &&
+       (found < 0 || SEGMENT_BANKS[i][other] == otherBank))
+      found = i;
+
+  // Write enable and ROM power stay the same
+  return found >= 0 &&
+    bankConfiguration(U8((U32(found) << 2U) | (myCurrentBank & 0b00011U)));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt16 CartridgeAR::getBank(uInt16) const
+uInt16 CartridgeAR::getBank(uInt16 address) const
 {
-  return myCurrentBank;
+  return U16(myImageOffset[(address & 0x0800U) ? 1 : 0] / BANK_SIZE);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt16 CartridgeAR::romBankCount() const
+Cartridge::AddressWindows CartridgeAR::addressWindows() const
 {
-  return 32;
+  using enum WindowSource;
+
+  // RAM can't be written directly, see handleHotspot()
+  return {
+    {0x1000, U16(BANK_SIZE), PROGRAM, myImageOffset[0], true, false},
+    {0x1800, U16(BANK_SIZE), PROGRAM, myImageOffset[1], true, false}
+  };
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -497,21 +554,22 @@ bool CartridgeAR::patch(uInt16 address, uInt8 value)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-ByteSpan CartridgeAR::getImage() const
+ByteSpan CartridgeAR::getImage(ImageScope scope) const
 {
+  // The four banks, as they currently are
+  if(scope == ImageScope::PROGRAM)
+    return myImage;
+
   // One 8448-byte load per tape (BIN file or sound-load).  For sound-load the
   // 2K BIOS area within each load is left blank, so the copyrighted BIOS is
   // never exposed; the BIN format itself may bundle a dummy, non-copyright BIOS.
   //
-  // Refresh the in-progress load's header so a saved image's page checksums
-  // match its (possibly game-modified) RAM; completed loads were already
-  // finalised at their tape boundaries.  Skipped before the cart is installed
-  // (mySystem null) — e.g. the about-string size query — where finalizeLoad()
-  // can't peek zero-page and the header is irrelevant anyway.
+  // Refresh the in-progress load's header so a saved image's checksums match its RAM;
+  // skipped before install (mySystem null), when finalizeLoad() can't peek zero-page
   if(myIsSoundLoad && mySystem)
     const_cast<CartridgeAR*>(this)->finalizeLoad(myCurrentLoadBlock);
 
-  return myLoadImages;
+  return scope == ImageScope::FULL ? ByteSpan{myLoadImages} : ByteSpan{};
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -570,6 +628,11 @@ bool CartridgeAR::load(Serializer& in)
     // Indicates the offset within the image for the corresponding bank
     in.getIntArray(myImageOffset);
 
+    // Reject a corrupt save state whose bank offsets would index myImage
+    // (8K) out of bounds in peek()/poke(); a valid offset is at most RAM_SIZE
+    if(myImageOffset[0] > RAM_SIZE || myImageOffset[1] > RAM_SIZE)
+      return false;
+
     // The 6K of RAM and 2K of ROM contained in the Supercharger
     in.getByteArray(myImage);
 
@@ -578,6 +641,11 @@ bool CartridgeAR::load(Serializer& in)
 
     // Indicates how many 8448 loads there are
     myNumberOfLoadImages = in.getByte();
+
+    // Reject a corrupt count that would read past myLoadImages, whose size is
+    // fixed at construction to (actual load count * LOAD_SIZE)
+    if(SZT(myNumberOfLoadImages) * LOAD_SIZE > myLoadImages.size())
+      return false;
 
     // All of the 8448 byte loads associated with the game
     // Note that the size of this array is myNumberOfLoadImages * 8448
@@ -659,7 +727,7 @@ CartridgeAR::loadPCM(const FSNode& file)
   if(file.read(magic, 4) < 4) return {};
 
   float* buf = nullptr;
-  size_t frameCount = 0;
+  auto frameCount = 0UZ;
   unsigned int channels = 0, sampleRate = 0;
   bool freeAsWAV = false;
 
@@ -670,7 +738,7 @@ CartridgeAR::loadPCM(const FSNode& file)
     drwav_uint64 fc{};
     buf = drwav_open_file_and_read_pcm_frames_f32(
       path.c_str(), &channels, &sampleRate, &fc, nullptr);
-    frameCount = static_cast<size_t>(fc);
+    frameCount = SZT(fc);
     freeAsWAV = true;
     if(!buf)
     {
@@ -681,7 +749,7 @@ CartridgeAR::loadPCM(const FSNode& file)
   else
   {
     const bool isID3  = (magic[0] == 'I' && magic[1] == 'D' && magic[2] == '3');
-    const bool isSync = (magic[0] == 0xFF && (magic[1] & 0xE0) == 0xE0);
+    const bool isSync = (magic[0] == 0xFF && (magic[1] & 0xE0U) == 0xE0);
     if(!isID3 && !isSync)
     {
       cerr << std::format("CartridgeAR: unrecognised audio format in '{}'\n",
@@ -694,7 +762,7 @@ CartridgeAR::loadPCM(const FSNode& file)
       path.c_str(), &mp3Cfg, &fc, nullptr);
     channels   = mp3Cfg.channels;
     sampleRate = mp3Cfg.sampleRate;
-    frameCount = static_cast<size_t>(fc);
+    frameCount = SZT(fc);
     if(!buf)
     {
       cerr << std::format("CartridgeAR: failed to open MP3 '{}'\n", path);
@@ -711,8 +779,8 @@ CartridgeAR::loadPCM(const FSNode& file)
 
   if(channels > 1)
   {
-    const float scale = 1.F / static_cast<float>(channels);
-    for(size_t i = 0; i < frameCount; ++i)
+    const float scale = 1.F / FLT(channels);
+    for(auto i = 0UZ; i < frameCount; ++i)
     {
       float sum = 0.F;
       for(uInt32 ch = 0; ch < channels; ++ch)
@@ -735,7 +803,7 @@ CartridgeAR::loadPCM(const FSNode& file)
   if(freeAsWAV) drwav_free(buf, nullptr);
   else          drmp3_free(buf, nullptr);
 
-  return {std::move(result), static_cast<uInt32>(sampleRate)};
+  return {std::move(result), U32(sampleRate)};
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -745,6 +813,6 @@ void CartridgeAR::conditionSignal(FloatMSpan samples)
   // After this, threshold = 0 (sample >= 0 → tape silent/high → bit 1).
   if(samples.empty()) return;
   const float mean = std::reduce(samples.begin(), samples.end()) /
-                     static_cast<float>(samples.size());
+                     FLT(samples.size());
   std::ranges::for_each(samples, [mean](float& s) { s -= mean; });
 }

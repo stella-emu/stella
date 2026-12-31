@@ -54,7 +54,20 @@ EmulationWorker::~EmulationWorker()
 
   myThread.join();
 
-  handlePossibleException();
+  // An exception never surfaced before shutdown; rethrowing from a destructor would
+  // terminate and skip main()'s save-on-exit writes, so just report it
+  try
+  {
+    handlePossibleException();
+  }
+  catch(const std::exception& e)
+  {
+    Logger::error(std::format("ERROR: EmulationWorker: {}", e.what()));
+  }
+  catch(...)
+  {
+    Logger::error("ERROR: EmulationWorker: unknown exception");
+  }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -280,7 +293,7 @@ void EmulationWorker::dispatchEmulation(std::unique_lock<std::mutex>& lock)
 
   if (myDispatchResult->getStatus() == DispatchResult::Status::ok) {
     // If emulation finished successfully, we are free to go for another round
-    const duration<double> timesliceSeconds(static_cast<double>(totalCycles) / static_cast<double>(myCyclesPerSecond));
+    const duration<double> timesliceSeconds(DBL(totalCycles) / DBL(myCyclesPerSecond));
     myVirtualTime += duration_cast<high_resolution_clock::duration>(timesliceSeconds);
 
     // If we aren't fast enough to keep up with the emulation, we stop immediatelly to avoid

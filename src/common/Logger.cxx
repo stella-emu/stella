@@ -24,7 +24,9 @@ extern void libretro_logger(int log_level, const char* string);
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Logger& Logger::instance()
 {
-  static Logger loggerInstance;
+  // Never deleted on purpose: a detached thread (e.g. a PlusROM request) may
+  // still log during exit, when a normal static object is already destroyed
+  static auto& loggerInstance = *new Logger();
   return loggerInstance;
 }
 
@@ -60,7 +62,7 @@ void Logger::logMessage(string_view message, Level level)
   // ALWAYS and ERR bypass the level filter; others must be within myLogLevel
   const bool shouldLog = level == Level::ERR
                       || level == Level::ALWAYS
-                      || static_cast<int>(level) <= myLogLevel;
+                      || I32(level) <= myLogLevel;
   if (!shouldLog) return;
 
   // ERR always goes to console regardless of myLogToConsole
@@ -72,15 +74,15 @@ void Logger::logMessage(string_view message, Level level)
 
 #ifdef __LIB_RETRO__
   // libretro needs a null-terminated string; construct only when needed
-  libretro_logger(static_cast<int>(level), string{message}.c_str());
+  libretro_logger(I32(level), string{message}.c_str());
 #endif
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Logger::setLogParameters(int logLevel, bool logToConsole)
 {
-  if (logLevel >= static_cast<int>(Level::MIN) &&
-      logLevel <= static_cast<int>(Level::MAX))
+  if (std::cmp_greater_equal(logLevel, std::to_underlying(Level::MIN)) &&
+      std::cmp_less_equal(logLevel, std::to_underlying(Level::MAX)))
   {
     myLogLevel     = logLevel;
     myLogToConsole = logToConsole;
@@ -90,5 +92,5 @@ void Logger::setLogParameters(int logLevel, bool logToConsole)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Logger::setLogParameters(Level logLevel, bool logToConsole)
 {
-  setLogParameters(static_cast<int>(logLevel), logToConsole);
+  setLogParameters(I32(logLevel), logToConsole);
 }

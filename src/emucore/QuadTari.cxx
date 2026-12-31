@@ -56,25 +56,23 @@ QuadTari::QuadTari(Jack jack, const OSystem& osystem, const System& system,
   // Autodetect QuadTari controllers:
   // This will detect the same controller for 1st and 2nd controller
   const ByteSpan image = cart.getImage();
-  if(!image.empty())
+  if(!image.empty() &&
+     (firstType == Controller::Type::Unknown || secondType == Controller::Type::Unknown))
   {
-    if(firstType == Controller::Type::Unknown || secondType == Controller::Type::Unknown)
-    {
-      const Controller::Type autodetected =
-        ControllerDetector::detectType(image, Controller::Type::Unknown,
-                                       jack, myOSystem.settings(), true);
+    const Controller::Type autodetected =
+      ControllerDetector::detectType(image, Controller::Type::Unknown,
+                                     jack, myOSystem.settings(), true);
 
-      if(firstType == Controller::Type::Unknown)  firstType = autodetected;
-      if(secondType == Controller::Type::Unknown) secondType = autodetected;
-    }
+    if(firstType == Controller::Type::Unknown)  firstType = autodetected;
+    if(secondType == Controller::Type::Unknown) secondType = autodetected;
   }
 
   myFirstController = addController(firstType, false);
   mySecondController = addController(secondType, true);
 
   // QuadTari auto detection setting
-  setPin(AnalogPin::Five, AnalogReadout::connectToVcc());
-  setPin(AnalogPin::Nine, AnalogReadout::connectToGround());
+  setPin(AnalogPin::Nine, AnalogReadout::connectToVcc());
+  setPin(AnalogPin::Five, AnalogReadout::connectToGround());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -102,18 +100,16 @@ unique_ptr<Controller> QuadTari::addController(Controller::Type type, bool secon
 
     case Controller::Type::AtariVox:
     {
-      FSNode nvramfile = myOSystem.nvramDir();
-      nvramfile /= "atarivox_eeprom.dat";
-      return std::make_unique<AtariVox>(myJack, myEvent, mySystem,
+      return std::make_unique<AtariVox>(myJack, myEvent, myOSystem, mySystem,
                                    myOSystem.settings().getString("avoxport"),
-                                   nvramfile, callback); // no alternative mapping here
+                                   SaveKey::eepromFile(myOSystem.nvramDir()),
+                                   callback); // no alternative mapping here
     }
     case Controller::Type::SaveKey:
     {
-      FSNode nvramfile = myOSystem.nvramDir();
-      nvramfile /= "savekey_eeprom.dat";
       return std::make_unique<SaveKey>(myJack, myEvent, mySystem,
-                                  nvramfile, callback); // no alternative mapping here
+                                  SaveKey::eepromFile(myOSystem.nvramDir()),
+                                  callback); // no alternative mapping here
     }
     default:
       // fall back to good old Joystick
@@ -127,11 +123,12 @@ bool QuadTari::isFirst() const
   constexpr int MIN_CYCLES = 76; // minimal cycles required for stable input switch (just to be safe)
 
   if(mySystem.tia().dumpPortsCycles() < MIN_CYCLES)
-    // Random controller if read too soon after dump ports changed
-    return mySystem.randGenerator().next() % 2;
+    // Pseudo-random controller if read too soon after dump ports changed; based
+    // on the cycle, so that reads of the debugger don't disturb the emulation
+    return (U32(mySystem.cycles()) * 2654435761U) >> 31U;
   else
     // If bit 7 of VBlank is not set, read first, else second controller
-    return !(mySystem.tia().registerValue(VBLANK) & 0x80);
+    return !(mySystem.tia().registerValue(VBLANK) & 0x80U);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -161,6 +158,53 @@ void QuadTari::update()
 {
   myFirstController->update();
   mySecondController->update();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void QuadTari::reset()
+{
+  myFirstController->reset();
+  mySecondController->reset();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void QuadTari::close()
+{
+  myFirstController->close();
+  mySecondController->close();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool QuadTari::save(Serializer& out) const
+{
+  try
+  {
+    return Controller::save(out) &&
+           Controller::saveSection(out, *myFirstController) &&
+           Controller::saveSection(out, *mySecondController);
+  }
+  catch(...)
+  {
+    cerr << "ERROR: QuadTari::save\n";
+    return false;
+  }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool QuadTari::load(Serializer& in)
+{
+  try
+  {
+    bool skipped = false;
+    return Controller::load(in) &&
+           Controller::loadSection(in, *myFirstController, skipped) &&
+           Controller::loadSection(in, *mySecondController, skipped);
+  }
+  catch(...)
+  {
+    cerr << "ERROR: QuadTari::load\n";
+    return false;
+  }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

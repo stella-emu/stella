@@ -23,7 +23,6 @@
 class Debugger;
 class Settings;
 class FSNode;
-struct Command;
 
 #include "bspf.hxx"
 #include "Device.hxx"
@@ -54,12 +53,14 @@ class DebuggerParser
     /** Run the given command, and return the result */
     string run(string_view command);
 
-    /** Execute parser commands given in 'file' */
-    string exec(const FSNode& file, StringList* history = nullptr);
+    /** Execute parser commands given in 'file'; files written by dump and
+        saveSnap are named with 'prefix', or a timestamp when it's empty */
+    string exec(const FSNode& file, StringList* history = nullptr,
+                string_view prefix = {});
 
     /** Given a substring, determine matching substrings from the list
         of available commands.  Used in the debugger prompt for tab-completion */
-    static void getCompletions(string_view in, StringList& completions);
+    static void getCompletions(string_view in, StringList& completions, int fuzziness);
 
     /** Evaluate the given expression using operators, current base, etc */
     int decipherArg(string_view str);
@@ -67,9 +68,25 @@ class DebuggerParser
     /** String representation of all watches currently defined */
     string showWatches();
 
-    /** Prefix msg with the PromptWidget color-red control byte */
+    /** Prefix msg with the PromptWidget color-red control byte; for
+        highlighting only, use error() or warning() for messages */
     static string red(string_view msg = {}) {
-      return static_cast<char>(kDbgColorRed & 0xff) + string{msg};
+      return static_cast<char>(kDbgColorRed & 0xffU) + string{msg};
+    }
+    /** Control byte marking an error; PromptWidget shows it as red, and
+        exec() reports any command whose result contains it as failed */
+    static constexpr char kErrorMark{'\x1b'};
+    /** Prefix msg with the error control byte */
+    static string error(string_view msg) {
+      return kErrorMark + string{msg};
+    }
+    /** A warning is shown in red, but doesn't mark the command as failed */
+    static string warning(string_view msg) {
+      return red(msg);
+    }
+    /** Whether a command result contains an error */
+    static bool hasError(string_view result) {
+      return result.contains(kErrorMark);
     }
     /** Prefix msg with the PromptWidget inverse-video control byte (ASCII DEL, 0x7f) */
     static string inverse(string_view msg = {}) {
@@ -77,9 +94,12 @@ class DebuggerParser
     }
 
   private:
-    /** Tokenize command into verb (returned via ref) and argStrings/argCount members.
-        Tokens separated by spaces; {braces} allow spaces within a single token. */
-    void getArgs(string_view command, string& verb);
+    struct Command;
+
+    /** Split the text after the command name into the argStrings/argCount
+        members, as expected by cmd's parameters.
+        Writes an error to commandResult and returns false on failure. */
+    bool getArgs(string_view text, const Command& cmd);
 
     /** Validate argCount and arg values against commands[cmd].parms.
         Writes an error to commandResult and returns false on failure. */
@@ -88,10 +108,6 @@ class DebuggerParser
     /** Format all current args in hex, binary, and decimal with label lookups.
         Operates on the args/argStrings/argCount member state set by getArgs(). */
     string eval();
-
-    /** Join argStrings[from .. end) with spaces.
-        Used by skipEval executors that need to re-parse the full expression. */
-    string buildExprStr(uInt32 from = 0, uInt32 end = ~0U) const;
 
     /** Serialize the current session (functions, watches, breakpoints, traps,
         timers) to a .script file, creating or overwriting it. */
@@ -104,20 +120,26 @@ class DebuggerParser
     string_view cartName() const;
 
   private:
-    // Tokenizer state for getArgs(): between tokens, inside {braces}, inside a token
-    enum class ParseState: uInt8 { IN_SPACE, IN_BRACE, IN_ARG };
-
     enum class Parameters: uInt8 {
-      ARG_WORD,       // single 16-bit value
-      ARG_DWORD,      // single 32-bit value
-      ARG_BYTE,       // single 8-bit value
-      ARG_MULTI_BYTE, // multiple 8-bit values (must occur last)
-      ARG_BOOL,       // 0 or 1 only
-      ARG_LABEL,      // label (need not be defined, treated as string)
-      ARG_FILE,       // filename
-      ARG_BASE_SPCL,  // base specifier: 2, 10, or 16 (or "bin" "dec" "hex")
-      ARG_END_ARGS    // sentinel, occurs at end of list
+      ARG_WORD,        // single 16-bit value
+      ARG_DWORD,       // single 32-bit value
+      ARG_BYTE,        // single 8-bit value
+      ARG_MULTI_BYTE,  // multiple 8-bit values (must occur last)
+      ARG_MULTI_LABEL, // multiple unchecked labels (must occur last)
+      ARG_EXPR,        // unchecked expression, e.g. a condition
+      ARG_TIMER,       // expression without blanks outside parentheses, '+' or '*'
+      ARG_BOOL,        // 0 or 1 only
+      ARG_LABEL,       // label (need not be defined, treated as string)
+      ARG_FILE,        // filename
+      ARG_BASE_SPCL,   // base specifier: 2, 10, or 16 (or "bin" "dec" "hex")
+      ARG_END_ARGS     // sentinel, occurs at end of list
     };
+
+    /** Whether a parameter covers all remaining arguments */
+    static constexpr bool isMulti(Parameters type) {
+      return type == Parameters::ARG_MULTI_BYTE ||
+             type == Parameters::ARG_MULTI_LABEL;
+    }
 
     // List of commands available
     struct Command {
@@ -133,21 +155,23 @@ class DebuggerParser
       bool parmsRequired{false};
       // True when the debugger UI must reload its config before and after execution
       bool refreshRequired{false};
-      // True when the executor re-parses all args itself via buildExprStr();
+      // True when the executor parses its expression itself;
       // suppresses the normal YaccParser evaluation pass in evalArgs()
       bool skipEval{false};
-      // Expected argument types, in order, terminated by ARG_END_ARGS;
-      // MULTI_* entries repeat for all remaining arguments
+      // Expected argument types, in order, terminated by ARG_END_ARGS or a
+      // MULTI_* entry (which repeats for all remaining arguments).
+      // Every supplied argument is type-checked against its entry; trailing
+      // entries may be omitted, so an executor that needs more than one
+      // argument must check argCount itself.
       std::array<Parameters, 10> parms;
       // Member function that carries out the command
       void (DebuggerParser::*executor)();
     };
-    using CommandArray = std::array<Command, 112>;
+    using CommandArray = std::array<Command, 113>;
     static const CommandArray commands;
 
     /** Evaluate each argString through YaccParser and store results in
-        args[]. No-op when cmd.skipEval is true (executor will re-parse via
-        buildExprStr). */
+        args[]. No-op when cmd.skipEval is true (executor parses it). */
     void evalArgs(const Command& cmd);
 
     Debugger& debugger;
@@ -163,9 +187,14 @@ class DebuggerParser
     IntArray args;
     StringList argStrings;
     uInt32 argCount{0};
+    // True for each argument that parsed, so args[] holds its value
+    BoolArray argValid;
 
     // Nesting depth of exec() calls; nonzero while a script is running
     uInt32 execDepth{0};
+    // Deepest exec() nesting allowed, so a script that runs itself
+    // can't exhaust the stack
+    static constexpr uInt32 kMaxExecDepth{16};
     // Filename prefix used by saveSnap/dump during script execution
     string execPrefix;
 
@@ -206,6 +235,7 @@ class DebuggerParser
     void executeBreak();
     void executeBreakIf();
     void executeBreakLabel();
+    void executeBusyRate();
     void executeC();
     void executeCheat();
     void executeClearBreaks();

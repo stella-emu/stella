@@ -34,6 +34,9 @@ PaletteHandler::PaletteType PaletteHandler::toPaletteType(string_view name) cons
   if(name == SETTING_Z26)
     return PaletteType::Z26;
 
+  if(name == SETTING_JOSHO)
+    return PaletteType::Josho;
+
   if(name == SETTING_USER && myUserPaletteDefined)
     return PaletteType::User;
 
@@ -47,7 +50,7 @@ PaletteHandler::PaletteType PaletteHandler::toPaletteType(string_view name) cons
 string_view PaletteHandler::toPaletteName(PaletteType type)
 {
   static constexpr std::array<string_view, PaletteType::NumTypes> SETTING_NAMES = {
-    SETTING_STANDARD, SETTING_Z26, SETTING_USER, SETTING_CUSTOM
+    SETTING_STANDARD, SETTING_Z26, SETTING_JOSHO, SETTING_USER, SETTING_CUSTOM
   };
 
   return SETTING_NAMES[type];
@@ -57,13 +60,13 @@ string_view PaletteHandler::toPaletteName(PaletteType type)
 void PaletteHandler::cyclePalette(int direction)
 {
   static constexpr std::array<string_view, PaletteType::NumTypes> MESSAGES = {
-    "Standard Stella", "Z26", "User-defined", "Custom"
+    "Standard Stella", "Z26", "Josho", "User-defined", "Custom"
   };
   int type = toPaletteType(myOSystem.settings().getString("palette"));
 
   do {
     type = BSPF::clampw(type + direction,
-        static_cast<int>(PaletteType::MinType), static_cast<int>(PaletteType::MaxType));
+        I32(PaletteType::MinType), I32(PaletteType::MaxType));
   } while(type == PaletteType::User && !myUserPaletteDefined);
 
   myOSystem.frameBuffer().showTextMessage(
@@ -105,8 +108,9 @@ void PaletteHandler::showAdjustableMessage()
   {
     const ConsoleTiming timing = myOSystem.console().timing();
     const bool isNTSC = timing == ConsoleTiming::ntsc;
-    const float value =
-        timing == ConsoleTiming::pal ? myPhasePAL : myPhaseNTSC;
+    const float value = timing == ConsoleTiming::pal
+      ? myPhasePAL
+      : myPhaseNTSC;
     myOSystem.frameBuffer().showGaugeMessage(
         "Palette phase shift",
         std::format("{:.1f}{}", value, DEGREE),
@@ -142,7 +146,7 @@ void PaletteHandler::cycleAdjustable(int direction)
   bool isCustomAdj = false;
 
   do {
-    myCurrentAdjustable = BSPF::clampw(static_cast<int>(myCurrentAdjustable + direction), 0,
+    myCurrentAdjustable = BSPF::clampw(I32(myCurrentAdjustable + direction), 0,
         NUM_ADJUSTABLES - 1);
     isCustomAdj = isCustomAdjustable();
     // skip phase shift when 'Custom' palette is not selected
@@ -322,9 +326,10 @@ void PaletteHandler::setPalette()
     // Look at all the palettes, since we don't know which one is
     // currently active
     static constexpr BSPF::array2D<const PaletteArray*, PaletteType::NumTypes,
-    static_cast<int>(ConsoleTiming::numTimings)> palettes = {{
+    I32(ConsoleTiming::numTimings)> palettes = {{
       { &ourNTSCPalette,       &ourPALPalette,       &ourSECAMPalette     },
       { &ourNTSCPaletteZ26,    &ourPALPaletteZ26,    &ourSECAMPaletteZ26  },
+      { &ourNTSCPaletteJosho,  &ourPALPaletteJosho,  &ourSECAMPalette     },
       { &ourUserNTSCPalette,   &ourUserPALPalette,   &ourUserSECAMPalette },
       { &ourCustomNTSCPalette, &ourCustomPALPalette, &ourSECAMPalette     }
     }};
@@ -332,7 +337,7 @@ void PaletteHandler::setPalette()
     const ConsoleTiming timing = myOSystem.console().timing();
     const PaletteType paletteType = toPaletteType(name);
     // Now consider the current display format
-    const PaletteArray* palette = palettes[paletteType][static_cast<int>(timing)];
+    const PaletteArray* palette = palettes[paletteType][std::to_underlying(timing)];
 
     if(paletteType == PaletteType::Custom)
       generateCustomPalette(timing);
@@ -351,7 +356,7 @@ PaletteArray PaletteHandler::adjustedPalette(const PaletteArray& palette) const
   constexpr float PB = .1140F;
   // Generate adjust table
   constexpr int ADJUST_SIZE = 256;
-  constexpr int RGB_UNIT = 1 << 8;
+  constexpr int RGB_UNIT = 1U << 8U;
   constexpr float RGB_OFFSET = 0.5F;
   const float hue = myHue;
   const float brightness = myBrightness * (0.5F * RGB_UNIT) + RGB_OFFSET;
@@ -370,12 +375,12 @@ PaletteArray PaletteHandler::adjustedPalette(const PaletteArray& palette) const
     adjust[i] = powf(i * toFloat, gamma) * contrast + brightness;
 
   // Transform original palette into destination palette
-  for(size_t i = 0; i < destPalette.size(); i += 2)
+  for(auto i = 0UZ; i < destPalette.size(); i += 2)
   {
     const uInt32 pixel = palette[i];
-    int r = (pixel >> 16) & 0xff;
-    int g = (pixel >> 8)  & 0xff;
-    int b = (pixel >> 0)  & 0xff;
+    int r = (pixel >> 16U) & 0xffU;
+    int g = (pixel >> 8U)  & 0xffU;
+    int b = (pixel >> 0U)  & 0xffU;
 
     // Adjust hue (different for NTSC and PAL?) and saturation
     adjustHueSaturation(r, g, b, su, sw);
@@ -389,14 +394,14 @@ PaletteArray PaletteHandler::adjustedPalette(const PaletteArray& palette) const
     g = BSPF::clamp(g, 0, 255);
     b = BSPF::clamp(b, 0, 255);
 
-    destPalette[i] = (r << 16) + (g << 8) + b;
+    destPalette[i] = (U32(r) << 16U) + (U32(g) << 8U)  + U32(b);
 
     // Fill the odd numbered palette entries with gray values (calculated
     // using the standard RGB -> grayscale conversion formula)
     // Used for PAL color-loss data and 'greying out' the frame in the debugger.
-    const auto lum = static_cast<uInt8>((r * PR) + (g * PG) + (b * PB));
+    const auto lum = U8((r * PR) + (g * PG) + (b * PB));
 
-    destPalette[i + 1] = (lum << 16) + (lum << 8) + lum;
+    destPalette[i + 1] = (lum << 16U) + (lum << 8U) + lum;
   }
   return destPalette;
 }
@@ -412,29 +417,29 @@ void PaletteHandler::loadUserPalette()
   catch(...) { return; }
 
   const uInt8* pixbuf = in.data();
-  for(int i = 0; i < 128; i++, pixbuf += 3)  // NTSC palette
+  for(uInt32 i = 0; i < 128; i++, pixbuf += 3)  // NTSC palette
   {
-    const uInt32 pixel = (static_cast<int>(pixbuf[0]) << 16) +
-                         (static_cast<int>(pixbuf[1]) << 8)  +
-                          static_cast<int>(pixbuf[2]);
-    ourUserNTSCPalette[(i<<1)] = pixel;
+    const auto pixel = (U32(pixbuf[0]) << 16U) +
+                       (U32(pixbuf[1]) << 8U)  +
+                        U32(pixbuf[2]);
+    ourUserNTSCPalette[(i<<1U)] = pixel;
   }
-  for(int i = 0; i < 128; i++, pixbuf += 3)  // PAL palette
+  for(uInt32 i = 0; i < 128; i++, pixbuf += 3)  // PAL palette
   {
-    const uInt32 pixel = (static_cast<int>(pixbuf[0]) << 16) +
-                         (static_cast<int>(pixbuf[1]) << 8)  +
-                          static_cast<int>(pixbuf[2]);
-    ourUserPALPalette[(i<<1)] = pixel;
+    const auto pixel = (U32(pixbuf[0]) << 16U) +
+                       (U32(pixbuf[1]) << 8U)  +
+                        U32(pixbuf[2]);
+    ourUserPALPalette[(i<<1U)] = pixel;
   }
 
   std::array<uInt32, 16> secam{0};  // All 8 24-bit pixels, plus 8 colorloss pixels
-  for(int i = 0; i < 8; i++, pixbuf += 3)    // SECAM palette
+  for(uInt32 i = 0; i < 8; i++, pixbuf += 3)    // SECAM palette
   {
-    const uInt32 pixel = (static_cast<int>(pixbuf[0]) << 16) +
-                         (static_cast<int>(pixbuf[1]) << 8)  +
-                          static_cast<int>(pixbuf[2]);
-    secam[(i<<1)  ] = pixel;
-    secam[(i<<1)+1] = 0;
+    const auto pixel = (U32(pixbuf[0]) << 16U) +
+                       (U32(pixbuf[1]) << 8U)  +
+                        U32(pixbuf[2]);
+    secam[(i<<1U)  ] = pixel;
+    secam[(i<<1U)+1] = 0;
   }
   uInt32* ptr = ourUserSECAMPalette.data();  // NOLINT(misc-const-correctness)
   for(int i = 0; i < 16; ++i)
@@ -491,11 +496,12 @@ void PaletteHandler::generateCustomPalette(ConsoleTiming timing) const
         G = powf(G, 0.9F);
         B = powf(B, 0.9F);
 
-        const int r = BSPF::clamp(R * 255.F, 0.F, 255.F),
-                  g = BSPF::clamp(G * 255.F, 0.F, 255.F),
-                  b = BSPF::clamp(B * 255.F, 0.F, 255.F);
+        const auto r = U32(BSPF::clamp(R * 255.F, 0.F, 255.F)),
+                   g = U32(BSPF::clamp(G * 255.F, 0.F, 255.F)),
+                   b = U32(BSPF::clamp(B * 255.F, 0.F, 255.F));
 
-        ourCustomNTSCPalette[(chroma * NUM_LUMA + luma) << 1] = (r << 16) + (g << 8) + b;
+        ourCustomNTSCPalette[U32(chroma * NUM_LUMA + luma) << 1U] =
+            (r << 16U) + (g << 8U) + b;
       }
     }
   }
@@ -513,7 +519,7 @@ void PaletteHandler::generateCustomPalette(ConsoleTiming timing) const
       const int idx = NUM_CHROMA - 1 - chroma;
 
       UV[idx].x = SATURATION * sinf(offset - fixedShift * chroma);
-      if ((idx & 1) == 0)
+      if((U32(idx) & 1U) == 0)
         UV[idx].y = SATURATION * sinf(offset - shift * (chroma - 3.5F) / 2.F);
       else
         UV[idx].y = SATURATION * -sinf(offset - shift * chroma / 2.F);
@@ -545,11 +551,12 @@ void PaletteHandler::generateCustomPalette(ConsoleTiming timing) const
         G = powf(G, 1.2F);
         B = powf(B, 1.2F);
 
-        const int r = BSPF::clamp(R * 255.F, 0.F, 255.F),
-                  g = BSPF::clamp(G * 255.F, 0.F, 255.F),
-                  b = BSPF::clamp(B * 255.F, 0.F, 255.F);
+        const auto r = U32(BSPF::clamp(R * 255.F, 0.F, 255.F)),
+                   g = U32(BSPF::clamp(G * 255.F, 0.F, 255.F)),
+                   b = U32(BSPF::clamp(B * 255.F, 0.F, 255.F));
 
-        ourCustomPALPalette[(chroma * NUM_LUMA + luma) << 1] = (r << 16) + (g << 8) + b;
+        ourCustomPALPalette[U32(chroma * NUM_LUMA + luma) << 1U] =
+            (r << 16U) + (g << 8U) + b;
       }
     }
   }
@@ -849,6 +856,78 @@ const PaletteArray PaletteHandler::ourSECAMPaletteZ26 = {
   0x7fff00, 0, 0x7fffff, 0, 0xffff3f, 0, 0xffffff, 0,
   0x000000, 0, 0x2121ff, 0, 0xf03c79, 0, 0xff3cff, 0,
   0x7fff00, 0, 0x7fffff, 0, 0xffff3f, 0, 0xffffff, 0
+};
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+const PaletteArray PaletteHandler::ourNTSCPaletteJosho = {
+  0x000000, 0, 0x282828, 0, 0x474747, 0, 0x666666, 0,
+  0x8d8d8d, 0, 0xafafaf, 0, 0xcccccc, 0, 0xededed, 0,
+  0x1e1200, 0, 0x3c3100, 0, 0x584d00, 0, 0x766a00, 0,
+  0xa79927, 0, 0xc1ba49, 0, 0xdadb6b, 0, 0xf4f88c, 0,
+  0x360100, 0, 0x542400, 0, 0x6f4100, 0, 0x8b6015, 0,
+  0xb68c3d, 0, 0xd4ae5b, 0, 0xf1ca80, 0, 0xffea9a, 0,
+  0x3c0000, 0, 0x581400, 0, 0x7a371a, 0, 0x9a5637, 0,
+  0xc07f59, 0, 0xdfa075, 0, 0xfac09a, 0, 0xffdfb0, 0,
+  0x3c000c, 0, 0x580922, 0, 0x772b41, 0, 0x9a4d5f, 0,
+  0xbf727e, 0, 0xe1959d, 0, 0xfbb4bd, 0, 0xffd3d3, 0,
+  0x340039, 0, 0x4a024d, 0, 0x6a2468, 0, 0x8f4686, 0,
+  0xba6faa, 0, 0xd98ec4, 0, 0xf2aede, 0, 0xffccf9, 0,
+  0x1c005b, 0, 0x320469, 0, 0x572587, 0, 0x7a45a7, 0,
+  0xa76ed1, 0, 0xc68dec, 0, 0xe4acff, 0, 0xffceff, 0,
+  0x030068, 0, 0x1e0d7e, 0, 0x402ca0, 0, 0x654dc0, 0,
+  0x8d74e3, 0, 0xb094ff, 0, 0xcdb2ff, 0, 0xf0d2ff, 0,
+  0x000060, 0, 0x1f0e83, 0, 0x2d3ba0, 0, 0x5057c1, 0,
+  0x777ee6, 0, 0x989eff, 0, 0xbbbdff, 0, 0xdcdaff, 0,
+  0x00054c, 0, 0x00256d, 0, 0x1b468f, 0, 0x3d65b1, 0,
+  0x658bda, 0, 0x87a8fa, 0, 0xa8c7ff, 0, 0xc9e2ff, 0,
+  0x00172a, 0, 0x00354e, 0, 0x0f536d, 0, 0x327292, 0,
+  0x5a99bb, 0, 0x7bb6db, 0, 0x9cd4fd, 0, 0xbdefff, 0,
+  0x002305, 0, 0x003e27, 0, 0x145e4b, 0, 0x357d6e, 0,
+  0x5ba59b, 0, 0x79c1be, 0, 0x9aded7, 0, 0xb8f7fd, 0,
+  0x002900, 0, 0x014400, 0, 0x216325, 0, 0x3d8149, 0,
+  0x63aa6d, 0, 0x80c791, 0, 0xa2e5b3, 0, 0xbcfed6, 0,
+  0x002800, 0, 0x1a4100, 0, 0x306307, 0, 0x4a8124, 0,
+  0x71a950, 0, 0x92c873, 0, 0xafe498, 0, 0xccffb8, 0,
+  0x1b2000, 0, 0x2c3e00, 0, 0x475e00, 0, 0x617a15, 0,
+  0x88a33c, 0, 0xa3c25d, 0, 0xc2e085, 0, 0xdefca5, 0,
+  0x211500, 0, 0x3c3300, 0, 0x585100, 0, 0x716b11, 0,
+  0xa29936, 0, 0xbcbb58, 0, 0xd6d979, 0, 0xf4f89c, 0
+};
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+const PaletteArray PaletteHandler::ourPALPaletteJosho = {
+  0x000000, 0, 0x282828, 0, 0x474747, 0, 0x666666, 0,
+  0x8d8d8d, 0, 0xafafaf, 0, 0xcccccc, 0, 0xededed, 0,
+  0x000000, 0, 0x282828, 0, 0x474747, 0, 0x666666, 0,
+  0x8d8d8d, 0, 0xafafaf, 0, 0xcccccc, 0, 0xededed, 0,
+  0x2c0906, 0, 0x4d2806, 0, 0x6a4107, 0, 0x8b6020, 0,
+  0xb88e46, 0, 0xd7a960, 0, 0xf5c983, 0, 0xfce0aa, 0,
+  0x032903, 0, 0x0b4706, 0, 0x286507, 0, 0x44841e, 0,
+  0x69aa3e, 0, 0x86c75f, 0, 0xa8ea80, 0, 0xc5f69e, 0,
+  0x3a0003, 0, 0x581900, 0, 0x763517, 0, 0x97553b, 0,
+  0xc47e5c, 0, 0xe6a07e, 0, 0xfdc09f, 0, 0xfed7c2, 0,
+  0x032903, 0, 0x064706, 0, 0x1e651c, 0, 0x3c853a, 0,
+  0x5da95b, 0, 0x7ecc7c, 0, 0x9fed9d, 0, 0xbdf9bb, 0,
+  0x420009, 0, 0x5e0c23, 0, 0x782a40, 0, 0x99485f, 0,
+  0xc56d8c, 0, 0xed97b5, 0, 0xfdbbd7, 0, 0xffd1f2, 0,
+  0x032507, 0, 0x064125, 0, 0x146141, 0, 0x338263, 0,
+  0x56a888, 0, 0x76c6a7, 0, 0x96e8c8, 0, 0xb5f9ea, 0,
+  0x42003b, 0, 0x590955, 0, 0x792875, 0, 0x984995, 0,
+  0xc161bc, 0, 0xea90e5, 0, 0xfab3ff, 0, 0xfcd1ff, 0,
+  0x031c2f, 0, 0x063a4d, 0, 0x1a5a6d, 0, 0x3b798c, 0,
+  0x5a9db0, 0, 0x7cbfd2, 0, 0x9ee1f4, 0, 0xbdf8f9, 0,
+  0x290060, 0, 0x430b78, 0, 0x632a99, 0, 0x874fbe, 0,
+  0xa769e2, 0, 0xd093ff, 0, 0xf1b3ff, 0, 0xfbd4fe, 0,
+  0x000851, 0, 0x002a71, 0, 0x1b4c8f, 0, 0x3e69b1, 0,
+  0x668fda, 0, 0x88abfa, 0, 0xaacafe, 0, 0xcae4fe, 0,
+  0x0b0072, 0, 0x2a128a, 0, 0x4a32a9, 0, 0x6a51d0, 0,
+  0x9170f0, 0, 0xa696fc, 0, 0xcabcfe, 0, 0xebdbff, 0,
+  0x000060, 0, 0x1e0d7e, 0, 0x2d3ba1, 0, 0x5058c1, 0,
+  0x7a81e5, 0, 0x989eff, 0, 0xbbbdff, 0, 0xdcdaff, 0,
+  0x000000, 0, 0x282828, 0, 0x474747, 0, 0x666666, 0,
+  0x8d8d8d, 0, 0xafafaf, 0, 0xcccccc, 0, 0xededed, 0,
+  0x000000, 0, 0x282828, 0, 0x474747, 0, 0x666666, 0,
+  0x8d8d8d, 0, 0xafafaf, 0, 0xcccccc, 0, 0xededed, 0
 };
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

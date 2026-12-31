@@ -30,10 +30,10 @@ Cartridge2K::Cartridge2K(ByteSpan image, string_view md5,
   const size_t size = std::min(image.size(), bsSize);
 
   // Set image size to closest power-of-two for the given size
-  size_t newSize = 1; myBankShift = 0;
+  auto newSize = 1UZ; myBankShift = 0;
   while(newSize < size)
   {
-    newSize <<= 1;
+    newSize <<= 1U;
     myBankShift++;
   }
 
@@ -45,10 +45,13 @@ Cartridge2K::Cartridge2K(ByteSpan image, string_view md5,
     myImage.assign(System::PAGE_SIZE, 0);
     // newSize is rounded up to a power of two, so it may exceed the actual
     // image size; clamp the source read to avoid reading past the image
-    for(size_t i = 0; i < System::PAGE_SIZE; i += newSize)
+    for(auto i = 0UZ; i < System::PAGE_SIZE; i += newSize)
       std::copy_n(image.data(), std::min(newSize, size), myImage.data() + i);
     myBankShift = System::PAGE_SHIFT;
   }
   else if(newSize < myImage.size())
     myImage.resize(newSize);
+
+  // myImage was resized above; refresh the scope stored by CartridgeEnhanced
+  myImageScopes[ImageScope::FULL] = myImage;
 }

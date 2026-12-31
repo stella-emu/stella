@@ -41,10 +41,14 @@ bool CheatManager::add(string_view name, string_view code,
   if(!cheat)
     return false;
 
-  // Delete duplicate entries
-  std::erase_if(myCheatList, [&](const auto& c) {
+  // Delete duplicate entries, restoring what they have changed
+  const auto isDuplicate = [&](const auto& c) {
     return c->name() == name || c->code() == code;
-  });
+  };
+  for(const auto& c: myCheatList)
+    if(isDuplicate(c))
+      c->disable();
+  std::erase_if(myCheatList, isDuplicate);
 
   // Add the cheat to the main cheat list
   if(idx == -1)
@@ -64,7 +68,7 @@ bool CheatManager::add(string_view name, string_view code,
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CheatManager::remove(int idx)
 {
-  if(static_cast<size_t>(idx) < myCheatList.size())
+  if(SZT(idx) < myCheatList.size())
   {
     // This will also remove it from the per-frame list (if applicable)
     myCheatList[idx]->disable();
@@ -184,6 +188,9 @@ void CheatManager::enable(string_view code, bool enable)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CheatManager::loadCheatDatabase()
 {
+  if(!myOSystem.cheatFile().isFile())
+    return;
+
   std::stringstream in;
   try         { myOSystem.cheatFile().read(in); }
   catch(...)  { return; }
@@ -242,7 +249,7 @@ void CheatManager::saveCheats(string_view md5sum)
   for(const auto& c : myCheatList)
   {
     if(!serialized.empty()) serialized += ',';
-    serialized += std::format("{}:{}:{}", c->name(), c->code(), c->enabled());
+    serialized += std::format("{}:{}:{:d}", c->name(), c->code(), c->enabled());
   }
 
   const bool changed = serialized != myCurrentCheat;

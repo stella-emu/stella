@@ -99,6 +99,15 @@ class CartridgeDPCPlus : public CartridgeARM
     */
     uInt16 romBankCount() const override;
 
+    bool supportsSaveDisassembly() const override { return true; }
+
+    /**
+      Get what is currently mapped into the cart's address space.
+
+      @return  The windows, sorted by address, without gaps or overlaps
+    */
+    AddressWindows addressWindows() const override;
+
     /**
       Patch the cartridge ROM.
 
@@ -107,13 +116,6 @@ class CartridgeDPCPlus : public CartridgeARM
       @return    Success or failure of the patch operation
     */
     bool patch(uInt16 address, uInt8 value) override;
-
-    /**
-      Access the internal ROM image for this cartridge.
-
-      @return  A const span to the internal ROM image data
-    */
-    ByteSpan getImage() const override;
 
     /**
       Save the current state of this cart to the given Serializer.
@@ -143,7 +145,7 @@ class CartridgeDPCPlus : public CartridgeARM
 
       @return The internal RAM size
     */
-    uInt32 internalRamSize() const override { return static_cast<uInt32>(myDPCRAM.size()); }
+    uInt32 internalRamSize() const override { return U32(myDPCRAM.size()); }
 
     /**
       Read a byte from cart internal RAM.
@@ -173,10 +175,17 @@ class CartridgeDPCPlus : public CartridgeARM
       of the cart.
     */
     CartDebugWidget* debugWidget(GuiObject* boss, const GUI::Font& lfont,
-        const GUI::Font& nfont, int x, int y, int w, int h) override
+        const GUI::Font& nfont) override
     {
-      return new CartridgeDPCPlusWidget(boss, lfont, nfont, x, y, w, h, *this);
+      return new CartridgeDPCPlusWidget(boss, lfont, nfont, *this);
     }
+
+    /**
+      Get RAM contents for direct external access
+
+      @return  Mutable span over RAM array.
+    */
+    ByteSpan getRAM() override { return myDPCRAM; }
   #endif
 
     /**
@@ -185,6 +194,7 @@ class CartridgeDPCPlus : public CartridgeARM
       @return The byte at the specified address
     */
     uInt8 peek(uInt16 address) override;
+    uInt8 peekOob(uInt16 address) override;
 
     /**
       Change the byte at the specified address to the given value
@@ -194,6 +204,7 @@ class CartridgeDPCPlus : public CartridgeARM
       @return  True if the poke changed the device address space, else false
     */
     bool poke(uInt16 address, uInt8 value) override;
+    bool pokeOob(uInt16 address, uInt8 value) override;
 
   protected:
     /**
@@ -231,6 +242,8 @@ class CartridgeDPCPlus : public CartridgeARM
     void callFunction(uInt8 value);
 
   private:
+    static constexpr uInt16 LDA_OVERRIDE_INACTIVE = 0xFFFF;
+
     // The ROM image and size
     std::array<uInt8, 32_KB> myImage{};
     size_t mySize{0};
@@ -268,8 +281,11 @@ class CartridgeDPCPlus : public CartridgeARM
     // The Fast Fetcher Enabled flag
     bool myFastFetch{false};
 
-    // Flags that last byte peeked was A9 (LDA #)
-    bool myLDAimmediate{false};
+    // Address of #value if last byte peeked was A9 (LDA #)
+    uInt16 myLDAimmediateOperandAddress{LDA_OVERRIDE_INACTIVE};
+
+    // CPU cycle of that peek; the driver only accepts #value on the next cycle
+    uInt64 myLDAarmCycle{0};
 
     // Parameter for special functions
     std::array<uInt8, 8> myParameter{};

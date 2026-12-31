@@ -77,13 +77,14 @@ class CartridgeE0 : public CartridgeEnhanced
       of the cart.
     */
     CartDebugWidget* debugWidget(GuiObject* boss, const GUI::Font& lfont,
-        const GUI::Font& nfont, int x, int y, int w, int h) override
+        const GUI::Font& nfont) override
     {
-      return new CartridgeE0Widget(boss, lfont, nfont, x, y, w, h, *this);
+      return new CartridgeE0Widget(boss, lfont, nfont, *this);
     }
   #endif
 
     uInt16 hotspot() const override { return 0x1FE0; }
+    bool supportsSaveDisassembly() const override { return true; }
 
   private:
     bool checkSwitchBank(uInt16 address, uInt8) override;

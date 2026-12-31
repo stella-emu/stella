@@ -54,6 +54,7 @@ class Base
       _10_6,    // base 10: 6 digits
       _10_8,    // base 10: 8 digits
       _2,       // base 2:  8 or 16 bits (depending on value)
+      _2_2,     // base 2:  2 bits wide
       _2_8,     // base 2:  1 byte (8 bits) wide
       _2_16,    // base 2:  2 bytes (16 bits) wide
       DEFAULT
@@ -88,7 +89,7 @@ class Base
     static string hex8(int v) { return toString(v, Fmt::_16_8); }
     static string hexN(int v, int width) {
       std::array<char, 32> buf{};
-      auto* end = writeHex(buf.data(), static_cast<uInt32>(v), width);
+      auto* end = writeHex(buf.data(), U32(v), width);
       return {buf.data(), end};
     }
 

@@ -20,12 +20,14 @@
 
 #include "OSystem.hxx"
 #include "EventHandler.hxx"
+#include "FBMessageHandler.hxx"
 #include "FrameBuffer.hxx"
 #include "FBSurface.hxx"
 #include "Font.hxx"
 #include "Dialog.hxx"
 #include "DialogContainer.hxx"
 #include "Widget.hxx"
+#include "Layout.hxx"
 #include "TabWidget.hxx"
 #include "ToolTip.hxx"
 
@@ -33,7 +35,6 @@
 #include "Console.hxx"
 
 #include "Vec.hxx"
-#include "MediaFactory.hxx"
 
 /*
  * TODO list
@@ -45,32 +46,55 @@
  */
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Dialog::Dialog(OSystem& instance, DialogContainer& parent, const GUI::Font& font,
-               string_view title, int x, int y, int w, int h)
-  : GuiObject(instance, parent, *this, x, y, w, h),
+               string_view title, int w, int h)
+  : GuiObject(instance, parent, *this, w, h),
     _font{font},
     _title{title},
-    _renderCallback{[]() { return; }}
+    _builtTitle{title},
+    _renderCallback{[] { return; }}
 {
-  _flags = Widget::FLAG_ENABLED | Widget::FLAG_BORDER | Widget::FLAG_CLEARBG;
+  _flags = Widget::Flag::Enabled | Widget::Flag::Border | Widget::Flag::ClearBG;
   setTitle(title);
 
   _toolTip = std::make_unique<ToolTip>(*this, font);
+
+  // Register with the container, as a Widget joins its boss's child list; every
+  // Dialog has one, so a font change reaches dialogs nobody forwarded it to
+  parent.registerDialog(this);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Dialog::Dialog(OSystem& instance, DialogContainer& parent,
-               int x, int y, int w, int h)
-  : Dialog(instance, parent, instance.frameBuffer().font(), "", x, y, w, h)
+               int w, int h)
+  : Dialog(instance, parent, instance.frameBuffer().font(), "", w, h)
 {
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+FrameBuffer::WindowState& Dialog::window() const
+{
+  return parent().window();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Dialog::showTextMessage(string_view message, MessagePosition position,
+                             bool force) const
+{
+  window().msgHandler->showText(message, position, force);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Dialog::~Dialog()
 {
+  // Drop out of the container's registry first, so nothing can reach a
+  // half-destroyed dialog.  This is the registration made in the c'tor being
+  // released, not work being done here
+  parent().deregisterDialog(this);
+
   if(instance().hasFrameBuffer())
   {
-    instance().frameBuffer().deallocateSurface(_surface);
-    instance().frameBuffer().deallocateSurface(_shadeSurface);
+    FrameBuffer::deallocateSurface(window(), _surface);
+    FrameBuffer::deallocateSurface(window(), _shadeSurface);
   }
   else
     cerr << "!!! framebuffer not available\n";
@@ -84,8 +108,7 @@ void Dialog::clear()
   _myFocus.list.clear();
   _myTabList.clear();
 
-  delete _firstWidget;
-  _firstWidget = nullptr;
+  _children.clear();
 
   _buttonGroup.clear();
 }
@@ -93,32 +116,52 @@ void Dialog::clear()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Dialog::open()
 {
+  // Settle our size and child widget geometry before allocating the surface
+  // (the base implementation is a no-op; resizeable dialogs override it)
+  layout();
+  layoutHelp();
+
   // Make sure we have a valid surface to draw into
   // Technically, this shouldn't be needed until drawDialog(), but some
   // dialogs cause drawing to occur within loadConfig()
-  if (_surface == nullptr)
-    _surface = instance().frameBuffer().allocateSurface(_w, _h);
-  else if (static_cast<uInt32>(_w) > _surface->width() || static_cast<uInt32>(_h) > _surface->height())
-    _surface->resize(_w, _h);
-  _surface->setSrcSize(_w, _h);
-  _layer = parent().addDialog(this);
+  {
+    const FrameBuffer& fb = instance().frameBuffer();
 
-  // Take hidpi scaling into account
-  const uInt32 scale = instance().frameBuffer().hidpiScaleFactor();
-  _surface->setDstSize(_w * scale, _h * scale);
+    if(_surface == nullptr)
+      _surface = FrameBuffer::allocateSurface(window(), _w, _h);
+    else if(U32(_w) > _surface->width() || U32(_h) > _surface->height())
+      _surface->resize(_w, _h);
+    _surface->setSrcSize(_w, _h);
+
+    // Take hidpi scaling into account
+    const uInt32 scale = fb.hidpiScaleFactor(window());
+    _surface->setDstSize(_w * scale, _h * scale);
+  }
+  _layer = parent().addDialog(this);
 
   setPosition();
 
   if(!_myTabList.empty())
-    // (Re)-build the focus list to use for all widgets of all tabs
-    for(auto& tabfocus : _myTabList)
+    // Re-select the tab this dialog was last left on, then (re)-build the
+    // focus list to use for all widgets of all tabs
+    for(const auto& tabfocus: _myTabList)
+    {
+      restoreActiveTab(tabfocus.widget);
       buildCurrentFocusList(tabfocus.widget->getID());
+    }
   else
     buildCurrentFocusList();
 
   loadConfig(); // has to be done AFTER (re)building the focus list
 
   _visible = true;
+
+  // A dialog laid out for a large font (e.g. after a live dialog-font change)
+  // can be bigger than the current window; inform the user instead of silently
+  // clipping it (drawing out-of-bounds is safely skipped by FBSurface)
+  if(exceedsScreen())
+    showTextMessage("Dialog too large; enlarge window or use smaller font",
+                    MessagePosition::BottomCenter, true);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -159,27 +202,36 @@ void Dialog::initHelp()
       const string key = instance().eventHandler().getMappingDesc(
         Event::UIHelp, EventMode::kMenuMode);
 
-      const int helpWidth = static_cast<int>(std::lround(_font.getMaxCharWidth() *
-                                                         3.5));
-      _helpWidget = new ButtonWidget(this, _font, _w - helpWidth, 0,
-        helpWidth, buttonHeight(), "?", kHelpCmd);
+      _helpWidget = new ButtonWidget(this, _font, "?", Cmd::Help);
       _helpWidget->setBGColor(kColorTitleBar);
       _helpWidget->setTextColor(kColorTitleText);
       _helpWidget->setToolTip("Click or press " + key + " for help.");
     }
+    layoutHelp();
 
     if(hasHelp())
-      _helpWidget->clearFlags(Widget::FLAG_INVISIBLE);
+      _helpWidget->setVisible(true);
     else
-      _helpWidget->setFlags(Widget::FLAG_INVISIBLE);
+      _helpWidget->setVisible(false);
   }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void Dialog::setHelpAnchor(string_view helpAnchor, bool debugger)
+void Dialog::layoutHelp()
+{
+  // The help button sits in the top-right corner of the title bar
+  if(_helpWidget != nullptr)
+  {
+    // It sizes itself from its own label, and follows a live font change by
+    // itself (see ButtonWidget::refreshFont), so only its corner is ours
+    _helpWidget->setPos(_w - _helpWidget->getWidth(), 0);
+  }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Dialog::setHelpAnchor(string_view helpAnchor)
 {
   _helpAnchor = helpAnchor;
-  _debuggerHelp = debugger;
 
   initHelp();
 }
@@ -207,7 +259,7 @@ string Dialog::getHelpURL() const
     const int activeTab = activeTabGroup->getActiveTab();
     const Widget* parentTab = activeTabGroup->parentWidget(activeTab);
 
-    if(parentTab->hasHelp())
+    if(parentTab && parentTab->hasHelp())
       return parentTab->getHelpURL();
 
     // 3. check active tab group
@@ -220,12 +272,7 @@ string Dialog::getHelpURL() const
     return _helpURL;
 
   if(!_helpAnchor.empty())
-  {
-    if(_debuggerHelp)
-      return "https://stella-emu.github.io/docs/debugger.html#" + _helpAnchor;
-    else
-      return "https://stella-emu.github.io/docs/index.html#" + _helpAnchor;
-  }
+    return OSystem::manualURL(_helpAnchor);
   // no help found
   return string{};
 }
@@ -233,7 +280,7 @@ string Dialog::getHelpURL() const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Dialog::openHelp()
 {
-  if(hasHelp() && !MediaFactory::openURL(getHelpURL()))
+  if(hasHelp() && !instance().openURL(getHelpURL()))
     cerr << "error opening URL " << getHelpURL() << '\n';
 }
 
@@ -259,13 +306,8 @@ void Dialog::setDirtyChain()
 void Dialog::tick()
 {
   // Recursively tick dialog and all child dialogs and widgets
-  Widget* w = _firstWidget;
-
-  while(w)
-  {
+  for(const auto& w: _children)
     w->tick();
-    w = w->_next;
-  }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -273,15 +315,15 @@ void Dialog::positionAt(uInt32 pos)
 {
   const bool fullscreen = instance().settings().getBool("fullscreen");
   const double overscan = fullscreen ? instance().settings().getInt("tia.fs_overscan") / 200.0 : 0.0;
-  const Common::Size& screen = instance().frameBuffer().screenSize();
+  const Common::Size& screen = FrameBuffer::screenSize(window());
   const Common::Rect& dst = _surface->dstRect();
   // shift stacked dialogs
-  const Int32 hgap = (screen.w >> 6) * _layer + screen.w * overscan;
-  const Int32 vgap = (screen.w >> 6) * _layer + screen.h * overscan;
-  const int top = std::min(std::max(0, static_cast<Int32>(screen.h - dst.h())), vgap);
-  const int btm = std::max(0, static_cast<Int32>(screen.h - dst.h() - vgap));
-  const int left = std::min(std::max(0, static_cast<Int32>(screen.w - dst.w())), hgap);
-  const int right = std::max(0, static_cast<Int32>(screen.w - dst.w() - hgap));
+  const Int32 hgap = (screen.w >> 6U) * _layer + screen.w * overscan;
+  const Int32 vgap = (screen.w >> 6U) * _layer + screen.h * overscan;
+  const int top = std::min(std::max(0, I32(screen.h - dst.h())), vgap);
+  const int btm = std::max(0, I32(screen.h - dst.h() - vgap));
+  const int left = std::min(std::max(0, I32(screen.w - dst.w())), hgap);
+  const int right = std::max(0, I32(screen.w - dst.w() - hgap));
 
   switch (pos)
   {
@@ -302,8 +344,13 @@ void Dialog::positionAt(uInt32 pos)
       break;
 
     default:
-      // center
-      _surface->setDstPos((screen.w - dst.w()) >> 1, (screen.h - dst.h()) >> 1);
+      // center; clamp so that a surface larger than the screen (e.g. while a
+      // resizeable dialog is mid-drag and bigger than the shrinking window)
+      // stays anchored at the top-left instead of wrapping off-screen via
+      // unsigned underflow
+      _surface->setDstPos(
+        std::max(0, (I32(screen.w) - I32(dst.w())) / 2),
+        std::max(0, (I32(screen.h) - I32(dst.h())) / 2));
       break;
   }
 }
@@ -351,8 +398,8 @@ void Dialog::render()
       // Create shading surface
       constexpr uInt32 data = 0xff000000;
 
-      _shadeSurface = instance().frameBuffer().allocateSurface(
-        1, 1, ScalingInterpolation::sharp, &data);
+      _shadeSurface = FrameBuffer::allocateSurface(
+        window(), 1, 1, ScalingInterpolation::sharp, &data);
       _shadeSurface->enableBlend(true);
       _shadeSurface->setBlendLevel(25); // darken background dialogs by 25%
     }
@@ -361,6 +408,61 @@ void Dialog::render()
   }
 
   _toolTip->render();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Dialog::relayout()
+{
+  if(_surface == nullptr || !isVisible())
+    return;
+
+  // Recompute size and widget geometry for the current window
+  layout();
+  layoutHelp();
+
+  // Grow the backing surface if needed, then refresh src/dst scaling
+  if(U32(_w) > _surface->width() ||
+     U32(_h) > _surface->height())
+    _surface->resize(_w, _h);
+  _surface->setSrcSize(_w, _h);
+
+  const uInt32 scale = instance().frameBuffer().hidpiScaleFactor(window());
+  _surface->setDstSize(_w * scale, _h * scale);
+
+  setPosition();
+
+  // Force a full repaint of the dialog and all its widgets
+  setDirty();
+  setDirtyChain();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Dialog::refreshFont()
+{
+  // Refresh the cached font metrics of every widget (the font object itself was
+  // already mutated in place), update the tooltip font, then re-flow.  Order
+  // matters: metrics first, so layout() computes geometry from current values.
+  Widget::refreshFontInList(_children);
+  tooltip().setFont(_font);
+
+  // Recompute the title-bar height for the new font (setTitle only ran at
+  // construction, with the old font); layout() reads _th to place its content
+  _th = _title.empty() ? 0 : I32(_font.getLineHeight() * 1.25);
+
+  relayout();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool Dialog::exceedsScreen() const
+{
+  if(_surface == nullptr)
+    return false;
+
+  // Compare in the same (hidpi-scaled) units positionAt() uses: the surface's
+  // destination rect against the screen size
+  const Common::Size& screen = FrameBuffer::screenSize(window());
+  const Common::Rect& dst = _surface->dstRect();
+  return dst.w() > screen.w || dst.h() > screen.h;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -384,7 +486,7 @@ void Dialog::addFocusWidget(Widget* w)
     return;
 
   // All focusable widgets should retain focus
-  w->setFlags(Widget::FLAG_RETAIN_FOCUS);
+  w->setFlags(Widget::Flag::RetainFocus);
 
   _myFocus.widget = w;
   _myFocus.list.push_back(w);
@@ -395,7 +497,7 @@ int Dialog::addToFocusList(const WidgetArray& list)
 {
   // All focusable widgets should retain focus
   for(const auto& w: list)
-    w->setFlags(Widget::FLAG_RETAIN_FOCUS);
+    w->setFlags(Widget::Flag::RetainFocus);
 
   Vec::append(_myFocus.list, list);
   _focusList = _myFocus.list;
@@ -403,7 +505,7 @@ int Dialog::addToFocusList(const WidgetArray& list)
   if(!list.empty())
     _myFocus.widget = list[0];
 
-  return static_cast<int>(_focusList.size());
+  return I32(_focusList.size());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -417,7 +519,7 @@ int Dialog::addToFocusList(const WidgetArray& list, const TabWidget* w, int tabI
 
   // All focusable widgets should retain focus
   for(const auto& fw: list)
-    fw->setFlags(Widget::FLAG_RETAIN_FOCUS);
+    fw->setFlags(Widget::Flag::RetainFocus);
 
   // First get the appropriate focus list
   FocusList& focus = _myTabList[w->getID()].focus;
@@ -438,7 +540,7 @@ int Dialog::addToFocusList(const WidgetArray& list, const TabWidget* w, int tabI
   if(!list.empty())
     focus[id].widget = list[0];
 
-  return static_cast<int>(focus.size());
+  return I32(focus.size());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -463,11 +565,57 @@ void Dialog::setFocus(const Widget* w)
   if(w && w != _focusedWidget && w->wantsFocus() && w->isEnabled())
   {
     // Redraw widgets for new focus
-    _focusedWidget = Widget::setFocusForChain(this, getFocusList(), w, 0);
+    _focusedWidget = Widget::setFocusForList(this, getFocusList(), w, 0);
 
     // Update current tab based on new focused widget
     getTabIdForWidget(_focusedWidget);
   }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Dialog::releaseFocus(const Widget* w)
+{
+  if(w == _focusedWidget)
+    _focusedWidget = Widget::setFocusForList(this, getFocusList(), _focusedWidget, +1);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+string Dialog::tabStateKey(const TabWidget* tab) const
+{
+  // The title tells dialogs apart (no RTTI); an untitled one gets no key and opts
+  // out, which the debugger relies on since its tab count varies by ROM
+  if(_builtTitle.empty())
+    return {};
+
+  // A dialog may own more than one tab widget, so its id belongs in the key
+  return std::format("tab.{}.{}", _builtTitle, tab->getID());
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Dialog::saveActiveTab(int tabID, int id)
+{
+  if(std::cmp_greater_equal(id, _myTabList.size()))
+    return;
+
+  const string key = tabStateKey(_myTabList[id].widget);
+  if(!key.empty())
+    // The key is never a permanent setting, so this is remembered for this run only
+    instance().settings().setValue(key, tabID);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Dialog::restoreActiveTab(TabWidget* tab)
+{
+  const string key = tabStateKey(tab);
+  if(key.empty())
+    return;
+
+  // An unset key reads back as 0, which is also the default tab, so there is
+  // nothing to register up front.  The range check matters for a dialog whose
+  // tab count can differ between two openings within the same run
+  const int tabID = instance().settings().getInt(key);
+  if(tabID > 0 && tabID < tab->getTabCount())
+    tab->setActiveTab(tabID);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -558,7 +706,7 @@ void Dialog::drawDialog()
       s.frameRect(_x, _y, _w, _h, kColor);
 
     // Make all child widgets dirty
-    Widget::setDirtyInChain(_firstWidget);
+    Widget::setDirtyInList(_children);
 
     clearDirty();
   }
@@ -575,7 +723,7 @@ void Dialog::drawDialog()
   // focus events
   if(_focusedWidget)
   {
-    _focusedWidget = Widget::setFocusForChain(this, getFocusList(),
+    _focusedWidget = Widget::setFocusForList(this, getFocusList(),
                                               _focusedWidget, 0, false);
     //if(_focusedWidget)
     //  _focusedWidget->draw(); // make sure the highlight color is drawn initially
@@ -589,14 +737,9 @@ void Dialog::drawChain()
   //   being drawn (e.g. RomListWidget)
   clearDirtyChain();
 
-  Widget* w = _firstWidget;
-
-  while(w)
-  {
+  for(const auto& w: _children)
     if(w->needsRedraw())
       w->draw();
-    w = w->_next;
-  }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -659,12 +802,9 @@ void Dialog::handleMouseDown(int x, int y, MouseButton b, int clickCount)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Dialog::handleMouseUp(int x, int y, MouseButton b, int clickCount)
 {
-  if(_focusedWidget)
-  {
-    // Lose focus on mouseup unless the widget requested to retain the focus
-    if(! (_focusedWidget->getFlags() & Widget::FLAG_RETAIN_FOCUS ))
-      releaseFocus();
-  }
+  // Lose focus on mouseup unless the widget requested to retain the focus
+  if(_focusedWidget && !_focusedWidget->hasFlag(Widget::Flag::RetainFocus))
+    releaseFocus();
 
   Widget* w = _dragWidget;
   if(w)
@@ -734,7 +874,7 @@ void Dialog::handleMouseMoved(int x, int y)
     _mouseWidget = w;
   }
 
-  if (w && (w->getFlags() & Widget::FLAG_TRACK_MOUSE))
+  if (w && w->hasFlag(Widget::Flag::TrackMouse))
     w->handleMouseMoved(x - (w->getAbsX() - _x), y - (w->getAbsY() - _y));
 
   // Update mouse coordinates for tooltips
@@ -842,7 +982,7 @@ bool Dialog::handleNavEvent(Event::Type e, bool repeated)
     case Event::UINavPrev:
       if(_focusedWidget && !_focusedWidget->wantsTab())
       {
-        _focusedWidget = Widget::setFocusForChain(this, getFocusList(),
+        _focusedWidget = Widget::setFocusForList(this, getFocusList(),
                                                   _focusedWidget, -1);
         // Update current tab based on new focused widget
         getTabIdForWidget(_focusedWidget);
@@ -854,7 +994,7 @@ bool Dialog::handleNavEvent(Event::Type e, bool repeated)
     case Event::UINavNext:
       if(_focusedWidget && !_focusedWidget->wantsTab())
       {
-        _focusedWidget = Widget::setFocusForChain(this, getFocusList(),
+        _focusedWidget = Widget::setFocusForList(this, getFocusList(),
                                                   _focusedWidget, +1);
         // Update current tab based on new focused widget
         getTabIdForWidget(_focusedWidget);
@@ -925,20 +1065,27 @@ bool Dialog::cycleTab(int direction)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void Dialog::handleCommand(CommandSender* sender, int cmd, int data, int id)
+void Dialog::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
+                           int data, int id)
 {
   switch(cmd)
   {
-    case TabWidget::kTabChangedCmd:
+    case TabWidget::Cmd::TabChanged:
+      // Only a visible dialog reports a tab the user chose; while building or opening,
+      // activateTabs() and TabWidget::loadConfig() announce tabs nobody selected
       if(_visible)
+      {
+        // Remember the choice, so reopening this dialog returns to it
+        saveActiveTab(data, id);
         buildCurrentFocusList(id);
+      }
       break;
 
-    case GuiObject::kCloseCmd:
+    case GuiObject::Cmd::Close:
       close();
       break;
 
-    case kHelpCmd:
+    case Cmd::Help:
       openHelp();
       break;
 
@@ -954,55 +1101,35 @@ void Dialog::handleCommand(CommandSender* sender, int cmd, int data, int id)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Widget* Dialog::findWidget(int x, int y) const
 {
-  return Widget::findWidgetInChain(_firstWidget, x, y);
+  return Widget::findWidgetInList(_children, x, y);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Dialog::addOKBGroup(WidgetArray& wid, const GUI::Font& font,
-                         string_view okText, int buttonWidth)
+                         string_view okText)
 {
-  const int buttonHeight = Dialog::buttonHeight(),
-            BUTTON_GAP   = Dialog::buttonGap(),
-            VBORDER      = Dialog::vBorder(),
-            HBORDER      = Dialog::hBorder();
-
-  buttonWidth = std::max({buttonWidth, Dialog::buttonWidth(okText),
-                          Dialog::buttonWidth("Cancel")});
-  _w = std::max(HBORDER * 2 + buttonWidth * 2 + BUTTON_GAP, _w);
-
-  addOKWidget(new ButtonWidget(this, font, (_w - buttonWidth) / 2,
-              _h - buttonHeight - VBORDER, buttonWidth, buttonHeight, okText, GuiObject::kCloseCmd));
+  // Created at a placeholder position; the button sizes itself to its label and
+  // layoutButtonGroup() places it
+  addOKWidget(new ButtonWidget(this, font, okText, GuiObject::Cmd::Close));
   wid.push_back(_okWidget);
+
+  _w = std::max(buttonGroupWidth(), _w);
+  layoutButtonGroup();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Dialog::addOKCancelBGroup(WidgetArray& wid, const GUI::Font& font,
                                string_view okText, string_view cancelText,
-                               bool focusOKButton, int buttonWidth)
+                               bool focusOKButton)
 {
-  const int buttonHeight = Dialog::buttonHeight(),
-            BUTTON_GAP   = Dialog::buttonGap(),
-            VBORDER      = Dialog::vBorder(),
-            HBORDER      = Dialog::hBorder();
+  // Created at placeholder positions; each button sizes itself to its label, and
+  // layoutButtonGroup() gives the group one width and positions it
+  addOKWidget(new ButtonWidget(this, font, okText, GuiObject::Cmd::OK));
+  addCancelWidget(new ButtonWidget(this, font, cancelText,
+                                   GuiObject::Cmd::Close));
 
-  buttonWidth = std::max({buttonWidth,
-                          Dialog::buttonWidth("Defaults"),
-                          Dialog::buttonWidth(okText),
-                          Dialog::buttonWidth(cancelText)});
-
-  _w = std::max(HBORDER * 2 + buttonWidth * 2 + BUTTON_GAP, _w);
-
-#ifndef BSPF_MACOS
-  addOKWidget(new ButtonWidget(this, font, _w - 2 * buttonWidth - HBORDER - BUTTON_GAP,
-      _h - buttonHeight - VBORDER, buttonWidth, buttonHeight, okText, GuiObject::kOKCmd));
-  addCancelWidget(new ButtonWidget(this, font, _w - (buttonWidth + HBORDER),
-      _h - buttonHeight - VBORDER, buttonWidth, buttonHeight, cancelText, GuiObject::kCloseCmd));
-#else
-  addCancelWidget(new ButtonWidget(this, font, _w - 2 * buttonWidth - HBORDER - BUTTON_GAP,
-      _h - buttonHeight - VBORDER, buttonWidth, buttonHeight, cancelText, GuiObject::kCloseCmd));
-  addOKWidget(new ButtonWidget(this, font, _w - (buttonWidth + HBORDER),
-      _h - buttonHeight - VBORDER, buttonWidth, buttonHeight, okText, GuiObject::kOKCmd));
-#endif
+  _w = std::max(buttonGroupWidth(), _w);
+  layoutButtonGroup();
 
   // Note that 'focusOKButton' only takes effect when there are no other UI
   // elements in the dialog; otherwise, the first widget of the dialog is always
@@ -1021,47 +1148,145 @@ void Dialog::addOKCancelBGroup(WidgetArray& wid, const GUI::Font& font,
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+int Dialog::buttonGroupWidth() const
+{
+  const int BUTTON_GAP = Dialog::buttonGap(),
+            HBORDER    = Dialog::hBorder();
+
+  // Every button ends up as wide as the widest (see layoutButtonGroup), so count
+  // and multiply; that holds before they are equalized, so a dialog can size from it
+  int bwidth = standardButtonWidth(), left = 0, right = 0;
+
+  for(const auto* b: {_defaultWidget, _extraWidget, _okWidget, _cancelWidget})
+    if(b != nullptr)
+      bwidth = std::max(bwidth, b->getWidth());
+  for(const auto* b: {_defaultWidget, _extraWidget})
+    if(b != nullptr)
+      ++left;
+  for(const auto* b: {_okWidget, _cancelWidget})
+    if(b != nullptr)
+      ++right;
+
+  const auto side = [&](int n) {
+    return n > 0 ? n * bwidth + (n - 1) * BUTTON_GAP : 0;
+  };
+  // The two sides never touch; a group with only one side needs no clearance
+  const int between = (left > 0 && right > 0) ? BUTTON_GAP * 2 : 0;
+
+  return HBORDER * 2 + side(left) + between + side(right);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Dialog::layoutButtonGroup()
+{
+  const int buttonHeight = Dialog::buttonHeight(),
+            BUTTON_GAP   = Dialog::buttonGap(),
+            VBORDER      = Dialog::vBorder(),
+            HBORDER      = Dialog::hBorder();
+  const int by = _h - buttonHeight - VBORDER;
+
+  // The group shares one width: no button knows what its neighbours' labels need,
+  // and the standard group has a standard size whatever they are
+  GUI::alignButtons({_defaultWidget, _extraWidget, _okWidget, _cancelWidget},
+                    standardButtonWidth());
+
+  // Left side: Defaults, with an optional Extra button beside it
+  if(_defaultWidget != nullptr)
+  {
+    _defaultWidget->setPos(HBORDER, by);
+    if(_extraWidget != nullptr)
+      _extraWidget->setPos(HBORDER + _defaultWidget->getWidth() + BUTTON_GAP, by);
+  }
+
+  // Right side: OK/Cancel in platform order, right-aligned.  Positioned from
+  // the right using each button's own width (the group shares one width).  One
+  // button may serve as both (Enter and Escape both close), so a repeat is
+  // skipped rather than placed twice
+#ifndef BSPF_MACOS
+  const std::array<ButtonWidget*, 2> right{_okWidget, _cancelWidget};
+#else
+  const std::array<ButtonWidget*, 2> right{_cancelWidget, _okWidget};
+#endif
+  int xpos = _w - HBORDER;
+  const ButtonWidget* placed = nullptr;
+  for(auto* b: std::views::reverse(right))
+  {
+    if(b == nullptr || b == placed)
+      continue;
+    xpos -= b->getWidth();
+    b->setPos(xpos, by);
+    xpos -= BUTTON_GAP;
+    placed = b;
+  }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Dialog::layoutButtonGroup(unique_ptr<GUI::Layout> bandContent)
+{
+  layoutButtonGroup();
+  if(bandContent == nullptr)
+    return;
+
+  const int buttonHeight = Dialog::buttonHeight(),
+            BUTTON_GAP   = Dialog::buttonGap(),
+            VBORDER      = Dialog::vBorder(),
+            HBORDER      = Dialog::hBorder();
+
+  // The band segment the standard group leaves free: it starts after the left
+  // group (Defaults, and Extra beside it) and ends before the right one
+  int bandL = HBORDER;
+  for(const auto* b: {_defaultWidget, _extraWidget})
+    if(b != nullptr)
+      bandL = std::max(bandL, b->getRight() + BUTTON_GAP);
+
+  int bandR = _w - HBORDER;
+  for(const auto* b: {_okWidget, _cancelWidget})
+    if(b != nullptr)
+      bandR = std::min(bandR, b->getLeft() - BUTTON_GAP);
+
+  bandContent->doLayout(bandL, _h - buttonHeight - VBORDER,
+                        bandR - bandL, buttonHeight);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Dialog::layoutButtonBand(unique_ptr<GUI::Layout> content)
+{
+  const int buttonHeight = Dialog::buttonHeight(),
+            VBORDER      = Dialog::vBorder(),
+            HBORDER      = Dialog::hBorder();
+
+  content->doLayout(HBORDER, _h - buttonHeight - VBORDER,
+                    _w - HBORDER * 2, buttonHeight);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Dialog::addDefaultsOKCancelBGroup(WidgetArray& wid, const GUI::Font& font,
                                        string_view okText, string_view cancelText,
                                        string_view defaultsText,
                                        bool focusOKButton)
 {
-  const int buttonHeight = Dialog::buttonHeight(),
-            buttonWidth  = Dialog::buttonWidth(defaultsText),
-            VBORDER      = Dialog::vBorder(),
-            HBORDER      = Dialog::hBorder();
-
-  addDefaultWidget(new ButtonWidget(this, font, HBORDER, _h - buttonHeight - VBORDER,
-                   buttonWidth, buttonHeight, defaultsText, GuiObject::kDefaultsCmd));
+  addDefaultWidget(new ButtonWidget(this, font, defaultsText,
+                                    GuiObject::Cmd::Defaults));
   wid.push_back(_defaultWidget);
 
-  addOKCancelBGroup(wid, font, okText, cancelText, focusOKButton, buttonWidth);
+  addOKCancelBGroup(wid, font, okText, cancelText, focusOKButton);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Dialog::addDefaultsExtraOKCancelBGroup(
       WidgetArray& wid, const GUI::Font& font,
-      string_view extraText, int extraCmd,
+      string_view extraText, GuiCmd::Code extraCmd,
       string_view okText, string_view cancelText, string_view defaultsText,
       bool focusOKButton)
 {
-  const int buttonHeight = Dialog::buttonHeight(),
-            buttonWidth  = std::max(Dialog::buttonWidth(defaultsText),
-                                    Dialog::buttonWidth(extraText)),
-            BUTTON_GAP   = Dialog::buttonGap(),
-            VBORDER      = Dialog::vBorder(),
-            HBORDER      = Dialog::hBorder();
-
-  addDefaultWidget(new ButtonWidget(this, font, HBORDER, _h - buttonHeight - VBORDER,
-                   buttonWidth, buttonHeight, defaultsText, GuiObject::kDefaultsCmd));
+  addDefaultWidget(new ButtonWidget(this, font, defaultsText,
+                                    GuiObject::Cmd::Defaults));
   wid.push_back(_defaultWidget);
 
-  addExtraWidget(new ButtonWidget(this, font, HBORDER + buttonWidth + BUTTON_GAP,
-                 _h - buttonHeight - VBORDER,
-                 buttonWidth, buttonHeight, extraText, extraCmd));
+  addExtraWidget(new ButtonWidget(this, font, extraText, extraCmd));
   wid.push_back(_extraWidget);
 
-  addOKCancelBGroup(wid, font, okText, cancelText, focusOKButton, buttonWidth);
+  addOKCancelBGroup(wid, font, okText, cancelText, focusOKButton);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1077,7 +1302,7 @@ void Dialog::TabFocus::appendFocusList(WidgetArray& lst)
 void Dialog::TabFocus::saveCurrentFocus(Widget* w)
 {
   if(currentTab < focus.size() &&
-      Widget::isWidgetInChain(focus[currentTab].list, w))
+      Widget::isWidgetInList(focus[currentTab].list, w))
     focus[currentTab].widget = w;
 }
 
@@ -1092,8 +1317,8 @@ Widget* Dialog::TabFocus::getNewFocus()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool Dialog::getDynamicBounds(uInt32& w, uInt32& h) const
 {
-  const Common::Rect& r = instance().frameBuffer().imageRect();
-  const uInt32 scale = instance().frameBuffer().hidpiScaleFactor();
+  const Common::Rect& r = FrameBuffer::imageRect(window());
+  const uInt32 scale = instance().frameBuffer().hidpiScaleFactor(window());
 
   if(r.w() <= FBMinimum::Width || r.h() <= FBMinimum::Height)
   {
@@ -1103,8 +1328,8 @@ bool Dialog::getDynamicBounds(uInt32& w, uInt32& h) const
   }
   else
   {
-    w = static_cast<uInt32>(0.95 * r.w() / scale);
-    h = static_cast<uInt32>(0.95 * r.h() / scale);
+    w = U32(0.95 * r.w() / scale);
+    h = U32(0.95 * r.h() / scale);
     return true;
   }
 }

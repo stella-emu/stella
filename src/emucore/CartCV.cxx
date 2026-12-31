@@ -28,25 +28,42 @@ CartridgeCV::CartridgeCV(ByteSpan image, string_view md5,
   const size_t size = image.size();
   if(size <= 2_KB)
   {
-    for(size_t i = 0; i < 2_KB; i += size)
+    for(auto i = 0UZ; i < 2_KB; i += size)
       // Copy the ROM of <=2K files to the 2nd half of the 4K ROM
       // The 1st half is used for RAM
       // A non-power-of-2 size won't tile [2K, 4K) evenly, so clamp the
       // final partial copy to avoid writing past the end of myImage
       std::copy_n(image.data(), std::min(size, 2_KB - i), myImage.data() + 2_KB + i);
+
+    // The RAM half wasn't in the file
+    myImageScopes[ImageScope::FULL] = ByteSpan(myImage.data() + 2_KB, 2_KB);
   }
   else if(size == 4_KB)
   {
     // The game has something saved in the RAM
     // Useful for MagiCard program listings
 
-    // Copy the ROM image into my buffer
-    std::copy_n(image.data() + 2_KB, 2_KB, myImage.data());
-
     // Copy the RAM image into a buffer for use in reset()
     myInitialRAM.assign(image.begin(), image.begin() + 1_KB);
   }
+
+  // Limit program ROM to be returned to the original small ROM
+  myImageScopes[ImageScope::PROGRAM] = ByteSpan(myImage.data() + 2_KB, 2_KB);
+#ifdef DEBUGGER_SUPPORT
+  myRomOffsets[ImageScope::PROGRAM] = U32(2_KB);
+#endif
 }
+
+#ifdef DEBUGGER_SUPPORT
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void CartridgeCV::install(System& system)
+{
+  CartridgeEnhanced::install(system);
+  // Overwrite offsets done by CartridgeEnhanced to only see the original
+  // image data in the memory viewer:
+  myRomAccessOffsets[ImageScope::PROGRAM] = 0;
+}
+#endif
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CartridgeCV::reset()

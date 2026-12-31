@@ -22,7 +22,7 @@
 #include "PKeyboardHandler.hxx"
 #include "json/json_lib.hxx"
 
-using json = nlohmann::json;
+using nlohmann::json;
 
 #ifdef DEBUGGER_SUPPORT
   #include "Debugger.hxx"
@@ -255,10 +255,17 @@ void PhysicalKeyboardHandler::defineControllerMappings(
   {
     const EventMode mode = getMode(type);
 
+    // No QuadTari here, so no second controller mappings either
     if(port == Controller::Jack::Left)
+    {
       myLeftMode = mode;
+      myLeft2ndMode = EventMode::kEmulationMode;
+    }
     else
+    {
       myRightMode = mode;
+      myRight2ndMode = EventMode::kEmulationMode;
+    }
   }
 }
 
@@ -505,6 +512,18 @@ void PhysicalKeyboardHandler::saveMapping()
   myOSystem.settings().setValue("keymap_key", myKeyMap.saveMapping(EventMode::kKeyboardMode).dump(2));
   myOSystem.settings().setValue("keymap_ui", myKeyMap.saveMapping(EventMode::kMenuMode).dump(2));
   enableEmulationMappings();
+  myBackup.reset();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool PhysicalKeyboardHandler::restoreMapping()
+{
+  if(!myBackup)
+    return false;
+
+  myKeyMap.setEntries(*myBackup);
+  myBackup.reset();
+  return true;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -546,8 +565,36 @@ bool PhysicalKeyboardHandler::addMapping(Event::Type event, EventMode mode,
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void PhysicalKeyboardHandler::handleEvent(StellaKey key, StellaMod mod,
-                                          bool pressed, bool repeated)
+                                          bool pressed, bool repeated,
+                                          uInt32 windowID)
 {
+#ifdef GUI_SUPPORT
+  // A secondary window's keys go to its own container first, whatever the
+  // state; keys which switch state work from any window
+  if(DialogContainer* container = myHandler.containerForWindow(windowID))
+  {
+    if(!pressed && myHandler.changeStateByEvent(myKeyMap.get(EventMode::kEmulationMode, key, mod)))
+      return;
+
+    container->handleKeyEvent(key, mod, pressed, repeated);
+
+  #ifdef DEBUGGER_SUPPORT
+    // The debugger's own keys work from its companion windows too, unless a
+    // popup or context menu is open there
+    if(myHandler.state() == EventHandlerState::DEBUGGER && container->baseDialogIsActive())
+    {
+      const Debugger& debugger = myOSystem.debugger();
+      if(pressed ? debugger.handleGlobalKeyDown(key, mod, repeated)
+                 : debugger.handleGlobalKeyUp(key, mod))
+        return;
+    }
+  #endif
+
+    // Global events (e.g. Quit), as in the primary window
+    myHandler.handleEvent(myKeyMap.get(EventMode::kMenuMode, key, mod), pressed, repeated);
+    return;
+  }
+#endif
 
   const EventHandlerState estate = myHandler.state();
 
@@ -609,7 +656,7 @@ void PhysicalKeyboardHandler::toggleModKeys(bool toggle)
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 const PhysicalKeyboardHandler::EventMappingSpan
-PhysicalKeyboardHandler::DefaultCommonMapping = []() noexcept {
+PhysicalKeyboardHandler::DefaultCommonMapping = [] noexcept {
   static constexpr EventMapping data[] = {
     { Event::ConsoleSelect,            StellaKey::F1 },
     { Event::ConsoleReset,             StellaKey::F2 },
@@ -635,6 +682,7 @@ PhysicalKeyboardHandler::DefaultCommonMapping = []() noexcept {
     { Event::ToggleBezel,              StellaKey::B, StellaMod::CTRL },
     { Event::TimeMachineMode,          StellaKey::T, StellaMod::SHIFT },
     { Event::DebuggerMode,             StellaKey::GRAVE },
+    { Event::ToggleMemView,            StellaKey::M, MOD3 },
     { Event::PlusRomsSetupMode,        StellaKey::P, StellaMod::SHIFT | StellaMod::CTRL | MOD3 },
     { Event::ExitMode,                 StellaKey::ESCAPE },
   #ifdef BSPF_MACOS
@@ -808,7 +856,7 @@ PhysicalKeyboardHandler::DefaultCommonMapping = []() noexcept {
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 const PhysicalKeyboardHandler::EventMappingSpan
-PhysicalKeyboardHandler::DefaultMenuMapping = []() noexcept {
+PhysicalKeyboardHandler::DefaultMenuMapping = [] noexcept {
   static constexpr EventMapping data[] = {
     {Event::UIUp,                     StellaKey::UP},
     {Event::UIDown,                   StellaKey::DOWN},
@@ -862,7 +910,7 @@ PhysicalKeyboardHandler::DefaultMenuMapping = []() noexcept {
 #ifdef GUI_SUPPORT
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 const PhysicalKeyboardHandler::EventMappingSpan
-PhysicalKeyboardHandler::FixedEditMapping = []() noexcept {
+PhysicalKeyboardHandler::FixedEditMapping = [] noexcept {
   static constexpr EventMapping data[] = {
     {Event::MoveLeftChar,             StellaKey::LEFT},
     {Event::MoveRightChar,            StellaKey::RIGHT},
@@ -947,7 +995,7 @@ PhysicalKeyboardHandler::FixedEditMapping = []() noexcept {
 #ifdef DEBUGGER_SUPPORT
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 const PhysicalKeyboardHandler::EventMappingSpan
-PhysicalKeyboardHandler::FixedPromptMapping = []() noexcept {
+PhysicalKeyboardHandler::FixedPromptMapping = [] noexcept {
   static constexpr EventMapping data[] = {
     {Event::UINavNext,                StellaKey::TAB},
     {Event::UINavPrev,                StellaKey::TAB, StellaMod::SHIFT},
@@ -968,7 +1016,7 @@ PhysicalKeyboardHandler::FixedPromptMapping = []() noexcept {
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 const PhysicalKeyboardHandler::EventMappingSpan
-PhysicalKeyboardHandler::DefaultJoystickMapping = []() noexcept {
+PhysicalKeyboardHandler::DefaultJoystickMapping = [] noexcept {
   static constexpr EventMapping data[] = {
     {Event::LeftJoystickUp,           StellaKey::UP},
     {Event::LeftJoystickDown,         StellaKey::DOWN},
@@ -981,20 +1029,20 @@ PhysicalKeyboardHandler::DefaultJoystickMapping = []() noexcept {
     {Event::LeftJoystickFire,         StellaKey::SPACE},
     {Event::LeftJoystickFire,         StellaKey::LCTRL},
     {Event::LeftJoystickFire,         StellaKey::KP_5},
-    {Event::LeftJoystickFire5,        StellaKey::_4},
-    {Event::LeftJoystickFire5,        StellaKey::RSHIFT},
-    {Event::LeftJoystickFire5,        StellaKey::KP_9},
-    {Event::LeftJoystickFire9,        StellaKey::_5},
-    {Event::LeftJoystickFire9,        StellaKey::RCTRL},
-    {Event::LeftJoystickFire9,        StellaKey::KP_3},
+    {Event::LeftJoystickFire9,        StellaKey::_4},
+    {Event::LeftJoystickFire9,        StellaKey::RSHIFT},
+    {Event::LeftJoystickFire9,        StellaKey::KP_9},
+    {Event::LeftJoystickFire5,        StellaKey::_5},
+    {Event::LeftJoystickFire5,        StellaKey::RCTRL},
+    {Event::LeftJoystickFire5,        StellaKey::KP_3},
 
     {Event::RightJoystickUp,          StellaKey::Y},
     {Event::RightJoystickDown,        StellaKey::H},
     {Event::RightJoystickLeft,        StellaKey::G},
     {Event::RightJoystickRight,       StellaKey::J},
     {Event::RightJoystickFire,        StellaKey::F},
-    {Event::RightJoystickFire5,       StellaKey::_6},
-    {Event::RightJoystickFire9,       StellaKey::_7},
+    {Event::RightJoystickFire9,       StellaKey::_6},
+    {Event::RightJoystickFire5,       StellaKey::_7},
 
     // Same as Joysticks Zero & One + SHIFT
     {Event::QTJoystickThreeUp,        StellaKey::UP, StellaMod::SHIFT},
@@ -1018,7 +1066,7 @@ PhysicalKeyboardHandler::DefaultJoystickMapping = []() noexcept {
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 const PhysicalKeyboardHandler::EventMappingSpan
-PhysicalKeyboardHandler::DefaultPaddleMapping = []() noexcept {
+PhysicalKeyboardHandler::DefaultPaddleMapping = [] noexcept {
   static constexpr EventMapping data[] = {
     {Event::LeftPaddleADecrease,      StellaKey::RIGHT},
     {Event::LeftPaddleAIncrease,      StellaKey::LEFT},
@@ -1054,7 +1102,7 @@ PhysicalKeyboardHandler::DefaultPaddleMapping = []() noexcept {
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 const PhysicalKeyboardHandler::EventMappingSpan
-PhysicalKeyboardHandler::DefaultKeyboardMapping = []() noexcept {
+PhysicalKeyboardHandler::DefaultKeyboardMapping = [] noexcept {
   static constexpr EventMapping data[] = {
     {Event::LeftKeyboard1,            StellaKey::_1},
     {Event::LeftKeyboard2,            StellaKey::_2},
@@ -1087,7 +1135,7 @@ PhysicalKeyboardHandler::DefaultKeyboardMapping = []() noexcept {
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 const PhysicalKeyboardHandler::EventMappingSpan
-PhysicalKeyboardHandler::DefaultDrivingMapping = []() noexcept {
+PhysicalKeyboardHandler::DefaultDrivingMapping = [] noexcept {
   static constexpr EventMapping data[] = {
     {Event::LeftDrivingCCW,          StellaKey::LEFT},
     {Event::LeftDrivingCW,           StellaKey::RIGHT},
@@ -1112,7 +1160,7 @@ PhysicalKeyboardHandler::DefaultDrivingMapping = []() noexcept {
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 const PhysicalKeyboardHandler::EventMappingSpan
-PhysicalKeyboardHandler::CompuMateMapping = []() noexcept {
+PhysicalKeyboardHandler::CompuMateMapping = [] noexcept {
   static constexpr EventMapping data[] = {
     {Event::CompuMateShift,         StellaKey::LSHIFT},
     {Event::CompuMateShift,         StellaKey::RSHIFT},

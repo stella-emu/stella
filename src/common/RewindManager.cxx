@@ -131,7 +131,8 @@ bool RewindManager::addState(string_view message, bool timeMachine)
   RewindState& state = myStateList.current();
   Serializer& s = state.data;
 
-  s.rewind();  // rewind Serializer internal buffers
+  // Empty the slot, so that its size is just this state
+  s.clear();
   if(myStateManager.saveState(s) && myOSystem.console().tia().saveDisplay(s))
   {
     state.message = message;
@@ -213,7 +214,7 @@ string RewindManager::saveAllStates()
     for(auto& state : myStateList)
     {
       Serializer& s = state.data;
-      const auto stateSize = static_cast<uInt32>(s.size());
+      const auto stateSize = U32(s.size());
 
       s.rewind();
       buffer.resize(stateSize);
@@ -261,12 +262,17 @@ string RewindManager::loadAllStates()
         compressStates();
 
       const uInt32 stateSize = in.getInt();
+      // A single state can never legitimately exceed the file it came
+      // from; without this, a crafted size field drives an allocation of
+      // up to ~4GB before the mismatched read below would even fail
+      if(stateSize > in.size())
+        return "Corrupt all states file";
 
       myStateList.addLast();
       RewindState& state = myStateList.current();
       Serializer& s = state.data;
 
-      s.rewind();
+      s.clear();
       buffer.resize(stateSize);
       in.getByteArray(buffer);
       s.putByteArray(buffer);
@@ -274,8 +280,17 @@ string RewindManager::loadAllStates()
       state.cycles = in.getLong();
     }
 
-    // initialize current state (parameters ignored)
-    loadState(0, 0);
+    // saveAllStates() never writes an empty file
+    if(!myStateList.currentIsValid())
+      return "Corrupt all states file";
+
+    // Restore the newest state; reading and writing share one position, so
+    // read it from the start
+    RewindState& state = myStateList.current();
+    state.data.rewind();
+    if(!myStateManager.loadState(state.data) ||
+       !myOSystem.console().tia().loadDisplay(state.data))
+      return "Error loading all states";
 
     return std::format("Loaded {} states", numStates);
   }
@@ -354,12 +369,12 @@ string RewindManager::getUnitString(Int64 cycles)
     "cycle", "scanline", "frame", "second", "minute"
   };
   const std::array<uInt64, UNIT_NAMES.size() + 1> UNIT_CYCLES = {
-    1, 76, 76 * scanlines, freq, freq * 60, uInt64{1} << 62
+    1, 76, 76 * scanlines, freq, freq * 60, uInt64{1} << 62U
   };
 
   const uInt64 u_cycles = std::abs(cycles);
 
-  size_t i = 0;
+  auto i = 0UZ;
   for(i = 0; i < UNIT_NAMES.size() - 1; ++i)
   {
     // use the lower unit up to twice the nextCycles unit, except for an exact match of the nextCycles unit
@@ -400,7 +415,7 @@ IntArray RewindManager::cyclesList() const
 
   const uInt64 firstCycle = getFirstCycles();
   for(const auto& it: myStateList)
-    arr.push_back(static_cast<uInt32>(it.cycles - firstCycle));
+    arr.push_back(U32(it.cycles - firstCycle));
 
   return arr;
 }

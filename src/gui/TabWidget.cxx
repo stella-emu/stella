@@ -21,34 +21,22 @@
 #include "Font.hxx"
 #include "GuiObject.hxx"
 #include "Widget.hxx"
+#include "TabPaneWidget.hxx"
 #include "TabWidget.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-TabWidget::TabWidget(GuiObject* boss, const GUI::Font& font,
-                     int x, int y, int w, int h)
-  : Widget(boss, font, x, y, w, h),
+TabWidget::TabWidget(GuiObject* boss, const GUI::Font& font)
+  : Widget(boss, font),
     CommandSender(boss),
     _tabHeight{font.getLineHeight() + 4}
 {
   _id = 0;  // For dialogs with multiple tab widgets, they should specifically
             // call ::setID to differentiate among them
-  _flags = Widget::FLAG_ENABLED | Widget::FLAG_CLEARBG;
+  _flags = Widget::Flag::Enabled | Widget::Flag::ClearBG;
   _bgcolor = kDlgColor;
   _bgcolorhi = kDlgColor;
   _textcolor = kTextColor;
   _textcolorhi = kTextColor;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-TabWidget::~TabWidget()
-{
-  for(auto& tab: _tabs)
-  {
-    delete tab.firstWidget;
-    tab.firstWidget = nullptr;
-    // _tabs[i].parentWidget is deleted elsewhere
-  }
-  _tabs.clear();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -60,39 +48,83 @@ int TabWidget::getChildY() const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 int TabWidget::addTab(string_view title, int tabWidth)
 {
-  // Add a new tab page
-  const int newWidth = _font.getStringWidth(title) + 2 * kTabPadding;
+  // Add a new tab page.  AUTO_WIDTH tabs size to their title (recomputed from
+  // the font in updateTabSizes()); NO_WIDTH tabs share the common _tabWidth.
+  const bool autoWidth = tabWidth == AUTO_WIDTH;
+  _tabs.emplace_back(title, autoWidth ? NO_WIDTH : tabWidth, autoWidth);
 
-  if(tabWidth == AUTO_WIDTH)
-    _tabs.emplace_back(title, newWidth);
-  else
-    _tabs.emplace_back(title, tabWidth);
-  const int numTabs = static_cast<int>(_tabs.size());
+  updateTabSizes();
 
-  // Determine the new tab width
-  int fixedWidth = 0, fixedTabs = 0;
-  for(const auto& tab: _tabs)
+  // Activate the new tab
+  setActiveTab(I32(_tabs.size()) - 1);
+
+  return _activeTab;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void TabWidget::updateTabSizes()
+{
+  // Tab-bar height and the AUTO-width tabs' widths follow the current font
+  _tabHeight = tabBarHeight();
+
+  // A common width is shared by the NO_WIDTH tabs (its floor is kTabMinWidth);
+  // AUTO/fixed tabs contribute their own width to the fixed total
+  int fixedWidth = 0, fixedTabs = 0, sharedWidth = kTabMinWidth;
+  for(auto& tab: _tabs)
   {
+    if(tab.autoWidth)
+      tab.tabWidth = _font.getStringWidth(tab.title) + 2 * kTabPadding;
+
     if(tab.tabWidth != NO_WIDTH)
     {
       fixedWidth += tab.tabWidth;
-      fixedTabs++;
+      ++fixedTabs;
     }
+    else
+      sharedWidth = std::max(sharedWidth,
+                             _font.getStringWidth(tab.title) + 2 * kTabPadding);
   }
 
-  if(tabWidth == NO_WIDTH)
-    _tabWidth = std::max(_tabWidth, newWidth);
-
-  if(numTabs - fixedTabs)
+  // Clamp the shared width so all the NO_WIDTH tabs still fit the current width
+  _tabWidth = sharedWidth;
+  const int varTabs = I32(_tabs.size()) - fixedTabs;
+  if(varTabs > 0)
   {
-    const int maxWidth = (_w - kTabLeftOffset - fixedWidth) / (numTabs - fixedTabs) - kTabLeftOffset;
+    const int maxWidth =
+        (_w - kTabLeftOffset - fixedWidth) / varTabs - kTabLeftOffset;
     _tabWidth = std::min(_tabWidth, maxWidth);
   }
 
-  // Activate the new tab
-  setActiveTab(numTabs - 1);
+  // The content area changed; re-laying the tabs out is our job, not the dialogs'
+  layoutTabs();
+}
 
-  return _activeTab;
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void TabWidget::refreshFont()
+{
+  Widget::refreshFont();
+
+  // A recursion over _children reaches only the active tab, so refresh the hidden
+  // tabs' widgets directly; this only updates cached metrics, so is safe while hidden
+  for(int i = 0; std::cmp_less(i, _tabs.size()); ++i)
+    if(i != _activeTab)
+      refreshFontInList(_tabs[i].children);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+int TabWidget::getMaxContentHeight() const
+{
+  int maxHeight = 0;
+
+  // What each tab's content ASKS to be, not where it happens to sit: a widget
+  // that owns a layout tree answers from the tree, so this holds before anything
+  // has been laid out.  Content that simply fills reports 0 (see naturalSize)
+  for(const auto& tab: _tabs)
+    if(tab.parentWidget != nullptr)
+      maxHeight = std::max(maxHeight,
+                           I32(tab.parentWidget->naturalSize().h));
+
+  return maxHeight;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -103,18 +135,79 @@ void TabWidget::setActiveTab(int tabID, bool show)
   if(_activeTab != -1)
   {
     // Exchange the widget lists, and switch to the new tab
-    _tabs[_activeTab].firstWidget = _firstWidget;
+    _tabs[_activeTab].children = std::move(_children);
   }
 
   if(_activeTab != tabID)
     setDirty();
 
   _activeTab = tabID;
-  _firstWidget  = _tabs[tabID].firstWidget;
+  _children = std::move(_tabs[tabID].children);
+
+  // As a container, lay the newly-active content out to the current size
+  layoutContent(_activeTab);
 
   // Let parent know about the tab change
   if(show)
-    sendCommand(TabWidget::kTabChangedCmd, _activeTab, _id);
+    sendCommand(Cmd::TabChanged, _activeTab, _id);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void TabWidget::layoutTabs()
+{
+  for(int i = 0; std::cmp_less(i, _tabs.size()); ++i)
+  {
+    // A pane can (and must) be laid out while hidden, as loadConfig() feeds every tab;
+    // other content must not, or a child it creates lazily joins the active tab
+    if(i == _activeTab || _tabs[i].isPane)
+      layoutContent(i);
+  }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void TabWidget::layoutContent(int tabID)
+{
+  if(tabID < 0)
+    return;
+
+  // A tab's content is registered right after the tab is added, so there is
+  // none yet while addTab() activates the tab it just created
+  Widget* content = _tabs[tabID].parentWidget;
+  if(content == nullptr)
+    return;
+
+  // Size the content to fill the area below the tab bar, inset by a small frame
+  // border.  Skip while the tab widget is still at its placeholder size (a
+  // negative content area would drive content widgets into degenerate states);
+  // the owning dialog's layout() sizes us, then re-drives this via
+  // updateTabSizes()
+  const int w = _w - 2 * CONTENT_BORDER,
+            h = _h - _tabHeight - 2 * CONTENT_BORDER;
+  if(w <= 0 || h <= 0)
+    return;
+
+  content->setArea(CONTENT_BORDER, CONTENT_BORDER, w, h);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Common::Size TabWidget::naturalSize() const
+{
+  int contentW = 0, contentH = 0;
+
+  // Ask every tab; content that fills an axis must override naturalSize() to report 0
+  // for it, since the default reports whatever size it was last given
+  for(const auto& tab: _tabs)
+    if(tab.parentWidget != nullptr)
+    {
+      const Common::Size natural = tab.parentWidget->naturalSize();
+      contentW = std::max(contentW, I32(natural.w));
+      contentH = std::max(contentH, I32(natural.h));
+    }
+
+  // Take the bar height from the font: a live font change leaves _tabHeight stale
+  // until updateTabSizes(), and a dialog's layout() asks us before then
+  return Common::Size(contentW + 2 * CONTENT_BORDER,
+                      contentH + tabBarHeight() + 2 * CONTENT_BORDER);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -144,7 +237,7 @@ void TabWidget::updateActiveTab()
 void TabWidget::activateTabs()
 {
   for(uInt32 i = 0; i <_tabs.size(); ++i)
-    sendCommand(TabWidget::kTabChangedCmd, i-1, _id);
+    sendCommand(Cmd::TabChanged, i-1, _id);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -161,7 +254,7 @@ void TabWidget::cycleTab(int direction)
     do {
       tabID--;
       if(tabID == -1)
-        tabID = static_cast<int>(_tabs.size()) - 1;
+        tabID = I32(_tabs.size()) - 1;
     } while(!_tabs[tabID].enabled);
   }
   else if(direction == 1)  // Go to the next tab, wrap around at end
@@ -186,17 +279,18 @@ void TabWidget::setParentWidget(int tabID, Widget* parent)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void TabWidget::setPaneWidget(int tabID, TabPaneWidget* pane)
+{
+  setParentWidget(tabID, pane);
+  // A pane owns the tab's controls, so it can also be laid out while hidden
+  _tabs[tabID].isPane = true;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Widget* TabWidget::parentWidget(int tabID)
 {
   assert(0 <= tabID && std::cmp_less(tabID, _tabs.size()));
 
-  if(!_tabs[tabID].parentWidget)
-  {
-    // Create dummy widget if not existing
-    auto* w = new Widget(_boss, _font, 0, 0, 0, 0);
-
-    setParentWidget(tabID, w);
-  }
   return _tabs[tabID].parentWidget;
 }
 
@@ -229,7 +323,8 @@ void TabWidget::handleMouseDown(int x, int y, MouseButton b, int clickCount)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void TabWidget::handleCommand(CommandSender* sender, int cmd, int data, int id)
+void TabWidget::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
+                              int data, int id)
 {
   // Command is not inspected; simply forward it to the caller
   sendCommand(cmd, data, _id);
@@ -311,7 +406,7 @@ void TabWidget::drawWidget(bool hilite)
 
     clearDirty();
     // Make all child widgets of currently active tab dirty
-    Widget::setDirtyInChain(_tabs[_activeTab].firstWidget);
+    Widget::setDirtyInList(_children);
   }
 }
 
@@ -326,6 +421,6 @@ Widget* TabWidget::findWidget(int x, int y)
   else
   {
     // Iterate over all child widgets and find the one which was clicked
-    return Widget::findWidgetInChain(_firstWidget, x, y - _tabHeight);
+    return Widget::findWidgetInList(_children, x, y - _tabHeight);
   }
 }

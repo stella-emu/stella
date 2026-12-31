@@ -77,7 +77,7 @@ void Joystick::updateFire(bool bothButtonsFire)
   // controller, the mouse button(s) that also trigger it, so each can change
   // the button within the input window instead of latching a static aggregate.
   std::array<Event::Type, MAX_PIN_EVENTS> fire{myFireEvent};
-  size_t n = 1;
+  auto n = 1UZ;
   if(myControlID > -1)
   {
     fire[n++] = Event::MouseButtonLeftValue;
@@ -113,13 +113,13 @@ void Joystick::updateMouseAxes()
 
     if(mousex || mousey)
     {
-      if((!(abs(mousey) > abs(mousex) << 1)) && (abs(mousex) >= MJ_Threshold))
+      if((!(abs(mousey) > abs(mousex) * 2)) && (abs(mousex) >= MJ_Threshold))
       {
         if(mousex < 0)      setPin(DigitalPin::Three, false);
         else if(mousex > 0) setPin(DigitalPin::Four, false);
       }
 
-      if((!(abs(mousex) > abs(mousey) << 1)) && (abs(mousey) >= MJ_Threshold))
+      if((!(abs(mousex) > abs(mousey) * 2)) && (abs(mousey) >= MJ_Threshold))
       {
         if(mousey < 0)      setPin(DigitalPin::One, false);
         else if(mousey > 0) setPin(DigitalPin::Two, false);

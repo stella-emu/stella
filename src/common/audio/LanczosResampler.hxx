@@ -30,7 +30,8 @@ class LanczosResampler : public Resampler
       Resampler::Format formatFrom,
       Resampler::Format formatTo,
       const Resampler::NextFragmentCallback& nextFragmentCallback,
-      uInt32 kernelParameter
+      uInt32 kernelParameter,
+      bool lowPassEnabled
     );
 
     ~LanczosResampler() override = default;
@@ -41,6 +42,10 @@ class LanczosResampler : public Resampler
 
     void precomputeKernels();
 
+    template<bool lowPass>
+    void resample(float* fragment, uInt32 length);
+
+    template<bool lowPass>
     void shiftSamples(uInt32 samplesToShift);
 
   private:

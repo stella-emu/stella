@@ -78,13 +78,24 @@ class Cartridge3F : public CartridgeEnhanced
       of the cart.
     */
     CartDebugWidget* debugWidget(GuiObject* boss, const GUI::Font& lfont,
-        const GUI::Font& nfont, int x, int y, int w, int h) override
+        const GUI::Font& nfont) override
     {
-      return new Cartridge3FWidget(boss, lfont, nfont, x, y, w, h, *this);
+      return new Cartridge3FWidget(boss, lfont, nfont, *this);
     }
+
+    /**
+      Increase the given address's access counter.  The claimed TIA page
+      is used for bankswitching only and never reaches the TIA, so there
+      is nothing to count.
+
+      @param address The address to modify
+      @param flag    One flag indicating the kind of access (e.g. CODE, DATA, WRITE)
+    */
+    void increaseAccessCounter(uInt16 address, AccessType flag = NONE) override { }
   #endif
 
     uInt16 hotspot() const override { return 0x003F; }
+    bool supportsSaveDisassembly() const override { return true; }
 
   private:
     bool checkSwitchBank(uInt16 address, uInt8 value) override;

@@ -26,16 +26,20 @@
 #include "OSystem.hxx"
 #include "Settings.hxx"
 #include "SerialPort.hxx"
+#include "HttpsClient.hxx"
 #ifdef BSPF_UNIX
   #include "SerialPortPOSIX.hxx"
+  #include "HttpsClientUNIX.hxx"
   #include "OSystemUNIX.hxx"
-#elif defined(BSPF_WINDOWS)
+#elifdef BSPF_WINDOWS
   #include "SerialPortWINDOWS.hxx"
+  #include "HttpsClientWINDOWS.hxx"
   #include "OSystemWINDOWS.hxx"
-#elif defined(BSPF_MACOS)
+#elifdef BSPF_MACOS
   #include "SerialPortPOSIX.hxx"
+  #include "HttpsClientMACOS.hxx"
   #include "OSystemMACOS.hxx"
-#elif defined(__LIB_RETRO__)
+#elifdef __LIB_RETRO__
   #include "OSystemLIBRETRO.hxx"
 #else
   #error Unsupported platform!
@@ -44,7 +48,7 @@
 #ifdef __LIB_RETRO__
   #include "EventHandlerLIBRETRO.hxx"
   #include "FBBackendLIBRETRO.hxx"
-#elif defined(SDL_SUPPORT)
+#elifdef SDL_SUPPORT
   #include "EventHandlerSDL.hxx"
   #include "FBBackendSDL.hxx"
 #else
@@ -54,7 +58,7 @@
 #ifdef SOUND_SUPPORT
   #ifdef __LIB_RETRO__
     #include "SoundLIBRETRO.hxx"
-  #elif defined(SDL_SUPPORT)
+  #elifdef SDL_SUPPORT
     #include "SoundSDL.hxx"
   #else
     #include "SoundNull.hxx"
@@ -79,11 +83,11 @@ class MediaFactory
     {
     #ifdef BSPF_UNIX
       return std::make_unique<OSystemUNIX>();
-    #elif defined(BSPF_WINDOWS)
+    #elifdef BSPF_WINDOWS
       return std::make_unique<OSystemWINDOWS>();
-    #elif defined(BSPF_MACOS)
+    #elifdef BSPF_MACOS
       return std::make_unique<OSystemMACOS>();
-    #elif defined(__LIB_RETRO__)
+    #elifdef __LIB_RETRO__
       return std::make_unique<OSystemLIBRETRO>();
     #else
       #error Unsupported platform for OSystem!
@@ -99,12 +103,25 @@ class MediaFactory
     {
     #ifdef BSPF_UNIX
       return std::make_unique<SerialPortPOSIX>();
-    #elif defined(BSPF_WINDOWS)
+    #elifdef BSPF_WINDOWS
       return std::make_unique<SerialPortWINDOWS>();
-    #elif defined(BSPF_MACOS)
+    #elifdef BSPF_MACOS
       return std::make_unique<SerialPortPOSIX>();
     #else
       return std::make_unique<SerialPort>();
+    #endif
+    }
+
+    static unique_ptr<HttpsClient> createHttpsClient()
+    {
+    #ifdef BSPF_UNIX
+      return std::make_unique<HttpsClientUNIX>();
+    #elifdef BSPF_WINDOWS
+      return std::make_unique<HttpsClientWINDOWS>();
+    #elifdef BSPF_MACOS
+      return std::make_unique<HttpsClientMACOS>();
+    #else
+      return std::make_unique<HttpsClient>();
     #endif
     }
 
@@ -112,7 +129,7 @@ class MediaFactory
     {
     #ifdef __LIB_RETRO__
       return std::make_unique<FBBackendLIBRETRO>(osystem);
-    #elif defined(SDL_SUPPORT)
+    #elifdef SDL_SUPPORT
       return std::make_unique<FBBackendSDL>(osystem);
     #else
       #error Unsupported platform for FrameBuffer!
@@ -124,7 +141,7 @@ class MediaFactory
     #ifdef SOUND_SUPPORT
       #ifdef __LIB_RETRO__
         return std::make_unique<SoundLIBRETRO>(osystem, audioSettings);
-      #elif defined(SOUND_SUPPORT) && defined(SDL_SUPPORT)
+      #elifdef SDL_SUPPORT
         return std::make_unique<SoundSDL>(osystem, audioSettings);
       #else
         return std::make_unique<SoundNull>(osystem);
@@ -138,7 +155,7 @@ class MediaFactory
     {
     #ifdef __LIB_RETRO__
       return std::make_unique<EventHandlerLIBRETRO>(osystem);
-    #elif defined(SDL_SUPPORT)
+    #elifdef SDL_SUPPORT
       return std::make_unique<EventHandlerSDL>(osystem);
     #else
       #error Unsupported platform for EventHandler!

@@ -40,6 +40,11 @@
 using Common::Base;
 using std::hex;
 
+namespace {
+  // Separates the user's directives from the detected types in config files
+  constexpr string_view DETECTED_TYPES = "// Detected types, ignored by Stella";
+}  // namespace
+
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 CartDebug::CartDebug(Debugger& dbg, Console& console, const OSystem& osystem)
   : DebuggerSystem(dbg, console),
@@ -62,10 +67,8 @@ CartDebug::CartDebug(Debugger& dbg, Console& console, const OSystem& osystem)
   // ROM sizes greater than 4096 indicate multi-bank ROMs, but we handle only
   // 4K pieces at a time
   // ROM sizes less than 4K use the actual value
-  auto image = myConsole.cartridge().getImage();
-
   BankInfo info;
-  info.size = std::min<size_t>(image.size(), myConsole.cartridge().bankSize());
+  info.size = myConsole.cartridge().bankSize();
 
   myBankInfo.reserve(myConsole.cartridge().romBankCount() +
                      myConsole.cartridge().ramBankCount() + 1);
@@ -78,9 +81,9 @@ CartDebug::CartDebug(Debugger& dbg, Console& console, const OSystem& osystem)
   info.size = 128;  // ZP RAM
   myBankInfo.push_back(info);
 
-  // We know the address for the startup bank right now
-  myBankInfo[myConsole.cartridge().startBank()].addressList.push_front(
-    myDebugger.dpeek(0xfffc));
+  // The start address can be in another bank than the reset vector
+  const uInt16 start = myDebugger.dpeek(0xfffc);
+  myBankInfo[myConsole.cartridge().getBank(start)].addressList.push_front(start);
   addLabel("Start", myDebugger.dpeek(0xfffc, Device::DATA));
 
   // Add system equates
@@ -117,7 +120,6 @@ CartDebug::CartDebug(Debugger& dbg, Console& console, const OSystem& osystem)
     myOSystem.settings().getBool("dis.showaddr");
   DiStella::settings.aFlag = false; // Not currently configurable
   DiStella::settings.fFlag = true;  // Not currently configurable
-  DiStella::settings.rFlag = myOSystem.settings().getBool("dis.relocate");
   DiStella::settings.bFlag = true;  // Not currently configurable
   DiStella::settings.bytesWidth = 8+1;  // TODO - configure based on window size
 }
@@ -126,11 +128,10 @@ CartDebug::CartDebug(Debugger& dbg, Console& console, const OSystem& osystem)
 const DebuggerState& CartDebug::getState()
 {
   myState.ram.clear();
-  for(auto addr: myState.rport)
+  for(const auto addr: myState.rport)
     myState.ram.push_back(myDebugger.peek(addr));
 
-  if(myDebugWidget)
-    myState.bank = myDebugWidget->bankState();
+  myState.bank = myDebugWidget->bankState();
 
   return myState;
 }
@@ -139,14 +140,11 @@ const DebuggerState& CartDebug::getState()
 void CartDebug::saveOldState()
 {
   myOldState.ram.clear();
-  for(auto addr: myOldState.rport)
+  for(const auto addr: myOldState.rport)
     myOldState.ram.push_back(myDebugger.peek(addr));
 
-  if(myDebugWidget)
-  {
-    myOldState.bank = myDebugWidget->bankState();
-    myDebugWidget->saveOldState();
-  }
+  myOldState.bank = myDebugWidget->bankState();
+  myDebugWidget->saveOldState();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -191,7 +189,7 @@ string CartDebug::toString()
 
     case Base::Fmt::DEFAULT:
     default:
-      return DebuggerParser::red("invalid base, this is a BUG");
+      return DebuggerParser::error("invalid base, this is a BUG");
   }
 
   const auto& state    = static_cast<const CartState&>(getState());
@@ -208,12 +206,13 @@ string CartDebug::toString()
     {
       out += DebuggerParser::red(std::format(
         "{}xx: (rport = {}, wport = {})\n",
-        Base::hex2(state.rport[i] >> 8), Base::hex4(state.rport[i]), Base::hex4(state.wport[i])
+        Base::hex2(state.rport[i] >> 8U), Base::hex4(state.rport[i]),
+                   Base::hex4(state.wport[i])
       ));
       bytesSoFar = 0;
     }
     curraddr = state.rport[i];
-    out += Base::hex2(curraddr & 0x00ff);
+    out += Base::hex2(curraddr & 0x00ffU);
     out += ": ";
 
     for(uInt32 j = 0; j < bytesPerLine; ++j)
@@ -233,9 +232,10 @@ bool CartDebug::disassembleAddr(uInt16 address, bool force)
 {
   const Cartridge& cart = myConsole.cartridge();
   const int segCount = cart.segmentCount();
+  const uInt32 bankSize = cart.bankSize();
   // ROM/RAM bank or ZP-RAM?
-  const int addrBank = (address & 0x1000)
-    ? getBank(address) : static_cast<int>(myBankInfo.size()) - 1;
+  const int addrBank = (address & 0x1000U)
+    ? getBank(address) : I32(myBankInfo.size()) - 1;
 
   if(segCount > 1)
   {
@@ -248,13 +248,17 @@ bool CartDebug::disassembleAddr(uInt16 address, bool force)
     myDisassembly.fieldwidth = 24;
     for(int seg = 0; seg < segCount; ++seg)
     {
-      const int bank = cart.getSegmentBank(seg);
+      const int bank = cart.getBank(U16(0x1000U + bankSize * seg));
       Disassembly disassembly;
       AddrToLineList addrToLineList;
       BankInfo& info = myBankInfo[bank];
 
-      info.offset = cart.bankOrigin(bank) | cart.bankSize() * seg;
-      const uInt16 segAddress = bank == addrBank ? address : info.offset;
+      // The same bank can be mapped to several segments
+      const uInt16 mirror = bank == addrBank ? address : cart.bankAddress(bank);
+      info.offset = (mirror & 0xF000U) | bankSize * seg;
+      const uInt16 segAddress = bank == addrBank
+        ? U16(info.offset + address % bankSize)
+        : info.offset;
       // Disassemble segment
       changed |= disassemble(bank, segAddress, disassembly, addrToLineList, force);
 
@@ -265,7 +269,7 @@ bool CartDebug::disassembleAddr(uInt16 address, bool force)
         tag.address = 0;
         tag.disasm = " ";
         disassembly.list.push_back(tag);
-        addrToLineList.emplace(0, static_cast<uInt32>(disassembly.list.size() +
+        addrToLineList.emplace(0, U32(disassembly.list.size() +
                                myDisassembly.list.size()) - 1);
       }
       // Aggregate segment disassemblies
@@ -288,13 +292,6 @@ bool CartDebug::disassemblePC(bool force)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool CartDebug::disassembleBank(int bank)
-{
-  // Provide no PC
-  return disassemble(bank, 0xFFFF, myDisassembly, myAddrToLineList, true);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartDebug::disassemble(int bank, uInt16 PC, Disassembly& disassembly,
                             AddrToLineList& addrToLineList, bool force)
 {
@@ -302,43 +299,44 @@ bool CartDebug::disassemble(int bank, uInt16 PC, Disassembly& disassembly,
   // Also check if the current PC is in the current list
   const bool bankChanged = myConsole.cartridge().bankChanged();
   const int pcline = addressToLine(PC);
-  const bool pcfound = (pcline != -1) && (static_cast<uInt32>(pcline) < disassembly.list.size()) &&
+  const bool pcfound = (pcline != -1) && (U32(pcline) < disassembly.list.size()) &&
                        (disassembly.list[pcline].disasm[0] != '.');
-  const bool pagedirty = (PC & 0x1000) ? mySystem.isPageDirty(0x1000, 0x1FFF) :
-                                         mySystem.isPageDirty(0x80, 0xFF);
+  const bool pagedirty = (PC & 0x1000U) ? mySystem.isPageDirty(0x1000, 0x1FFF) :
+                                          mySystem.isPageDirty(0x80, 0xFF);
+  // Are we disassembling from ROM or ZP RAM?
+  BankInfo& info = myBankInfo[bank];
+  // The bank is listed in the mirror it is mostly used in, which can change
+  const uInt16 offset = (PC & 0x1000U)
+    ? myConsole.cartridge().bankAddress(bank, PC)
+    : 0;
   const bool changed = !mySystem.autodetectMode() &&
-                       (force || bankChanged || !pcfound || pagedirty);
+                       (force || bankChanged || !pcfound || pagedirty ||
+                        info.offset != offset);
   if(changed)
   {
-    // Are we disassembling from ROM or ZP RAM?
-    BankInfo& info = myBankInfo[bank];
-      //(PC & 0x1000) ? myBankInfo[getBank(PC)] :
-        //myBankInfo[myBankInfo.size()-1];
-
     // If the offset has changed, all old addresses must be 'converted'
     // For example, if the list contains any $fxxx and the address space is now
     // $bxxx, it must be changed
     const uInt16 bankSz = myConsole.cartridge().bankSize(bank);
-    const auto addrMask = static_cast<uInt16>(bankSz - 1);
-    const uInt16 offset = (PC & 0x1000)
-      ? myConsole.cartridge().bankOrigin(bank, PC)
-      : 0;
-    if (offset && (info.offset == 0 || mySystem.addressBits() == 16))
-      info.offset = offset;
+    const auto addrMask = U16(bankSz - 1);
+    info.offset = offset;
+    // The PC may run in another mirror than the one listed
+    if(offset)
+      PC = (PC & addrMask) + offset;
     AddressList& addresses = info.addressList;
     for(auto& i: addresses)
       i = (i & addrMask) + offset; // due to DiStella we have to limit to bank-size addresses
 
+    for(auto& i: info.directiveList)
+      rebaseDirective(i, info.offset, info.size);
+
     // Only add addresses when absolutely necessary, to cut down on the
     // work that Distella has to do
-    if(bankChanged || !pcfound)
+    if((bankChanged || !pcfound) && std::ranges::find(addresses, PC) == addresses.cend())
     {
-      if(std::ranges::find(addresses, PC) == addresses.cend())
-      {
-        addresses.push_back(PC);
-        if(!DiStella::settings.resolveCode)
-          addDirective(Device::AccessType::CODE, PC, PC, bank);
-      }
+      addresses.push_back(PC);
+      if(!DiStella::settings.resolveCode)
+        addDirective(Device::AccessType::CODE, PC, PC, bank);
     }
     // Always attempt to resolve code sections unless it's been
     // specifically disabled
@@ -366,7 +364,7 @@ bool CartDebug::fillDisassemblyList(BankInfo& info, Disassembly& disassembly,
 
   disassembly.fieldwidth = 24 + myLabelLength;
   // line offset must be set before calling DiStella!
-  const auto lineOfs = static_cast<uInt32>(myDisassembly.list.size());
+  const auto lineOfs = U32(myDisassembly.list.size());
   const DiStella distella(*this, disassembly.list, info, DiStella::settings,
                           myDisLabels, myDisDirectives, myReserved);
 
@@ -374,7 +372,7 @@ bool CartDebug::fillDisassemblyList(BankInfo& info, Disassembly& disassembly,
   // We place those parts in separate maps, to speed up access
   bool found = false;
 
-  myAddrToLineIsROM = info.offset & 0x1000;
+  myAddrToLineIsROM = info.offset & 0x1000U;
   for(uInt32 i = 0; i < disassembly.list.size(); ++i)
   {
     const DisassemblyTag& tag = disassembly.list[i];
@@ -399,7 +397,7 @@ int CartDebug::addressToLine(uInt16 address) const
 {
   // Switching between ZP RAM address space and Cart/ROM address space
   // means the line isn't present
-  if(!myAddrToLineIsROM != !(address & 0x1000))
+  if(!myAddrToLineIsROM != !(address & 0x1000U))
     return -1;
 
   const auto& iter = myAddrToLineList.find(address & mySystem.addressMask());
@@ -452,10 +450,14 @@ bool CartDebug::addDirective(Device::AccessType type,
     return false;
 
   if(bank < 0)  // Do we want the current bank or ZP RAM?
-    bank = (myDebugger.cpuDebug().pc() & 0x1000) ?
-      getBank(myDebugger.cpuDebug().pc()) : static_cast<int>(myBankInfo.size())-1;
+  {
+    // With multiple segments, the PC can be in another one
+    const uInt16 pc = myDebugger.cpuDebug().pc();
+    bank = (pc & 0x1000U) ? getBank((start & 0x1000U) ? start : pc)
+                          : I32(myBankInfo.size()) - 1;
+  }
 
-  bank = std::min(bank, romBankCount());
+  bank = std::min(bank, I32(myBankInfo.size()) - 1);
   BankInfo& info = myBankInfo[bank];
   DirectiveList& list = info.directiveList;
 
@@ -463,6 +465,7 @@ bool CartDebug::addDirective(Device::AccessType type,
   tag.type = type;
   tag.start = start;
   tag.end = end;
+  rebaseDirective(tag, info.offset, info.size);
 
   // If the same directive and range is added, consider it a removal instead
   if(const auto it = std::ranges::find_if(list, [&tag](const auto& d) {
@@ -595,6 +598,12 @@ int CartDebug::romBankCount() const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+int CartDebug::bankCount() const
+{
+  return myConsole.cartridge().bankCount();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartDebug::addLabel(const string& label, uInt16 address)
 {
   // Only user-defined labels can be added or redefined
@@ -607,7 +616,7 @@ bool CartDebug::addLabel(const string& label, uInt16 address)
       string newLabel = uniqueLabel(label);
       myUserAddresses.emplace(newLabel, address);
       myUserLabels.emplace(address, newLabel);
-      myLabelLength = std::max(myLabelLength, static_cast<uInt16>(newLabel.size()));
+      myLabelLength = std::max(myLabelLength, U16(newLabel.size()));
       mySystem.setDirtyPage(address);
       return true;
   }
@@ -656,14 +665,14 @@ bool CartDebug::getLabel(std::ostream& buf, uInt16 addr, bool isRead,
     {
       if(isRead)
       {
-        const uInt16 a = addr & 0x0F, offset = addr & 0xFFF0;
+        const uInt16 a = addr & 0x0FU, offset = addr & 0xFFF0U;
         buf << ourTIAMnemonicR[a];
         if(offset > 0)
           buf << "|$" << Base::HEX2 << offset;
       }
       else
       {
-        const uInt16 a = addr & 0x3F, offset = addr & 0xFFC0;
+        const uInt16 a = addr & 0x3FU, offset = addr & 0xFFC0U;
         buf << ourTIAMnemonicW[a];
         if(offset > 0)
           buf << "|$" << Base::HEX2 << offset;
@@ -673,7 +682,7 @@ bool CartDebug::getLabel(std::ostream& buf, uInt16 addr, bool isRead,
 
     case AddrType::IO:
     {
-      const uInt16 a = addr & 0xFF, offset = addr & 0xFD00;
+      const uInt16 a = addr & 0xFFU, offset = addr & 0xFD00U;
       if(a <= 0x9F)
       {
         buf << ourIOMnemonic[a - 0x80];
@@ -687,14 +696,14 @@ bool CartDebug::getLabel(std::ostream& buf, uInt16 addr, bool isRead,
     }
 
     case AddrType::STACK:
-      buf << Base::HEX4 << addr;
+      buf << "$" << Base::HEX4 << addr;
       return true;
 
     case AddrType::ZPRAM:
     {
       // RAM can use user-defined labels; otherwise we default to
       // standard mnemonics
-      const uInt16 a = addr & 0xFF, offset = addr & 0xFF00;
+      const uInt16 a = addr & 0xFFU, offset = addr & 0xFF00U;
       bool found = false;
 
       // Search for nearest label
@@ -723,7 +732,7 @@ bool CartDebug::getLabel(std::ostream& buf, uInt16 addr, bool isRead,
       if(isRam) // cartridge RAM
       {
         // Search for nearest label
-        for(uInt16 i = addr; i >= (addr & 0xf000); --i)
+        for(uInt16 i = addr; i >= (addr & 0xf000U); --i)
         {
           if(const auto& iter = myUserLabels.find(i); iter != myUserLabels.end())
           {
@@ -794,17 +803,17 @@ string CartDebug::loadListFile()
 
   const FSNode lst = myOSystem.romFile().getSiblingNode(".lst");
   if(!lst.isReadable())
-    return DebuggerParser::red("list file \'" + lst.getShortPath() + "\' not found");
+    return DebuggerParser::warning("list file \'" + lst.getShortPath() + "\' not found");
 
   std::stringstream in;
   try
   {
     if(lst.read(in) == 0)
-      return DebuggerParser::red("list file '" + lst.getShortPath() + "' not found");
+      return DebuggerParser::warning("list file '" + lst.getShortPath() + "' not found");
   }
   catch(...)
   {
-    return DebuggerParser::red("list file '" + lst.getShortPath() + "' not readable");
+    return DebuggerParser::error("list file '" + lst.getShortPath() + "' not readable");
   }
 
   string line;
@@ -825,7 +834,7 @@ string CartDebug::loadListFile()
     addr = BSPF::stoi<16>(addr_s[0] == 'U' ? addr_s.substr(1) : addr_s);
 
     // For now, completely ignore ROM addresses
-    if(!(addr & 0x1000))
+    if(!(U32(addr) & 0x1000U))
     {
       // Search for pattern 'xx yy  CONSTANT ='
       buf.seekg(20);  // skip potential '????'
@@ -850,7 +859,7 @@ string CartDebug::loadSymbolFile()
 
   const FSNode sym = myOSystem.romFile().getSiblingNode(".sym");
   if(!sym.isReadable())
-    return DebuggerParser::red("symbol file \'" + sym.getShortPath() + "\' not found");
+    return DebuggerParser::warning("symbol file \'" + sym.getShortPath() + "\' not found");
 
   myUserAddresses.clear();
   myUserLabels.clear();
@@ -859,11 +868,11 @@ string CartDebug::loadSymbolFile()
   try
   {
     if(sym.read(in) == 0)
-      return DebuggerParser::red("symbol file '" + sym.getShortPath() + "' not found");
+      return DebuggerParser::warning("symbol file '" + sym.getShortPath() + "' not found");
   }
   catch(...)
   {
-    return DebuggerParser::red("symbol file '" + sym.getShortPath() + "' not readable");
+    return DebuggerParser::error("symbol file '" + sym.getShortPath() + "' not readable");
   }
 
   string label;
@@ -909,7 +918,7 @@ string CartDebug::loadConfigFile()
   const FSNode romNode = myOSystem.romFile().getSiblingNode(".cfg");
   FSNode cfg = myOSystem.cfgDir();  cfg /= romNode.getName();
   if(!cfg.isReadable())
-    return DebuggerParser::red("config file \'" + cfg.getShortPath() + "\' not found");
+    return DebuggerParser::error("config file \'" + cfg.getShortPath() + "\' not found");
 
   std::stringstream in;
   try
@@ -918,7 +927,7 @@ string CartDebug::loadConfigFile()
   }
   catch(...)
   {
-    return "Unable to load directives from " + cfg.getPath();
+    return DebuggerParser::error("Unable to load directives from " + cfg.getPath());
   }
 
   // Erase all previous directives
@@ -926,6 +935,7 @@ string CartDebug::loadConfigFile()
     bi.directiveList.clear();
 
   int currentbank = 0;
+  bool detected = false;
   while(in.good())
   {
     // Skip leading space
@@ -941,6 +951,8 @@ string CartDebug::loadConfigFile()
     if(c == '/')  // Comment, swallow line and continue
     {
       getline(in, line);
+      if(line.starts_with(DETECTED_TYPES))
+        detected = true;
       continue;
     }
     else if(c == '[')
@@ -949,12 +961,18 @@ string CartDebug::loadConfigFile()
       getline(in, line, ']');
       std::istringstream buf(line);
       buf >> currentbank;
+      detected = false;
     }
     else  // Should be commands from this point on
     {
       getline(in, line);
       std::stringstream buf;
       buf << line;
+
+      // Only load the user's directives, and ignore banks which the cart
+      // doesn't have (RAM comes after the ROM)
+      if(detected || currentbank < 0 || std::cmp_greater_equal(currentbank, myBankInfo.size()))
+        continue;
 
       string directive;
       uInt16 start = 0, end = 0;
@@ -1014,11 +1032,7 @@ string CartDebug::loadConfigFile()
   }
   myDebugger.rom().invalidate();
 
-  string retVal;
-  if(myConsole.cartridge().romBankCount() > 1)
-    retVal = DebuggerParser::red("config file for multi-bank ROM not fully supported\n");
-  retVal += std::format("config file '{}' loaded OK", cfg.getShortPath());
-  return retVal;
+  return std::format("config file '{}' loaded OK", cfg.getShortPath());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1036,9 +1050,26 @@ string CartDebug::saveConfigFile()
   std::format_to(std::back_inserter(out), "// Stella.pro: \"{}\"\n// MD5: {}\n\n", name, md5);
 
   // Store all bank information
-  for(uInt32 b = 0; b < myConsole.cartridge().romBankCount(); ++b)
-    std::format_to(std::back_inserter(out), "[{}]\n{}", b,
-                   getBankDirectives(myBankInfo[b]));
+  for(int b = 0; std::cmp_less(b, myBankInfo.size()); ++b)
+  {
+    const bool isROM = b < romBankCount();
+    const DirectiveList& directives = myBankInfo[b].directiveList;
+    if(!isROM && directives.empty())
+      continue;
+
+    std::format_to(std::back_inserter(out), "[{}]\n", b);
+    for(const auto& i: directives)
+      if(i.type != Device::NONE && i.start <= i.end)
+        std::format_to(std::back_inserter(out), "{} {} {}\n",
+                       AccessTypeAsString(i.type),
+                       Base::hex4(i.start), Base::hex4(i.end));
+
+    // The detected types are only for information (or other programs); as
+    // directives, they would stop the disassembler from finding more code
+    if(isROM)
+      std::format_to(std::back_inserter(out), "{}\n{}", DETECTED_TYPES,
+                     getBankDirectives(b, true));
+  }
 
   try
   {
@@ -1046,21 +1077,15 @@ string CartDebug::saveConfigFile()
     FSNode cfg = myOSystem.cfgDir();  cfg /= romNode.getName();
 
     if(!cfg.getParent().isWritable())
-      return DebuggerParser::red("config file \'" + cfg.getShortPath() + "\' not writable");
+      return DebuggerParser::error("config file \'" + cfg.getShortPath() + "\' not writable");
     if(cfg.write(out) == 0)
-      return "Unable to save directives to " + cfg.getShortPath();
+      return DebuggerParser::error("Unable to save directives to " + cfg.getShortPath());
 
-    string retVal;
-    if(myConsole.cartridge().romBankCount() > 1)
-      retVal += DebuggerParser::red("config file for multi-bank ROM not fully supported\n");
-    retVal += "config file '";
-    retVal += cfg.getShortPath();
-    retVal += "' saved OK";
-    return retVal;
+    return std::format("config file '{}' saved OK", cfg.getShortPath());
   }
   catch(const std::runtime_error& e)
   {
-    return "Unable to save directives: " + string{e.what()};
+    return DebuggerParser::error("Unable to save directives: " + string{e.what()});
   }
 }
 
@@ -1069,7 +1094,6 @@ string CartDebug::saveDisassembly(string path)
 {
   return CartDisassemblyWriter(*this).save(std::move(path));
 }
-
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 string CartDebug::saveRom(string path)
@@ -1087,7 +1111,7 @@ string CartDebug::saveRom(string path)
   if(myConsole.cartridge().saveROM(node))
     return "saved ROM as " + node.getShortPath();
   else
-    return DebuggerParser::red("failed to save ROM");
+    return DebuggerParser::error("failed to save ROM");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1113,16 +1137,16 @@ string CartDebug::saveAccessFile(string path)
   }
   catch(...)
   {
-    return DebuggerParser::red("failed to save access counters file");
+    return DebuggerParser::error("failed to save access counters file");
   }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 string CartDebug::listConfig(int bank)
 {
-  const bool singleBank  = (bank >= 0 && bank < romBankCount());
-  const uInt32 startbank = singleBank ? static_cast<uInt32>(bank) : 0;
-  const uInt32 endbank   = singleBank ? startbank + 1 : romBankCount();
+  const bool singleBank  = (bank >= 0 && bank < bankCount());
+  const uInt32 startbank = singleBank ? U32(bank) : 0;
+  const uInt32 endbank   = singleBank ? startbank + 1 : U32(myBankInfo.size());
 
   string out;
   out.reserve(512);
@@ -1131,6 +1155,11 @@ string CartDebug::listConfig(int bank)
   for(uInt32 b = startbank; b < endbank; ++b)
   {
     const BankInfo& info = myBankInfo[b];
+    // RAM is only listed when there is something to show
+    const bool isROM = std::cmp_less(b, romBankCount());
+    if(!isROM && info.directiveList.empty())
+      continue;
+
     std::format_to(std::back_inserter(out), "Bank [{}]\n", b);
     for(const auto& i: info.directiveList)
     {
@@ -1139,13 +1168,8 @@ string CartDebug::listConfig(int bank)
                        AccessTypeAsString(i.type),
                        Base::hex4(i.start), Base::hex4(i.end));
     }
-    out += getBankDirectives(info);
-  }
-
-  if(myConsole.cartridge().romBankCount() > 1)
-  {
-    out += DebuggerParser::red("config file for multi-bank ROM not fully supported");
-    out += '\n';
+    if(isROM)
+      out += getBankDirectives(I32(b), false);
   }
 
   return out;
@@ -1154,14 +1178,14 @@ string CartDebug::listConfig(int bank)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 string CartDebug::clearConfig(int bank)
 {
-  uInt32 startbank = 0, endbank = romBankCount();
-  if(bank >= 0 && bank < romBankCount())
+  uInt32 startbank = 0, endbank = U32(myBankInfo.size());
+  if(bank >= 0 && bank < bankCount())
   {
     startbank = bank;
     endbank = startbank + 1;
   }
 
-  size_t count = 0;
+  auto count = 0UZ;
   for(uInt32 b = startbank; b < endbank; ++b)
   {
     count += myBankInfo[b].directiveList.size();
@@ -1175,27 +1199,38 @@ string CartDebug::clearConfig(int bank)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void CartDebug::getCompletions(string_view in, StringList& completions) const
+void CartDebug::getCompletions(string_view in, StringList& completions,
+                               int fuzziness) const
 {
+  using CompareFunction = std::function<bool(string_view, string_view)>;
+  static const std::vector<CompareFunction> mnemonicCompare = {
+    BSPF::startsWith, BSPF::startsWithIgnoreCase, BSPF::matchesIgnoreCase
+  };
+  static const std::vector<CompareFunction> labelCompare = {
+    BSPF::startsWith, BSPF::startsWithIgnoreCase, BSPF::matchesCamelCase
+  };
+  fuzziness = BSPF::clamp(fuzziness, 0, I32(std::min(mnemonicCompare.size(),
+    labelCompare.size())) - 1);
+
   // First scan system equates
   for(uInt16 addr = 0x00; addr <= 0x0F; ++addr)
-    if(BSPF::matchesIgnoreCase(ourTIAMnemonicR[addr], in))
+    if(mnemonicCompare[fuzziness](ourTIAMnemonicR[addr], in))
       completions.emplace_back(ourTIAMnemonicR[addr]);
   for(uInt16 addr = 0x00; addr <= 0x3F; ++addr)
-    if(BSPF::matchesIgnoreCase(ourTIAMnemonicW[addr], in))
+    if(mnemonicCompare[fuzziness](ourTIAMnemonicW[addr], in))
       completions.emplace_back(ourTIAMnemonicW[addr]);
   for(uInt16 addr = 0; addr <= 0x29F-0x280; ++addr)
-    if(BSPF::matchesIgnoreCase(ourIOMnemonic[addr], in))
+    if(mnemonicCompare[fuzziness](ourIOMnemonic[addr], in))
       completions.emplace_back(ourIOMnemonic[addr]);
   for(uInt16 addr = 0; addr <= 0x7F; ++addr)
-    if(BSPF::matchesIgnoreCase(ourZPMnemonic[addr], in))
+    if(mnemonicCompare[fuzziness](ourZPMnemonic[addr], in))
       completions.emplace_back(ourZPMnemonic[addr]);
 
   // Now scan user-defined labels
   for(const auto& iter: myUserAddresses)
   {
     const string_view l = iter.first;
-    if(BSPF::matchesCamelCase(l, in))
+    if(labelCompare[fuzziness](l, in))
       completions.emplace_back(l);
   }
 }
@@ -1208,11 +1243,11 @@ CartDebug::AddrType CartDebug::addressType(uInt16 addr)
   // map, found at http://www.qotile.net/minidig/docs/2600_mem_map.txt
   if(addr % 0x2000 < 0x1000)
   {
-    if((addr & 0x00ff) < 0x80)
+    if((addr & 0x00ffU) < 0x80)
       return AddrType::TIA;
     else
     {
-      switch(addr & 0x0f00)
+      switch(addr & 0x0f00U)
       {
         case 0x100:
           return AddrType::STACK;
@@ -1231,36 +1266,80 @@ CartDebug::AddrType CartDebug::addressType(uInt16 addr)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-string CartDebug::getBankDirectives(const BankInfo& info) const
+Device::AccessType CartDebug::getBankAccessFlags(int bank, uInt16 offset) const
 {
+  const Cartridge& cart = myConsole.cartridge();
+
+  // All windows of a 16-bit cart belong to the same bank; use the current one
+  if(mySystem.addressBits() == 16)
+    return mySystem.getAccessFlags(U16(myBankInfo[bank].offset + offset));
+
+  // Ask the system when the bank is mapped, since that always works
+  const uInt16 segments = cart.segmentCount();
+  for(uInt16 s = 0; s < segments; ++s)
+    if(const auto start = U16(0xF000 + s * (4_KB / segments)); cart.getBank(start) == bank)
+      return mySystem.getAccessFlags(U16(start + offset));
+
+  return cart.getBankAccessFlags(bank, offset);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void CartDebug::rebaseDirective(DirectiveTag& tag, uInt32 origin, size_t size) const
+{
+  // Only the position within the bank counts, since the bank may be mapped to
+  // another segment or mirror than when the directive was added
+  if(!(origin & 0x1000U) || !(tag.start & 0x1000U) || mySystem.addressBits() == 16)
+    return;
+
+  const uInt32 length = tag.end - tag.start, start = tag.start % size;
+  if(start + length < size)
+  {
+    tag.start = U16(origin + start);
+    tag.end = U16(tag.start + length);
+  }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+string CartDebug::getBankDirectives(int bank, bool withUser) const
+{
+  const BankInfo& info = myBankInfo[bank];
+
   string out;
   out.reserve(512);
 
+  const auto addLine = [&out](Device::AccessType type, uInt32 start, uInt32 end) {
+    if(const string_view name = AccessTypeAsString(type); !name.empty())
+      std::format_to(std::back_inserter(out), "{} {} {}\n",
+                     name, Base::hex4(start), Base::hex4(end));
+  };
+
+  const uInt32 origin = info.offset ? info.offset
+                                    : myConsole.cartridge().bankAddress(U16(bank));
+  vector<Device::AccessType> types(info.size);
+  for(uInt32 i = 0; i < types.size(); ++i)
+    types[i] = accessTypeAbsolute(getBankAccessFlags(bank, U16(i)));
+
+  // User directives take priority, as in the disassembler
+  if(withUser)
+    for(DirectiveTag tag: info.directiveList)
+    {
+      rebaseDirective(tag, origin, info.size);
+      for(uInt32 addr = tag.start; addr <= tag.end; ++addr)
+        if(addr >= origin && addr - origin < types.size())
+          types[addr - origin] = tag.type;
+    }
+
   // Start with the offset for this bank
-  std::format_to(std::back_inserter(out), "ORG {}\n", Base::hex4(info.offset));
+  std::format_to(std::back_inserter(out), "ORG {}\n", Base::hex4(origin));
 
   // Now consider each byte
-  uInt32 prev = info.offset, addr = prev + 1;
-  Device::AccessType prevType = accessTypeAbsolute(mySystem.getAccessFlags(prev));
-
-  for( ; addr < info.offset + info.size; ++addr)
-  {
-    const Device::AccessType currType = accessTypeAbsolute(mySystem.getAccessFlags(addr));
-    if(currType != prevType)
+  uInt32 prev = 0;
+  for(uInt32 i = 1; i <= types.size(); ++i)
+    if(i == types.size() || types[i] != types[prev])
     {
-      std::format_to(std::back_inserter(out), "{} {} {}\n",
-                     AccessTypeAsString(prevType), Base::hex4(prev),
-                     Base::hex4(addr - 1));
-      prev = addr;
-      prevType = currType;
+      addLine(types[prev], origin + prev, origin + i - 1);
+      prev = i;
     }
-  }
-
-  // Grab the last directive, making sure it accounts for all remaining space
-  if(prev != addr)
-    std::format_to(std::back_inserter(out), "{} {} {}\n",
-                   AccessTypeAsString(prevType), Base::hex4(prev),
-                   Base::hex4(addr - 1));
 
   return out;
 }
@@ -1268,54 +1347,53 @@ string CartDebug::getBankDirectives(const BankInfo& info) const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 string CartDebug::accessTypeAsString(uInt16 addr) const
 {
-  if(!(addr & 0x1000))
-    return DebuggerParser::red("type only defined for cart address space");
+  if(!(addr & 0x1000U))
+    return DebuggerParser::error("type only defined for cart address space");
 
-  const uInt8 directive = myDisDirectives[addr & mySystem.addressMask()] & 0xFC,
-              debugger  = myDebugger.getAccessFlags(addr) & 0xFC,
-              label     = myDisLabels[addr & mySystem.addressMask()];
+  // The "value type" flags: what a directive/access can be, excluding the
+  // REFERENCED/VALID_ENTRY bookkeeping bits and the code/graphics bits.
+  constexpr Device::AccessType valueTypeMask =
+    Device::ROW | Device::DATA | Device::AUD | Device::BCOL | Device::PCOL | Device::COL;
+
+  // The tables start at the beginning of the bank
+  const size_t offset = addr % myBankInfo[myConsole.cartridge().getBank(addr)].size;
+  const Device::AccessType directive = myDisDirectives[offset] & valueTypeMask,
+                            debugger  = myDebugger.getAccessFlags(addr) & valueTypeMask,
+                            label     = myDisLabels[offset];
 
   string out;
   out.reserve(128);
   out += "\ndirective: ";
-  out += Base::toString(directive, Base::Fmt::_2_8);
+  out += Base::toString(Bitmask::to_underlying(directive), Base::Fmt::_2_8);
   out += ' ';
-  out += AccessTypeAsString(directive);
+  out += AccessFlagsAsString(directive);
   out += "\nemulation: ";
-  out += Base::toString(debugger, Base::Fmt::_2_8);
+  out += Base::toString(Bitmask::to_underlying(debugger), Base::Fmt::_2_8);
   out += ' ';
-  out += AccessTypeAsString(debugger);
+  out += AccessFlagsAsString(debugger);
   out += "\ntentative: ";
-  out += Base::toString(label, Base::Fmt::_2_8);
+  out += Base::toString(Bitmask::to_underlying(label), Base::Fmt::_2_8);
   out += ' ';
-  out += AccessTypeAsString(label);
+  out += AccessFlagsAsString(label);
   out += '\n';
   return out;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-Device::AccessType CartDebug::accessTypeAbsolute(Device::AccessFlags flags)
+Device::AccessType CartDebug::accessTypeAbsolute(Device::AccessType flags)
 {
-  if(flags & Device::CODE || flags & Device::TCODE) // TODO: TCODE separate?
-    return Device::CODE;
-  else if(flags & Device::GFX)
-    return Device::GFX;
-  else if(flags & Device::PGFX)
-    return Device::PGFX;
-  else if(flags & Device::COL)
-    return Device::COL;
-  else if(flags & Device::PCOL)
-    return Device::PCOL;
-  else if(flags & Device::BCOL)
-    return Device::BCOL;
-  else if(flags & Device::AUD)
-    return Device::AUD;
-  else if(flags & Device::DATA)
-    return Device::DATA;
-  else if(flags & Device::ROW)
-    return Device::ROW;
-  else
-    return Device::NONE;
+  const Bitmask::Enum bits{flags};
+
+  if(bits.any_of(Device::CODE | Device::TCODE)) return Device::CODE; // TODO: TCODE separate?
+  else if(bits.any_of(Device::GFX))             return Device::GFX;
+  else if(bits.any_of(Device::PGFX))            return Device::PGFX;
+  else if(bits.any_of(Device::COL))             return Device::COL;
+  else if(bits.any_of(Device::PCOL))            return Device::PCOL;
+  else if(bits.any_of(Device::BCOL))            return Device::BCOL;
+  else if(bits.any_of(Device::AUD))             return Device::AUD;
+  else if(bits.any_of(Device::DATA))            return Device::DATA;
+  else if(bits.any_of(Device::ROW))             return Device::ROW;
+  else                                          return Device::NONE;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1338,26 +1416,27 @@ string_view CartDebug::AccessTypeAsString(Device::AccessType type)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-string CartDebug::AccessTypeAsString(Device::AccessFlags flags)
+string CartDebug::AccessFlagsAsString(Device::AccessType flags)
 {
-  if(!flags)
+  const Bitmask::Enum bits{flags};
+  if(bits.empty())
     return "no flags set";
 
   string out;
   out.reserve(64);
 
-  if(flags & Device::CODE)        out += "CODE ";
-  if(flags & Device::TCODE)       out += "TCODE ";
-  if(flags & Device::GFX)         out += "GFX ";
-  if(flags & Device::PGFX)        out += "PGFX ";
-  if(flags & Device::COL)         out += "COL ";
-  if(flags & Device::PCOL)        out += "PCOL ";
-  if(flags & Device::BCOL)        out += "BCOL ";
-  if(flags & Device::AUD)         out += "AUD ";
-  if(flags & Device::DATA)        out += "DATA ";
-  if(flags & Device::ROW)         out += "ROW ";
-  if(flags & Device::REFERENCED)  out += "*REFERENCED ";
-  if(flags & Device::VALID_ENTRY) out += "*VALID_ENTRY ";
+  if(bits.any_of(Device::CODE))        out += "CODE ";
+  if(bits.any_of(Device::TCODE))       out += "TCODE ";
+  if(bits.any_of(Device::GFX))         out += "GFX ";
+  if(bits.any_of(Device::PGFX))        out += "PGFX ";
+  if(bits.any_of(Device::COL))         out += "COL ";
+  if(bits.any_of(Device::PCOL))        out += "PCOL ";
+  if(bits.any_of(Device::BCOL))        out += "BCOL ";
+  if(bits.any_of(Device::AUD))         out += "AUD ";
+  if(bits.any_of(Device::DATA))        out += "DATA ";
+  if(bits.any_of(Device::ROW))         out += "ROW ";
+  if(bits.any_of(Device::REFERENCED))  out += "*REFERENCED ";
+  if(bits.any_of(Device::VALID_ENTRY)) out += "*VALID_ENTRY ";
 
   return out;
 }
@@ -1365,7 +1444,7 @@ string CartDebug::AccessTypeAsString(Device::AccessFlags flags)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 const std::array<string_view, 16> CartDebug::ourTIAMnemonicR = {
   "CXM0P", "CXM1P", "CXP0FB", "CXP1FB", "CXM0FB", "CXM1FB", "CXBLPF", "CXPPMM",
-  "INPT0", "INPT1", "INPT2", "INPT3", "INPT4", "INPT5", "$1e", "$1f"
+  "INPT0", "INPT1", "INPT2", "INPT3", "INPT4", "INPT5", "$0e", "$0f"
 };
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

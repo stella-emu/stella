@@ -81,8 +81,8 @@ void Driving::update()
 
   // Determine which bits are set
   const uInt8 gray = graytable[myGrayIndex];
-  setPin(DigitalPin::One, (gray & 0x1) != 0);
-  setPin(DigitalPin::Two, (gray & 0x2) != 0);
+  setPin(DigitalPin::One, (gray & 0x1U) != 0);
+  setPin(DigitalPin::Two, (gray & 0x2U) != 0);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -92,7 +92,7 @@ void Driving::updateButtons()
   // to this controller, so each can change the button within the input window
   // instead of latching a static aggregate.
   std::array<Event::Type, MAX_PIN_EVENTS> fire{myFireEvent};
-  size_t n = 1;
+  auto n = 1UZ;
   if(myControlID > -1)
   {
     // The single fire button is triggered by both mouse buttons
@@ -134,7 +134,7 @@ void Driving::updateControllerAxes()
   // Analog events (from joystick axes)
   const int a_axis = myEvent.get(myAnalogEvent);
 
-  if(abs(a_axis) > Controller::analogDeadZone())
+  if(abs(a_axis) > std::max(Controller::analogDeadZone(), MIN_DEAD_ZONE))
   {
     /* a_axis is in -2^15 to +2^15-1; adding 1 when non-negative and
        dividing by 2^9 gives us -2^6 to +2^6, which gives us the same
@@ -145,7 +145,7 @@ void Driving::updateControllerAxes()
 
   if(oldCounterHires != myCounterHires)
     // Only consider the lower-most bits (corresponding to pins 1 & 2)
-    myGrayIndex = static_cast<Int32>((myCounterHires / COUNTER_SCALE) * SENSITIVITY) & 0b11;
+    myGrayIndex = U32(I32((myCounterHires / COUNTER_SCALE) * SENSITIVITY)) & 0b11U;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -185,7 +185,7 @@ void Driving::updateMouseAxes()
     }
   }
   if(myCounter != oldCounter)
-    myGrayIndex = (myCounter >> 2) & 0b11;
+    myGrayIndex = (U32(myCounter) >> 2U) & 0b11U;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -212,6 +212,33 @@ void Driving::updateStelladaptorAxes()
     myCounter = (myGrayIndex + 0.5F) * 4.F / SENSITIVITY;
     myCounterHires = myCounter * 64;
   }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool Driving::save(Serializer& out) const
+{
+  out.putInt(myCounter);
+  out.putInt(myCounterHires);
+  out.putInt(myLastCCWEvent);
+  out.putInt(myLastCWEvent);
+  out.putInt(myGrayIndex);
+  out.putInt(myLastYaxis);
+
+  return Controller::save(out);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool Driving::load(Serializer& in)
+{
+  myCounter = I32(in.getInt());
+  myCounterHires = I32(in.getInt());
+  myLastCCWEvent = I32(in.getInt());
+  myLastCWEvent = I32(in.getInt());
+  // Indexes the gray code table, so keep it in range
+  myGrayIndex = in.getInt() & 0b11U;
+  myLastYaxis = I32(in.getInt());
+
+  return Controller::load(in);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

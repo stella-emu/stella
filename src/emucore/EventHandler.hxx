@@ -71,6 +71,7 @@ class EventHandler
       @return The event object
     */
     const Event& event() const { return myEvent; }
+    Event& event() { return myEvent; }
 
     /**
       Drain hardware input into a fresh input window: opens the window, calls
@@ -81,6 +82,14 @@ class EventHandler
       the input window there too.
     */
     void pollInput() {
+      // Release any 'hold' events once the ROM has had time to see them
+      if(myClearEventsDelay > 0 && myState == EventHandlerState::EMULATION)
+      {
+        --myClearEventsDelay;
+        if(myClearEventsDelay == 0)
+          myEvent.clear();
+      }
+
       // The input window is measured on the system clock; pass the current
       // cycle (0 when no console is loaded, e.g. in the launcher, where no
       // controller reads occur)
@@ -176,13 +185,22 @@ class EventHandler
 
     void enterMenuMode(EventHandlerState state);
     void leaveMenuMode();
-    void openDialog(Dialog* dialog);
+    void openDialog(unique_ptr<Dialog> dialog);
   #ifdef GUI_SUPPORT
     void openBrowserDialog(string_view title, string_view startpath,
                            BrowserDialog::Mode mode,
                            const BrowserDialog::Command& command,
                            const FSNode::NameFilter& namefilter = {
                             [](const FSNode&) { return true; } });
+
+    /**
+      Show a transient message box over TIA mode; the answer is reported
+      through 'callback' after the menu mode is left.
+    */
+    void openMessageBox(string_view title, string_view text,
+                        const std::function<void(bool ok)>& callback,
+                        string_view okText = "OK",
+                        string_view cancelText = "Cancel");
   #endif
     bool enterDebugMode();
     void leaveDebugMode();
@@ -367,12 +385,45 @@ class EventHandler
     DialogContainer& overlay() const  { return *myOverlay; }
     bool hasOverlay() const { return myOverlay != nullptr; }
 
+  #ifdef GUI_SUPPORT
+    /**
+      The container of the secondary window (see
+      FrameBuffer::openSecondaryWindow()) that the given platform window ID
+      belongs to, if any.  Events from such a window go to it in every state.
+    */
+    DialogContainer* containerForWindow(uInt32 windowID) const;
+  #endif
+
+    /**
+      The platform window ID of the window the mouse pointer is in, or 0
+      when it is in none of ours.
+    */
+    uInt32 currentWindowId() const { return myCurrentWindowId; }
+
     /**
       Return a simple list of all physical joysticks currently in the internal database
     */
     PhysicalJoystickHandler::MinStickInfoList physicalJoystickList() const {
       return myPJoyHandler->minStickList();
     }
+
+    /**
+      Return whether the user can remap the given physical joystick;
+      Stelladaptor/2600-daptor devices always use the default mappings.
+    */
+    bool isPhysicalJoystickRemappable(int stick) const {
+      return myPJoyHandler->isRemappable(stick);
+    }
+
+  #ifdef GUI_SUPPORT
+    /**
+      Detect the joystick axis to be remapped.  Call 'start' and 'stop' when
+      remapping starts and stops, and 'update' regularly in between.
+    */
+    void startJoyAxisMapping() { myPJoyHandler->startAxisMapping(); }
+    void updateJoyAxisMapping() { myPJoyHandler->updateAxisMapping(); }
+    void stopJoyAxisMapping() { myPJoyHandler->stopAxisMapping(); }
+  #endif
 
     /**
       Remove the physical joystick identified by 'name' from the joystick
@@ -382,7 +433,8 @@ class EventHandler
 
     /**
       Change the port of the physical joystick identified by 'name' in
-      the joystick database, only if it is not currently active.
+      the joystick database, only if it is currently active.  This also
+      moves its mappings to the new port.
     */
     void setPhysicalJoystickPortInDatabase(string_view name, PhysicalJoystick::Port port);
 
@@ -414,8 +466,26 @@ class EventHandler
     void saveKeyMapping();
     void saveJoyMapping();
 
+    /**
+      Remember all key and joystick mappings.  Changes made after that are
+      undone by 'restoreMapping', which does nothing once they are saved.
+    */
+    void backupMapping();
+    void restoreMapping();
+
     void exitLauncher();
     void exitEmulation(bool checkLauncher = false);
+
+    /**
+      Exit emulation ('quitApp' also quits the application entirely), first
+      asking for confirmation if the 'confirmexit' setting is enabled.
+    */
+    void confirmExitEmulation(bool quitApp = false);
+
+    /**
+      Quit the application, exiting emulation or the launcher first as needed.
+    */
+    void doQuit();
 
   protected:
     // Global OSystem object
@@ -435,11 +505,13 @@ class EventHandler
       Methods which are called by derived classes to handle specific types
       of input.
     */
-    void handleTextEvent(char text);
-    void handleMouseMotionEvent(int x, int y, int xrel, int yrel);
-    void handleMouseButtonEvent(MouseButton b, bool pressed, int x, int y);
-    void handleKeyEvent(StellaKey key, StellaMod mod, bool pressed, bool repeated) {
-      myPKeyHandler->handleEvent(key, mod, pressed, repeated);
+    void handleTextEvent(char text, uInt32 windowID = 0);
+    void handleMouseMotionEvent(int x, int y, int xrel, int yrel, uInt32 windowID = 0);
+    void handleMouseButtonEvent(MouseButton b, bool pressed, int x, int y,
+                                uInt32 windowID = 0);
+    void handleKeyEvent(StellaKey key, StellaMod mod, bool pressed, bool repeated,
+                        uInt32 windowID = 0) {
+      myPKeyHandler->handleEvent(key, mod, pressed, repeated, windowID);
     }
     void handleJoyBtnEvent(int stick, int button, bool pressed) {
       myPJoyHandler->handleBtnEvent(stick, button, pressed);
@@ -463,6 +535,7 @@ class EventHandler
       WINDOW_EXPOSED,
       WINDOW_MOVED,
       WINDOW_RESIZED,
+      WINDOW_PIXEL_SIZE_CHANGED,
       WINDOW_MINIMIZED,
       WINDOW_MAXIMIZED,
       WINDOW_RESTORED,
@@ -473,8 +546,26 @@ class EventHandler
       THEME_CHANGED,
       DROP_FILE
     };
-    void handleSystemEvent(SystemEvent e, int data1 = 0, int data2 = 0);
+
+    /**
+      Handle an event reported by the platform (window, theme, files).  The data
+      arguments are event-specific: WINDOW_RESIZED carries the new width, height
+      and window ID; WINDOW_MOVED the new x, y and window ID; WINDOW_EXPOSED and
+      WINDOW_PIXEL_SIZE_CHANGED the window ID alone (in data1).
+    */
+    void handleSystemEvent(SystemEvent e, int data1 = 0, int data2 = 0,
+                           int data3 = 0);
     void handleDropfileEvent(string_view file);
+
+    /**
+      Handle a platform "window close requested" event (e.g. the window's close
+      button).  A close request on the debugger's companion TIA window closes
+      just that window; requests on the main window are left to the normal quit
+      path.
+
+      @param windowID  The platform window ID that received the close request
+    */
+    void handleWindowCloseEvent(uInt32 windowID) const;
 
     /**
       Add the given joystick to the list of physical joysticks available to
@@ -523,6 +614,17 @@ class EventHandler
     static int getEmulActionListIndex(int idx, const Event::EventSet& events);
     static int getActionListIndex(int idx, Event::Group group);
 
+    /**
+      Determine which overlay (DialogContainer) a window-specific GUI event
+      should be routed to.  Normally this is the current overlay, but while the
+      debugger's companion TIA window is open, events targeting that window are
+      routed to it instead.
+
+      @param windowID  The platform window ID the event originated from
+      @return  The overlay to dispatch to, or nullptr if there is none
+    */
+    DialogContainer* overlayForWindow(uInt32 windowID) const;
+
   private:
     // Structure used for action menu items
     struct ActionList {
@@ -556,12 +658,20 @@ class EventHandler
     // Indicates whether the virtual joystick emulates 'impossible' directions
     bool myAllowAllDirectionsFlag{false};
 
+    // Emulated frames that 'hold' events stay active (about 0.5s), and how many
+    // are left; counted in frames, so input never depends on real time
+    static constexpr uInt32 CLEAR_EVENTS_FRAMES = 30;
+    uInt32 myClearEventsDelay{0};
+
     // Indicates whether or not we're in frying mode
     bool myFryingFlag{false};
 
     // Sometimes an extraneous mouse motion event occurs after a video
     // state change; we detect when this happens and discard the event
     bool mySkipMouseMotion{true};
+
+    // The window the mouse pointer is currently in (0 = none)
+    uInt32 myCurrentWindowId{0};
 
     // Whether the currently enabled console is emulating certain aspects
     // of the 7800 (for now, only the switches are notified)
@@ -586,7 +696,7 @@ class EventHandler
     #else
       REFRESH_SIZE         = 0,
     #endif
-      EMUL_ACTIONLIST_SIZE = 242 + PNG_SIZE + COMBO_SIZE + REFRESH_SIZE,
+      EMUL_ACTIONLIST_SIZE = 243 + PNG_SIZE + COMBO_SIZE + REFRESH_SIZE,
       MENU_ACTIONLIST_SIZE = 20
     ;
 

@@ -23,6 +23,9 @@ class MovieCart;
 
 #include "bspf.hxx"
 #include "Cart.hxx"
+#ifdef DEBUGGER_SUPPORT
+  #include "CartMVCWidget.hxx"
+#endif
 
 /**
   Implementation of MovieCart, a scheme for playing full-motion video on the
@@ -72,13 +75,6 @@ class CartridgeMVC : public Cartridge
     void install(System& system) override;
 
     /**
-      Access the internal ROM image for this cartridge.
-
-      @return  A const span to the internal ROM image data
-    */
-    ByteSpan getImage() const override;
-
-    /**
       Patch the cartridge ROM.
 
       @param address  The ROM address to patch
@@ -93,6 +89,7 @@ class CartridgeMVC : public Cartridge
       @return The byte at the specified address
     */
     uInt8 peek(uInt16 address) override;
+    uInt8 peekOob(uInt16 address) override;
 
     /**
       Change the byte at the specified address to the given value
@@ -102,6 +99,7 @@ class CartridgeMVC : public Cartridge
       @return  True if the poke changed the device address space, else false
     */
     bool poke(uInt16 address, uInt8 value) override;
+    bool pokeOob(uInt16 address, uInt8 value) override;
 
     /**
       Get a descriptor for the device name (used in error checking).
@@ -134,6 +132,18 @@ class CartridgeMVC : public Cartridge
       @param timing  Enum representing the new console type
     */
     void consoleChanged(ConsoleTiming timing) override;
+
+  #ifdef DEBUGGER_SUPPORT
+    /**
+      Get debugger widget responsible for accessing the inner workings
+      of the cart.
+    */
+    CartDebugWidget* debugWidget(GuiObject* boss, const GUI::Font& lfont,
+        const GUI::Font& nfont) override
+    {
+      return new CartridgeMVCWidget(boss, lfont, nfont, *this);
+    }
+  #endif
 
   private:
     // Currently not used:

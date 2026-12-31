@@ -91,8 +91,6 @@ class CartridgeELF: public Cartridge {
 
     bool patch(uInt16 address, uInt8 value) override { return false; }
 
-    ByteSpan getImage() const override;
-
     string name() const override { return "CartridgeELF"; }
 
     uInt8 overdrivePeek(uInt16 address, uInt8 value) override;
@@ -103,11 +101,11 @@ class CartridgeELF: public Cartridge {
 
 #ifdef DEBUGGER_SUPPORT
     CartDebugWidget* debugWidget(
-      GuiObject* boss, const GUI::Font& lfont, const GUI::Font& nfont, int x, int y, int w, int h
+      GuiObject* boss, const GUI::Font& lfont, const GUI::Font& nfont
     ) override;
 
     CartDebugWidget* infoWidget(
-      GuiObject* boss, const GUI::Font& lfont, const GUI::Font& nfont, int x, int y, int w, int h
+      GuiObject* boss, const GUI::Font& lfont, const GUI::Font& nfont
     ) override;
 #endif
 
@@ -155,6 +153,7 @@ class CartridgeELF: public Cartridge {
 
     uInt8 driveBus(uInt16 address, uInt8 value);
     void syncArmTime(uInt64 armCycles);
+    uInt32 armCyclesPer6502Cycle() const;
 
     void parseAndLinkElf();
     void allocationSections();

@@ -93,9 +93,11 @@ class CartridgeE7 : public Cartridge
     void install(System& system) override;
 
     /**
-      Install pages for the specified bank in the system.
+      Install pages for the specified bank in the system.  Only the lower 2K
+      can be switched; the upper 2K always use the last ROM bank.
 
-      @param bank     The bank that should be installed in the system
+      @param bank     The bank that should be installed in the system; the 1K
+                      of RAM follows the ROM banks
       @param segment  The segment the bank should be using
 
       @return  true, if bank has changed
@@ -103,18 +105,12 @@ class CartridgeE7 : public Cartridge
     bool bank(uInt16 bank, uInt16 segment = 0) override;
 
     /**
-      Get the current bank.
+      Get the current bank.  The 256 byte RAM banks are a part of the last ROM
+      bank, only the 1K of RAM has its own number.
 
       @param address The address to use when querying the bank
     */
     uInt16 getBank(uInt16 address = 0) const override;
-
-    /**
-      Get the current bank for a bank segment.
-
-      @param segment  The segment to get the bank for
-    */
-    uInt16 getSegmentBank(uInt16 segment = 0) const override;
 
     /**
       Query the number of banks supported by the cartridge.
@@ -127,6 +123,13 @@ class CartridgeE7 : public Cartridge
     uInt16 segmentCount() const override { return NUM_SEGMENTS; }
 
     /**
+      Get what is currently mapped into the cart's address space.
+
+      @return  The windows, sorted by address, without gaps or overlaps
+    */
+    AddressWindows addressWindows() const override;
+
+    /**
       Patch the cartridge ROM.
 
       @param address  The ROM address to patch
@@ -134,13 +137,6 @@ class CartridgeE7 : public Cartridge
       @return    Success or failure of the patch operation
     */
     bool patch(uInt16 address, uInt8 value) override;
-
-    /**
-      Access the internal ROM image for this cartridge.
-
-      @return  A const span to the internal ROM image data
-    */
-    ByteSpan getImage() const override;
 
     /**
       Save the current state of this cart to the given Serializer.
@@ -158,6 +154,18 @@ class CartridgeE7 : public Cartridge
     */
     bool load(Serializer& in) override;
 
+    /**
+      Query the number of RAM 'banks' supported by the cartridge.
+      Note: These are 2 x 1KB; the second one contains the four 256 byte
+      banks, of which only one is mapped.
+    */
+    uInt16 ramBankCount() const override { return 2; }
+
+    /**
+      Query the number of banks getBank() can report.
+    */
+    uInt16 bankCount() const override { return romBankCount() + 1; }
+
   public:
     /**
       Get the byte at the specified address.
@@ -165,6 +173,7 @@ class CartridgeE7 : public Cartridge
       @return The byte at the specified address
     */
     uInt8 peek(uInt16 address) override;
+    uInt8 peekOob(uInt16 address) override;
 
     /**
       Change the byte at the specified address to the given value
@@ -174,6 +183,7 @@ class CartridgeE7 : public Cartridge
       @return  True if the poke changed the device address space, else false
     */
     bool poke(uInt16 address, uInt8 value) override;
+    bool pokeOob(uInt16 address, uInt8 value) override;
 
     /**
       Get a descriptor for the device name (used in error checking).
@@ -181,6 +191,8 @@ class CartridgeE7 : public Cartridge
       @return The name of the object
     */
     string name() const override { return "CartridgeE7"; }
+
+    bool supportsSaveDisassembly() const override { return true; }
 
     /**
       Answer whether this is a PlusROM cart.  Note that until the
@@ -207,16 +219,39 @@ class CartridgeE7 : public Cartridge
             myPlusROM->setMessageCallback(myMsgCallback);
     }
 
+    /**
+      Query the internal RAM size of the cart.
+
+      @return The internal RAM size
+    */
+    uInt32 internalRamSize() const override { return RAM_SIZE; }
+
   #ifdef DEBUGGER_SUPPORT
+    /**
+      Get the address (without mirrors) of a byte which isn't mapped currently.
+
+      @param source  Either PROGRAM or RAM
+      @param offset  The offset within the source
+      @return  The read/write addresses; not valid if there are none or several
+    */
+    Common::RwAddress unmappedAddress(WindowSource source, uInt32 offset) const override;
+
     /**
       Get debugger widget responsible for accessing the inner workings
       of the cart.
       */
     CartDebugWidget* debugWidget(GuiObject* boss, const GUI::Font& lfont,
-                                 const GUI::Font& nfont, int x, int y, int w, int h) override
+                                 const GUI::Font& nfont) override
     {
-      return new CartridgeE7Widget(boss, lfont, nfont, x, y, w, h, *this);
+      return new CartridgeE7Widget(boss, lfont, nfont, *this);
     }
+
+    /**
+      Get cartridge RAM contents for direct external access
+
+      @return  Mutable span over RAM array.
+    */
+    ByteSpan getRAM() override { return myRAM; }
   #endif
 
   protected:
@@ -224,6 +259,23 @@ class CartridgeE7 : public Cartridge
       Class initialization
     */
     void initialize(ByteSpan image);
+
+  private:
+    /**
+      Shared implementation of the in-band and out-of-band accesses. The
+      latter skip the hotspots and the tracking of illegal RAM accesses.
+    */
+    template<bool oob> uInt8 peekImpl(uInt16 address);
+    template<bool oob> bool pokeImpl(uInt16 address, uInt8 value);
+
+    /**
+      Install pages for the lower 2K, as selected by the hotspots
+
+      @param index  The ROM bank to install, or the last one for the 1K of RAM
+
+      @return  true, if bank has changed
+    */
+    bool bankLower(uInt16 index);
 
     /**
       Install pages for the specified 256 byte bank of RAM
@@ -268,7 +320,7 @@ class CartridgeE7 : public Cartridge
     // Indicates which 256 byte bank of RAM is being used
     uInt16 myCurrentRAM{0};
 
-    // The number of the RAM bank (== bankCount() - 1)
+    // Selects the RAM in the lower segment, and the ROM bank in the upper one
     uInt32 myRAMBank{0};
 
     // Handle PlusROM functionality, if available

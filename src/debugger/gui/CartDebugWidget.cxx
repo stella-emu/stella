@@ -18,75 +18,126 @@
 #include "Font.hxx"
 #include "RomWidget.hxx"
 #include "EditTextWidget.hxx"
-#include "StringListWidget.hxx"
-#include "ScrollBarWidget.hxx"
-#include "StringParser.hxx"
+#include "WrappedTextWidget.hxx"
+#include "Layout.hxx"
 #include "CartDebugWidget.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 CartDebugWidget::CartDebugWidget(GuiObject* boss, const GUI::Font& lfont,
-                                 const GUI::Font& nfont,
-                                 int x, int y, int w, int h)
-  : Widget(boss, lfont, x, y, w, h),
+                                 const GUI::Font& nfont)
+  : Widget(boss, lfont),
     CommandSender(boss),
-    _nfont{nfont},
-    myFontWidth{lfont.getMaxCharWidth()},
-    myFontHeight{lfont.getFontHeight()},
-    myLineHeight{lfont.getLineHeight()},
-    myButtonHeight{myLineHeight + 4}
+    _nfont{nfont}
 {
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-int CartDebugWidget::addBaseInformation(size_t bytes, string_view manufacturer,
+unique_ptr<GUI::Layout> CartDebugWidget::buildLayout() const
+{
+  using GUI::BoxLayout;
+
+  // One label column for the whole tab, as wide as the longest label in it
+  GUI::alignLabels(myLabelColumn);
+
+  // The horizontal margins are applied via the layout rect (see reflow) so the
+  // right margin can be wider than the left; only the vertical margin lives here
+  auto col = std::make_unique<BoxLayout>(BoxLayout::Dir::Vertical, VGAP, 0, VBORDER);
+
+  layoutBaseInformation(*col);
+  layoutContent(*col);
+
+  // Soak up the leftover: a box hands it to its LAST stretching cell, which would
+  // otherwise give the description the slack its height cap just declined
+  col->addStretchSpace(0);
+
+  return col;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void CartDebugWidget::reflow()
+{
+  buildLayout()->doLayout(_x + HBORDER, _y, contentWidth(_w), _h);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Common::Size CartDebugWidget::naturalSize() const
+{
+  // The tree is laid out in the CONTENT rect, so what it comes to is my size
+  // less the horizontal margins reflow() insets it by
+  const Common::Size content = buildLayout()->naturalSize();
+
+  return Common::Size(content.w + HBORDER + RBORDER, content.h);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void CartDebugWidget::createBaseInformation(size_t bytes, string_view manufacturer,
         string_view desc, uInt16 maxlines)
 {
-  const int lwidth = _font.getStringWidth("Manufacturer "),
-            fwidth = _w - lwidth - 12;
-  EditTextWidget* w = nullptr;
-
-  constexpr int x = 2;
-  int y = 8;
-
-  // Add ROM size, manufacturer and bankswitch info
-  new StaticTextWidget(_boss, _font, x, y + 1, "ROM size ");
-
-  w = new EditTextWidget(_boss, _nfont, x+lwidth, y - 1, fwidth, myLineHeight,
+  // Everything is created at a placeholder position; layoutBaseInformation()
+  // positions it, and the description re-wraps itself, at reflow() time.  The
+  // labels carry no padding of their own: they join the tab's label column below,
+  // and GUI::alignLabels() supplies the column and its clearance
+  myROMSizeLbl = new LabelWidget(_boss, _font, "ROM size");
+  myROMSize = new EditTextWidget(_boss, _nfont, 1,
     bytes >= 1024
       ? std::format("{} bytes / {}KB", bytes, bytes / 1024)
       : std::format("{} bytes", bytes));
-  w->setEditable(false);
-  y += myLineHeight + 4;
+  myROMSize->setEditable(false);
 
-  new StaticTextWidget(_boss, _font, x, y + 1, "Manufacturer ");
-  w = new EditTextWidget(_boss, _nfont, x+lwidth, y - 1,
-                         fwidth, myLineHeight, manufacturer);
-  w->setEditable(false);
-  y += myLineHeight + 4;
+  myManufacturerLbl = new LabelWidget(_boss, _font, "Manufacturer");
+  myManufacturer = new EditTextWidget(_boss, _nfont, 1, manufacturer);
+  myManufacturer->setEditable(false);
 
-  const StringParser bs(desc, (fwidth - ScrollBarWidget::scrollBarWidth(_font)) /
-    myFontWidth);
-  const StringList& sl = bs.stringList();
-  const bool useScrollbar = sl.size() > maxlines;
-  const size_t lines = useScrollbar ? maxlines : std::max<size_t>(sl.size(), 3);
-
-  new StaticTextWidget(_boss, _font, x, y + 1, "Description ");
-  myDesc = new StringListWidget(_boss, _nfont, x+lwidth, y - 1,
-                                fwidth, static_cast<int>(lines) * myLineHeight,
-                                false, useScrollbar);
+  myDescLbl = new LabelWidget(_boss, _font, "Description");
+  myDesc = new WrappedTextWidget(_boss, _nfont, desc, maxlines);
   myDesc->setEditable(false);
   myDesc->setEnabled(false);
-  myDesc->setList(sl);
 
-  y += myDesc->getHeight() + 4;
+  myLabelColumn.insert(myLabelColumn.end(),
+                       {{myROMSizeLbl}, {myManufacturerLbl}, {myDescLbl}});
+}
 
-  return y;
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void CartDebugWidget::layoutBaseInformation(GUI::BoxLayout& col) const
+{
+  using GUI::labeledRow;
+
+  // Not every cart tab has an info block: the ARM carts show theirs on a tab of
+  // its own (CartridgeBUSInfoWidget, CartridgeCDFInfoWidget) and this one holds
+  // nothing but their registers
+  if(myROMSizeLbl == nullptr)
+    return;
+
+  // Word wrap needs the width before the height, so give the description the one
+  // the filling row below will: the content, less the shared label column
+  myDesc->setWidth(contentWidth(_w) - myDescLbl->getWidth());
+
+  col.addAuto(labeledRow(myROMSizeLbl, myROMSize, 0, 0, true));
+  col.addAuto(labeledRow(myManufacturerLbl, myManufacturer, 0, 0, true));
+
+  // The description scrolls, so it is the row that gets squeezed: a stretching cell
+  // between its floor and its text's height keeps the rows below on a short tab
+  auto descRow = std::make_unique<GUI::BoxLayout>(GUI::BoxLayout::Dir::Horizontal);
+  descRow->addFixed(GUI::anchoredItem(myDescLbl), myDescLbl->getWidth());
+  descRow->addStretch(GUI::widgetItem(myDesc, 0, myDesc->minHeight()));
+  col.add(std::move(descRow), GUI::SizePolicy::Stretch, 1,
+          I32(myDesc->naturalSize().h), myDesc->minHeight());
+
+  // Whatever the cart puts below the info block stands clear of it
+  col.addSpace(_lineHeight / 2);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void CartDebugWidget::setArea(int x, int y, int w, int h)
+{
+  Widget::setArea(x, y, w, h);
+  reflow();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CartDebugWidget::invalidate()
 {
-  sendCommand(RomWidget::kInvalidateListing, -1, -1);
+  sendCommand(RomWidget::Cmd::InvalidateListing, -1, -1);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

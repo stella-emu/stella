@@ -44,10 +44,10 @@ void Cartridge0FA0::install(System& system)
   {
     for(uInt16 a8 = 0; a8 <= 1; ++a8)
     {
-      const uInt16 addr = (a11 << 11) + (a8 << 8);
+      const uInt16 addr = (a11 << 11U) + (a8 << 8U);
 
-      mySystem->setPageAccess(0x06a0 | addr, access);
-      mySystem->setPageAccess(0x06c0 | addr, access);
+      mySystem->setPageAccess(0x06a0U | addr, access);
+      mySystem->setPageAccess(0x06c0U | addr, access);
     }
   }
   // Install pages for the startup bank
@@ -58,7 +58,7 @@ void Cartridge0FA0::install(System& system)
 bool Cartridge0FA0::checkSwitchBank(uInt16 address, uInt8)
 {
   // Switch banks if necessary
-  switch(address & 0x16e0)
+  switch(address & 0x16e0U)
   {
     case 0x06a0:
       // Set the current bank to the lower 4k bank
@@ -79,7 +79,7 @@ bool Cartridge0FA0::checkSwitchBank(uInt16 address, uInt8)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 Cartridge0FA0::peek(uInt16 address)
 {
-  address &= myBankMask;
+  address &= ADDR_MASK;
 
   checkSwitchBank(address, 0);
 
@@ -91,16 +91,36 @@ uInt8 Cartridge0FA0::peek(uInt16 address)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool Cartridge0FA0::poke(uInt16 address, uInt8 value)
 {
-  address &= myBankMask;
+  address &= ADDR_MASK;
 
   checkSwitchBank(address, 0);
 
   // Because of the way accessing is set up, we will may get here by
   // doing a write to TIA or cart; we ignore the cart write
-  if (!(address & 0x1000))
+  if (!(address & 0x1000U))
   {
     myHotSpotPageAccess.device->poke(address, value);
   }
+
+  return false;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 Cartridge0FA0::peekOob(uInt16 address)
+{
+  // Skip the hotspots; the TIA and RIOT need out-of-band accesses too
+  address &= ADDR_MASK;
+
+  return myHotSpotPageAccess.device->peekOob(address);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool Cartridge0FA0::pokeOob(uInt16 address, uInt8 value)
+{
+  address &= ADDR_MASK;
+
+  if(!(address & 0x1000U))
+    myHotSpotPageAccess.device->pokeOob(address, value);
 
   return false;
 }

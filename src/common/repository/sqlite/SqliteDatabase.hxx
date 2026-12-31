@@ -34,9 +34,13 @@ class SqliteDatabase
 
     const string& fileName() const { return myDatabaseFile; }
 
-    // NOLINTBEGIN(google-explicit-constructor, hicpp-explicit-conversions)
+    // NOLINTBEGIN(google-explicit-constructor,hicpp-explicit-conversions,
+    //             cppcoreguidelines-explicit-constructor,
+    //             misc-explicit-constructor)
     operator sqlite3*() const { return myHandle; }
-    // NOLINTEND(google-explicit-constructor, hicpp-explicit-conversions)
+    // NOLINTEND(google-explicit-constructor,hicpp-explicit-conversions,
+    //           cppcoreguidelines-explicit-constructor,
+    //           misc-explicit-constructor)
 
     void exec(string_view sql);
 
@@ -74,6 +78,7 @@ void SqliteDatabase::exec(string_view sql, T arg1, Ts... args)
 {
   char buffer[512];
 
+  // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg)
   if (snprintf(buffer, 512, string{sql}.c_str(), arg1, args...) >= 512)
     throw std::runtime_error("SQL statement too long");
 

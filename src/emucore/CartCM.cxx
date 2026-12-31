@@ -28,6 +28,9 @@ CartridgeCM::CartridgeCM(ByteSpan image, string_view md5,
   // Copy the ROM image into my buffer
   std::copy_n(image.data(), std::min(16_KB, image.size()), myImage.begin());
   createRomAccessArrays(16_KB);
+
+  // Store image scope to be accessible by getImage()
+  myImageScopes[ImageScope::FULL] = myImage;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -39,7 +42,7 @@ void CartridgeCM::reset()
 
   // On powerup, the last bank of ROM is enabled and RAM is disabled
   mySWCHA = 0xFF;
-  initializeStartBank(mySWCHA & 0x3);
+  initializeStartBank(mySWCHA & 0x3U);
 
   // Upon reset we switch to the startup bank
   bank(startBank());
@@ -64,11 +67,15 @@ uInt8 CartridgeCM::peek(uInt16 address)
   // NOTE: This does not handle accessing cart ROM/RAM, however, this method
   // should never be called for ROM/RAM because of the way page accessing
   // has been setup (it will only ever be called for RIOT reads)
-  uInt8 value = mySystem->m6532().peek(address);
+  return injectCassette(address, mySystem->m6532().peek(address));
+}
 
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 CartridgeCM::injectCassette(uInt16 address, uInt8 value) const
+{
   // Inject cassette audio into SWCHA D7 (A9=1 selects I/O; offset 0 = SWCHA)
-  if((address & 0x0200) && !(address & 0x07) && myCompuMate)
-    value = (value & 0x7F) | (myCompuMate->cassetteBit() << 7);
+  if((address & 0x0200U) && !(address & 0x07U) && myCompuMate)
+    value = (value & 0x7FU) | (U32(myCompuMate->cassetteBit()) << 7U);
 
   return value;
 }
@@ -78,29 +85,35 @@ bool CartridgeCM::poke(uInt16 address, uInt8 value)
 {
   // NOTE: This could be called for RIOT writes or cart ROM writes
   // In the latter case, the write is ignored
-  if(!(address & 0x1000))
+  if(!(address & 0x1000U))
   {
     // RIOT mirroring, check bankswitch
     if(address == 0x280)
     {
       const uInt8 prevSWCHA = mySWCHA;
       mySWCHA = value;
-      bank(mySWCHA & 0x3);
+      bank(mySWCHA & 0x3U);
       if(myCompuMate)
       {
         uInt8& column = myCompuMate->column();
-        if(value & 0x20)
+        if(value & 0x20U)
           column = 0;
-        if(value & 0x40)
+        if(value & 0x40U)
           column = (column + 1) % 10;
 
-        if((value ^ prevSWCHA) & 0x40)
+        if((U32(value) ^ U32(prevSWCHA)) & 0x40U)
           myCompuMate->cassetteD6Toggled(mySystem->cycles());
       }
     }
     mySystem->m6532().poke(address, value);
   }
   return myBankChanged;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 CartridgeCM::peekOob(uInt16 address)
+{
+  return injectCassette(address, mySystem->m6532().peekOob(address));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -112,10 +125,10 @@ uInt8 CartridgeCM::column() const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeCM::bank(uInt16 bank, uInt16)
 {
-  if(hotspotsLocked()) return false;
-
   // Remember what bank we're in
-  myBankOffset = bank << 12;
+  // Constrain to a valid bank so a corrupt bank value (e.g. from a
+  // tampered save state) can never offset myImage[] out of bounds
+  myBankOffset = (U32(bank) % romBankCount()) << 12U;
 
   // Although this scheme contains four 4K ROM banks and one 2K RAM bank,
   // it's easier to think of things in terms of 2K slices, as follows:
@@ -130,11 +143,12 @@ bool CartridgeCM::bank(uInt16 bank, uInt16)
   // Lower 2K (always ROM)
   for(uInt16 addr = 0x1000; addr < 0x1800; addr += System::PAGE_SIZE)
   {
-    const uInt16 offset = myBankOffset + (addr & 0x0FFF);
+    const uInt16 offset = myBankOffset + (addr & 0x0FFFU);
     access.directPeekBase  = &myImage[offset];
     access.romAccessBase   = &myRomAccessBase[offset];
-    access.romPeekCounter  = &myRomAccessCounter[offset];
-    access.romPokeCounter  = &myRomAccessCounter[offset + myAccessSize];
+    access.romCodePeekCounter = &myRomCodePeekCounter[offset];
+    access.romDataPeekCounter = &myRomDataPeekCounter[offset];
+    access.romPokeCounter = &myRomPokeCounter[offset];
     mySystem->setPageAccess(addr, access);
   }
 
@@ -143,26 +157,28 @@ bool CartridgeCM::bank(uInt16 bank, uInt16)
   {
     access.type = System::PageAccessType::READWRITE;
 
-    if(mySWCHA & 0x10)
+    if(mySWCHA & 0x10U)
     {
-      const uInt16 offset = myBankOffset + (addr & 0x0FFF);
+      const uInt16 offset = myBankOffset + (addr & 0x0FFFU);
       access.directPeekBase  = &myImage[offset];
       access.romAccessBase   = &myRomAccessBase[offset];
-      access.romPeekCounter  = &myRomAccessCounter[offset];
-      access.romPokeCounter  = &myRomAccessCounter[offset + myAccessSize];
+      access.romCodePeekCounter = &myRomCodePeekCounter[offset];
+      access.romDataPeekCounter = &myRomDataPeekCounter[offset];
+      access.romPokeCounter = &myRomPokeCounter[offset];
     }
     else
     {
-      const uInt16 ramOffset = addr & 0x7FF;
+      const uInt16 ramOffset = addr & 0x7FFU;
       const uInt16 offset    = myBankOffset + ramOffset;
       access.directPeekBase  = &myRAM[ramOffset];
       access.romAccessBase   = &myRomAccessBase[offset];
-      access.romPeekCounter  = &myRomAccessCounter[offset];
-      access.romPokeCounter  = &myRomAccessCounter[offset + myAccessSize];
+      access.romCodePeekCounter = &myRomCodePeekCounter[offset];
+      access.romDataPeekCounter = &myRomDataPeekCounter[offset];
+      access.romPokeCounter = &myRomPokeCounter[offset];
     }
 
-    access.directPokeBase = ((mySWCHA & 0x30) == 0x20)
-      ? &myRAM[addr & 0x7FF]
+    access.directPokeBase = ((mySWCHA & 0x30U) == 0x20)
+      ? &myRAM[addr & 0x7FFU]
       : nullptr;
 
     mySystem->setPageAccess(addr, access);
@@ -174,7 +190,7 @@ bool CartridgeCM::bank(uInt16 bank, uInt16)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt16 CartridgeCM::getBank(uInt16) const
 {
-  return myBankOffset >> 12;
+  return myBankOffset >> 12U;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -188,20 +204,29 @@ uInt16 CartridgeCM::romBankCount() const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool CartridgeCM::patch(uInt16 address, uInt8 value)
+Cartridge::AddressWindows CartridgeCM::addressWindows() const
 {
-  if((mySWCHA & 0x30) == 0x20)
-    myRAM[address & 0x7FF] = value;
-  else
-    myImage[myBankOffset + address] = value;
+  using enum WindowSource;
+  AddressWindows windows{{0x1000, 0x800, PROGRAM, myBankOffset, true, false}};
 
-  return myBankChanged = true;
+  // See bank() for the bits which control the upper 2K
+  if(mySWCHA & 0x10U)
+    windows.push_back({0x1800, 0x800, PROGRAM, myBankOffset + 0x800U, true, false});
+  else
+    windows.push_back({0x1800, 0x800, RAM, 0, true, (mySWCHA & 0x20U) != 0});
+
+  return windows;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-ByteSpan CartridgeCM::getImage() const
+bool CartridgeCM::patch(uInt16 address, uInt8 value)
 {
-  return myImage;
+  if((mySWCHA & 0x30U) == 0x20)
+    myRAM[address & 0x7FFU] = value;
+  else
+    myImage[myBankOffset + (address & 0x0FFFU)] = value;
+
+  return myBankChanged = true;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -241,7 +266,7 @@ bool CartridgeCM::load(Serializer& in)
   }
 
   // Remember what bank we were in
-  bank(myBankOffset >> 12);
+  bank(myBankOffset >> 12U);
 
   return true;
 }

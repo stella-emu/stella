@@ -165,6 +165,15 @@ class CartridgeCTY : public Cartridge
     */
     uInt16 romBankCount() const override;
 
+    bool supportsSaveDisassembly() const override { return true; }
+
+    /**
+      Get what is currently mapped into the cart's address space.
+
+      @return  The windows, sorted by address, without gaps or overlaps
+    */
+    AddressWindows addressWindows() const override;
+
     /**
       Patch the cartridge ROM.
 
@@ -173,13 +182,6 @@ class CartridgeCTY : public Cartridge
       @return    Success or failure of the patch operation
     */
     bool patch(uInt16 address, uInt8 value) override;
-
-    /**
-      Access the internal ROM image for this cartridge.
-
-      @return  A const span to the internal ROM image data
-    */
-    ByteSpan getImage() const override;
 
     /**
       Save the current state of this cart to the given Serializer.
@@ -217,9 +219,9 @@ class CartridgeCTY : public Cartridge
       of the cart.
     */
     CartDebugWidget* debugWidget(GuiObject* boss, const GUI::Font& lfont,
-        const GUI::Font& nfont, int x, int y, int w, int h) override
+        const GUI::Font& nfont) override
     {
-      return new CartridgeCTYWidget(boss, lfont, nfont, x, y, w, h, *this);
+      return new CartridgeCTYWidget(boss, lfont, nfont, *this);
     }
   #endif
 
@@ -230,6 +232,7 @@ class CartridgeCTY : public Cartridge
       @return The byte at the specified address
     */
     uInt8 peek(uInt16 address) override;
+    uInt8 peekOob(uInt16 address) override;
 
     /**
       Change the byte at the specified address to the given value
@@ -239,6 +242,7 @@ class CartridgeCTY : public Cartridge
       @return  True if the poke changed the device address space, else false
     */
     bool poke(uInt16 address, uInt8 value) override;
+    bool pokeOob(uInt16 address, uInt8 value) override;
 
   private:
     /**
@@ -267,11 +271,11 @@ class CartridgeCTY : public Cartridge
     void updateTune();
 
   private:
-    // The 32K ROM image of the cartridge
-    std::array<uInt8, 32_KB> myImage{};
+    // The 32K ROM image of the cartridge, followed by 28K of music
+    std::array<uInt8, 60_KB> myImage{};
 
-    // The 28K ROM image of the music
-    std::array<uInt8, 28_KB> myTuneData{};
+    // Subspan into myImage for the 28K of music
+    ByteSpan myTuneData;
 
     // The 64 bytes of RAM accessible at $1000 - $1080
     std::array<uInt8, 64> myRAM{};
@@ -300,7 +304,7 @@ class CartridgeCTY : public Cartridge
     // The random number generator register
     uInt32 myRandomNumber{0x2B435044};
 
-    // The time after which the first request of a load/save operation
+    // The time (in CPU cycles) after which the first request of a load/save operation
     // will actually be completed
     // Due to Harmony EEPROM constraints, a read/write isn't instantaneous,
     // so we need to emulate the delay as well

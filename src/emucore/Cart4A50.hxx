@@ -82,6 +82,13 @@ class Cartridge4A50 : public Cartridge
     void install(System& system) override;
 
     /**
+      Get what is currently mapped into the cart's address space.
+
+      @return  The windows, sorted by address, without gaps or overlaps
+    */
+    AddressWindows addressWindows() const override;
+
+    /**
       Patch the cartridge ROM.
 
       @param address  The ROM address to patch
@@ -89,13 +96,6 @@ class Cartridge4A50 : public Cartridge
       @return    Success or failure of the patch operation
     */
     bool patch(uInt16 address, uInt8 value) override;
-
-    /**
-      Access the internal ROM image for this cartridge.
-
-      @return  A const span to the internal ROM image data
-    */
-    ByteSpan getImage() const override;
 
     /**
       Save the current state of this cart to the given Serializer.
@@ -120,15 +120,31 @@ class Cartridge4A50 : public Cartridge
     */
     string name() const override { return "Cartridge4A50"; }
 
+    /**
+      Query the internal RAM size of the cart.
+
+      @return The internal RAM size
+    */
+    uInt32 internalRamSize() const override { return U32(32_KB); }
+
   #ifdef DEBUGGER_SUPPORT
+    /**
+      Get the address (without mirrors) of a byte which isn't mapped currently.
+
+      @param source  Either PROGRAM or RAM
+      @param offset  The offset within the source
+      @return  The read/write addresses; not valid if there are none or several
+    */
+    Common::RwAddress unmappedAddress(WindowSource source, uInt32 offset) const override;
+
     /**
       Get debugger widget responsible for accessing the inner workings
       of the cart.
     */
     CartDebugWidget* debugWidget(GuiObject* boss, const GUI::Font& lfont,
-        const GUI::Font& nfont, int x, int y, int w, int h) override
+        const GUI::Font& nfont) override
     {
-      return new Cartridge4A50Widget(boss, lfont, nfont, x, y, w, h, *this);
+      return new Cartridge4A50Widget(boss, lfont, nfont, *this);
     }
 
     /**
@@ -136,14 +152,29 @@ class Cartridge4A50 : public Cartridge
 
       @param address  The address to query
     */
-    Device::AccessFlags getAccessFlags(uInt16 address) const override;
+    Device::AccessType getAccessFlags(uInt16 address) const override;
     /**
       Change the given address to use the given access flags.
 
       @param address  The address to modify
       @param flags    A bitfield of AccessType directives for the given address
     */
-    void setAccessFlags(uInt16 address, Device::AccessFlags flags) override;
+    void setAccessFlags(uInt16 address, Device::AccessType flags) override;
+
+    /**
+      Increase the given address's access counter.
+
+      @param address The address to modify
+      @param flag    One flag indicating the kind of access (e.g. CODE, DATA, WRITE)
+    */
+    void increaseAccessCounter(uInt16 address, AccessType flag = NONE) override;
+
+    /**
+      Get cartridge RAM contents for direct external access
+
+      @return  Mutable span over RAM array.
+    */
+    ByteSpan getRAM() override { return myRAM; }
   #endif
 
   public:
@@ -153,6 +184,7 @@ class Cartridge4A50 : public Cartridge
       @return The byte at the specified address
     */
     uInt8 peek(uInt16 address) override;
+    uInt8 peekOob(uInt16 address) override;
 
     /**
       Change the byte at the specified address to the given value
@@ -162,6 +194,7 @@ class Cartridge4A50 : public Cartridge
       @return  True if the poke changed the device address space, else false
     */
     bool poke(uInt16 address, uInt8 value) override;
+    bool pokeOob(uInt16 address, uInt8 value) override;
 
   private:
     /**
@@ -170,41 +203,60 @@ class Cartridge4A50 : public Cartridge
     void checkBankSwitch(uInt16 address, uInt8 value);
 
     /**
+      Access the cart's own address space, without checking the hotspots.
+      Returns the ROM/RAM contents, or whether RAM was written.
+    */
+    uInt8 readCart(uInt16 address) const;
+    bool writeCart(uInt16 address, uInt8 value);
+
+    // Smaller images are duplicated to fill 128K
+    uInt32 imageSize() const {
+      return U32(std::clamp(std::bit_floor(mySize), 32_KB, 128_KB));
+    }
+
+  #ifdef DEBUGGER_SUPPORT
+    /**
+      Get the index of the access flags and counters for an address in ROM space
+    */
+    uInt32 accessIndex(uInt16 address) const;
+  #endif
+
+    /**
       Methods to perform all the ways that banks can be switched
     */
     void bankROMLower(uInt16 value) {
       myIsRomLow = true;
-      mySliceLow = value << 11;
+      mySliceLow = value << 11U;
       myBankChanged = true;
     }
 
     void bankRAMLower(uInt16 value) {
       myIsRomLow = false;
-      mySliceLow = value << 11;
+      mySliceLow = value << 11U;
       myBankChanged = true;
     }
 
     void bankROMMiddle(uInt16 value) {
       myIsRomMiddle = true;
-      mySliceMiddle = value << 11;
+      mySliceMiddle = value << 11U;
       myBankChanged = true;
     }
 
     void bankRAMMiddle(uInt16 value) {
       myIsRomMiddle = false;
-      mySliceMiddle = value << 11;
+      mySliceMiddle = value << 11U;
       myBankChanged = true;
     }
 
     void bankROMHigh(uInt16 value) {
       myIsRomHigh = true;
-      mySliceHigh = value << 8;
+      mySliceHigh = value << 8U;
       myBankChanged = true;
     }
 
     void bankRAMHigh(uInt16 value) {
       myIsRomHigh = false;
-      mySliceHigh = value << 8;
+      mySliceHigh = value << 8U;
       myBankChanged = true;
     }
 
@@ -223,10 +275,11 @@ class Cartridge4A50 : public Cartridge
     uInt16 mySliceMiddle{0};  // index pointer for $1800-$1dff slice
     uInt16 mySliceHigh{0};    // index pointer for $1e00-$1eff slice
 
-    // Indicates whether the given slice is mapped to ROM or RAM
-    bool myIsRomLow{true};    // true = ROM -- false = RAM at $1000-$17ff
-    bool myIsRomMiddle{true}; // true = ROM -- false = RAM at $1800-$1dff
-    bool myIsRomHigh{true};   // true = ROM -- false = RAM at $1e00-$1eFF
+    // Indicates whether the given slice is mapped to ROM (true) or RAM (false):
+    // $1000-$17ff, $1800-$1dff and $1e00-$1eff
+    bool myIsRomLow{true};
+    bool myIsRomMiddle{true};
+    bool myIsRomHigh{true};
 
     // The previous address and data values (from peek and poke)
     uInt16 myLastAddress{0};

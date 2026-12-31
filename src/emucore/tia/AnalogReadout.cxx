@@ -44,7 +44,7 @@ void AnalogReadout::vblank(uInt8 value, uInt64 timestamp)
 
   const bool oldIsDumped = myIsDumped;
 
-  if (value & 0x80) {
+  if (value & 0x80U) {
     myIsDumped = true;
   } else if (oldIsDumped) {
     myIsDumped = false;
@@ -59,6 +59,14 @@ uInt8 AnalogReadout::inpt(uInt64 timestamp)
   updateCharge(timestamp);
 
   const bool state = myIsDumped ? false : myU > myUThresh;
+
+  return state ? 0x80 : 0;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 AnalogReadout::inptOob(uInt64 timestamp) const
+{
+  const bool state = myIsDumped ? false : chargeAt(timestamp) > myUThresh;
 
   return state ? 0x80 : 0;
 }
@@ -91,34 +99,34 @@ void AnalogReadout::setConsoleTiming(ConsoleTiming consoleTiming)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+double AnalogReadout::chargeAt(uInt64 timestamp) const
+{
+  if (myIsDumped)
+    return myU * exp(-DBL(timestamp - myTimestamp) / R_DUMP / C /
+           myClockFreq);
+
+  switch (myConnection.type) {
+    case ConnectionType::vcc:
+      return U_SUPP * (1 - (1 - myU / U_SUPP) *
+        exp(-DBL(timestamp - myTimestamp) /
+            (myConnection.resistance + R0) / C / myClockFreq));
+
+    case ConnectionType::ground:
+      return myU * exp(-DBL(timestamp - myTimestamp) /
+          (myConnection.resistance + R0) / C / myClockFreq);
+
+    case ConnectionType::disconnected:
+      return myU;
+
+    default:
+      throw std::runtime_error("unreachable");
+  }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void AnalogReadout::updateCharge(uInt64 timestamp)
 {
-  if (myIsDumped) {
-    myU *= exp(-static_cast<double>(timestamp - myTimestamp) / R_DUMP / C /
-           myClockFreq);
-  } else {
-    switch (myConnection.type) {
-      case ConnectionType::vcc:
-        myU = U_SUPP * (1 - (1 - myU / U_SUPP) *
-          exp(-static_cast<double>(timestamp - myTimestamp) /
-              (myConnection.resistance + R0) / C / myClockFreq));
-
-        break;
-
-      case ConnectionType::ground:
-        myU *= exp(-static_cast<double>(timestamp - myTimestamp) /
-            (myConnection.resistance + R0) / C / myClockFreq);
-
-        break;
-
-      case ConnectionType::disconnected:
-        break;
-
-      default:
-        throw std::runtime_error("unreachable");
-    }
-  }
-
+  myU = chargeAt(timestamp);
   myTimestamp = timestamp;
 }
 
@@ -133,7 +141,7 @@ bool AnalogReadout::save(Serializer& out) const
     myConnection.save(out);
     out.putLong(myTimestamp);
 
-    out.putInt(static_cast<int>(myConsoleTiming));
+    out.putInt(std::to_underlying(myConsoleTiming));
     out.putDouble(myClockFreq);
 
     out.putBool(myIsDumped);
@@ -177,7 +185,7 @@ bool AnalogReadout::Connection::save(Serializer& out) const
 {
   try
   {
-    out.putInt(static_cast<uInt8>(type));
+    out.putInt(std::to_underlying(type));
     out.putInt(resistance);
   }
   catch(...)
@@ -194,7 +202,13 @@ bool AnalogReadout::Connection::load(Serializer& in)
 {
   try
   {
-    type = static_cast<ConnectionType>(in.getInt());
+    const uInt32 t = in.getInt();
+    // Reject a corrupt save state before an out-of-range type can reach
+    // updateCharge()'s switch, whose default case throws with nothing to
+    // catch it once emulation is under way
+    if(t > U32(ConnectionType::disconnected))
+      return false;
+    type = static_cast<ConnectionType>(t);
     resistance = in.getInt();
   }
   catch(...)

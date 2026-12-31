@@ -48,3 +48,5 @@ a.out
 *.sqlite3
 *.bak
 debian/files
+.cache/*
+SDL3.xcframework

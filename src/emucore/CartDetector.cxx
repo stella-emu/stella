@@ -176,6 +176,10 @@ Bankswitch::Type CartDetector::autodetectType(ByteSpan image)
     else if(isProbably3E(image))     type = Bankswitch::Type::_3E;
     else if(isProbably3F(image))     type = Bankswitch::Type::_3F;
   }
+  else if(image.size() > 512_KB && isProbablyTVBoy(image))
+  {
+    type = Bankswitch::Type::TVBOY;
+  }
   else  // what else can we do?
   {
     if(     isProbably3EX(image))  type = Bankswitch::Type::_3EX;
@@ -340,8 +344,8 @@ bool CartDetector::isProbably4A50(ByteSpan image)
   // The target address is derived from ROM bytes, so bound it against the
   // image size to avoid reading past the end of a crafted image
   const size_t target = image[0xfffd] * 256 + image[0xfffc];
-  if(((image[0xfffd] & 0x1f) == 0x1f) && (target + 2 < image.size()) &&
-      (image[target] == 0x0c) && ((image[target + 2] & 0xfe) == 0x6e))
+  if(((image[0xfffd] & 0x1fU) == 0x1f) && (target + 2 < image.size()) &&
+      (image[target] == 0x0c) && ((image[target + 2] & 0xfeU) == 0x6e))
     return true;
 
   return false;
@@ -365,10 +369,12 @@ bool CartDetector::isProbablyBF(ByteSpan image, Bankswitch::Type& type)
 {
   // BF carts store strings 'BFBF' and 'BFSC' starting at address $FFF8
   // This signature is attributed to "RevEng" of AtariAge
+  // Also accept the NUL-padded mapper name
   static constexpr std::array<uInt8, 4> bf   = { 'B', 'F', 'B', 'F' };
+  static constexpr std::array<uInt8, 4> bf00 = { 'B', 'F', 0, 0 };
   static constexpr std::array<uInt8, 4> bfsc = { 'B', 'F', 'S', 'C' };
   const auto tail = image.last(8);
-  if(searchForBytes(tail, bf))
+  if(searchForBytes(tail, bf) || searchForBytes(tail, bf00))
   {
     type = Bankswitch::Type::BF;
     return true;
@@ -440,10 +446,12 @@ bool CartDetector::isProbablyDF(ByteSpan image, Bankswitch::Type& type)
 {
   // DF carts store strings 'DFDF' and 'DFSC' starting at address $FFF8
   // This signature is attributed to "RevEng" of AtariAge
+  // Also accept the NUL-padded mapper name
   static constexpr std::array<uInt8, 4> df   = { 'D', 'F', 'D', 'F' };
+  static constexpr std::array<uInt8, 4> df00 = { 'D', 'F', 0, 0 };
   static constexpr std::array<uInt8, 4> dfsc = { 'D', 'F', 'S', 'C' };
   const auto tail = image.last(8);
-  if(searchForBytes(tail, df))
+  if(searchForBytes(tail, df) || searchForBytes(tail, df00))
   {
     type = Bankswitch::Type::DF;
     return true;
@@ -535,10 +543,12 @@ bool CartDetector::isProbablyEF(ByteSpan image, Bankswitch::Type& type)
 {
   // Newer EF carts store strings 'EFEF' and 'EFSC' starting at address $FFF8
   // This signature is attributed to "RevEng" of AtariAge
+  // Also accept the NUL-padded mapper name
   static constexpr std::array<uInt8, 4> efef = { 'E', 'F', 'E', 'F' };
+  static constexpr std::array<uInt8, 4> ef00 = { 'E', 'F', 0, 0 };
   static constexpr std::array<uInt8, 4> efsc = { 'E', 'F', 'S', 'C' };
   const auto tail = image.last(8);
-  if(searchForBytes(tail, efef))
+  if(searchForBytes(tail, efef) || searchForBytes(tail, ef00))
   {
     type = Bankswitch::Type::EF;
     return true;
@@ -580,6 +590,11 @@ bool CartDetector::isProbablyEFF(ByteSpan image)
   if(searchForBytes(image.last(8), effb))
     return true;
 
+  // Also accept the NUL-padded mapper name
+  static constexpr std::array<uInt8, 4> eff0 = { 'E', 'F', 'F', 0 };
+  if(searchForBytes(image.last(8), eff0))
+    return true;
+
   // Otherwise, EFF cart bankswitching switches banks by accessing
   // addresses 0xFE0 to 0xFEF, usually with a NOP, as well as the 0xFF0
   // to 0xFF3 for save-to-cart and read from 0xFF4 (for the EEPROM).
@@ -602,7 +617,7 @@ bool CartDetector::isProbablyFA2(ByteSpan image)
   // file sizes
 
   // 32K version has all zeros in 29K-32K area
-  for(size_t i = 29_KB; i < 32_KB; ++i)
+  for(auto i = 29_KB; i < 32_KB; ++i)
     if(image[i] != 0)
       return false;
 
@@ -713,7 +728,8 @@ bool CartDetector::isProbablySB(ByteSpan image)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartDetector::isProbablyTVBoy(ByteSpan image)
 {
-  // TV Boy cart bankswitching switches banks by accessing addresses 0x1800..$187F
+  // TV Boy cart bankswitching switches banks by accessing addresses $1800..$187F
+  // (or $1800..$18FF for the 208-in-1)
   static constexpr std::array<uInt8, 5> sig = { 0x91, 0x82, 0x6c, 0xfc, 0xff };  // STA ($82),Y; JMP ($FFFC)
   return searchForBytes(image, sig);
 }
@@ -724,19 +740,21 @@ bool CartDetector::isProbablyUA(ByteSpan image)
   // UA cart bankswitching switches to bank 1 by accessing address 0x240
   // using 'STA $240' or 'LDA $240'.
   // Brazilian (Digivision) cart bankswitching switches to bank 1 by accessing
-  // address 0x2C0 using 'BIT $2C0', 'STA $2C0', 'LDA $2C0' or 'BIT $FB0'
-  static constexpr BSPF::array2D<uInt8, 7, 3> signature = {{
+  // address 0x2C0 using 'BIT $2C0', 'STA $2C0', 'LDA $2C0' or 'BIT $FB0'.
+  // 'BIT $FB0' must appear twice, since 'CPX #44; BCS +15' has the same bytes
+  static constexpr BSPF::array2D<uInt8, 6, 3> signature = {{
     { 0x8D, 0x40, 0x02 },  // STA $240 (Funky Fish, Pleiades)
     { 0xAD, 0x40, 0x02 },  // LDA $240 (???)
     { 0xBD, 0x1F, 0x02 },  // LDA $21F,X (Gingerbread Man)
     { 0x2C, 0xC0, 0x02 },  // BIT $2C0 (Time Pilot)
     { 0x8D, 0xC0, 0x02 },  // STA $2C0 (Fathom, Vanguard)
-    { 0xAD, 0xC0, 0x02 },  // LDA $2C0 (Mickey)
-    { 0x2C, 0xB0, 0x0F }   // BIT $FB0 (Digivision Beamrider)
+    { 0xAD, 0xC0, 0x02 }   // LDA $2C0 (Mickey)
   }};
+  // BIT $FB0 (Digivision Beamrider)
+  static constexpr std::array<uInt8, 3> bitFB0 = { 0x2C, 0xB0, 0x0F };
   return std::ranges::any_of(signature, [&](const auto& sig) {
     return searchForBytes(image, sig);
-  });
+  }) || searchForBytes(image, bitFB0, 2);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

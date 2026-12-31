@@ -104,12 +104,18 @@ class KeyMap
 
     bool& enableMod() { return myModEnabled;  }
 
+    using MapEntry = std::pair<Mapping, Event::Type>;
+    using MapEntries = std::vector<MapEntry>;
+
+    /** Get and restore the mappings of all modes */
+    const MapEntries& entries() const { return myMap; }
+    void setEntries(const MapEntries& entries) { myMap = entries; }
+
   private:
     // myMap must always be kept sorted by Mapping::operator<.
     // Mapping constructors normalise modifiers, ensuring operator== and
     // operator< are consistent for binary search.
-    using MapEntry = std::pair<Mapping, Event::Type>;
-    std::vector<MapEntry> myMap;
+    MapEntries myMap;
 
     // Indicates whether the key-combos tied to a modifier key are
     // being used or not (e.g. Ctrl by default is the fire button,

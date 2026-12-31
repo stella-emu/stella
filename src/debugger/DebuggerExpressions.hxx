@@ -40,7 +40,7 @@ class BinAndExpression : public Expression
     BinAndExpression(unique_ptr<Expression> left, unique_ptr<Expression> right)
       : Expression(std::move(left), std::move(right)) { }
     Int32 evaluate() const override
-      { return myLHS->evaluate() & myRHS->evaluate(); }
+      { return U32(myLHS->evaluate()) & U32(myRHS->evaluate()); }
 };
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -50,7 +50,7 @@ class BinNotExpression : public Expression
     explicit BinNotExpression(unique_ptr<Expression> left)
       : Expression(std::move(left)) { }
     Int32 evaluate() const override
-      { return ~(myLHS->evaluate()); }
+      { return ~U32(myLHS->evaluate()); }
 };
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -60,7 +60,7 @@ class BinOrExpression : public Expression
     BinOrExpression(unique_ptr<Expression> left, unique_ptr<Expression> right)
       : Expression(std::move(left), std::move(right)) { }
     Int32 evaluate() const override
-      { return myLHS->evaluate() | myRHS->evaluate(); }
+      { return U32(myLHS->evaluate()) | U32(myRHS->evaluate()); }
 };
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -70,7 +70,7 @@ class BinXorExpression : public Expression
     BinXorExpression(unique_ptr<Expression> left, unique_ptr<Expression> right)
       : Expression(std::move(left), std::move(right)) { }
     Int32 evaluate() const override
-      { return myLHS->evaluate() ^ myRHS->evaluate(); }
+      { return U32(myLHS->evaluate()) ^ U32(myRHS->evaluate()); }
 };
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -142,24 +142,24 @@ class EqualsExpression : public Expression
 class EquateExpression : public Expression
 {
   public:
-    explicit EquateExpression(string_view label) : myLabel{label} { }
+    explicit EquateExpression(string_view label) : myLbl{label} { }
     Int32 evaluate() const override
-      { return Debugger::debugger().cartDebug().getAddress(myLabel); }
+      { return Debugger::debugger().cartDebug().getAddress(myLbl); }
 
   private:
-    string myLabel;
+    string myLbl;
 };
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 class FunctionExpression : public Expression
 {
   public:
-    explicit FunctionExpression(string_view label) : myLabel{label} { }
+    explicit FunctionExpression(string_view label) : myLbl{label} { }
     Int32 evaluate() const override
-      { return Debugger::debugger().getFunction(myLabel).evaluate(); }
+      { return Debugger::debugger().getFunction(myLbl).evaluate(); }
 
   private:
-    string myLabel;
+    string myLbl;
 };
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -189,7 +189,7 @@ class HiByteExpression : public Expression
     explicit HiByteExpression(unique_ptr<Expression> left)
       : Expression(std::move(left)) { }
     Int32 evaluate() const override
-      { return 0xff & (myLHS->evaluate() >> 8); }
+      { return 0xffU & (U32(myLHS->evaluate()) >> 8U); }
 };
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -219,7 +219,7 @@ class LoByteExpression : public Expression
     explicit LoByteExpression(unique_ptr<Expression> left)
       : Expression(std::move(left)) { }
     Int32 evaluate() const override
-      { return 0xff & myLHS->evaluate(); }
+      { return 0xffU & U32(myLHS->evaluate()); }
 };
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -239,7 +239,7 @@ class LogNotExpression : public Expression
     explicit LogNotExpression(unique_ptr<Expression> left)
       : Expression(std::move(left)) { }
     Int32 evaluate() const override
-      { return !(myLHS->evaluate()); }
+      { return !myLHS->evaluate(); }
 };
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -323,7 +323,11 @@ class ShiftLeftExpression : public Expression
     ShiftLeftExpression(unique_ptr<Expression> left, unique_ptr<Expression> right)
       : Expression(std::move(left), std::move(right)) { }
     Int32 evaluate() const override
-      { return myLHS->evaluate() << myRHS->evaluate(); }
+    {
+      // Shifting by the operand's width or more is undefined
+      const uInt32 shift = myRHS->evaluate();
+      return shift < 32 ? U32(myLHS->evaluate()) << shift : 0;
+    }
 };
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -332,8 +336,15 @@ class ShiftRightExpression : public Expression
   public:
     ShiftRightExpression(unique_ptr<Expression> left, unique_ptr<Expression> right)
       : Expression(std::move(left), std::move(right)) { }
+    // must stay a signed arithmetic shift: user expressions expect sign-preserving
+    // >> for negative values, unlike the fixed-shift byte extractors above
     Int32 evaluate() const override
-      { return myLHS->evaluate() >> myRHS->evaluate(); }
+    {
+      // Shifting by the operand's width or more is undefined
+      const uInt32 shift = std::min(U32(myRHS->evaluate()), 31U);
+      // NOLINTNEXTLINE(bugprone-signed-bitwise)
+      return myLHS->evaluate() >> shift;
+    }
 };
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -369,7 +380,7 @@ class UnaryMinusExpression : public Expression
     explicit UnaryMinusExpression(unique_ptr<Expression> left)
       : Expression(std::move(left)) { }
     Int32 evaluate() const override
-      { return -(myLHS->evaluate()); }
+      { return -myLHS->evaluate(); }
 };
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

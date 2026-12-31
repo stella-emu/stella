@@ -162,6 +162,13 @@ class CartridgeCM : public Cartridge
     uInt16 romBankCount() const override;
 
     /**
+      Get what is currently mapped into the cart's address space.
+
+      @return  The windows, sorted by address, without gaps or overlaps
+    */
+    AddressWindows addressWindows() const override;
+
+    /**
       Patch the cartridge ROM.
 
       @param address  The ROM address to patch
@@ -169,13 +176,6 @@ class CartridgeCM : public Cartridge
       @return    Success or failure of the patch operation
     */
     bool patch(uInt16 address, uInt8 value) override;
-
-    /**
-      Access the internal ROM image for this cartridge.
-
-      @return  A const span to the internal ROM image data
-    */
-    ByteSpan getImage() const override;
 
     /**
       Save the current state of this cart to the given Serializer.
@@ -200,15 +200,17 @@ class CartridgeCM : public Cartridge
     */
     string name() const override { return "CartridgeCM"; }
 
+    bool supportsSaveDisassembly() const override { return true; }
+
   #ifdef DEBUGGER_SUPPORT
     /**
       Get debugger widget responsible for accessing the inner workings
       of the cart.
     */
     CartDebugWidget* debugWidget(GuiObject* boss, const GUI::Font& lfont,
-        const GUI::Font& nfont, int x, int y, int w, int h) override
+        const GUI::Font& nfont) override
     {
-      return new CartridgeCMWidget(boss, lfont, nfont, x, y, w, h, *this);
+      return new CartridgeCMWidget(boss, lfont, nfont, *this);
     }
   #endif
 
@@ -219,6 +221,7 @@ class CartridgeCM : public Cartridge
       @return The byte at the specified address
     */
     uInt8 peek(uInt16 address) override;
+    uInt8 peekOob(uInt16 address) override;
 
     /**
       Change the byte at the specified address to the given value
@@ -240,6 +243,10 @@ class CartridgeCM : public Cartridge
       @return The column referenced by SWCHA D6 and D5
     */
     uInt8 column() const;
+
+  private:
+    // Inject the cassette audio bit into a SWCHA read
+    uInt8 injectCassette(uInt16 address, uInt8 value) const;
 
   private:
     // The CompuMate device which interacts with this cartridge

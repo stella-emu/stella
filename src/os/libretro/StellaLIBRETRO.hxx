@@ -30,6 +30,7 @@
 #include "EventHandler.hxx"
 #include "M6532.hxx"
 #include "Paddles.hxx"
+#include "Serializer.hxx"
 #include "System.hxx"
 #include "TIA.hxx"
 #include "TIASurface.hxx"
@@ -62,7 +63,7 @@ class StellaLIBRETRO
     const void*  getROM() const { return rom_image.data(); }
     uInt32 getROMSize() const { return rom_size; }
     static constexpr uInt32 getROMMax() {
-      return static_cast<uInt32>(Cartridge::maxSize());
+      return U32(Cartridge::maxSize());
     }
 
     uInt8* getRAM() {
@@ -70,7 +71,9 @@ class StellaLIBRETRO
     }
     static constexpr uInt32 getRAMSize() { return 128; }
 
-    size_t getStateSize() const;
+    // Fixed for the loaded ROM, as libretro requires: a port change or the
+    // AtariVox speech buffer must never outgrow the frontend's state buffer
+    size_t getStateSize() const { return state_size; }
 
     bool   getConsoleNTSC() const { return console_timing == ConsoleTiming::ntsc; }
 
@@ -105,7 +108,8 @@ class StellaLIBRETRO
     }
 
     const Common::Rect& getImageRect() const {
-      return myOSystem->frameBuffer().imageRect();
+      FrameBuffer& fb = myOSystem->frameBuffer();
+      return fb.imageRect(fb.primaryWindow());
     }
 
     float  getAudioRate() const {
@@ -143,6 +147,16 @@ class StellaLIBRETRO
     }
 
     bool isSystemReady() const { return system_ready; }
+
+    // Plug a controller type into the jack a libretro port drives; Unknown
+    // restores the ROM's own controller.  Returns the type plugged in.
+    Controller::Type setController(Controller::Jack jack, Controller::Type type);
+
+    // The type of the controller reading a jack's inputs (with swapped ports,
+    // it sits in the other jack)
+    Controller::Type getControllerType(Controller::Jack jack) const {
+      return myOSystem->console().controllerFor(jack).type();
+    }
 
     Controller::Type getLeftControllerType() const {
       return myOSystem->console().leftController().type();
@@ -186,7 +200,17 @@ class StellaLIBRETRO
 
     ConsoleTiming console_timing{ConsoleTiming::ntsc};
 
-    mutable uInt32* render_surface{nullptr};
+    // Each jack's controller from the ROM's properties, before any override
+    std::array<Controller::Type, 2> rom_controller{};
+
+    // Room for the largest controller state in each jack; a QuadTari holding
+    // two AtariVoxes with full speech buffers needs about 600 bytes
+    static constexpr size_t CONTROLLER_STATE_ROOM = 2 * 1024;
+    size_t state_size{0};
+
+    // Reused by every save and load, so runahead doesn't allocate each frame
+    mutable Serializer state_buffer;
+
     uInt32 render_width{0}, render_height{0};
 
     bool video_ready{false};

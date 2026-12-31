@@ -30,7 +30,9 @@
 #include "FBSurfaceSDL.hxx"
 #include "FBBackendSDL.hxx"
 
-#ifndef BSPF_MACOS
+#ifdef BSPF_MACOS
+  #include "MacOSUtils.hxx"
+#else
   #include "stella_icon.hxx"
 #endif
 
@@ -42,12 +44,22 @@ FBBackendSDL::FBBackendSDL(OSystem& osystem)
 
   // Initialize SDL context
   SDL_SetHint("SDL_WINDOWS_DPI_AWARENESS", "unaware");
+  // X11 _NET_WM_SYNC_REQUEST: the WM waits for our frame before advancing an
+  // interactive resize, so a left/top edge drag cannot outrun the contents.
+  // Named literally, since SDL_HINT_VIDEO_X11_ENABLE_XSYNC_EXT only exists
+  // from SDL 3.4.10
+  SDL_SetHint("SDL_VIDEO_X11_ENABLE_XSYNC_EXT", "1");
   if(!SDL_InitSubSystem(SDL_INIT_VIDEO))
   {
     throw std::runtime_error(
       std::format("ERROR: Couldn't initialize SDL: {}", SDL_GetError()));
   }
   Logger::debug("FBBackendSDL::FBBackendSDL SDL_Init()");
+
+  // Resolve the live-resize facts now: this runs before any other subsystem
+  // (see the note in OSystem::create), and X11 and Wayland disagree
+  LiveResize::initialize(SDL_GetCurrentVideoDriver());
+  Logger::debug(LiveResize::describe());
 
   // We need a pixel format for palette value calculations
   // It's done this way (vs directly accessing a FBSurfaceSDL object)
@@ -84,7 +96,7 @@ void FBBackendSDL::queryHardware(std::unordered_map<uInt32, Common::Size>& fulls
   SDL_DisplayID* displays = SDL_GetDisplays(&count);
   if(!displays || count == 0)
     return;
-  myNumDisplays = static_cast<uInt32>(count);
+  myNumDisplays = U32(count);
 
   // Get the maximum fullscreen and windowed desktop resolutions
   for(uInt32 i = 0; i < myNumDisplays; ++i)
@@ -150,6 +162,8 @@ void FBBackendSDL::queryHardware(std::unordered_map<uInt32, Common::Size>& fulls
     { "gpu",        "GPU"         },
     { "software",   "Software"    }
   }};
+
+  VarList::push_back(renderers, "Auto", "auto");
 
   const int numDrivers = SDL_GetNumRenderDrivers();
   for(int i = 0; i < numDrivers; ++i)
@@ -240,7 +254,7 @@ bool FBBackendSDL::setVideoMode(const VideoModeHandler::Mode& mode,
           y1 = std::max(y1, rect.y + rect.h);
         }
       }
-      posX = BSPF::clamp(posX, x0 - static_cast<Int32>(mode.screenS.w) + 50, x1 - 50);
+      posX = BSPF::clamp(posX, x0 - I32(mode.screenS.w) + 50, x1 - 50);
       posY = BSPF::clamp(posY, y0 + 50, y1 - 50);
     }
   }
@@ -261,17 +275,16 @@ bool FBBackendSDL::setVideoMode(const VideoModeHandler::Mode& mode,
   const bool adaptRefresh = false;
 #endif
 
-  // Don't re-create the window if its display and size hasn't changed,
-  // as it's not necessary, and causes flashing in fullscreen mode
+  // The window only needs to be recreated when the fullscreen state actually
+  // toggles (windowed <-> fullscreen), the target display changes, or the
+  // refresh rate is being adapted
   if(myWindow)
   {
     const uInt32 d = getCurrentDisplayID();
-    int w{0}, h{0};
+    const bool wasFullscreen =
+        (SDL_GetWindowFlags(myWindow) & SDL_WINDOW_FULLSCREEN) != 0;
 
-    SDL_GetWindowSize(myWindow, &w, &h);
-    if(d != displayId ||
-       std::cmp_not_equal(w, mode.screenS.w) ||
-       std::cmp_not_equal(h, mode.screenS.h) || adaptRefresh)
+    if(d != displayId || adaptRefresh || mode.fullscreen != wasFullscreen)
     {
       // Renderer has to be destroyed *before* the window gets destroyed to avoid memory leaks
       SDL_DestroyRenderer(myRenderer);
@@ -281,14 +294,34 @@ bool FBBackendSDL::setVideoMode(const VideoModeHandler::Mode& mode,
     }
   }
 
+  // A fullscreen window is never user-resizable
+  const bool resizable = myResizable && !mode.fullscreen;
+
   if(myWindow)
   {
-    // Even though window size stayed the same, the title may have changed
+    // Reuse the existing window.  In windowed mode resize it to the new mode's
+    // size (clearing any minimum left over from a resizable launcher/debugger
+    // mode first, so a smaller mode can shrink to fit; the window's owner
+    // re-applies its own minimum afterwards).  In fullscreen the window already
+    // spans the display and the fullscreen block below keeps it there, so we
+    // leave its size/position alone and let the src/dst rects resize the image.
     SDL_SetWindowTitle(myWindow, myScreenTitle.c_str());
-    SDL_SetWindowPosition(myWindow, posX, posY);
+    SDL_SetWindowResizable(myWindow, resizable);
+    if(!mode.fullscreen)
+    {
+      SDL_SetWindowMinimumSize(myWindow, 0, 0);
+      SDL_SetWindowSize(myWindow, mode.screenS.w, mode.screenS.h);
+      SDL_SetWindowPosition(myWindow, posX, posY);
+      SDL_SyncWindow(myWindow);
+    }
   }
   else
   {
+    // Windowed wants redirecting, so the compositor honours our frame-sync
+    // acks; fullscreen keeps the bypass and the WM can scan out directly
+    SDL_SetHint(SDL_HINT_VIDEO_X11_NET_WM_BYPASS_COMPOSITOR,
+                mode.fullscreen ? "1" : "0");
+
     // Re-create with new properties
     const SDL_PropertiesID props = SDL_CreateProperties();
     SDL_SetStringProperty(props, SDL_PROP_WINDOW_CREATE_TITLE_STRING,
@@ -303,6 +336,10 @@ bool FBBackendSDL::setVideoMode(const VideoModeHandler::Mode& mode,
                            true);
     SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_FULLSCREEN_BOOLEAN,
                            mode.fullscreen);
+    SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_RESIZABLE_BOOLEAN,
+                           resizable);
+    SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_HIGH_PIXEL_DENSITY_BOOLEAN, true);
+
     myWindow = SDL_CreateWindowWithProperties(props);
     SDL_DestroyProperties(props);
     if(myWindow == nullptr)
@@ -316,6 +353,16 @@ bool FBBackendSDL::setVideoMode(const VideoModeHandler::Mode& mode,
     enableTextEvents(myTextEventsEnabled);
     setWindowIcon();
   }
+
+#ifdef BSPF_MACOS
+  // SDL lets macOS take a resizable window fullscreen behind our back (green
+  // button, Ctrl-Cmd-F), leaving our fullscreen state wrong; only allow ours.
+  // SDL resets this on create and SDL_SetWindowResizable(), both just above.
+  if(!mode.fullscreen)
+    MacOSUtils::disableNativeFullscreen(SDL_GetPointerProperty(
+        SDL_GetWindowProperties(myWindow),
+        SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, nullptr));
+#endif
 
 #ifdef ADAPTABLE_REFRESH_SUPPORT
   if(adaptRefresh)
@@ -357,6 +404,7 @@ bool FBBackendSDL::setVideoMode(const VideoModeHandler::Mode& mode,
     // X11 _NET_WM_STATE notifications that incorrectly reset the fullscreen flag.
     myIsFullscreen = SDL_GetWindowFlags(myWindow) & SDL_WINDOW_FULLSCREEN;
     SDL_ShowWindow(myWindow);
+    SDL_RaiseWindow(myWindow);
     SDL_RenderPresent(myRenderer);  // commit initial blank frame for Wayland
   }
 
@@ -383,8 +431,8 @@ bool FBBackendSDL::adaptRefreshRate(SDL_DisplayID displayId,
       myOSystem.hasConsole() ? myOSystem.console().gameRefreshRate() : 0;
   // Take care of rounded refresh rates (e.g. 59.94 Hz)
   const float factor = std::min(
-      static_cast<float>(currentRefreshRate) / wantedRefreshRate,
-      static_cast<float>(currentRefreshRate) / (wantedRefreshRate - 1));
+      FLT(currentRefreshRate) / wantedRefreshRate,
+      FLT(currentRefreshRate) / (wantedRefreshRate - 1));
   // Calculate difference taking care of integer factors (e.g. 100/120)
   float bestDiff = std::abs(factor - std::round(factor)) / factor;
   int numModes = 0;
@@ -431,18 +479,28 @@ bool FBBackendSDL::createRenderer()
 {
   ASSERT_MAIN_THREAD;
 
+  // A mode change ends any interactive resize, so whatever the drag traded away
+  // must not outlive it.  Restoring here also keeps a still-suspended renderer
+  // from reading as a vsync mismatch below and forcing a needless recreation
+  endLiveResize();
+
   // A new renderer is only created when necessary:
   // - no renderer existing
   // - different renderer name
   // - different renderer vsync
-  const bool enableVSync = myOSystem.settings().getBool("vsync") &&
-                          !myOSystem.settings().getBool("turbo");
+  const bool enableVSync = vsyncWanted();
   const string& video = myOSystem.settings().getString("video");
+  // "auto" or empty defers to the platform; an empty request lets SDL choose
+  const string request{
+      (video.empty() || video == "auto") ? autoRenderer() : video};
 
   bool recreate = myRenderer == nullptr;
   if(myRenderer)
   {
-    recreate = recreate || video != SDL_GetRendererName(myRenderer);
+    // With no request, or one that already failed, whatever SDL gave us will do
+    recreate = recreate ||
+        (!request.empty() && request != myFailedRenderer &&
+         request != SDL_GetRendererName(myRenderer));
 
     const SDL_PropertiesID props = SDL_GetRendererProperties(myRenderer);
     const bool currentVSync = SDL_GetNumberProperty(props,
@@ -457,15 +515,25 @@ bool FBBackendSDL::createRenderer()
 
     // Re-create with new properties
     const SDL_PropertiesID props = SDL_CreateProperties();
-    if(!video.empty())
+    if(!request.empty())
       SDL_SetStringProperty(props, SDL_PROP_RENDERER_CREATE_NAME_STRING,
-                            video.c_str());
+                            request.c_str());
     SDL_SetNumberProperty(props, SDL_PROP_RENDERER_CREATE_PRESENT_VSYNC_NUMBER,
                           enableVSync ? 1 : 0);
     SDL_SetPointerProperty(props, SDL_PROP_RENDERER_CREATE_WINDOW_POINTER,
                            myWindow);
 
     myRenderer = SDL_CreateRendererWithProperties(props);
+    myFailedRenderer.clear();
+    if(myRenderer == nullptr && !request.empty())
+    {
+      // SDL tries only the renderer we name, so let it choose from all of them
+      Logger::error(std::format("ERROR: Unable to create '{}' renderer: {}",
+                                request, SDL_GetError()));
+      myFailedRenderer = request;
+      SDL_ClearProperty(props, SDL_PROP_RENDERER_CREATE_NAME_STRING);
+      myRenderer = SDL_CreateRendererWithProperties(props);
+    }
     SDL_DestroyProperties(props);
 
     if(myRenderer == nullptr)
@@ -476,15 +544,168 @@ bool FBBackendSDL::createRenderer()
     }
 
     detectFeatures();
-    determineDimensions();
   }
+
+  // Refresh the cached window/render dimensions on every mode change;
+  // scaleX()/scaleY() rely on these being current
+  determineDimensions();
   clear();
 
+  // Record what SDL actually gave us, which the preference does not say when
+  // it is "auto".  Temporary: persisting it would pin the renderer, defeating
+  // auto-detection on later runs.
   const char* const detectedvideo = SDL_GetRendererName(myRenderer);
   if(detectedvideo)
-    myOSystem.settings().setValue("video", detectedvideo);
+    myOSystem.settings().setValue("video.detected", detectedvideo, false);
 
   return true;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void FBBackendSDL::setWindowResizable(bool resizable)
+{
+  ASSERT_MAIN_THREAD;
+
+  myResizable = resizable;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void FBBackendSDL::setWindowMinSize(const Common::Size& minSize)
+{
+  ASSERT_MAIN_THREAD;
+
+  if(myWindow)
+    SDL_SetWindowMinimumSize(myWindow,
+        I32(minSize.w), I32(minSize.h));
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void FBBackendSDL::resizeWindow(const Common::Size& size)
+{
+  ASSERT_MAIN_THREAD;
+
+  if(myWindow)
+  {
+    SDL_SetWindowSize(myWindow, I32(size.w), I32(size.h));
+    // Wait for the window manager to apply the size (as the reuse path above does), so
+    // the resize event that re-flows us reports the settled size
+    SDL_SyncWindow(myWindow);
+  }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void FBBackendSDL::refreshDimensions()
+{
+  determineDimensions();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool FBBackendSDL::refreshPixelDensity()
+{
+  ASSERT_MAIN_THREAD;
+
+  if(myWindow == nullptr)
+    return false;
+
+  int windowW = 0, windowH = 0, pixelW = 0, pixelH = 0;
+  SDL_GetWindowSize(myWindow, &windowW, &windowH);
+  SDL_GetWindowSizeInPixels(myWindow, &pixelW, &pixelH);
+
+  // A resize changes the pixel size too, but the resize path refreshes for
+  // it (deferred while a live resize re-flows); only a pixel size change at
+  // the same window size is a density change
+  if(windowW != myWindowW || windowH != myWindowH ||
+     (pixelW == myRenderW && pixelH == myRenderH))
+    return false;
+
+  determineDimensions();
+  return true;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+string_view FBBackendSDL::autoRenderer()
+{
+#ifdef BSPF_WINDOWS
+  // SDL3 would pick Direct3D 11, whose flip-model swapchain leaves the edge
+  // opposite a dragged left/top edge uncovered during an interactive resize.
+  // D3D9 has no such gap and costs the same during emulation, so prefer it
+  // until SDL fixes D3D11
+  return "direct3d";
+#else
+  return "";
+#endif
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool FBBackendSDL::vsyncWanted() const
+{
+  return myOSystem.settings().getBool("vsync") &&
+        !myOSystem.settings().getBool("turbo");
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void FBBackendSDL::beginLiveResize()
+{
+  ASSERT_MAIN_THREAD;
+
+  // With vsync each dragged frame's present blocks a whole refresh (16.6ms vs 0.95ms),
+  // spending the step's entire budget, so vsync is suspended for the drag everywhere
+  if(!LiveResize::suspendsVsync())
+    return;
+
+  if(myRenderer && !myVSyncSuspended)
+  {
+    myVSyncSuspended = true;
+    SDL_SetRenderVSync(myRenderer, SDL_RENDERER_VSYNC_DISABLED);
+  }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void FBBackendSDL::endLiveResize()
+{
+  ASSERT_MAIN_THREAD;
+
+  if(!myVSyncSuspended)
+    return;
+
+  // Clear the flag whether or not there is a renderer to restore: a stale one
+  // would make the next beginLiveResize() think the drag is already suspended
+  // and leave vsync on for it
+  myVSyncSuspended = false;
+
+  if(myRenderer)
+    SDL_SetRenderVSync(myRenderer,
+        vsyncWanted() ? 1 : SDL_RENDERER_VSYNC_DISABLED);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void FBBackendSDL::setVSyncEnabled(bool enable)
+{
+  ASSERT_MAIN_THREAD;
+
+  if(myRenderer)
+    SDL_SetRenderVSync(myRenderer,
+        enable && vsyncWanted() ? 1 : SDL_RENDERER_VSYNC_DISABLED);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt32 FBBackendSDL::windowId() const
+{
+  return myWindow ? SDL_GetWindowID(myWindow) : 0;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void FBBackendSDL::setWindowVisible(bool visible)
+{
+  ASSERT_MAIN_THREAD;
+
+  if(myWindow == nullptr)
+    return;
+
+  if(visible)
+    SDL_ShowWindow(myWindow);
+  else
+    SDL_HideWindow(myWindow);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -539,7 +760,6 @@ void FBBackendSDL::grabMouse(bool grab)
   ASSERT_MAIN_THREAD;
 
   SDL_SetWindowMouseGrab(myWindow, grab);
-  SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE, grab ? "1" : "0");
   SDL_SetWindowRelativeMouseMode(myWindow, grab);
 }
 
@@ -630,7 +850,7 @@ const FBSurface& FBBackendSDL::compositedSurface()
   ASSERT_MAIN_THREAD;
 
   const FrameBuffer& fb = myOSystem.frameBuffer();
-  const Common::Rect& rectUnscaled = fb.imageRect();
+  const Common::Rect& rectUnscaled = FrameBuffer::imageRect(fb.primaryWindow());
   const Common::Rect rect(
     Common::Point(fb.scaleX(rectUnscaled.x()), fb.scaleY(rectUnscaled.y())),
     fb.scaleX(rectUnscaled.w()), fb.scaleY(rectUnscaled.h())
@@ -657,8 +877,7 @@ const FBSurface& FBBackendSDL::compositedSurface()
     static const std::array<uInt8, 256> gammaLUT = [] {
       std::array<uInt8, 256> lut{};
       for(int i = 0; i < 256; ++i)
-        lut[i] = static_cast<uInt8>(
-          std::lround(std::pow(i / 255.0, 1.0 / 1.35) * 255.0));
+        lut[i] = U8(std::lround(std::pow(i / 255.0, 1.0 / 1.35) * 255.0));
       return lut;
     }();
 
@@ -667,15 +886,15 @@ const FBSurface& FBBackendSDL::compositedSurface()
     const uInt32 bShift = std::countr_zero(bMask());
     const uInt32 aMask_ = aMask();
 
-    const auto w = static_cast<uInt32>(surfaceRect.w);
-    const auto h = static_cast<uInt32>(surfaceRect.h);
+    const auto w = U32(surfaceRect.w);
+    const auto h = U32(surfaceRect.h);
     const uInt32 pitch = sdlSurface->pitch / sizeof(uInt32);
     auto* pixels = static_cast<uInt32*>(sdlSurface->pixels);
 
     const auto applyGamma = [rShift, gShift, bShift, aMask_](uInt32 px) -> uInt32 {
-      const uInt8 r = gammaLUT[(px >> rShift) & 0xFF];
-      const uInt8 g = gammaLUT[(px >> gShift) & 0xFF];
-      const uInt8 b = gammaLUT[(px >> bShift) & 0xFF];
+      const uInt32 r = gammaLUT[(px >> rShift) & 0xFFU];
+      const uInt32 g = gammaLUT[(px >> gShift) & 0xFFU];
+      const uInt32 b = gammaLUT[(px >> bShift) & 0xFFU];
       return aMask_ | (r << rShift) | (g << gShift) | (b << bShift);
     };
 
@@ -741,5 +960,11 @@ void FBBackendSDL::determineDimensions()
     myRenderH = myWindowH;
   }
   else
-    SDL_GetCurrentRenderOutputSize(myRenderer, &myRenderW, &myRenderH);
+    // Deliberately not SDL_GetCurrentRenderOutputSize(): while a window is
+    // dragged on macOS that reports the size from the *previous* event, so
+    // scaleX()/scaleY() would divide the new window size by a stale one and
+    // draw every surface at the wrong scale.  The window's pixel size is
+    // always current, and with no logical presentation it is what the
+    // renderer outputs anyway.
+    SDL_GetWindowSizeInPixels(myWindow, &myRenderW, &myRenderH);
 }

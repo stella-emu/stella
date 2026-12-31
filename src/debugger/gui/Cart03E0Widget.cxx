@@ -23,8 +23,8 @@ using Common::Base;
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Cartridge03E0Widget::Cartridge03E0Widget(
   GuiObject* boss, const GUI::Font& lfont, const GUI::Font& nfont,
-  int x, int y, int w, int h, Cartridge03E0& cart)
-  : CartridgeEnhancedWidget(boss, lfont, nfont, x, y, w, h, cart)
+  Cartridge03E0& cart)
+  : CartridgeEnhancedWidget(boss, lfont, nfont, cart)
 {
   initialize();
 }
@@ -42,11 +42,11 @@ string Cartridge03E0Widget::romDescription()
   string info;
   for(int seg = 0; seg < 4; ++seg)
   {
-    const uInt16 segmentOffset = seg << 10;
+    const uInt16 segmentOffset = U32(seg) << 10U;
     info += std::format("Segment #{} accessible @ ${} - ${},\n",
       seg,
       Base::hex4(ADDR_BASE | segmentOffset),
-      Base::hex4(ADDR_BASE | (segmentOffset + 0x3FF)));
+      Base::hex4(ADDR_BASE | (U32(segmentOffset) + 0x3FF)));
     if(seg < 3)
       info += std::format("  Hotspots {} - {}\n",
         hotspotStr(0, seg, true), hotspotStr(7, seg, true));

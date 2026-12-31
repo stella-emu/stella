@@ -63,6 +63,14 @@ class FBBackendSDL : public FBBackend
     bool hasRenderTargetSupport() const { return myRenderTargetSupport; }
 
     /**
+      Is the window-to-renderer scale a non-integer (e.g. 1.25 or 1.5)?
+     */
+    bool hasFractionalScale() const {
+      return myWindowW > 0 && myWindowH > 0 &&
+             (myRenderW % myWindowW != 0 || myRenderH % myWindowH != 0);
+    }
+
+    /**
       Transform from window to renderer coordinates, x direction
      */
     int scaleX(int x) const override { return (x * myRenderW) / myWindowW; }
@@ -164,6 +172,45 @@ class FBBackendSDL : public FBBackend
                       uInt32 winIdx, const Common::Point& winPos) override;
 
     /**
+      Make the window user-resizable (or not).
+    */
+    void setWindowResizable(bool resizable) override;
+
+    /**
+      Set the window's minimum size (in pixels).
+    */
+    void setWindowMinSize(const Common::Size& minSize) override;
+
+    /**
+      Resize the window in place (in pixels).
+    */
+    void resizeWindow(const Common::Size& size) override;
+
+    /**
+      Refresh cached window/renderer dimensions after an external resize.
+    */
+    void refreshDimensions() override;
+
+    /**
+      Refresh cached window/renderer dimensions after a pixel density change.
+    */
+    bool refreshPixelDensity() override;
+
+    void beginLiveResize() override;
+    void endLiveResize() override;
+    void setVSyncEnabled(bool enable) override;
+
+    /**
+      The SDL window ID of this backend's window, or 0 if none.
+    */
+    uInt32 windowId() const override;
+
+    /**
+      Show or hide the window without destroying it.
+    */
+    void setWindowVisible(bool visible) override;
+
+    /**
       This method is called to create a surface with the given attributes.
 
       @param w      The requested width of the new surface.
@@ -258,6 +305,16 @@ class FBBackendSDL : public FBBackend
     */
     void setWindowIcon();
 
+    /**
+      Whether vsync is wanted for the current settings.
+    */
+    bool vsyncWanted() const;
+
+    /**
+      Which renderer an 'auto' preference asks SDL for; empty lets SDL choose.
+    */
+    static string_view autoRenderer();
+
   private:
     OSystem& myOSystem;
 
@@ -278,11 +335,20 @@ class FBBackendSDL : public FBBackend
     // So we cache the request here, and honour it after the window has been created
     bool myTextEventsEnabled{false};
 
+    // Resizability, applied by setVideoMode() before the window is shown
+    bool myResizable{false};
+
     // Center setting of current window
     bool myCenter{false};
 
     // Does the renderer support render targets?
     bool myRenderTargetSupport{false};
+
+    // The requested renderer, if SDL couldn't create it and chose another
+    string myFailedRenderer;
+
+    // Vsync dropped for the duration of an interactive resize
+    bool myVSyncSuspended{false};
 
     // Title of the main window/screen
     string myScreenTitle;

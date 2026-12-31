@@ -89,13 +89,6 @@ class CartridgeEnhanced : public Cartridge
     uInt16 getBank(uInt16 address = 0) const override;
 
     /**
-      Get the current bank for a bank segment.
-
-      @param segment  The segment to get the bank for
-    */
-    uInt16 getSegmentBank(uInt16 segment = 0) const override;
-
-    /**
       Query the number of banks supported by the cartridge.
     */
     uInt16 romBankCount() const override;
@@ -111,7 +104,7 @@ class CartridgeEnhanced : public Cartridge
       @return  true, if code execution is allowed
     */
     bool canExecute(uInt16 PC) const override {
-      return !(PC & 0x1000) || (PC & ROM_MASK) >= myRomOffset || executableCartRam();
+      return !(PC & 0x1000U) || (PC & ROM_MASK) >= myRomOffset || executableCartRam();
     }
 
     /**
@@ -136,6 +129,13 @@ class CartridgeEnhanced : public Cartridge
     bool isRamBank(uInt16 address) const;
 
     /**
+      Get what is currently mapped into the cart's address space.
+
+      @return  The windows, sorted by address, without gaps or overlaps
+    */
+    AddressWindows addressWindows() const override;
+
+    /**
       Patch the cartridge ROM.
 
       @param address  The ROM address to patch
@@ -143,13 +143,6 @@ class CartridgeEnhanced : public Cartridge
       @return    Success or failure of the patch operation
     */
     bool patch(uInt16 address, uInt8 value) override;
-
-    /**
-      Access the internal ROM image for this cartridge.
-
-      @return  A const span to the internal ROM image data
-    */
-    ByteSpan getImage() const override;
 
     /**
       Save the current state of this cart to the given Serializer.
@@ -173,6 +166,7 @@ class CartridgeEnhanced : public Cartridge
       @return The byte at the specified address
     */
     uInt8 peek(uInt16 address) override;
+    uInt8 peekOob(uInt16 address) override;
 
     /**
       Change the byte at the specified address to the given value
@@ -182,6 +176,7 @@ class CartridgeEnhanced : public Cartridge
       @return  True if the poke changed the device address space, else false
     */
     bool poke(uInt16 address, uInt8 value) override;
+    bool pokeOob(uInt16 address, uInt8 value) override;
 
     /**
       Get the hotspot in ROM address space.
@@ -189,9 +184,16 @@ class CartridgeEnhanced : public Cartridge
       @return  The first hotspot address (usually in ROM) space or 0
     */
     uInt16 hotspot() const override { return 0; }
-    // TODO: handle cases where there the hotspots cover multiple pages
 
-    uInt32 internalRamSize() const override { return static_cast<uInt32>(myRamSize); }
+    /**
+      Get the last hotspot in ROM address space, for schemes where the hotspots
+      cover multiple pages.
+
+      @return  The last hotspot address, or any one in the page of hotspot()
+    */
+    virtual uInt16 lastHotspot() const { return hotspot(); }
+
+    uInt32 internalRamSize() const override { return U32(myRamSize); }
 
     /**
       Answer whether this is a PlusROM cart.  Note that until the
@@ -218,12 +220,30 @@ class CartridgeEnhanced : public Cartridge
         myPlusROM->setMessageCallback(myMsgCallback);
     }
 
+  #ifdef DEBUGGER_SUPPORT
+    /**
+      Get the address (without mirrors) of a byte which isn't mapped currently.
+
+      @param source  Either PROGRAM or RAM
+      @param offset  The offset within the source
+      @return  The read/write addresses; not valid if there are none or several
+    */
+    Common::RwAddress unmappedAddress(WindowSource source, uInt32 offset) const override;
+
+    /**
+      Get RAM contents for direct external access
+
+      @return  Mutable span over RAM array.
+    */
+    ByteSpan getRAM() override { return myRAM; }
+  #endif
+
   protected:
     // The '2 ^ N = bank segment size' exponent
     uInt16 myBankShift{BANK_SHIFT};             // default 12 (-> one 4K segment)
 
     // The size of a bank's segment
-    uInt16 myBankSize{static_cast<uInt16>(4_KB)};
+    uInt16 myBankSize{U16(4_KB)};
 
     // The mask for a bank segment
     uInt16 myBankMask{ROM_MASK};
@@ -307,6 +327,13 @@ class CartridgeEnhanced : public Cartridge
 
   private:
     /**
+      Shared implementation of the in-band and out-of-band accesses. The
+      latter skip the hotspots and the tracking of illegal RAM accesses.
+    */
+    template<bool oob> uInt8 peekImpl(uInt16 address);
+    template<bool oob> bool pokeImpl(uInt16 address, uInt8 value);
+
+    /**
       Check hotspots and switch bank if triggered.
 
       @param address  The address to check
@@ -335,7 +362,7 @@ class CartridgeEnhanced : public Cartridge
       @return  The calculated offset
     */
     uInt32 romAddressSegmentOffset(uInt16 address) const {
-      return myCurrentSegOffset[((address & ROM_MASK) >> myBankShift) % myBankSegs];
+      return myCurrentSegOffset[((U32(address) & ROM_MASK) >> myBankShift) % myBankSegs];
     }
 
     /**
@@ -345,10 +372,10 @@ class CartridgeEnhanced : public Cartridge
       @param address  The address to get the offset for
       @return  The calculated offset
     */
-    uInt16 ramAddressSegmentOffset(uInt16 address) const {
-      return static_cast<uInt16>(
-        (myCurrentSegOffset[((address & ROM_MASK) >> myBankShift) % myBankSegs] - myImage.size())
-        >> (myBankShift - myRamBankShift));
+    uInt32 ramAddressSegmentOffset(uInt16 address) const {
+      return U32(
+        (myCurrentSegOffset[((U32(address) & ROM_MASK) >> myBankShift) % myBankSegs] - myImage.size())
+        >> U32(myBankShift - myRamBankShift));
     }
 
   private:

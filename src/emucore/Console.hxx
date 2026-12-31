@@ -92,6 +92,24 @@ class Console : public Serializable, public ConsoleIO
     Controller& rightController() const override { return *myRightControl; }
 
     /**
+      Plug a controller type into one jack, by setting that jack's property
+      and rebuilding the controllers.  With swapped ports, the jack is the one
+      whose inputs the controller reads.
+
+      @param jack  The jack to plug into
+      @param type  The controller type; Unknown means autodetect
+      @return  The type actually plugged in (all paddle types are Paddles)
+    */
+    Controller::Type setController(Controller::Jack jack, Controller::Type type);
+
+    /**
+      The controller reading the given jack's inputs, wherever it is plugged
+    */
+    const Controller& controllerFor(Controller::Jack jack) const {
+      return myLeftControl->jack() == jack ? *myLeftControl : *myRightControl;
+    }
+
+    /**
       Change to next or previous controller type
     */
     void changeLeftController(int direction = +1);
@@ -154,6 +172,12 @@ class Console : public Serializable, public ConsoleIO
       @return The result of the load.  True on success, false on failure.
     */
     bool load(Serializer& in) override;
+
+    /**
+      Answers whether the last load() kept a current controller, because the
+      state was saved with another controller type in its place.
+    */
+    bool controllersKept() const { return myControllersKept; }
 
     /**
       Set the properties to those given
@@ -448,7 +472,7 @@ class Console : public Serializable, public ConsoleIO
       * Determine display format by signature string (only PAL?60 so far)
       * Returns "AUTO" if nothing is found
     */
-    string formatFromSignature() const;
+    string_view formatFromSignature() const;
 
     /**
       Create the audio queue
@@ -462,6 +486,11 @@ class Console : public Serializable, public ConsoleIO
                                              Controller::Jack port,
                                              string_view romMd5);
 
+    /**
+     * Step the controller type for one jack's property, and rebuild both
+     */
+    void changeController(Controller::Jack jack, int direction);
+
     void toggleTIABit(TIABit bit, string_view bitname,
                       bool show = true, bool toggle = true) const;
     void toggleTIACollision(TIABit bit, string_view bitname,
@@ -472,7 +501,7 @@ class Console : public Serializable, public ConsoleIO
     OSystem& myOSystem;
 
     // Reference to the event object to use
-    const Event& myEvent;
+    Event& myEvent;
 
     // The audio settings
     AudioSettings& myAudioSettings;
@@ -513,6 +542,9 @@ class Console : public Serializable, public ConsoleIO
 
     // Pointer to CompuMate handler (only used in CompuMate ROMs)
     shared_ptr<CompuMate> myCMHandler;
+
+    // Whether the last load() skipped a controller saved as another type
+    bool myControllersKept{false};
 
     // The currently defined display format (NTSC/PAL/SECAM)
     string myDisplayFormat;

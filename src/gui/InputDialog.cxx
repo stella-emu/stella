@@ -28,46 +28,38 @@
 #include "Settings.hxx"
 #include "EventMappingWidget.hxx"
 #include "JoystickDialog.hxx"
+#include "EditTextWidget.hxx"
 #include "PopUpWidget.hxx"
 #include "TabWidget.hxx"
+#include "TabPaneWidget.hxx"
 #include "Widget.hxx"
+#include "Layout.hxx"
 #include "Font.hxx"
 #include "MessageBox.hxx"
 #include "MediaFactory.hxx"
 #include "InputDialog.hxx"
 
+namespace {
+  // Shown in the serial port pop-up when there are no ports to offer
+  constexpr string_view NO_SERIAL_PORTS = "None detected";
+}  // namespace
+
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 InputDialog::InputDialog(OSystem& osystem, DialogContainer& parent,
-                         const GUI::Font& font, int max_w, int max_h)
-  : Dialog(osystem, parent, font, "Input settings"),
-    myMaxWidth{max_w},
-    myMaxHeight{max_h}
+                         const GUI::Font& font)
+  : Dialog(osystem, parent, font, "Input settings")
 {
-  const int lineHeight   = Dialog::lineHeight(),
-            fontWidth    = Dialog::fontWidth(),
-            buttonHeight = Dialog::buttonHeight(),
-            VBORDER      = Dialog::vBorder(),
-            HBORDER      = Dialog::hBorder(),
-            VGAP         = Dialog::vGap();
-
-  // Set real dimensions
-  setSize(49 * fontWidth + PopUpWidget::dropDownWidth(_font) + HBORDER * 2,
-          _th + VGAP * 3 + lineHeight + 13 * (lineHeight + VGAP) + VGAP * 9 + buttonHeight + VBORDER * 3,
-          max_w, max_h);
-
-  // The tab widget
-  constexpr int xpos = 2;
-  const int ypos = VGAP + _th;
-  myTab = new TabWidget(this, _font, xpos, ypos,
-                        _w - 2*xpos,
-                        _h -_th - VGAP - buttonHeight - VBORDER * 2);
+  // Widgets are only created here (at placeholder geometry); layout() sizes the
+  // dialog and positions everything from the current font, so it reflows on
+  // font change.  The tab widget's bar geometry is (re)computed in layout() via
+  // TabWidget::updateTabSizes(), so a placeholder size is fine here.
+  // NOLINTBEGIN(cppcoreguidelines-prefer-member-initializer)
+  myTab = new TabWidget(this, _font);
   addTabWidget(myTab);
 
-  // 1) Event mapper
+  // 1) Event mapper (the composite fills its tab; it reflows via setArea())
   const int tabID = myTab->addTab(" Event Mappings ", TabWidget::AUTO_WIDTH);
-  myEventMapper = new EventMappingWidget(myTab, _font, 2, 2,
-                                             myTab->getWidth(),
-                                             myTab->getHeight() - VGAP);
+  myEventMapper = new EventMappingWidget(myTab, _font);
   myTab->setParentWidget(tabID, myEventMapper);
   addToFocusList(myEventMapper->getFocusList(), myTab, tabID);
   myTab->parentWidget(tabID)->setHelpAnchor("Remapping");
@@ -88,71 +80,96 @@ InputDialog::InputDialog(OSystem& osystem, DialogContainer& parent,
   addBGroupToFocusList(wid);
 
   setHelpAnchor("Remapping");
+  // NOLINTEND(cppcoreguidelines-prefer-member-initializer)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 InputDialog::~InputDialog() = default;
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void InputDialog::layout()
+{
+  const int buttonHeight = Dialog::buttonHeight(),
+            VBORDER      = Dialog::vBorder(),
+            VGAP         = Dialog::vGap();
+
+  // Size the dialog from the current font at its natural size (no clamp to the
+  // available space): a clamped dialog would keep _w/_h within the screen while
+  // its content overflowed, so Dialog::exceedsScreen() could not detect the
+  // too-large case.  Sizing naturally lets that check fire the "too large"
+  // message like every other dialog.
+  // Both dimensions come from the tab widget: it reports what its largest tab's
+  // content asks for, so nothing here counts rows, gaps or columns, and adding a
+  // row to any tab needs no change at all
+  constexpr int xpos = 2;
+  const Common::Size tabSize = myTab->naturalSize();
+
+  myTab->setPos(xpos, VGAP + _th);
+  myTab->setWidth(I32(tabSize.w));
+  myTab->setHeight(I32(tabSize.h));
+
+  _w = myTab->getWidth() + 2 * xpos;
+  _h = _th + VGAP + myTab->getHeight() + VBORDER + buttonHeight + VBORDER;
+
+  // Recompute the tab-bar geometry for the current font/width
+  myTab->updateTabSizes();
+
+  // Every tab's content lays itself out via the tab widget (the Event Mappings
+  // composite and the two content panes), so there is no per-tab code here
+
+  // Standard button group (Defaults / OK / Cancel) along the bottom edge
+  layoutButtonGroup();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void InputDialog::addDevicePortTab()
 {
-  const int lineHeight   = Dialog::lineHeight(),
-            fontWidth    = Dialog::fontWidth(),
-            buttonHeight = Dialog::buttonHeight(),
-            VBORDER      = Dialog::vBorder(),
-            HBORDER      = Dialog::hBorder(),
-            VGAP         = Dialog::vGap();
-  const int swidth = 13 * fontWidth;
+  const int swidth = 13;
   WidgetArray wid;
 
-  // Devices/ports
+  // Devices & ports: the controls are parented to a pane, which lays them out (see
+  // setLayout below) whenever the tab is sized
   const int tabID = myTab->addTab(" Devices & Ports ", TabWidget::AUTO_WIDTH);
+  auto* pane = new TabPaneWidget(myTab, _font);
+  myTab->setPaneWidget(tabID, pane);
 
-  int xpos = HBORDER, ypos = VBORDER;
-  int lwidth = _font.getStringWidth("Digital paddle sensitivity ");
-
-  // Add digital dead zone setting
-  myDigitalDeadzone = new SliderWidget(myTab, _font, xpos, ypos - 1, swidth, lineHeight,
-                                        "Digital dead zone size ",
-                                        lwidth, kDDeadzoneChanged, 3 * fontWidth, "%");
+  // Add joystick dead zone
+  myDigitalDeadzoneLbl = new LabelWidget(pane, _font, "Joystick dead zone");
+  myDigitalDeadzone = new SliderWidget(pane, _font, swidth, Cmd::DigitalDeadzoneChanged, 3, "%");
   myDigitalDeadzone->setMinValue(Controller::MIN_DIGITAL_DEADZONE);
   myDigitalDeadzone->setMaxValue(Controller::MAX_DIGITAL_DEADZONE);
   myDigitalDeadzone->setTickmarkIntervals(5);
-  myDigitalDeadzone->setToolTip("Adjust dead zone size for analog joysticks when emulating digital controllers.",
+  myDigitalDeadzone->setToolTip("Adjust how far an analog joystick has to be moved when emulating joysticks.\n"
+                                "Only used in emulation, not in menus.",
     Event::DecreaseDeadzone, Event::IncreaseDeadzone);
   wid.push_back(myDigitalDeadzone);
 
-  // Add analog dead zone
-  ypos += lineHeight + VGAP;
-  myAnalogDeadzone = new SliderWidget(myTab, _font, xpos, ypos - 1, swidth, lineHeight,
-                                      "Analog dead zone size",
-                                      lwidth, kADeadzoneChanged, 3 * fontWidth, "%");
+  // Add paddle/driving dead zone
+  myAnalogDeadzoneLbl = new LabelWidget(pane, _font, "Paddle/driving dead zone");
+  myAnalogDeadzone = new SliderWidget(pane, _font, swidth, Cmd::AnalogDeadzoneChanged, 3, "%");
   myAnalogDeadzone->setMinValue(Controller::MIN_ANALOG_DEADZONE);
   myAnalogDeadzone->setMaxValue(Controller::MAX_ANALOG_DEADZONE);
   myAnalogDeadzone->setTickmarkIntervals(5);
-  myAnalogDeadzone->setToolTip("Adjust dead zone size for analog joysticks when emulating analog controllers.",
+  myAnalogDeadzone->setToolTip("Adjust how far an analog joystick has to be moved when emulating paddles "
+                               "and driving controllers (at least 10%).",
     Event::DecAnalogDeadzone, Event::IncAnalogDeadzone);
   wid.push_back(myAnalogDeadzone);
 
-  ypos += lineHeight + VGAP * (3 - 2);
-  new StaticTextWidget(myTab, _font, xpos, ypos+1, "Analog paddle:");
-  xpos += fontWidth * 2;
+  myAnalogPaddleLbl = new LabelWidget(pane, _font, "Analog paddle");
 
   // Add analog paddle sensitivity
-  ypos += lineHeight;
-  myPaddleSpeed = new SliderWidget(myTab, _font, xpos, ypos - 1, swidth, lineHeight,
-                                 "Sensitivity",
-                                 lwidth - fontWidth * 2, kPSpeedChanged, 4 * fontWidth, "%");
+  myPaddleSpeedLbl = new LabelWidget(pane, _font, "Sensitivity");
+  myPaddleSpeed = new SliderWidget(pane, _font, swidth, Cmd::PaddleSpeedChanged, 4, "%");
   myPaddleSpeed->setMinValue(0);
   myPaddleSpeed->setMaxValue(Paddles::MAX_ANALOG_SENSE);
   myPaddleSpeed->setTickmarkIntervals(3);
-  myPaddleSpeed->setToolTip(Event::DecAnalogSense, Event::IncAnalogSense);
+  myPaddleSpeed->setToolTip("Adjust sensitivity of paddles moved by an analog joystick or real paddle.",
+    Event::DecAnalogSense, Event::IncAnalogSense);
   wid.push_back(myPaddleSpeed);
 
   // Add analog paddle linearity
-  ypos += lineHeight + VGAP;
-  myPaddleLinearity = new SliderWidget(myTab, _font, xpos, ypos - 1, swidth, lineHeight,
-                                       "Linearity", lwidth - fontWidth * 2, 0, 4 * fontWidth, "%");
+  myPaddleLinearityLbl = new LabelWidget(pane, _font, "Linearity");
+  myPaddleLinearity = new SliderWidget(pane, _font, swidth, GuiCmd::None, 4, "%");
   myPaddleLinearity->setMinValue(Paddles::MIN_ANALOG_LINEARITY);
   myPaddleLinearity->setMaxValue(Paddles::MAX_ANALOG_LINEARITY);
   myPaddleLinearity->setStepValue(5);
@@ -162,10 +179,8 @@ void InputDialog::addDevicePortTab()
   wid.push_back(myPaddleLinearity);
 
   // Add dejitter (analog paddles)
-  ypos += lineHeight + VGAP;
-  myDejitterBase = new SliderWidget(myTab, _font, xpos, ypos - 1, swidth, lineHeight,
-                                    "Dejitter averaging", lwidth - fontWidth * 2,
-                                    kDejitterAvChanged, 3 * fontWidth);
+  myDejitterBaseLbl = new LabelWidget(pane, _font, "Dejitter averaging");
+  myDejitterBase = new SliderWidget(pane, _font, swidth, Cmd::DejitterBaseChanged, 3);
   myDejitterBase->setMinValue(Paddles::MIN_DEJITTER);
   myDejitterBase->setMaxValue(Paddles::MAX_DEJITTER);
   myDejitterBase->setTickmarkIntervals(5);
@@ -174,10 +189,8 @@ void InputDialog::addDevicePortTab()
     Event::DecDejtterAveraging, Event::IncDejtterAveraging);
   wid.push_back(myDejitterBase);
 
-  ypos += lineHeight + VGAP;
-  myDejitterDiff = new SliderWidget(myTab, _font, xpos, ypos - 1, swidth, lineHeight,
-                                    "Dejitter reaction", lwidth - fontWidth * 2,
-                                    kDejitterReChanged, 3 * fontWidth);
+  myDejitterDiffLbl = new LabelWidget(pane, _font, "Dejitter reaction");
+  myDejitterDiff = new SliderWidget(pane, _font, swidth, Cmd::DejitterDiffChanged, 3);
   myDejitterDiff->setMinValue(Paddles::MIN_DEJITTER);
   myDejitterDiff->setMaxValue(Paddles::MAX_DEJITTER);
   myDejitterDiff->setTickmarkIntervals(5);
@@ -186,177 +199,259 @@ void InputDialog::addDevicePortTab()
   wid.push_back(myDejitterDiff);
 
   // Add paddle speed (digital emulation)
-  ypos += lineHeight + VGAP * (3 - 2);
-  myDPaddleSpeed = new SliderWidget(myTab, _font, HBORDER, ypos - 1, swidth, lineHeight,
-                                    "Digital paddle sensitivity",
-                                    lwidth, kDPSpeedChanged, 4 * fontWidth, "%");
-  myDPaddleSpeed->setMinValue(1); myDPaddleSpeed->setMaxValue(20);
+  myDPaddleSpeedLbl = new LabelWidget(pane, _font, "Digital paddle sensitivity");
+  myDPaddleSpeed = new SliderWidget(pane, _font, swidth, Cmd::DigitalPaddleSpeedChanged, 4, "%");
+  myDPaddleSpeed->setMinValue(1);
+  myDPaddleSpeed->setMaxValue(20);
   myDPaddleSpeed->setTickmarkIntervals(4);
-  myDPaddleSpeed->setToolTip(Event::DecDigitalSense, Event::IncDigitalSense);
+  myDPaddleSpeed->setToolTip("Adjust sensitivity of paddles moved by keys, buttons or a digital joystick.",
+    Event::DecDigitalSense, Event::IncDigitalSense);
   wid.push_back(myDPaddleSpeed);
 
-  ypos += lineHeight + VGAP * (3 - 2);
-  myAutoFire = new CheckboxWidget(myTab, _font, HBORDER, ypos + 1, "Autofire", kAutoFireChanged);
-  myAutoFire->setToolTip(Event::ToggleAutoFire);
-  wid.push_back(myAutoFire);
-
-  myAutoFireRate = new SliderWidget(myTab, _font, HBORDER + lwidth - fontWidth * 5,
-    ypos - 1, swidth, lineHeight, "Rate ", 0, kAutoFireRate, 5 * fontWidth, "Hz");
+  // Autofire rate; 'Off' turns autofire off
+  myAutoFireRateLbl = new LabelWidget(pane, _font, "Autofire rate");
+  myAutoFireRate = new SliderWidget(pane, _font, swidth, Cmd::AutoFireRate, 5, "Hz");
   myAutoFireRate->setMinValue(0); myAutoFireRate->setMaxValue(30);
   myAutoFireRate->setTickmarkIntervals(6);
   myAutoFireRate->setToolTip(Event::DecreaseAutoFire, Event::IncreaseAutoFire);
   wid.push_back(myAutoFireRate);
 
   // Add 'allow all 4 directions' for joystick
-  ypos += lineHeight + VGAP * (4 - 2);
-  myAllowAll4 = new CheckboxWidget(myTab, _font, HBORDER, ypos,
-                                   "Allow all 4 directions on joystick");
+  myAllowAll4 = new CheckboxWidget(pane, _font, "Allow all 4 directions on joystick");
   myAllowAll4->setToolTip(Event::ToggleFourDirections);
   wid.push_back(myAllowAll4);
 
   // Enable/disable modifier key-combos
-  ypos += lineHeight + VGAP;
-  myModCombo = new CheckboxWidget(myTab, _font, HBORDER, ypos,
-                                  "Use modifier key combos");
+  myModCombo = new CheckboxWidget(pane, _font, "Use modifier key combos");
   myModCombo->setToolTip(Event::ToggleKeyCombos);
   wid.push_back(myModCombo);
-  ypos += lineHeight + VGAP;
 
   // Stelladaptor mappings
-  mySAPort = new CheckboxWidget(myTab, _font, HBORDER, ypos,
-                                "Swap Stelladaptor ports");
+  mySAPort = new CheckboxWidget(pane, _font, "Swap Stelladaptor ports");
   mySAPort->setToolTip(Event::ToggleSAPortOrder);
   wid.push_back(mySAPort);
 
-  // Add EEPROM erase (part 1/2)
-  ypos += VGAP * (3 - 1);
-  int fwidth = _font.getStringWidth("AtariVox/SaveKey");
-  new StaticTextWidget(myTab, _font, _w - HBORDER - 2 - fwidth, ypos,
-                       "AtariVox/SaveKey");
+  // EEPROM erase group heading (right column)
+  myAtariVoxLbl = new LabelWidget(pane, _font, "AtariVox/SaveKey");
 
   // Show joystick database
-  ypos += lineHeight;
-  lwidth = Dialog::buttonWidth("Controller Database" + ELLIPSIS);
-  myJoyDlgButton = new ButtonWidget(myTab, _font, HBORDER, ypos, lwidth, buttonHeight,
-                                    "Controller Database" + ELLIPSIS, kDBButtonPressed);
+  myJoyDlgButton = new ButtonWidget(pane, _font,
+                                    "Controller Database" + ELLIPSIS, Cmd::ControllerDatabase);
   wid.push_back(myJoyDlgButton);
 
-  // Add EEPROM erase (part 1/2)
-  myEraseEEPROMButton = new ButtonWidget(myTab, _font, _w - HBORDER - 2 - fwidth, ypos,
-                                         fwidth, buttonHeight,
-                                        "Erase EEPROM", kEEButtonPressed);
+  // Erase EEPROM (right column, labelled by the heading above it)
+  myEraseEEPROMButton = new ButtonWidget(pane, _font,
+                                         "Erase EEPROM", Cmd::EraseEeprom);
   wid.push_back(myEraseEEPROMButton);
 
-  // Add AtariVox serial port
-  ypos += lineHeight + VGAP * 3;
-  lwidth = _font.getStringWidth("AtariVox serial port ");
-  fwidth = _w - HBORDER * 2 - 2 - lwidth - PopUpWidget::dropDownWidth(_font);
-  myAVoxPort = new PopUpWidget(myTab, _font, HBORDER, ypos, fwidth, lineHeight,
-                  VariantList{}, "AtariVox serial port ", lwidth,
-                  kCursorStateChanged);
+  // AtariVox speech: emulated, or a real device on the serial port
+  VariantList modes;
+  VarList::push_back(modes, "Emulated", "emulated");
+  VarList::push_back(modes, "Real device", "device");
+  myAVoxModeLbl = new LabelWidget(pane, _font, "AtariVox speech");
+  myAVoxMode = new PopUpWidget(pane, _font, modes, Cmd::AVoxModeChanged);
+  wid.push_back(myAVoxMode);
+
+  // AtariVox serial port, beside the speech pop-up and used only for a real device
+  myAVoxPort = new PopUpWidget(pane, _font, 1, VariantList{}, GuiCmd::None);
   myAVoxPort->setEditable(true);
   wid.push_back(myAVoxPort);
 
   // Add items for virtual device ports
   addToFocusList(wid, myTab, tabID);
+  pane->setHelpAnchor("DevicesPorts");
 
-  myTab->parentWidget(tabID)->setHelpAnchor("DevicesPorts");
+  // Describe the layout once; the pane runs it on every resize
+  pane->setLayout([this](GUI::BoxLayout& col) {
+    using GUI::BoxLayout;
+    using GUI::anchoredItem;
+    using GUI::labeledRow;
+    using GUI::alignedItem;
+    using GUI::HAlign;
+    using GUI::VAlign;
+    using Dir = BoxLayout::Dir;
+
+    const int VGAP   = Dialog::vGap(),
+              INDENT = Dialog::indent();
+
+    // The sliders each have their own label, so no layout can line their tracks
+    // up: instead they share ONE label column, sized to the longest of their
+    // labels.  The indented ones say so, and their columns are narrowed to
+    // match, so every track still starts on the same line
+    GUI::alignLabels({{myDigitalDeadzoneLbl}, {myAnalogDeadzoneLbl},
+                      {myPaddleSpeedLbl, INDENT}, {myPaddleLinearityLbl, INDENT},
+                      {myDejitterBaseLbl, INDENT}, {myDejitterDiffLbl, INDENT},
+                      {myDPaddleSpeedLbl}, {myAutoFireRateLbl}});
+
+    // The AtariVox speech label lines up with nothing, but wants the clearance
+    GUI::alignLabels({{myAVoxModeLbl}});
+
+    // Every row is as tall as what it holds (addAuto), so no height is stated and the
+    // rows follow the font on their own
+    col.addAuto(labeledRow(myDigitalDeadzoneLbl, myDigitalDeadzone));
+    col.addSpace(VGAP);
+    col.addAuto(labeledRow(myAnalogDeadzoneLbl, myAnalogDeadzone));
+    col.addSpace(VGAP);
+    col.addAuto(anchoredItem(myAnalogPaddleLbl));
+    col.addAuto(labeledRow(myPaddleSpeedLbl, myPaddleSpeed, 0, INDENT));
+    col.addSpace(VGAP);
+    col.addAuto(labeledRow(myPaddleLinearityLbl, myPaddleLinearity, 0, INDENT));
+    col.addSpace(VGAP);
+    col.addAuto(labeledRow(myDejitterBaseLbl, myDejitterBase, 0, INDENT));
+    col.addSpace(VGAP);
+    col.addAuto(labeledRow(myDejitterDiffLbl, myDejitterDiff, 0, INDENT));
+    col.addSpace(VGAP);
+    col.addAuto(labeledRow(myDPaddleSpeedLbl, myDPaddleSpeed));
+    col.addSpace(VGAP);
+    col.addAuto(labeledRow(myAutoFireRateLbl, myAutoFireRate));
+    col.addSpace(VGAP);
+    col.addAuto(anchoredItem(myAllowAll4));
+    col.addSpace(VGAP);
+    col.addAuto(anchoredItem(myModCombo));
+    col.addSpace(VGAP);
+
+    // The ports section is two columns, each ending with its button and stretching
+    // above it, so the two buttons land on the same line whatever is above them
+    auto dbRow = std::make_unique<BoxLayout>(Dir::Horizontal);
+    dbRow->addAuto(anchoredItem(myJoyDlgButton));
+    dbRow->addStretchSpace();
+
+    auto portsCol = std::make_unique<BoxLayout>(Dir::Vertical);
+    portsCol->addAuto(anchoredItem(mySAPort));
+    portsCol->addStretchSpace(1, VGAP * 2);
+    portsCol->addAuto(std::move(dbRow));
+
+    // The EEPROM column is as wide as its heading, and the button fills it
+    auto eepromCol = std::make_unique<BoxLayout>(Dir::Vertical);
+    eepromCol->addStretchSpace();
+    eepromCol->addAuto(anchoredItem(myAtariVoxLbl));
+    eepromCol->addAuto(alignedItem(myEraseEEPROMButton, HAlign::Fill, VAlign::Center));
+
+    auto portsRow = std::make_unique<BoxLayout>(Dir::Horizontal);
+    portsRow->addStretch(std::move(portsCol));
+    portsRow->addAuto(std::move(eepromCol));
+    col.addAuto(std::move(portsRow));
+
+    col.addSpace(VGAP * 3);
+    // AtariVox speech and its serial port share one row; the port pop-up fills
+    // what is left (the event mapper's list sets the dialog's width, not it)
+    auto avoxRow = std::make_unique<BoxLayout>(Dir::Horizontal);
+    avoxRow->addAuto(labeledRow(myAVoxModeLbl, myAVoxMode));
+    avoxRow->addSpace(fontWidth());
+    avoxRow->addStretch(alignedItem(myAVoxPort, HAlign::Fill, VAlign::Center));
+    col.addAuto(std::move(avoxRow));
+  });
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void InputDialog::addMouseTab()
 {
-  const int lineHeight = Dialog::lineHeight(),
-            fontWidth  = Dialog::fontWidth(),
-            VBORDER    = Dialog::vBorder(),
-            HBORDER    = Dialog::hBorder(),
-            VGAP       = Dialog::vGap(),
-            INDENT     = Dialog::indent();
-  const int swidth = 13 * fontWidth;
+  constexpr int swidth = 13;
   WidgetArray wid;
   VariantList items;
 
-  // Mouse
+  // Mouse: the controls are parented to a pane, which lays them out (see setLayout
+  // below) whenever the tab is sized
   const int tabID = myTab->addTab("  Mouse  ", TabWidget::AUTO_WIDTH);
-
-  int xpos = HBORDER, ypos = VBORDER;
-  int lwidth = _font.getStringWidth("Use mouse as a controller ");
-  const int pwidth = _font.getStringWidth("-UI, -Emulation");
+  auto* pane = new TabPaneWidget(myTab, _font);
+  myTab->setPaneWidget(tabID, pane);
 
   // Use mouse as controller
   VarList::push_back(items, "Always", "always");
   VarList::push_back(items, "Analog devices", "analog");
   VarList::push_back(items, "Never", "never");
-  myMouseControl = new PopUpWidget(myTab, _font, xpos, ypos, pwidth, lineHeight, items,
-                                   "Use mouse as a controller ", lwidth, kMouseCtrlChanged);
+  myMouseControlLbl = new LabelWidget(pane, _font, "Use mouse as a controller");
+  myMouseControl = new PopUpWidget(pane, _font, items, Cmd::MouseControlChanged);
   myMouseControl->setToolTip(Event::PrevMouseAsController, Event::NextMouseAsController);
   wid.push_back(myMouseControl);
 
-  ypos += lineHeight + VGAP;
-  myMouseSensitivity = new StaticTextWidget(myTab, _font, xpos, ypos + 1, "Sensitivity:");
+  myMouseSensitivity = new LabelWidget(pane, _font, "Sensitivity");
 
-  // Add paddle speed (mouse emulation)
-  xpos += INDENT;  ypos += lineHeight + VGAP;
-  lwidth -= INDENT;
-  myMPaddleSpeed = new SliderWidget(myTab, _font, xpos, ypos - 1, swidth, lineHeight,
-                                    "Paddle",
-                                    lwidth, kMPSpeedChanged, 4 * fontWidth, "%");
-  myMPaddleSpeed->setMinValue(1); myMPaddleSpeed->setMaxValue(20);
+  // Add paddle speed (mouse emulation); the sensitivity sliders are indented, so
+  // their reduced label widths keep the tracks aligned with the popups above
+  myMPaddleSpeedLbl = new LabelWidget(pane, _font, "Paddle");
+  myMPaddleSpeed = new SliderWidget(pane, _font, swidth, Cmd::MousePaddleSpeedChanged, 4, "%");
+  myMPaddleSpeed->setMinValue(1);
+  myMPaddleSpeed->setMaxValue(20);
   myMPaddleSpeed->setTickmarkIntervals(4);
   myMPaddleSpeed->setToolTip(Event::DecMousePaddleSense, Event::IncMousePaddleSense);
   wid.push_back(myMPaddleSpeed);
 
   // Add trackball speed
-  ypos += lineHeight + VGAP;
-  myTrackBallSpeed = new SliderWidget(myTab, _font, xpos, ypos - 1, swidth, lineHeight,
-                                      "Trackball",
-                                      lwidth, kTBSpeedChanged, 4 * fontWidth, "%");
-  myTrackBallSpeed->setMinValue(1); myTrackBallSpeed->setMaxValue(20);
+  myTrackBallSpeedLbl = new LabelWidget(pane, _font, "Trackball");
+  myTrackBallSpeed = new SliderWidget(pane, _font, swidth, Cmd::TrackBallSpeedChanged, 4, "%");
+  myTrackBallSpeed->setMinValue(1);
+  myTrackBallSpeed->setMaxValue(20);
   myTrackBallSpeed->setTickmarkIntervals(4);
   myTrackBallSpeed->setToolTip(Event::DecMouseTrackballSense, Event::IncMouseTrackballSense);
   wid.push_back(myTrackBallSpeed);
 
   // Add driving controller speed
-  ypos += lineHeight + VGAP;
-  myDrivingSpeed = new SliderWidget(myTab, _font, xpos, ypos - 1, swidth, lineHeight,
-                                    "Driving controller",
-                                    lwidth, kDCSpeedChanged, 4 * fontWidth, "%");
-  myDrivingSpeed->setMinValue(1); myDrivingSpeed->setMaxValue(20);
+  myDrivingSpeedLbl = new LabelWidget(pane, _font, "Driving controller");
+  myDrivingSpeed = new SliderWidget(pane, _font, swidth, Cmd::DrivingSpeedChanged, 4, "%");
+  myDrivingSpeed->setMinValue(1);
+  myDrivingSpeed->setMaxValue(20);
   myDrivingSpeed->setTickmarkIntervals(4);
   myDrivingSpeed->setToolTip("Adjust driving controller sensitivity for digital and mouse input.",
     Event::DecreaseDrivingSense, Event::IncreaseDrivingSense);
   wid.push_back(myDrivingSpeed);
 
   // Mouse cursor state
-  lwidth += INDENT;
-  ypos += lineHeight + VGAP * 4;
   items.clear();
   VarList::push_back(items, "-UI, -Emulation", "0");
   VarList::push_back(items, "-UI, +Emulation", "1");
   VarList::push_back(items, "+UI, -Emulation", "2");
   VarList::push_back(items, "+UI, +Emulation", "3");
-  myCursorState = new PopUpWidget(myTab, _font, HBORDER, ypos, pwidth, lineHeight, items,
-                                  "Mouse cursor visibility ", lwidth, kCursorStateChanged);
+  myCursorStateLbl = new LabelWidget(pane, _font, "Mouse cursor visibility");
+  myCursorState = new PopUpWidget(pane, _font, items, Cmd::CursorStateChanged);
   myCursorState->setToolTip(Event::PreviousCursorVisbility, Event::NextCursorVisbility);
   wid.push_back(myCursorState);
 #ifndef WINDOWED_SUPPORT
-  myCursorState->clearFlags(Widget::FLAG_ENABLED);
+  myCursorState->clearFlags(Widget::Flag::Enabled);
 #endif
 
   // Grab mouse (in windowed mode)
-  ypos += lineHeight + VGAP;
-  myGrabMouse = new CheckboxWidget(myTab, _font, HBORDER, ypos,
-                                   "Grab mouse in emulation mode");
+  myGrabMouse = new CheckboxWidget(pane, _font, "Grab mouse in emulation mode");
   myGrabMouse->setToolTip(Event::ToggleGrabMouse);
   wid.push_back(myGrabMouse);
 #ifndef WINDOWED_SUPPORT
-  myGrabMouse->clearFlags(Widget::FLAG_ENABLED);
+  myGrabMouse->clearFlags(Widget::Flag::Enabled);
 #endif
 
   // Add items for mouse
   addToFocusList(wid, myTab, tabID);
+  pane->setHelpAnchor("Mouse");
 
-  myTab->parentWidget(tabID)->setHelpAnchor("Mouse");
+  // Describe the layout once; the pane runs it on every resize
+  pane->setLayout([this](GUI::BoxLayout& col) {
+    using GUI::anchoredItem;
+    using GUI::labeledRow;
+    const int VGAP = Dialog::vGap(), INDENT = Dialog::indent();
+
+    // The pop-up's and the sliders' labels share one label column, sized to
+    // the longest of them (see the Devices tab).  The "Sensitivity" heading
+    // is not one of them: it is a plain label
+    GUI::alignLabels({{myMouseControlLbl},
+                      {myMPaddleSpeedLbl, INDENT}, {myTrackBallSpeedLbl, INDENT},
+                      {myDrivingSpeedLbl, INDENT}, {myCursorStateLbl}});
+
+    // Every row is as tall as what it holds (addAuto), so no height is stated
+    // here and none can be wrong: the pop-up frames its text and is taller than
+    // the sliders, and the rows follow the font on their own
+    col.addAuto(labeledRow(myMouseControlLbl, myMouseControl));
+    col.addSpace(VGAP);
+    col.addAuto(anchoredItem(myMouseSensitivity));
+    col.addSpace(VGAP);
+    col.addAuto(labeledRow(myMPaddleSpeedLbl, myMPaddleSpeed, 0, INDENT));
+    col.addSpace(VGAP);
+    col.addAuto(labeledRow(myTrackBallSpeedLbl, myTrackBallSpeed, 0, INDENT));
+    col.addSpace(VGAP);
+    col.addAuto(labeledRow(myDrivingSpeedLbl, myDrivingSpeed, 0, INDENT));
+    col.addSpace(VGAP * 4);
+    col.addAuto(labeledRow(myCursorStateLbl, myCursorState));
+    col.addSpace(VGAP);
+    col.addAuto(anchoredItem(myGrabMouse));
+  });
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -368,18 +463,17 @@ void InputDialog::loadConfig()
   mySAPort->setState(settings.getString("saport") == "rl");
 
   // Use mouse as a controller
-  myMouseControl->setSelected(
-    settings.getString("usemouse"), "analog");
+  myMouseControl->setSelected(settings.getString("usemouse"), "analog");
   handleMouseControlState();
 
   // Mouse cursor state
   myCursorState->setSelected(settings.getString("cursor"), "2");
   handleCursorState();
 
-  // Digital dead zone
+  // Joystick dead zone
   myDigitalDeadzone->setValue(settings.getInt("joydeadzone"));
-  // Analog dead zone
-  myAnalogDeadzone->setValue(settings.getInt("adeadzone"));
+  // Paddle/driving dead zone
+  myAnalogDeadzone->setValue(settings.getInt("paddledeadzone"));
 
   // Paddle speed (analog)
   myPaddleSpeed->setValue(settings.getInt("psense"));
@@ -398,11 +492,9 @@ void InputDialog::loadConfig()
   // Driving controller speed
   myDrivingSpeed->setValue(settings.getInt("dcsense"));
 
-  // Autofire
-  myAutoFire->setState(settings.getBool("autofire"));
-
   // Autofire rate
-  myAutoFireRate->setValue(settings.getInt("autofirerate"));
+  myAutoFireRate->setValue(settings.getInt("autofire"));
+  updateAutoFireRate();
 
   // AtariVox serial port
   const string& avoxport = settings.getString("avoxport");
@@ -414,10 +506,14 @@ void InputDialog::loadConfig()
   if(!avoxport.empty() && !BSPF::contains(ports, avoxport))
     VarList::push_back(items, avoxport, avoxport);
   if(items.empty())
-    VarList::push_back(items, "None detected");
+    VarList::push_back(items, NO_SERIAL_PORTS);
 
   myAVoxPort->addItems(items);
   myAVoxPort->setSelected(avoxport);
+
+  // AtariVox speech
+  myAVoxMode->setSelected(settings.getString("avoxmode"), "emulated");
+  handleAVoxModeState();
 
   // EEPROM erase (only enable in emulation mode and for valid controllers)
   if(instance().hasConsole())
@@ -441,6 +537,9 @@ void InputDialog::loadConfig()
   // Enable/disable modifier key-combos
   myModCombo->setState(settings.getBool("modcombo"));
 
+  // Event mappings are changed directly, and restored on 'Cancel'
+  instance().eventHandler().backupMapping();
+
   myTab->loadConfig();
 }
 
@@ -450,13 +549,13 @@ void InputDialog::saveConfig()
   Settings& settings = instance().settings();
 
   // *** Device & Ports ***
-  // Digital dead zone
+  // Joystick dead zone
   int deadZone = myDigitalDeadzone->getValue();
   settings.setValue("joydeadzone", deadZone);
   Controller::setDigitalDeadZone(deadZone);
-  // Analog dead zone
+  // Paddle/driving dead zone
   deadZone = myAnalogDeadzone->getValue();
-  settings.setValue("adeadzone", deadZone);
+  settings.setValue("paddledeadzone", deadZone);
   Controller::setAnalogDeadZone(deadZone);
 
   // Paddle speed (analog)
@@ -481,12 +580,9 @@ void InputDialog::saveConfig()
   Paddles::setDigitalSensitivity(sensitivity);
 
   // Autofire mode & rate
-  const bool enabled = myAutoFire->getState();
-  settings.setValue("autofire", enabled);
-  Controller::setAutoFire(enabled);
-
+  // Autofire rate
   const int rate = myAutoFireRate->getValue();
-  settings.setValue("autofirerate", rate);
+  settings.setValue("autofire", rate);
   Controller::setAutoFireRate(rate);
 
   // Allow all 4 joystick directions
@@ -500,8 +596,11 @@ void InputDialog::saveConfig()
   // Left & right ports
   instance().eventHandler().mapStelladaptors(mySAPort->getState() ? "rl" : "lr");
 
-  // AtariVox serial port
-  settings.setValue("avoxport", myAVoxPort->getText());
+  // AtariVox speech and serial port
+  settings.setValue("avoxmode", myAVoxMode->getSelectedTag().toString());
+  // The 'none detected' placeholder is not a port name
+  const string& avoxport = myAVoxPort->getText();
+  settings.setValue("avoxport", avoxport == NO_SERIAL_PORTS ? "" : avoxport);
 
   // *** Mouse ***
   // Use mouse as a controller
@@ -549,10 +648,10 @@ void InputDialog::setDefaults()
       break;
 
     case 1:  // Devices & Ports
-      // Digital dead zone
-      myDigitalDeadzone->setValue(0);
+      // Joystick dead zone
+      myDigitalDeadzone->setValue(13);
 
-      // Analog dead zone
+      // Paddle/driving dead zone
       myAnalogDeadzone->setValue(0);
 
       // Paddle speed (analog)
@@ -566,11 +665,9 @@ void InputDialog::setDefaults()
       // Paddle speed (digital)
       myDPaddleSpeed->setValue(10);
 
-      // Autofire
-      myAutoFire->setState(false);
-
       // Autofire rate
       myAutoFireRate->setValue(0);
+      updateAutoFireRate();
 
       // Allow all 4 joystick directions
       myAllowAll4->setState(false);
@@ -581,8 +678,10 @@ void InputDialog::setDefaults()
       // Left & right ports
       mySAPort->setState(false);
 
-      // AtariVox serial port
+      // AtariVox speech and serial port
+      myAVoxMode->setSelected("emulated");
       myAVoxPort->setSelectedIndex(0);
+      handleAVoxModeState();
       break;
 
     case 2:  // Mouse
@@ -676,6 +775,13 @@ bool InputDialog::handleJoyHat(int stick, int hat, JoyHatDir hdir, int button)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void InputDialog::handleEvent(Event::Type event)
+{
+  if(event == Event::UIReload)
+    myEventMapper->handleEvent(event);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void InputDialog::eraseEEPROM()
 {
   // This method will only be callable if a console exists, so we don't
@@ -683,124 +789,115 @@ void InputDialog::eraseEEPROM()
   Controller& lport = instance().console().leftController();
   Controller& rport = instance().console().rightController();
 
-  if(lport.type() == Controller::Type::SaveKey || lport.type() == Controller::Type::AtariVox)
-  {
-    auto& skey = static_cast<SaveKey&>(lport);
-    skey.eraseCurrent();
-  }
+  if(lport.type() == Controller::Type::SaveKey)
+    static_cast<SaveKey&>(lport).eraseCurrent();
+  else if(lport.type() == Controller::Type::AtariVox)
+    static_cast<AtariVox&>(lport).eraseCurrent();
 
-  if(rport.type() == Controller::Type::SaveKey || rport.type() == Controller::Type::AtariVox)
-  {
-    auto& skey = static_cast<SaveKey&>(rport);
-    skey.eraseCurrent();
-  }
+  if(rport.type() == Controller::Type::SaveKey)
+    static_cast<SaveKey&>(rport).eraseCurrent();
+  else if(rport.type() == Controller::Type::AtariVox)
+    static_cast<AtariVox&>(rport).eraseCurrent();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void InputDialog::handleCommand(CommandSender* sender, int cmd,
+void InputDialog::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
                                 int data, int id)
 {
   switch(cmd)
   {
-    case GuiObject::kOKCmd:
+    case GuiObject::Cmd::OK:
       saveConfig();
       close();
       break;
 
-    case GuiObject::kCloseCmd:
+    case GuiObject::Cmd::Close:
       // Revert changes made to event mapping
+      instance().eventHandler().restoreMapping();
       close();
       break;
 
-    case GuiObject::kDefaultsCmd:
+    case GuiObject::Cmd::Defaults:
       setDefaults();
       break;
 
-    case kDDeadzoneChanged:
+    case Cmd::DigitalDeadzoneChanged:
       myDigitalDeadzone->setValueLabel(std::round(
           Controller::digitalDeadZoneValue(myDigitalDeadzone->getValue()) *
           100.F / (Paddles::ANALOG_RANGE / 2.F)));
       break;
 
-    case kADeadzoneChanged:
+    case Cmd::AnalogDeadzoneChanged:
       myAnalogDeadzone->setValueLabel(std::round(
           Controller::analogDeadZoneValue(myAnalogDeadzone->getValue()) *
           100.F / (Paddles::ANALOG_RANGE / 2.F)));
       break;
 
-    case kPSpeedChanged:
+    case Cmd::PaddleSpeedChanged:
       myPaddleSpeed->setValueLabel(std::round(Paddles::setAnalogSensitivity(
           myPaddleSpeed->getValue()) * 100.F));
       break;
 
-    case kDejitterAvChanged:
+    case Cmd::DejitterBaseChanged:
       updateDejitterAveraging();
       break;
 
-    case kDejitterReChanged:
+    case Cmd::DejitterDiffChanged:
       updateDejitterReaction();
       break;
 
-    case kDPSpeedChanged:
+    case Cmd::DigitalPaddleSpeedChanged:
       myDPaddleSpeed->setValueLabel(myDPaddleSpeed->getValue() * 10);
       break;
 
-    case kDCSpeedChanged:
+    case Cmd::DrivingSpeedChanged:
       myDrivingSpeed->setValueLabel(myDrivingSpeed->getValue() * 10);
       break;
 
-    case kTBSpeedChanged:
+    case Cmd::TrackBallSpeedChanged:
       myTrackBallSpeed->setValueLabel(myTrackBallSpeed->getValue() * 10);
       break;
 
-    case kAutoFireChanged:
-    case kAutoFireRate:
+    case Cmd::AutoFireRate:
       updateAutoFireRate();
       break;
 
-    case kDBButtonPressed:
+    case Cmd::ControllerDatabase:
       if(!myJoyDialog)
-      {
-        const GUI::Font& font = instance().frameBuffer().font();
-        myJoyDialog = std::make_unique<JoystickDialog>
-          (this, font, fontWidth() * 60 + 20, fontHeight() * 18 + 20);
-      }
-      myJoyDialog->show();
+        myJoyDialog = std::make_unique<JoystickDialog>(this, instance().frameBuffer().font());
+      myJoyDialog->open();
       break;
 
-    case kEEButtonPressed:
-      if(!myConfirmMsg)
-      {
-        StringList msg;
-        msg.emplace_back("This operation cannot be undone.");
-        msg.emplace_back("All data stored on your AtariVox");
-        msg.emplace_back("or SaveKey will be erased!");
-        msg.emplace_back("");
-        msg.emplace_back("If you are sure you want to erase");
-        msg.emplace_back("the data, click 'OK', otherwise ");
-        msg.emplace_back("click 'Cancel'.");
-        myConfirmMsg = std::make_unique<GUI::MessageBox>
-          (this, instance().frameBuffer().font(), msg,
-           myMaxWidth, myMaxHeight, kConfirmEEEraseCmd,
-           "OK", "Cancel", "Erase EEPROM", false);
-      }
-      myConfirmMsg->show();
+    case JoystickDialog::Cmd::Changed:
+      myEventMapper->handleEvent(Event::UIReload);
       break;
 
-    case kConfirmEEEraseCmd:
-      eraseEEPROM();
+    case Cmd::EraseEeprom:
+      GUI::MessageBox::confirm(this,
+        "This operation cannot be undone.\n"
+        "All data stored on your AtariVox\n"
+        "or SaveKey will be erased!\n\n"
+        "If you are sure you want to erase\n"
+        "the data, click 'OK', otherwise \n"
+        "click 'Cancel'.",
+        [this](bool ok) { if(ok) eraseEEPROM(); },
+        "Erase EEPROM");
       break;
 
-    case kMouseCtrlChanged:
+    case Cmd::AVoxModeChanged:
+      handleAVoxModeState();
+      break;
+
+    case Cmd::MouseControlChanged:
       handleMouseControlState();
       handleCursorState();
       break;
 
-    case kCursorStateChanged:
+    case Cmd::CursorStateChanged:
       handleCursorState();
       break;
 
-    case kMPSpeedChanged:
+    case Cmd::MousePaddleSpeedChanged:
       myMPaddleSpeed->setValueLabel(myMPaddleSpeed->getValue() * 10);
       break;
 
@@ -828,12 +925,22 @@ void InputDialog::updateDejitterReaction()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void InputDialog::updateAutoFireRate()
 {
-  const bool enable = myAutoFire->getState();
   const int rate = myAutoFireRate->getValue();
 
-  myAutoFireRate->setEnabled(enable);
   myAutoFireRate->setValueLabel(rate ? std::to_string(rate) : "Off");
   myAutoFireRate->setValueUnit(rate ? " Hz" : "");
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void InputDialog::handleAVoxModeState()
+{
+  const bool enable = myAVoxMode->getSelectedTag().toString() == "device";
+
+  myAVoxPort->setEnabled(enable);
+
+  // A real device with no port chosen yet starts on the first one detected
+  if(enable && myAVoxPort->getText().empty())
+    myAVoxPort->setSelectedIndex(0);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -841,7 +948,9 @@ void InputDialog::handleMouseControlState()
 {
   const bool enable = myMouseControl->getSelected() != 2;
 
+  myMPaddleSpeedLbl->setEnabled(enable);
   myMPaddleSpeed->setEnabled(enable);
+  myTrackBallSpeedLbl->setEnabled(enable);
   myTrackBallSpeed->setEnabled(enable);
 }
 

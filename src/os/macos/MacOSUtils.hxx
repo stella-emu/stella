@@ -27,6 +27,10 @@ namespace MacOSUtils
 
   // Returns ~/Desktop, or empty string on failure
   std::string desktopPath();
+
+  // Stop macOS putting the given NSWindow into a fullscreen Space by itself
+  // (green button, Ctrl-Cmd-F); fullscreen is then only entered by the app
+  void disableNativeFullscreen(void* nsWindow);
 }
 
 #endif  // MACOSUTILS_HXX

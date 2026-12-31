@@ -22,6 +22,8 @@
 // Code is public domain and used with the author's consent
 //============================================================================
 
+// NOLINTBEGIN(bugprone-signed-bitwise)
+
 #include "bspf.hxx"
 #include "Base.hxx"
 #include "ThumbBusDelegate.hxx"
@@ -105,7 +107,9 @@ Thumbulator::Thumbulator(const uInt16* rom_ptr, uInt16* ram_ptr, uInt32 rom_size
     cStart{c_start},
     cStack{c_stack},
     decodedRom{std::make_unique<Op[]>(romSize / 2)},
-    decodedParam{std::make_unique<uInt32[]>(romSize / 2)},
+    // +1: a slot for decodeInstructionWord()'s uncached (RAM-resident code) path,
+    // whose pc falls outside [0, romSize); see execute()
+    decodedParam{std::make_unique<uInt32[]>(romSize / 2 + 1)},
     ram{ram_ptr},
     configuration{configurefor},
     myBus{bus}
@@ -122,6 +126,7 @@ Thumbulator::Thumbulator(const uInt16* rom_ptr, uInt16* ram_ptr, uInt32 rom_size
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+// NOLINTNEXTLINE(modernize-use-string-view): THUMB_DISS/THUMB_DBUG below return a real built string
 string Thumbulator::doRun(uInt32& cycles, bool irqDrivenAudio)
 {
   _irqDrivenAudio = irqDrivenAudio;
@@ -179,13 +184,13 @@ void Thumbulator::updateTimer(uInt32 cycles)
 #ifdef TIMER_0
   if(T0TCR & 1) // bit 0 controls timer on/off
   {
-    T0TC += static_cast<uInt32>(cycles * timing_factor);
+    T0TC += U32(cycles * timing_factor);
     tim0Total = tim0Start = 0;
   }
 #endif
   if(T1TCR & 1) // bit 0 controls timer on/off
   {
-    T1TC += static_cast<uInt32>(cycles * timing_factor);
+    T1TC += U32(cycles * timing_factor);
     tim1Total = tim1Start = 0;
   }
 }
@@ -271,15 +276,22 @@ FORCE_INLINE uInt32 Thumbulator::fetch16(uInt32 addr)
   switch(addr & 0xF0000000)
   {
     case 0x00000000: //ROM
+      // isInvalidROM() checks the real per-cart romSize; the fixed
+      // ROMADDMASK (512K) alone doesn't, and rom[] is only ever as large
+      // as the cart's actual ROM buffer (e.g. 32K for BUS/DPC+)
+      if(isInvalidROM(addr))
+        return fatalError("fetch16", addr, "abort");
+
       addr &= ROMADDMASK;
-      if(addr < 0x50)
-        fatalError("fetch16", addr, "abort");
       addr >>= 1;
       data = CONV_RAMROM(rom[addr]);
       doDbug(statusMsg, "fetch16({:08x})={:04x}\n", addr, data);
       return data;
 
     case 0x40000000: //RAM
+      if(isInvalidRAM(addr))
+        return fatalError("fetch16", addr, "abort");
+
       addr &= RAMADDMASK;
       addr >>= 1;
       data = CONV_RAMROM(ram[addr]);
@@ -305,9 +317,15 @@ void Thumbulator::write16(uInt32 addr, uInt32 data)
   {
     case 0x40000000: //RAM
       if(isInvalidRAM(addr))
+      {
         fatalError("write16", addr, "abort - out of range");
+        return;
+      }
       if(isProtectedRAM(addr))
+      {
         fatalError("write16", addr, "to driver area");
+        return;
+      }
 
       addr &= RAMADDMASK;
       addr >>= 1;
@@ -453,7 +471,7 @@ uInt32 Thumbulator::read16(uInt32 addr)
   {
     case 0x00000000: //ROM
       if(isInvalidROM(addr))
-        fatalError("read16", addr, "abort - out of range");
+        return fatalError("read16", addr, "abort - out of range");
 
       addr &= ROMADDMASK;
       addr >>= 1;
@@ -463,7 +481,7 @@ uInt32 Thumbulator::read16(uInt32 addr)
 
     case 0x40000000: //RAM
       if(isInvalidRAM(addr))
-        fatalError("read16", addr, "abort - out of range");
+        return fatalError("read16", addr, "abort - out of range");
 
       addr &= RAMADDMASK;
       addr >>= 1;
@@ -475,8 +493,8 @@ uInt32 Thumbulator::read16(uInt32 addr)
     case 0xe0000000: //peripherals
       if(addr == 0xE01FC000) //MAMCR
       {
-        doDbug(statusMsg, "read32(MAMCR{})={} *", addr, static_cast<uInt32>(mamcr));
-        data = static_cast<uInt32>(mamcr);
+        doDbug(statusMsg, "read32(MAMCR{})={} *", addr, U32(mamcr));
+        data = U32(mamcr);
         return data;
       }
       break;
@@ -486,8 +504,8 @@ uInt32 Thumbulator::read16(uInt32 addr)
   #else
     case 0xe0000000: //peripherals
     default:
-      doDbug(statusMsg, "read32(MAMCR{})={} *", addr, static_cast<uInt32>(mamcr));
-      data = static_cast<uInt32>(mamcr);
+      doDbug(statusMsg, "read32(MAMCR{})={} *", addr, U32(mamcr));
+      data = U32(mamcr);
       return data;
   #endif
   }
@@ -505,7 +523,7 @@ uInt32 Thumbulator::read32(uInt32 addr)
   {
     case 0x00000000: //ROM
       if(isInvalidROM(addr))
-        fatalError("read32", addr, "abort - out of range");
+        return fatalError("read32", addr, "abort - out of range");
 
       data = read16(addr+0);
       data |= read16(addr+2) << 16;
@@ -514,7 +532,7 @@ uInt32 Thumbulator::read32(uInt32 addr)
 
     case 0x40000000: //RAM
       if(isInvalidRAM(addr))
-        fatalError("read32", addr, "abort - out of range");
+        return fatalError("read32", addr, "abort - out of range");
 
       data = read16(addr+0);
       data |= read16(addr+2) << 16;
@@ -535,8 +553,8 @@ uInt32 Thumbulator::readPeripheral(uInt32 addr)
   {
   #ifdef THUMB_CYCLE_COUNT
     case 0xE01FC000: //MAMCR
-      doDbug(statusMsg, "read32(MAMCR{})={} *", addr, static_cast<uInt32>(mamcr));
-      data = static_cast<uInt32>(mamcr);
+      doDbug(statusMsg, "read32(MAMCR{})={} *", addr, U32(mamcr));
+      data = U32(mamcr);
       return data;
   #endif
 
@@ -703,13 +721,10 @@ FORCE_INLINE uInt32 Thumbulator::read_register(uInt32 reg)
   reg &= 0xF;
   uInt32 data = reg_norm[reg];
   doDbug(statusMsg, "read_register({})={:08x}\n", reg, data);
-  if(reg == 15)
+  if(reg == 15 && (data & 1))
   {
-    if(data & 1)
-    {
-      doDbug(statusMsg, "pc has lsbit set 0x{:08x}\n", data);
-      data &= ~1;
-    }
+    doDbug(statusMsg, "pc has lsbit set 0x{:08x}\n", data);
+    data &= ~1;
   }
   return data;
 }
@@ -808,7 +823,11 @@ Thumbulator::Op Thumbulator::decodeInstructionWord(uint16_t inst, uInt32 pc) {
     rb <<= 1;
     rb += pc;
     rb += 2;
-    decodedParam[pc / 2] = rb + 4;
+    // pc can be outside the ROM (the uncached execute() path decodes RAM-
+    // resident code too); an out-of-range pc shares the one reserved slot
+    // at decodedParam[romSize / 2] with the matching clamp in execute()'s
+    // read, since only one uncached decode is ever in flight at a time
+    decodedParam[std::min(pc / 2, romSize / 2)] = rb + 4;
 
     switch(op)
     {
@@ -864,12 +883,16 @@ Thumbulator::Op Thumbulator::decodeInstructionWord(uint16_t inst, uInt32 pc) {
   {
     uInt32 rb = (inst >> 0) & 0x7FF;
 
-    if(rb & (1 << 10))
+    if(rb & (1U << 10U))
       rb |= (~0U) << 11;
     rb <<= 1;
     rb += pc;
     rb += 2;
-    decodedParam[pc / 2] = rb + 4;
+    // pc can be outside the ROM (the uncached execute() path decodes RAM-
+    // resident code too); an out-of-range pc shares the one reserved slot
+    // at decodedParam[romSize / 2] with the matching clamp in execute()'s
+    // read, since only one uncached decode is ever in flight at a time
+    decodedParam[std::min(pc / 2, romSize / 2)] = rb + 4;
 
     return Op::b2;
   }
@@ -1074,6 +1097,10 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
 
   const uInt32 instructionPtr = pc - 2;
   const uInt32 instructionPtr2 = instructionPtr >> 1;
+  // Valid ROM indices are always < romSize / 2; a decode from RAM-resident
+  // code (instructionPtr2 outside that range) shares the one reserved slot
+  // decodeInstructionWord() clamps its uncached writes to
+  const uInt32 decodedParamIdx = std::min(instructionPtr2, romSize / 2);
   inst = fetch16(instructionPtr);
 
   pc += 2;
@@ -1086,10 +1113,13 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
   if ((instructionPtr & 0xF0000000) == 0 && instructionPtr < romSize)
     decodedOp = decodedRom[instructionPtr2];
   else
-    decodedOp = decodeInstructionWord(CONV_RAMROM(rom[instructionPtr2]), instructionPtr);
+    // instructionPtr is by construction outside the ROM range here, so
+    // decode the halfword fetch16() already fetched (and bounds-checked)
+    // instead of re-reading rom[] with an unmasked, out-of-range index
+    decodedOp = decodeInstructionWord(U16(inst), instructionPtr);
 
 #ifdef COUNT_OPS
-  ++opCount[static_cast<int>(decodedOp)];
+  ++opCount[std::to_underlying(decodedOp)];
 #endif
   switch (decodedOp) {
     //ADC
@@ -1313,70 +1343,70 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
     case Op::beq: {
       thumbStat(_stats.branches);
       if(!znFlags)
-        write_register(15, decodedParam[instructionPtr2]);
+        write_register(15, decodedParam[decodedParamIdx]);
       return 0;
     }
 
     case Op::bne: {
       thumbStat(_stats.branches);
       if(znFlags)
-        write_register(15, decodedParam[instructionPtr2]);
+        write_register(15, decodedParam[decodedParamIdx]);
       return 0;
     }
 
     case Op::bcs: {
       thumbStat(_stats.branches);
       if(cFlag)
-        write_register(15, decodedParam[instructionPtr2]);
+        write_register(15, decodedParam[decodedParamIdx]);
       return 0;
     }
 
     case Op::bcc: {
       thumbStat(_stats.branches);
       if(!cFlag)
-        write_register(15, decodedParam[instructionPtr2]);
+        write_register(15, decodedParam[decodedParamIdx]);
       return 0;
     }
 
     case Op::bmi: {
       thumbStat(_stats.branches);
       if(znFlags & 0x80000000)
-        write_register(15, decodedParam[instructionPtr2]);
+        write_register(15, decodedParam[decodedParamIdx]);
       return 0;
     }
 
     case Op::bpl: {
       thumbStat(_stats.branches);
       if(!(znFlags & 0x80000000))
-        write_register(15, decodedParam[instructionPtr2]);
+        write_register(15, decodedParam[decodedParamIdx]);
       return 0;
     }
 
     case Op::bvs: {
       thumbStat(_stats.branches);
       if(vFlag)
-        write_register(15, decodedParam[instructionPtr2]);
+        write_register(15, decodedParam[decodedParamIdx]);
       return 0;
     }
 
     case Op::bvc: {
       thumbStat(_stats.branches);
       if(!vFlag)
-        write_register(15, decodedParam[instructionPtr2]);
+        write_register(15, decodedParam[decodedParamIdx]);
       return 0;
     }
 
     case Op::bhi: {
       thumbStat(_stats.branches);
       if(cFlag && znFlags)
-        write_register(15, decodedParam[instructionPtr2]);
+        write_register(15, decodedParam[decodedParamIdx]);
       return 0;
     }
 
     case Op::bls: {
       thumbStat(_stats.branches);
       if(!znFlags || !cFlag)
-        write_register(15, decodedParam[instructionPtr2]);
+        write_register(15, decodedParam[decodedParamIdx]);
       return 0;
     }
 
@@ -1384,7 +1414,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       thumbStat(_stats.branches);
       if(((znFlags & 0x80000000) && vFlag) ||
          ((!(znFlags & 0x80000000)) && !vFlag))
-        write_register(15, decodedParam[instructionPtr2]);
+        write_register(15, decodedParam[decodedParamIdx]);
       return 0;
     }
 
@@ -1392,17 +1422,16 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       thumbStat(_stats.branches);
       if((!(znFlags & 0x80000000) && vFlag) ||
          ( (znFlags & 0x80000000) && !vFlag))
-        write_register(15, decodedParam[instructionPtr2]);
+        write_register(15, decodedParam[decodedParamIdx]);
       return 0;
     }
 
     case Op::bgt: {
       thumbStat(_stats.branches);
-      if(znFlags)
-      {
-        if(((znFlags & 0x80000000) && vFlag) ||
-           ((!(znFlags & 0x80000000)) && !vFlag))
-          write_register(15, decodedParam[instructionPtr2]);      }
+      if(znFlags &&
+         (((znFlags & 0x80000000) && vFlag) ||
+          ((!(znFlags & 0x80000000)) && !vFlag)))
+        write_register(15, decodedParam[decodedParamIdx]);
       return 0;
     }
 
@@ -1411,14 +1440,14 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       if(!znFlags ||
          (!(znFlags & 0x80000000) && vFlag) ||
          ( (znFlags & 0x80000000) && !vFlag))
-        write_register(15, decodedParam[instructionPtr2]);
+        write_register(15, decodedParam[decodedParamIdx]);
       return 0;
     }
 
     //B(2) unconditional branch
     case Op::b2: {
       thumbStat(_stats.branches);
-      write_register(15, decodedParam[instructionPtr2]);
+      write_register(15, decodedParam[decodedParamIdx]);
       return 0;
     }
 
@@ -1447,8 +1476,8 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
     case Op::bl: {
       // branch to label
       doDiss(statusMsg, "\n");
-      rb = inst & ((1 << 11) - 1);
-      if(rb & 1 << 10) rb |= (~((1 << 11) - 1)); //sign extend
+      rb = inst & ((1U << 11U) - 1U);
+      if(rb & 1U << 10U) rb |= (~((1U << 11U) - 1U)); //sign extend
       rb <<= 12;
       rb += pc;
       write_register(14, rb);
@@ -1458,7 +1487,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
     case Op::blx_thumb: {
       // branch to label, switch to thumb
       rb = read_register(14);
-      rb += (inst & ((1 << 11) - 1)) << 1;
+      rb += (inst & ((1U << 11U) - 1U)) << 1U;
       rb += 2;
       doDiss(statusMsg, "bl 0x{:08x}\n", (rb-3));
       write_register(14, (pc-2) | 1);
@@ -1472,7 +1501,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       // fxq: this should exit the code without having to detect it
       // TJ: seems to be not used
       rb = read_register(14);
-      rb += (inst & ((1 << 11) - 1)) << 1;
+      rb += (inst & ((1U << 11U) - 1U)) << 1U;
       rb &= 0xFFFFFFFC;
       rb += 2;
       doDiss(statusMsg, "bl 0x{:08x}\n", (rb-3));
@@ -2647,7 +2676,7 @@ Thumbulator::ChipPropsType Thumbulator::setChipType(ChipType type)
       type = ChipType::LPC2104;
   }
 
-  ChipPropsType props = ChipProps[static_cast<uInt32>(type)];
+  ChipPropsType props = ChipProps[U32(type)];
 
   _chipType = type;
   _chipMHz = props.MHz;
@@ -2933,9 +2962,9 @@ bool Thumbulator::searchPattern(uInt32 pattern, uInt32 repeats) const
   // The pattern is always aligned to 4
   for(uInt32 i = 0; i < romSize/2 - 2; i += 2)
   {
-    if(rom[i] == patternLo && rom[i + 1] == patternHi)
-      if(++count == repeats)
-        return true;
+    if(rom[i] == patternLo && rom[i + 1] == patternHi && ++count == repeats)
+      return true;
   }
   return false;
 }
+// NOLINTEND(bugprone-signed-bitwise)

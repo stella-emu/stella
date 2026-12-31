@@ -26,6 +26,7 @@
 */
 
 #include <cstdint>
+#include <cstddef>
 // Types for 8/16/32/64-bit signed and unsigned integers
 using Int8   = int8_t;
 using uInt8  = uint8_t;
@@ -36,10 +37,27 @@ using uInt32 = uint32_t;
 using Int64  = int64_t;
 using uInt64 = uint64_t;
 
+// Short-named stand-ins for static_cast<...> to the types above, for the common
+// case of narrowing/re-signing a value.
+template<typename T> constexpr Int8   I8 (T x) { return static_cast<Int8>(x);   }
+template<typename T> constexpr uInt8  U8 (T x) { return static_cast<uInt8>(x);  }
+template<typename T> constexpr Int16  I16(T x) { return static_cast<Int16>(x);  }
+template<typename T> constexpr uInt16 U16(T x) { return static_cast<uInt16>(x); }
+template<typename T> constexpr Int32  I32(T x) { return static_cast<Int32>(x);  }
+template<typename T> constexpr uInt32 U32(T x) { return static_cast<uInt32>(x); }
+template<typename T> constexpr Int64  I64(T x) { return static_cast<Int64>(x);  }
+template<typename T> constexpr uInt64 U64(T x) { return static_cast<uInt64>(x); }
+
+// Same idea, for bool/float/double/size_t.
+template<typename T> constexpr float  FLT(T x) { return static_cast<float>(x);  }
+template<typename T> constexpr double DBL(T x) { return static_cast<double>(x); }
+template<typename T> constexpr size_t SZT(T x) { return static_cast<size_t>(x); }
+
 // The following code should provide access to the standard C++ objects and
 // types: cout, cerr, string, ostream, istream, etc.
 #include <array>
 #include <algorithm>
+#include <cassert>
 #include <bit>
 #include <iostream>
 #include <memory>
@@ -91,12 +109,13 @@ using StringList = std::vector<std::string>;
 template<typename T>
 using SpanOf = std::span<const T>;
 
-using BoolSpan  = SpanOf<bool>;
-using ByteSpan  = SpanOf<uInt8>;
-using ShortSpan = SpanOf<uInt16>;
-using IntSpan   = SpanOf<uInt32>;
-using sIntSpan  = SpanOf<Int32>;
-using FloatSpan = SpanOf<float>;
+using BoolSpan   = SpanOf<bool>;
+using ByteSpan   = SpanOf<uInt8>;
+using ShortSpan  = SpanOf<uInt16>;
+using sShortSpan = SpanOf<Int16>;
+using IntSpan    = SpanOf<uInt32>;
+using sIntSpan   = SpanOf<Int32>;
+using FloatSpan  = SpanOf<float>;
 
 // Common mutable span types
 template<typename T>
@@ -112,7 +131,7 @@ using FloatMSpan = MSpanOf<float>;
 // We use KB a lot; let's make a literal for it
 [[nodiscard]] constexpr size_t operator ""_KB(unsigned long long size)
 {
-  return static_cast<size_t>(size * 1024);
+  return SZT(size * 1024);
 }
 
 // Output contents of a vector
@@ -166,7 +185,7 @@ namespace BSPF
     constexpr string_view ARCH = "ppc";
   #elif defined(__arm__) || defined(__thumb__)
     constexpr string_view ARCH = "arm32";
-  #elif defined(__aarch64__)
+  #elifdef __aarch64__
     constexpr string_view ARCH = "arm64";
   #else
     constexpr string_view ARCH = "NOARCH";
@@ -178,11 +197,10 @@ namespace BSPF
     #define FORCE_INLINE inline __attribute__((always_inline))
   #endif
 
-  // Portable restrict hint — tells the compiler that pointer arguments
-  // do not alias each other, enabling auto-vectorization of hot loops.
+  // Portable restrict hint: pointer arguments do not alias, enabling auto-vectorization
   #if defined(__clang__) || defined(__GNUC__)
     #define FORCE_RESTRICT __restrict__
-  #elif defined(_MSC_VER)
+  #elifdef _MSC_VER
     #define FORCE_RESTRICT __restrict
   #else
     /* no support for restricted pointers */
@@ -208,6 +226,8 @@ namespace BSPF
   // if it is outside the specified range
   template<typename T> constexpr T clamp(T val, T lower, T upper)
   {
+    // A reversed range is a caller bug (and undefined for std::clamp)
+    assert(!(upper < lower));
     return std::clamp<T>(val, lower, upper);
   }
   template<typename T> constexpr void clamp(T& val, T lower, T upper, T setVal)
@@ -238,12 +258,12 @@ namespace BSPF
   constexpr bool isLowerAscii(char c) { return c >= 'a' && c <= 'z'; }
 
   // Convert string to given case
-  inline const string& toUpperCase(string& s)
+  constexpr string& toUpperCase(string& s)
   {
     std::ranges::transform(s, s.begin(), [](char c){ return toUpperAscii(c); });
     return s;
   }
-  inline const string& toLowerCase(string& s)
+  constexpr string& toLowerCase(string& s)
   {
     std::ranges::transform(s, s.begin(), [](char c){ return toLowerAscii(c); });
     return s;
@@ -251,7 +271,7 @@ namespace BSPF
 
   // Convert string to integer, using default value on any error
   template<int BASE = 10>
-  inline int stoi(string_view s, int defaultValue = 0)
+  constexpr int stoi(string_view s, int defaultValue = 0)
   {
     // Skip leading spaces safely
     const auto pos = s.find_first_not_of(' ');
@@ -270,7 +290,7 @@ namespace BSPF
   {
     // Only compare up to the length of the shorter string
     const auto maxsize = std::min(s1.size(), s2.size());
-    for(size_t i = 0; i < maxsize; ++i)
+    for(auto i = 0UZ; i < maxsize; ++i)
     {
       const char c1 = toUpperAscii(s1[i]);
       const char c2 = toUpperAscii(s2[i]);
@@ -284,6 +304,12 @@ namespace BSPF
   constexpr bool equalsIgnoreCase(string_view s1, string_view s2)
   {
     return s1.size() == s2.size() && compareIgnoreCase(s1, s2) == 0;
+  }
+
+  // Test whether the first string starts with the second one (case sensitive)
+  constexpr bool startsWith(string_view s1, string_view s2)
+  {
+    return s1.starts_with(s2);
   }
 
   // Test whether the first string starts with the second one (case insensitive)
@@ -336,8 +362,8 @@ namespace BSPF
       return false;
 
     // Remaining characters must appear in order
-    size_t pos = 1;
-    for(size_t j = 1; j < s2.size(); ++j)
+    auto pos = 1UZ;
+    for(auto j = 1UZ; j < s2.size(); ++j)
     {
       const char target = toUpperAscii(s2[j]);
       while(pos < s1.size() && toUpperAscii(s1[pos]) != target)
@@ -358,15 +384,15 @@ namespace BSPF
     if(s1.empty() || s2.empty()) return false;
 
     // Skip leading '_' for both strings if both start with it
-    const size_t ofs = (s1[0] == '_' && s2[0] == '_') ? 1 : 0;
+    const auto ofs = (s1[0] == '_' && s2[0] == '_') ? 1UZ : 0UZ;
 
     // First character must match (case insensitive)
     if(toUpperAscii(s1[ofs]) != toUpperAscii(s2[ofs]))
       return false;
 
-    size_t pos = 1 + ofs;  // current search position in s1 (absolute)
+    auto pos = 1UZ + ofs;  // current search position in s1 (absolute)
 
-    for(size_t j = 1 + ofs; j < s2.size(); ++j)
+    for(auto j = 1UZ + ofs; j < s2.size(); ++j)
     {
       const char c2 = s2[j];
 
@@ -377,7 +403,7 @@ namespace BSPF
         while(pos < s1.size() && s1[pos] != c2)
         {
           if(isUpperAscii(s1[pos]))
-            return false;  // skipped an uppercase — not a valid match
+            return false;
           ++pos;
         }
         if(pos == s1.size())
@@ -422,10 +448,10 @@ namespace BSPF
       pattern = effectivePat;
     }
 
-    size_t si = 0;        // current position in str
-    size_t pi = 0;        // current position in pattern
-    size_t starPi = string_view::npos;  // position of last '*' in pattern
-    size_t starSi = 0;    // position in str when last '*' was matched
+    auto si = 0UZ;        // current position in str
+    auto pi = 0UZ;        // current position in pattern
+    auto starPi = string_view::npos;  // position of last '*' in pattern
+    auto starSi = 0UZ;    // position in str when last '*' was matched
 
     while(si < str.length())
     {
@@ -464,7 +490,7 @@ namespace BSPF
   constexpr void replaceAll(string& str, string_view from, string_view to)
   {
     if(from.empty()) return;
-    size_t start_pos = 0;
+    auto start_pos = 0UZ;
     while((start_pos = str.find(from, start_pos)) != string_view::npos)
     {
       str.replace(start_pos, from.length(), to);
@@ -490,7 +516,7 @@ namespace BSPF
   // name from a (potentially shared/imported) properties entry is concatenated
   // into a save/snapshot path.  Both '/' and '\' are replaced regardless of
   // platform so the result can't escape its intended directory.
-  inline string sanitizeFilename(string_view name)
+  constexpr string sanitizeFilename(string_view name)
   {
     string result{name};
     std::ranges::replace(result, '/', '_');
@@ -515,7 +541,7 @@ namespace BSPF
   constexpr bool isWhiteSpace(const char c)
   {
     constexpr string_view spaces{" ,.;:+-*&/\\'"};
-    return spaces.find(c) != string_view::npos;
+    return spaces.contains(c);
   }
 
   // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -532,10 +558,10 @@ namespace BSPF
     if(image.size() < sigsize)
       return false;
 
-    size_t count{0};
-    for(size_t i = 0; i <= image.size() - sigsize; ++i)
+    auto count = 0UZ;
+    for(auto i = 0UZ; i <= image.size() - sigsize; ++i)
     {
-      size_t j{0};
+      auto j = 0UZ;
       for(j = 0; j < sigsize; ++j)
       {
         if(image[i + j] != signature[j])

@@ -119,6 +119,15 @@ class CartridgeCDF : public CartridgeARM
     */
     uInt16 romBankCount() const override;
 
+    bool supportsSaveDisassembly() const override { return true; }
+
+    /**
+      Get what is currently mapped into the cart's address space.
+
+      @return  The windows, sorted by address, without gaps or overlaps
+    */
+    AddressWindows addressWindows() const override;
+
     /**
       Patch the cartridge ROM.
 
@@ -127,13 +136,6 @@ class CartridgeCDF : public CartridgeARM
       @return    Success or failure of the patch operation
     */
     bool patch(uInt16 address, uInt8 value) override;
-
-    /**
-      Access the internal ROM image for this cartridge.
-
-      @return  A const span to the internal ROM image data
-    */
-    ByteSpan getImage() const override;
 
     /**
       Save the current state of this cart to the given Serializer.
@@ -173,7 +175,7 @@ class CartridgeCDF : public CartridgeARM
 
       @return The internal RAM size
     */
-    uInt32 internalRamSize() const override { return static_cast<uInt32>(myRAM.size()); }
+    uInt32 internalRamSize() const override { return U32(myRAM.size()); }
 
     /**
       Read a byte from cart internal RAM.
@@ -203,11 +205,16 @@ class CartridgeCDF : public CartridgeARM
       of the cart.
     */
     CartDebugWidget* debugWidget(GuiObject* boss, const GUI::Font& lfont,
-                                 const GUI::Font& nfont, int x, int y,
-                                 int w, int h) override;
+                                 const GUI::Font& nfont) override;
     CartDebugWidget* infoWidget(GuiObject* boss, const GUI::Font& lfont,
-                                const GUI::Font& nfont, int x, int y,
-                                int w, int h) override;
+                                const GUI::Font& nfont) override;
+
+    /**
+      Get RAM contents for direct external access
+
+      @return  Mutable span over RAM array.
+    */
+    ByteSpan getRAM() override { return myRAM; }
 #endif
 
     /**
@@ -216,6 +223,7 @@ class CartridgeCDF : public CartridgeARM
       @return The byte at the specified address
     */
     uInt8 peek(uInt16 address) override;
+    uInt8 peekOob(uInt16 address) override;
 
     /**
       Change the byte at the specified address to the given value
@@ -225,6 +233,7 @@ class CartridgeCDF : public CartridgeARM
       @return  True if the poke changed the device address space, else false
     */
     bool poke(uInt16 address, uInt8 value) override;
+    bool pokeOob(uInt16 address, uInt8 value) override;
 
     /**
       Answer whether this is a PlusROM cart.  Note that until the
@@ -240,6 +249,13 @@ class CartridgeCDF : public CartridgeARM
       @param enable  Whether to enable the PlusROM support
     */
     void enablePlusROM(bool enable) override { myPlusROM->enable(enable); }
+
+  private:
+    /**
+      Shared implementation of the in-band and out-of-band writes. The
+      latter skip the hotspots, but still change the registers.
+    */
+    template<bool oob> bool pokeImpl(uInt16 address, uInt8 value);
 
   protected:
     /**
@@ -351,6 +367,13 @@ class CartridgeCDF : public CartridgeARM
     // set to address of #value if last byte peeked was A9 (LDA #),
     // or for CDFJ+ variations if A0 (LDY #) or A2 (LDX #)
     uInt16 myLDAXYimmediateOperandAddress{LDAXY_OVERRIDE_INACTIVE};
+
+    // CPU cycle of the peek that armed the override above; the operand must
+    // be fetched on the very next cycle, as a real LDA/LDX/LDY # does.
+    // Otherwise a zero-page operand that happens to be $A9/$A2/$A0 (e.g.
+    // 'ora $A2') arms it, the RIOT read that follows goes unseen here, and
+    // the next opcode is taken as a fast-fetch operand
+    uInt64 myLDAXYarmCycle{0};
 
     // Some CDFJ+ drivers also override LDX # and/or LDY # for fast fetcher
     // use. These flag if this has been done.

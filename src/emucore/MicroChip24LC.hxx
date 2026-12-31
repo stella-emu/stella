@@ -22,6 +22,7 @@
 
 #include "Control.hxx"
 #include "FSNode.hxx"
+#include "Serializer.hxx"
 #include "System.hxx"
 #include "bspf.hxx"
 
@@ -119,6 +120,68 @@ class MicroChip24LC
     */
     bool isPageUsed(uInt32 page) const;
 
+    /**
+      Save the current I2C engine state to the given Serializer.  The EEPROM
+      data array is persisted separately (to its .dat file), so only the
+      transient transaction state is serialized here.  This matters when a
+      state is saved mid-transaction: without it the in-flight byte/page write
+      is lost, and the ROM's remaining clocks are parsed as a new command.
+    */
+    bool save(Serializer& out) const {
+      try {
+        out.putBool(mySDA);
+        out.putBool(mySCL);
+        out.putBool(myTimerActive);
+        out.putLong(myCyclesWhenTimerSet);
+        out.putLong(myCyclesWhenSDASet);
+        out.putLong(myCyclesWhenSCLSet);
+
+        out.putByte(U8(jpee_state));
+        out.putBool(jpee_mdat);
+        out.putBool(jpee_sdat);
+        out.putBool(jpee_mclk);
+        out.putBool(jpee_ad_known);
+        out.putInt(jpee_pptr);
+        out.putInt(jpee_nb);
+        out.putInt(jpee_address);
+        out.putByteArray(jpee_packet);
+      }
+      catch(...) {
+        cerr << "ERROR: MicroChip24LC::save\n";
+        return false;
+      }
+      return true;
+    }
+
+    bool load(Serializer& in) {
+      try {
+        mySDA = in.getBool();
+        mySCL = in.getBool();
+        myTimerActive = in.getBool();
+        myCyclesWhenTimerSet = in.getLong();
+        myCyclesWhenSDASet = in.getLong();
+        myCyclesWhenSCLSet = in.getLong();
+
+        jpee_state = static_cast<JPEEState>(in.getByte());
+        jpee_mdat = in.getBool();
+        jpee_sdat = in.getBool();
+        jpee_mclk = in.getBool();
+        jpee_ad_known = in.getBool();
+        jpee_pptr = in.getInt();
+        // jpee_pptr bounds the write-commit read loop in jpee_data_stop(),
+        // so reject a corrupt value that would read past jpee_packet
+        if(jpee_pptr > jpee_packet.size()) return false;
+        jpee_nb = in.getInt();
+        jpee_address = in.getInt();
+        in.getByteArray(jpee_packet);
+      }
+      catch(...) {
+        cerr << "ERROR: MicroChip24LC::load\n";
+        return false;
+      }
+      return true;
+    }
+
   private:
     /**
       Process simultaneous SDA and SCL pin updates.
@@ -193,9 +256,9 @@ class MicroChip24LC
     std::array<uInt8, 2 * PAGE_SIZE> jpee_packet{};
 
     // Bitmask for wrapping addresses to the EEPROM flash size
-    static constexpr auto jpee_sizemask = static_cast<uInt32>(FLASH_SIZE - 1);
+    static constexpr auto jpee_sizemask = U32(FLASH_SIZE - 1);
     // Bitmask for detecting page boundary crossings during writes
-    static constexpr auto jpee_pagemask = static_cast<uInt32>(PAGE_SIZE - 1);
+    static constexpr auto jpee_pagemask = U32(PAGE_SIZE - 1);
     // True for 24LC16B (small/page-16 mode); selects I2C address encoding variant
     static constexpr bool jpee_smallmode = (PAGE_SIZE == 16);  // EFF (Grizzards)
 
@@ -216,7 +279,7 @@ class MicroChip24LC
 
     /**
       Handle a falling edge on the SCL clock line.
-      Drives the I2C state machine — shifts bits in or out depending on
+      Drives the I2C state machine, shifting bits in or out depending on
       the current state (ByteIn, Acknowledge, ByteOut, WaitAck).
     */
     void jpee_clock_fall();
@@ -494,22 +557,26 @@ void MicroChip24LC<FLASH_SIZE, PAGE_SIZE>
       jpee_pptr = 4 + jpee_pagemask - (jpee_address & jpee_pagemask);
       JPEE_LOG1("I2C_WARNING PAGECROSSING!(Truncate to {} bytes)", jpee_pptr - 3);
     }
-    for(uInt32 i = 3; i < jpee_pptr; ++i)
+    // Discard writes made during autodetection, since they survive the reset that follows
+    if(!mySystem.autodetectMode())
     {
-      myDataChanged = true;
-      myPageHit[(jpee_address & jpee_sizemask) / PAGE_SIZE] = true;
-
-      if(myCallback)
+      for(uInt32 i = 3; i < jpee_pptr; ++i)
       {
-        if constexpr(jpee_smallmode)
-          myCallback("Cartridge EEPROM write");
-        else
-          myCallback("AtariVox/SaveKey EEPROM write");
-      }
+        myDataChanged = true;
+        myPageHit[(jpee_address & jpee_sizemask) / PAGE_SIZE] = true;
 
-      myData[(jpee_address++) & jpee_sizemask] = jpee_packet[i];
-      if(!(jpee_address & jpee_pagemask))
-        break;  /* Writes can't cross page boundary! */
+        if(myCallback)
+        {
+          if constexpr(jpee_smallmode)
+            myCallback("Cartridge EEPROM write");
+          else
+            myCallback("AtariVox/SaveKey EEPROM write");
+        }
+
+        myData[(jpee_address++) & jpee_sizemask] = jpee_packet[i];
+        if(!(jpee_address & jpee_pagemask))
+          break;  /* Writes can't cross page boundary! */
+      }
     }
     jpee_ad_known = false;
   }
@@ -518,10 +585,8 @@ void MicroChip24LC<FLASH_SIZE, PAGE_SIZE>
     if constexpr(DEBUG_EEPROM_LOG)
       jpee_logproc("I2C_STOP");
 
-    // Do NOT call jpee_timercheck(TimerMode::Set) here — the write timer
-    // must only be armed after a committed page write. Arming it on an
-    // abandoned transaction causes the next jpee_data_start() to see a
-    // false busy condition and drop the transaction.
+    // Don't call jpee_timercheck(TimerMode::Set) here: arming the write timer for an
+    // abandoned transaction makes the next jpee_data_start() see a false busy and drop it
   }
 
   jpee_state = JPEEState::Idle;
@@ -535,23 +600,23 @@ void MicroChip24LC<FLASH_SIZE, PAGE_SIZE>
   switch(jpee_state)
   {
     case JPEEState::ByteIn:
-      jpee_nb <<= 1;
-      jpee_nb |= static_cast<int>(jpee_mdat);
-      if(jpee_nb & 256)
+      jpee_nb <<= 1U;
+      jpee_nb |= U32(jpee_mdat);
+      if(jpee_nb & 256U)
       {
         if(!jpee_pptr)
         {
-          jpee_packet[0] = static_cast<uInt8>(jpee_nb);
+          jpee_packet[0] = U8(jpee_nb);
 
           if constexpr(jpee_smallmode)
           {
-            if((jpee_nb & 0xF0) == 0xA0)
+            if((jpee_nb & 0xF0U) == 0xA0)
             {
-              jpee_packet[1] = (jpee_nb >> 1) & 7;
+              jpee_packet[1] = (jpee_nb >> 1U) & 7U;
               if constexpr(DEBUG_EEPROM_LOG)
-                if(jpee_packet[1] != (jpee_address >> 8) && (jpee_packet[0] & 1))
+                if(jpee_packet[1] != (jpee_address >> 8U) && (jpee_packet[0] & 1))
                   jpee_logproc("I2C_WARNING ADDRESS MSB CHANGED");
-              jpee_nb &= 0x1A1;
+              jpee_nb &= 0x1A1U;
             }
           }
 
@@ -593,17 +658,18 @@ void MicroChip24LC<FLASH_SIZE, PAGE_SIZE>
       {
         if(!jpee_pptr)
         {
-          jpee_packet[0] = static_cast<uInt8>(jpee_nb);
+          jpee_packet[0] = U8(jpee_nb);
           if constexpr(jpee_smallmode)
             jpee_pptr = 2;
           else
             jpee_pptr = 1;
         }
-        else if(jpee_pptr < static_cast<uInt32>(jpee_packet.size()))
+        else if(jpee_pptr < U32(jpee_packet.size()))
         {
           JPEE_LOG1("I2C_SENT({:02X})", jpee_nb);
-          jpee_packet[jpee_pptr++] = static_cast<uInt8>(jpee_nb);
-          jpee_address = (jpee_packet[1] << 8) | jpee_packet[2];
+          jpee_packet[jpee_pptr++] = U8(jpee_nb);
+          jpee_address = U32(jpee_packet[1] << 8U) |
+                         U32(jpee_packet[2]);
           if(jpee_pptr > 2)
             jpee_ad_known = true;
         }
@@ -633,15 +699,15 @@ void MicroChip24LC<FLASH_SIZE, PAGE_SIZE>
           myCallback("AtariVox/SaveKey EEPROM read");
       }
 
-      jpee_nb = (myData[jpee_address & jpee_sizemask] << 1) | 1;
-      JPEE_LOG2("I2C_READ({:04X}={:02X})", jpee_address, jpee_nb >> 1);
+      jpee_nb = U32(myData[jpee_address & jpee_sizemask] << 1U) | 1U;
+      JPEE_LOG2("I2C_READ({:04X}={:02X})", jpee_address, jpee_nb >> 1U);
 
       [[fallthrough]];
 
     case JPEEState::ByteOut:
-      jpee_sdat = jpee_nb & 256;
-      jpee_nb <<= 1;
-      if(!(jpee_nb & 510))
+      jpee_sdat = jpee_nb & 256U;
+      jpee_nb <<= 1U;
+      if(!(jpee_nb & 510U))
       {
         jpee_state = JPEEState::WaitAck;
         jpee_sdat = true;
@@ -671,7 +737,7 @@ bool MicroChip24LC<FLASH_SIZE, PAGE_SIZE>
     The chip must not receive a new START condition until this timer expires.
   */
   static constexpr auto TIMER_CYCLES =
-      static_cast<uInt64>(5.0e-3 * 3'579'545.0 / 3.0);  // 5ms × CPU clock
+      U64(5.0e-3 * 3'579'545.0 / 3.0);  // 5ms × CPU clock
 
   if(mode == TimerMode::Set)
   {

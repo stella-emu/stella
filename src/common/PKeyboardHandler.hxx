@@ -21,6 +21,8 @@
 class OSystem;
 class EventHandler;
 
+#include <optional>
+
 #include "bspf.hxx"
 #include "Control.hxx"
 #include "Event.hxx"
@@ -62,6 +64,10 @@ class PhysicalKeyboardHandler
 
     void eraseMapping(Event::Type event, EventMode mode);
     void saveMapping();
+    /** Remember the mappings; changes can be undone until they are saved. */
+    void backupMapping() { myBackup = myKeyMap.entries(); }
+    /** Returns false if there was nothing to restore. */
+    bool restoreMapping();
 
     string getMappingDesc(Event::Type event, EventMode mode) const {
       return myKeyMap.getEventMappingDesc(event, getEventMode(event, mode));
@@ -71,7 +77,8 @@ class PhysicalKeyboardHandler
     bool addMapping(Event::Type event, EventMode mode, StellaKey key, StellaMod mod);
 
     /** Handle a physical keyboard event. */
-    void handleEvent(StellaKey key, StellaMod mod, bool pressed, bool repeated);
+    void handleEvent(StellaKey key, StellaMod mod, bool pressed, bool repeated,
+                     uInt32 windowID = 0);
 
     Event::Type eventForKey(EventMode mode, StellaKey key, StellaMod mod) const {
       return myKeyMap.get(mode, key, mod);
@@ -135,6 +142,8 @@ class PhysicalKeyboardHandler
 
     // Hashmap of key events
     KeyMap myKeyMap;
+    // The mappings to restore when changes are cancelled
+    std::optional<KeyMap::MapEntries> myBackup;
 
     EventMode myLeftMode{EventMode::kEmulationMode};
     EventMode myRightMode{EventMode::kEmulationMode};

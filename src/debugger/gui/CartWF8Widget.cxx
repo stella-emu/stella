@@ -21,8 +21,8 @@
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 CartridgeWF8Widget::CartridgeWF8Widget(
       GuiObject* boss, const GUI::Font& lfont, const GUI::Font& nfont,
-      int x, int y, int w, int h, CartridgeWF8& cart)
-  : CartridgeEnhancedWidget(boss, lfont, nfont, x, y, w, h, cart)
+      CartridgeWF8& cart)
+  : CartridgeEnhancedWidget(boss, lfont, nfont, cart)
 {
   myHotspotDelta = 0;
   initialize();
@@ -33,7 +33,7 @@ string CartridgeWF8Widget::description()
 {
   const auto image = myCart.getImage();
   const auto* end = image.data() + image.size();
-  const uInt16 start = ((static_cast<uInt16>(end[-3]) << 8) | end[-4]) & ~uInt16{0xFFF};
+  const uInt16 start = ((U32(end[-3]) << 8U) | U32(end[-4])) & ~0xFFFU;
 
   return std::format(
     "Coleco (some white carts) 8K cartridge, two 4K banks\n"

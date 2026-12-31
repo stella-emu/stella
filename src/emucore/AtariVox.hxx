@@ -19,22 +19,23 @@
 #define ATARIVOX_HXX
 
 class OSystem;
-class SerialPort;
+class MT24LC256;
+class SpeakJetBackend;
 class FSNode;
 
 #include "Control.hxx"
-#include "SaveKey.hxx"
 
 /**
-  Richard Hutchinson's AtariVox "controller": A speech synthesizer and
-  storage device.
+  Richard Hutchinson's AtariVox "controller": a 32KB EEPROM accessed over
+  I2C, plus a SpeakJet speech synthesizer.  The two are independent; the
+  EEPROM is the same part the SaveKey uses, on the same pins.
 
   This code owes a great debt to Alex Herbert's AtariVox documentation and
   driver code.
 
   @author  B. Watson, Stephen Anthony
 */
-class AtariVox : public SaveKey
+class AtariVox : public Controller
 {
   public:
     /**
@@ -42,14 +43,16 @@ class AtariVox : public SaveKey
 
       @param jack       The jack the controller is plugged into
       @param event      The event object to use for events
+      @param osystem    The OSystem object to use
       @param system     The system using this controller
-      @param portname   Name of the serial port used for reading and writing
+      @param portname   Serial port of a real AtariVox; speech is synthesized
+                        in software when this is empty
       @param eepromfile The file containing the EEPROM data
       @param callback   Called to pass messages back to the parent controller
     */
-    AtariVox(Jack jack, const Event& event, const System& system,
-             const string& portname, const FSNode& eepromfile,
-             const onMessageCallback& callback);
+    AtariVox(Jack jack, const Event& event, const OSystem& osystem,
+             const System& system, const string& portname,
+             const FSNode& eepromfile, const onMessageCallback& callback);
     ~AtariVox() override;
 
   public:
@@ -77,7 +80,7 @@ class AtariVox : public SaveKey
       Update the entire digital and analog pin state according to the
       events currently set.
     */
-    void update() override { }
+    void update() override;
 
     /**
       Returns the name of this controller.
@@ -91,43 +94,63 @@ class AtariVox : public SaveKey
     */
     void reset() override;
 
-    string about(bool swappedPorts) const override {
-      return Controller::about(swappedPorts) + myAboutString;
-    }
+    /**
+      Save the EEPROM and drop any speech still queued.
+    */
+    void close() override;
+
+    /** Erase the pages used by the current ROM to known state ($FF) */
+    void eraseCurrent();
+
+    /** Returns true if the page is used by the current ROM */
+    bool isPageUsed(uInt32 page) const;
+
+    string about(bool swappedPorts) const override;
+
+    /**
+      Save/load the controller state: the EEPROM's in-flight I2C transaction,
+      then the SpeakJet receiver state, so a state saved mid-byte doesn't
+      drop the partially received speech byte.
+    */
+    bool save(Serializer& out) const override;
+    bool load(Serializer& in) override;
 
   private:
-   void clockDataIn(bool value);
+    /**
+      Pass the SpeakJet DATA pin's new level to the serial receiver.
+
+      @param value The level being written to pin 1
+    */
+    void clockDataIn(bool value);
+
+    /**
+      Take every bit sample due by the given cycle, on the level pin 1 has
+      held since its last write.
+
+      @param cycle The current CPU cycle
+    */
+    void runReceiver(uInt64 cycle);
 
   private:
-    // Instance of an real serial port on the system
-    // Assuming there's a real AtariVox attached, we can send SpeakJet
-    // bytes directly to it
-    unique_ptr<SerialPort> mySerialPort;
+    // The 24LC256 EEPROM, the same part the SaveKey uses
+    unique_ptr<MT24LC256> myEEPROM;
 
-    // How many bits have been shifted into the shift register?
-    uInt8 myShiftCount{0};
+    // Produces the speech: either a real SpeakJet chip reached over a
+    // serial port, or a software synthesizer
+    unique_ptr<SpeakJetBackend> myBackend;
 
-    // Shift register. Data comes in serially:
-    // 1 start bit, always 0
-    // 8 data bits, LSB first
-    // 1 stop bit, always 1
-    uInt16 myShiftRegister{0};
+    // The next bit to sample: 1-8 are data, 9 the stop bit; 0 when idle
+    uInt8 myRxBit{0};
 
-    // When did the last data write start, in CPU cycles?
-    // The real SpeakJet chip reads data at 19200 bits/sec. Alex's
-    // driver code sends data at 62 CPU cycles per bit, which is
-    // "close enough".
-    uInt64 myLastDataWriteCycle{0};
+    // Data bits received so far, LSB first
+    uInt16 myRxData{0};
 
-    // When using software flow control, assume the device starts in READY mode
-    bool myReadyStateSoftFlow{true};
+    // CPU cycle of the falling edge that started the current byte
+    uInt64 myRxStartCycle{0};
 
-    // Some USB-Serial adaptors send the CTS signal inverted; we detect
-    // that when opening the port, and flip the signal when necessary
-    bool myCTSFlip{false};
-
-    // Holds information concerning serial port usage
-    string myAboutString;
+    // The 19200 baud receiver as measured: an idle line's falling edge starts a
+    // byte (no start bit check), bits are sampled 25 cycles in, no stop check
+    static constexpr uInt32 BIT_CYCLES = 62, SAMPLE_CYCLES = 25;
 
   private:
     // Following constructors and assignment operators not supported

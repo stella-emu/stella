@@ -40,7 +40,11 @@ class RiotDebug;
 class TIADebug;
 class DebuggerParser;
 class RewindManager;
+class TiaWindow;
+class MemViewWindow;
 
+#include <map>
+#include <optional>
 #include <unordered_map>
 
 #include "Base.hxx"
@@ -49,6 +53,7 @@ class RewindManager;
 #include "DebuggerDialog.hxx"
 #include "FrameBufferConstants.hxx"
 #include "Cart.hxx"
+#include "BreakpointMap.hxx"
 #include "bspf.hxx"
 
 /**
@@ -69,8 +74,7 @@ class Debugger : public DialogContainer
   public:
     using FunctionMap    = std::unordered_map<string, unique_ptr<Expression>,
                              BSPF::StringHash, std::equal_to<>>;
-    using FunctionDefMap = std::unordered_map<string, string,
-                             BSPF::StringHash, std::equal_to<>>;
+    using FunctionDefMap = std::map<string, string, std::less<>>;
 
     /**
       Create a new debugger parent object
@@ -85,9 +89,98 @@ class Debugger : public DialogContainer
     void initialize();
 
     /**
+      Release everything that points into the console, which is about to be
+      destroyed while this object lives on (the launcher keeps the debugger
+      around until the next ROM replaces it).  Called by OSystem::closeConsole()
+      while that console is still alive.  Nothing may use the debugger between
+      here and the next console; the states that could are the ones that cannot
+      be reached without one.
+    */
+    void detach();
+
+    /**
       Initialize the video subsystem wrt this class.
     */
     FBInitStatus initializeVideo();
+
+    /**
+      Live window-resize handling, as for the launcher.  EventHandler records
+      the latest dragged size (FrameBuffer::liveResize) and drives applyResize()
+      to apply + re-flow it, so the window shows live content as it is dragged
+      rather than a stretched snapshot.  updateTime() flushes any size the
+      throttle skipped and, once the drag settles, persists the final size.
+    */
+    void updateTime(uInt64 time) override;
+    bool applyResize() override;
+    bool resizeInProgress() const override { return mySettleCountdown > 0; }
+
+    /**
+      The current (logical) size of the debugger window, which the dialog takes
+      its own size from each time it lays out.
+    */
+    const Common::Size& size() const { return mySize; }
+
+    /**
+      The companion TIA window: a separate, debugger-controlled window showing
+      the TIA image (pan/zoom inspection for now).  Toggled on demand; only
+      meaningful while in the debugger.  renderTiaWindow() is called each frame
+      by the main loop and draws into the companion's own window.
+    */
+    void toggleTiaWindow();
+    void openTiaWindow();
+    void closeTiaWindow();
+    void renderTiaWindow();
+
+    /**
+      The user has dragged the companion TIA window's border.  Re-flows and
+      presents it at the new size, independently of the debugger window.
+    */
+    void resizeTiaWindow(int width, int height);
+
+    /**
+      Re-apply the current HiDPI scale factor to the companion TIA window.
+      Its size is tracked in logical units, so re-running the open path is
+      what rescales it; the backend and its surfaces stay alive throughout.
+    */
+    void rescaleTiaWindow();
+
+    /**
+      Give the companion TIA window its video mode, at the size it currently
+      tracks.  Shared by the initial open and by a later rescale.
+    */
+    void applyTiaWindowMode();
+
+    /**
+      Mark the companion TIA window as needing a redraw.  Called whenever the
+      emulation state the window reflects may have changed (e.g. after a step,
+      frame/scanline advance, or rewind), and when the OS asks the window to
+      repaint.  A no-op when the window is closed; the actual redraw happens in
+      the next renderTiaWindow().
+    */
+    void invalidateTiaWindow();
+
+    /**
+      The memory-view window; these mirror the TIA window's methods above.
+      The debugger, TIA and memory-view windows may all be open at once.
+    */
+    void toggleMemViewWindow();
+    void openMemViewWindow();
+    void closeMemViewWindow();
+    void renderMemViewWindow();
+    void resizeMemViewWindow(int width, int height);
+    void rescaleMemViewWindow();
+    void applyMemViewWindowMode();
+
+    /**
+      Render every open companion window.  Called once per frame by the main
+      loop; each is a no-op unless open or pending.
+    */
+    void renderSecondaryWindow();
+
+    /**
+      Re-apply the current HiDPI scale factor to every open companion window.
+    */
+    void rescaleSecondaryWindows();
 
     /**
       Wrapper method for EventHandler::enterDebugMode() for those classes
@@ -101,8 +194,9 @@ class Debugger : public DialogContainer
     bool startWithFatalError(string_view message = "");
 
     /**
-      Wrapper method for EventHandler::leaveDebugMode() for those classes
-      that don't have access to EventHandler.
+      Leave the debugger, either to the emulation or to the ROM launcher.
+      The request is acted on from updateTime(), so the rest of a script
+      still runs inside the debugger.
     */
     void exit(bool exitrom);
 
@@ -125,7 +219,7 @@ class Debugger : public DialogContainer
       Methods used by the command parser for tab-completion
       In this case, return completions from the function list
     */
-    void getCompletions(string_view in, StringList& list) const;
+    void getCompletions(string_view in, StringList& list, int fuzziness) const;
 
     /**
       The debugger subsystem responsible for all CPU state
@@ -149,10 +243,23 @@ class Debugger : public DialogContainer
 
     const GUI::Font& lfont() const      { return myDialog->lfont();     }
     const GUI::Font& nlfont() const     { return myDialog->nfont();     }
+    void changeFont() const;
+
     DebuggerParser& parser() const      { return *myParser;             }
     PromptWidget& prompt() const        { return myDialog->prompt();    }
     RomWidget& rom() const              { return myDialog->rom();       }
     TiaOutputWidget& tiaOutput() const  { return myDialog->tiaOutput(); }
+
+    /**
+      The debugger's own keys, for use from its companion windows (see
+      DebuggerDialog::handleGlobalKeyDown()).  Return true if handled.
+    */
+    bool handleGlobalKeyDown(StellaKey key, StellaMod mod, bool repeated) const {
+      return myDialog->handleGlobalKeyDown(key, mod, repeated);
+    }
+    bool handleGlobalKeyUp(StellaKey key, StellaMod mod) const {
+      return myDialog->handleGlobalKeyUp(key, mod);
+    }
 
     BreakpointMap& breakPoints() const;
 
@@ -164,7 +271,7 @@ class Debugger : public DialogContainer
 
       Returns true if successfully set
     */
-    bool setBreakPoint(uInt16 addr, uInt8 bank = ANY_BANK,
+    bool setBreakPoint(uInt16 addr, uInt16 bank = BreakpointMap::ANY_BANK,
                        uInt32 flags = 0) const;
 
     /**
@@ -172,21 +279,21 @@ class Debugger : public DialogContainer
 
       Returns true if successfully cleared
     */
-    bool clearBreakPoint(uInt16 addr, uInt8 bank) const;
+    bool clearBreakPoint(uInt16 addr, uInt16 bank) const;
 
     /**
       Toggles a breakpoint
 
       Returns new state of breakpoint
     */
-    bool toggleBreakPoint(uInt16 addr, uInt8 bank) const;
+    bool toggleBreakPoint(uInt16 addr, uInt16 bank) const;
 
     /**
       Checks for a breakpoint.
 
       Returns true if existing, else false
     */
-    bool checkBreakPoint(uInt16 addr, uInt8 bank) const;
+    bool checkBreakPoint(uInt16 addr, uInt16 bank) const;
 
     /**
       Run the debugger command and return the result.
@@ -207,16 +314,16 @@ class Debugger : public DialogContainer
     static constexpr uInt8 set_bit(uInt8 input, uInt8 bit, bool on)
     {
       if(on)
-        return static_cast<uInt8>(input | (1 << bit));
+        return U8(input | (1U << bit));
       else
-        return static_cast<uInt8>(input & ~(1 << bit));
+        return U8(input & ~(1U << bit));
     }
     static constexpr void set_bits(uInt8 reg, BoolArray& bits)
     {
       bits.clear();
-      for(int i = 0; i < 8; ++i)
+      for(uInt32 i = 0; i < 8; ++i)
       {
-        if(reg & (1<<(7-i)))
+        if(reg & (1U<<(7-i)))
           bits.push_back(true);
         else
           bits.push_back(false);
@@ -225,9 +332,9 @@ class Debugger : public DialogContainer
     static constexpr uInt8 get_bits(const BoolArray& bits)
     {
       uInt8 result = 0x0;
-      for(int i = 0; i < 8; ++i)
+      for(uInt32 i = 0; i < 8; ++i)
         if(bits[i])
-          result |= (1<<(7-i));
+          result |= (1U<<(7-i));
       return result;
     }
 
@@ -245,33 +352,44 @@ class Debugger : public DialogContainer
     static Debugger& debugger() { return *myStaticDebugger; }
 
     /** Convenience methods to access peek/poke from System */
-    uInt8 peek(uInt16 addr, Device::AccessFlags flags = Device::NONE);
-    uInt16 dpeek(uInt16 addr, Device::AccessFlags flags = Device::NONE);
-    void poke(uInt16 addr, uInt8 value, Device::AccessFlags flags = Device::NONE);
+    uInt8 peek(uInt16 addr, Device::AccessType flags = Device::NONE);
+    uInt16 dpeek(uInt16 addr, Device::AccessType flags = Device::NONE);
+    void poke(uInt16 addr, uInt8 value, Device::AccessType flags = Device::NONE);
 
     /** Convenience method to access the 6502 from System */
     M6502& m6502() const;
 
     /** These are now exposed so Expressions can use them. */
-    int peekAsInt(int addr, Device::AccessFlags flags = Device::NONE);
-    int dpeekAsInt(int addr, Device::AccessFlags flags = Device::NONE);
-    Device::AccessFlags getAccessFlags(uInt16 addr) const;
-    void setAccessFlags(uInt16 addr, Device::AccessFlags flags);
+    int peekAsInt(int addr, Device::AccessType flags = Device::NONE);
+    int dpeekAsInt(int addr, Device::AccessType flags = Device::NONE);
+    Device::AccessType getAccessFlags(uInt16 addr) const;
+    void setAccessFlags(uInt16 addr, Device::AccessType flags);
     Device::AccessCounter getAccessCounter(uInt16 addr) const;
+
+    /**
+      A copy of a ROM bank, which doesn't have to be mapped.  Changes of the
+      flags stay in the copy.
+    */
+    struct BankView {
+      // First address, without mirrors
+      uInt16 start{0};
+      ByteArray data;
+      vector<Device::AccessType> flags;
+      vector<Device::AccessCounter> counters;
+    };
+
+    /**
+      Let peek(), dpeek() and the access methods above use a copy of a bank for
+      its addresses, instead of what is mapped there.  Reading other addresses
+      doesn't record anything while a bank is used.
+
+      @param view  The bank to use, or nullopt to use the cart again
+    */
+    void setBankView(std::optional<BankView> view) { myBankView = std::move(view); }
 
     static uInt32 getBaseAddress(uInt32 addr, bool read);
 
     bool patchROM(uInt16 addr, uInt8 value);
-
-    /**
-      Normally, accessing RAM or ROM during emulation can possibly trigger
-      bankswitching or other inadvertent changes.  However, when we're in
-      the debugger, we'd like to inspect values without restriction.  The
-      read/write state must therefore be locked before accessing values,
-      and unlocked for normal emulation to occur.
-    */
-    void lockSystem();
-    void unlockSystem();
 
     /**
       Answers whether the debugger can be exited.  Currently this only
@@ -282,7 +400,7 @@ class Debugger : public DialogContainer
     /**
       Return (and possibly create) the bottom-most dialog of this container.
     */
-    Dialog* baseDialog() override { return myDialog; }
+    Dialog* baseDialog() override { return myDialog.get(); }
 
   private:
     /**
@@ -307,7 +425,7 @@ class Debugger : public DialogContainer
     void setQuitState();
 
     int step(bool save = true);
-    int trace();
+    int trace(uInt32 count = 1);
     void nextScanline(int lines);
     void nextFrame(int frames);
     uInt16 rewindStates(uInt16 numStates, string& message);
@@ -331,16 +449,31 @@ class Debugger : public DialogContainer
 
     void reset();
 
+    /**
+      Re-derive mySize from the (just resized) window, clamped to the allowed
+      bounds.  The dialog reads it back when it re-flows.
+    */
+    void updateSize();
+
+    /**
+      The minimum debugger window size: the font-based minimum, raised if
+      necessary so the current dialog's fixed tab content is not clipped.
+    */
+    Common::Size dialogMinSize() const;
+
     void saveState(int state);
     void saveAllStates();
     void loadState(int state);
     void loadAllStates();
 
   private:
-    Console& myConsole;
-    System&  mySystem;
+    // Non-owning, and null while detached: the debugger outlives the console
+    // in the launcher, so these cannot be references (see detach())
+    Console* myConsole{nullptr};
+    System*  mySystem{nullptr};
 
-    DebuggerDialog* myDialog{nullptr};
+    unique_ptr<DebuggerDialog> myDialog;
+
     unique_ptr<DebuggerParser> myParser;
     unique_ptr<CartDebug>      myCartDebug;
     unique_ptr<CpuDebug>       myCpuDebug;
@@ -349,12 +482,44 @@ class Debugger : public DialogContainer
 
     static Debugger* myStaticDebugger;
 
+    // Replaces a part of the cart's address space (see setBankView())
+    std::optional<BankView> myBankView;
+
     FunctionMap myFunctions;
     FunctionDefMap myFunctionDefs;
 
     // Dimensions of the entire debugger window
-    Common::Size mySize{DebuggerDialog::kSmallFontMinW,
-                        DebuggerDialog::kSmallFontMinH};
+    Common::Size mySize{FBMinimum::Width, FBMinimum::Height};
+
+    // Live window-resize handling: throttle the re-flow, and settle once the
+    // user stops dragging (see applyResize()/updateTime())
+    uInt64 myLastResizeTime{0};
+    int    mySettleCountdown{0};
+
+    // The companion TIA window's DialogContainer.  Its secondary window/backend
+    // is owned by the (single) FrameBuffer, not here.
+    unique_ptr<TiaWindow> myTiaWindow;
+    bool myTiaWindowOpen{false};
+    // The companion drags independently of the debugger window, so it settles
+    // on its own countdown, ticked by renderTiaWindow() (see resizeTiaWindow())
+    int myTiaSettleCountdown{0};
+    // Deferred open: the window is created on the first render *after* the
+    // state has become DEBUGGER, so its createDisplay() doesn't run the
+    // emulation-mode (phosphor) path against the live console
+    bool myTiaWindowPending{false};
+
+    // The memory-view window's DialogContainer.  Mirrors myTiaWindow/
+    // myTiaWindowOpen/myTiaSettleCountdown/myTiaWindowPending above.
+    unique_ptr<MemViewWindow> myMemViewWindow;
+    bool myMemViewWindowOpen{false};
+    int myMemViewSettleCountdown{0};
+    bool myMemViewWindowPending{false};
+
+    // Deferred exits: 'run' and 'exitRom' can run from a script, or from stacks that
+    // still use the console after they return, so the request is acted on from
+    // updateTime() once they unwind
+    enum class PendingExit: uInt8 { None, Run, ExitRom };
+    PendingExit myPendingExit{PendingExit::None};
 
     // Various builtin functions and operations
     struct BuiltinFunction {
@@ -366,10 +531,11 @@ class Debugger : public DialogContainer
     static std::array<BuiltinFunction, 18> ourBuiltinFunctions;
     static std::array<PseudoRegister, 18> ourPseudoRegisters;
 
-    static constexpr Int8 ANY_BANK = -1;
     bool myFirstLog{true};
 
   private:
+    // Get the position of an address in the bank view, if it has one
+    std::optional<size_t> bankViewIndex(uInt16 addr) const;
     // rewind/unwind n states
     uInt16 windStates(uInt16 numStates, bool unwind, string& message);
     // update the rewind/unwind button state

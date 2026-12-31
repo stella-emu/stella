@@ -60,6 +60,16 @@ class CartridgeCV : public CartridgeEnhanced
     ~CartridgeCV() override = default;
 
   public:
+  #ifdef DEBUGGER_SUPPORT
+    /**
+      Install cartridge in the specified system.  Invoked by the system
+      when the cartridge is attached to it.
+
+      @param system The system the device should install itself in
+    */
+    void install(System& system) override;
+  #endif
+
     /**
       Reset cartridge to its power-on state
     */
@@ -72,15 +82,20 @@ class CartridgeCV : public CartridgeEnhanced
     */
     string name() const override { return "CartridgeCV"; }
 
+    /**
+      Get the size of a bank, which includes the RAM.
+    */
+    uInt16 bankSize(uInt16) const override { return U16(4_KB); }
+
   #ifdef DEBUGGER_SUPPORT
     /**
       Get debugger widget responsible for accessing the inner workings
       of the cart.
     */
     CartDebugWidget* debugWidget(GuiObject* boss, const GUI::Font& lfont,
-        const GUI::Font& nfont, int x, int y, int w, int h) override
+        const GUI::Font& nfont) override
     {
-      return new CartridgeCVWidget(boss, lfont, nfont, x, y, w, h, *this);
+      return new CartridgeCVWidget(boss, lfont, nfont, *this);
     }
   #endif
 

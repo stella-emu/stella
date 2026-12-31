@@ -23,6 +23,7 @@
 #include "OSystem.hxx"
 #include "Settings.hxx"
 #include "TIA.hxx"
+#include "RawStream.hxx"
 #include "Sound.hxx"
 #include "AudioSettings.hxx"
 #include "MediaFactory.hxx"
@@ -31,6 +32,7 @@
 #include "FBSurface.hxx"
 #include "TIASurface.hxx"
 #include "Bezel.hxx"
+#include "FBMessageHandler.hxx"
 #include "FrameBuffer.hxx"
 #include "StateManager.hxx"
 #include "RewindManager.hxx"
@@ -40,15 +42,7 @@
 #endif
 #ifdef GUI_SUPPORT
   #include "Font.hxx"
-  #include "StellaFont.hxx"
-  #include "ConsoleMediumFont.hxx"
-  #include "ConsoleMediumBFont.hxx"
-  #include "StellaMediumFont.hxx"
-  #include "StellaLargeFont.hxx"
-  #include "Stella12x24tFont.hxx"
-  #include "Stella14x28tFont.hxx"
-  #include "Stella16x32tFont.hxx"
-  #include "ConsoleFont.hxx"
+  #include "FontManager.hxx"
   #include "Launcher.hxx"
   #include "DialogContainer.hxx"
   #include "TimeMachine.hxx"
@@ -57,8 +51,10 @@
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 FrameBuffer::FrameBuffer(OSystem& osystem)
   : myOSystem{osystem},
-    myMsgHandler{*this, osystem}
+    myPrimaryWindow{myWindows.emplace_back()}
 {
+  myPrimaryWindow.msgHandler =
+    std::make_unique<FBMessageHandler>(*this, osystem, myPrimaryWindow);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -69,11 +65,33 @@ void FrameBuffer::initialize()
 {
   // First create the platform-specific backend; it is needed before anything
   // else can be used
-  myBackend = MediaFactory::createVideoBackend(myOSystem);
+  myPrimaryWindow.backend = MediaFactory::createVideoBackend(myOSystem);
 
   // Get desktop resolution and supported renderers
-  myBackend->queryHardware(myFullscreenDisplays, myWindowedDisplays, myRenderers);
+  myPrimaryWindow.backend->queryHardware(myFullscreenDisplays, myWindowedDisplays, myRenderers);
 
+#ifdef GUI_SUPPORT
+  // The smallest UI the current font can build; 'hidpi' in 'auto' mode weighs
+  // each desktop against it, so it has to be known before the loop below
+  setupTIAMinZoom();
+#endif
+
+  computeDesktopSizes();
+
+  updateTheme();
+  setUIPalette();
+
+  myGrabMouse = myOSystem.settings().getBool("grabmouse");
+
+  // Create a TIA surface; we need it for rendering TIA images
+  myTIASurface = std::make_unique<TIASurface>(myOSystem);
+  // Create a bezel surface for TIA overlays
+  myBezel = std::make_unique<Bezel>(myOSystem);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void FrameBuffer::computeDesktopSizes()
+{
   for(const auto& display: myWindowedDisplays)
   {
     uInt32 query_w = display.second.w, query_h = display.second.h;
@@ -94,46 +112,84 @@ void FrameBuffer::initialize()
     const bool hidpi = (((size.w / 2) >= FBMinimum::Width) &&
                         ((size.h / 2) >= FBMinimum::Height));
     myHiDPIAllowed[display.first] = hidpi;
-    myHiDPIEnabled[display.first] = hidpi && myOSystem.settings().getBool("hidpi");
+    myHiDPIEnabled[display.first] = hidpi && wantsHiDPI(size);
 
     // In HiDPI mode, the desktop resolution is essentially halved
     // Later, the output is scaled and rendered in 2x mode
     if(myHiDPIEnabled[display.first])
     {
-      size.w /= hidpiScaleFactor();
-      size.h /= hidpiScaleFactor();
+      size.w /= hidpiScaleFactor(myPrimaryWindow);
+      size.h /= hidpiScaleFactor(myPrimaryWindow);
     }
     myDesktopSize[display.first] = size;
   }
-
-#ifdef GUI_SUPPORT
-  setupFonts();
-#endif
-
-  updateTheme();
-  setUIPalette();
-
-  myGrabMouse = myOSystem.settings().getBool("grabmouse");
-
-  // Create a TIA surface; we need it for rendering TIA images
-  myTIASurface = std::make_unique<TIASurface>(myOSystem);
-  // Create a bezel surface for TIA overlays
-  myBezel = std::make_unique<Bezel>(myOSystem);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt32 FrameBuffer::displayId(BufferType bufferType) const
+void FrameBuffer::refreshHiDPI()
+{
+  const uInt32 oldScale = hidpiScaleFactor(myPrimaryWindow);
+
+  computeDesktopSizes();
+
+  if(hidpiScaleFactor(myPrimaryWindow) == oldScale)
+    return;
+
+  // Rebuild the window of whatever is on screen at the new scale.  The sizes
+  // the launcher and the debugger persist are logical, so they carry over
+  // unchanged; createDisplay() applies the new factor to them
+  myOSystem.createFrameBuffer();
+
+#ifdef GUI_SUPPORT
+  // Every open dialog scales its surface at layout time, so the stack has to
+  // re-flow; a dialog that is currently closed picks the new factor up by
+  // itself when it is next opened
+  myOSystem.relayoutDialogs();
+#endif
+
+#ifdef DEBUGGER_SUPPORT
+  // Each open companion window is a second backend with a window of its own,
+  // which the rebuild above does not reach
+  if(secondaryWindowOpen())
+    myOSystem.debugger().rescaleSecondaryWindows();
+#endif
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool FrameBuffer::wantsHiDPI(const Common::Size& desktop) const
+{
+  const string& setting = myOSystem.settings().getString("hidpi");
+
+  if(setting != "auto")
+    return myOSystem.settings().getBool("hidpi");
+
+  // Only a high resolution screen is a candidate; with OS scaling divided out this
+  // is a density test, and the height does the work (an ultrawide is merely broad)
+  static constexpr uInt32 HIDPI_AUTO_WIDTH = 3000, HIDPI_AUTO_HEIGHT = 1600;
+
+  if(desktop.w <= HIDPI_AUTO_WIDTH || desktop.h <= HIDPI_AUTO_HEIGHT)
+    return false;
+
+  // OS scaling is already divided out of this desktop size, so past this coverage the
+  // smallest UI the font can build reads too small, and 2x serves the user better
+  static constexpr double HIDPI_AUTO_COVERAGE = 0.38;
+
+  const double minW = TIAConstants::viewableWidth * myTIAMinZoom,
+               minH = TIAConstants::viewableHeight * myTIAMinZoom;
+
+  return minW <= desktop.w * HIDPI_AUTO_COVERAGE &&
+         minH <= desktop.h * HIDPI_AUTO_COVERAGE;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt32 FrameBuffer::displayId(const WindowState& win, BufferType bufferType) const
 {
   uInt32 display = 0;
 
-  if(bufferType == myBufferType || bufferType == BufferType::None)
-    display = myBackend->getCurrentDisplayID();
+  if(bufferType == win.bufferType || bufferType == BufferType::None)
+    display = win.backend->getCurrentDisplayID();
   else
-    display = myOSystem.settings().getInt(
-      getDisplayKey(bufferType != BufferType::None
-        ? bufferType
-        : myBufferType)
-    );
+    display = myOSystem.settings().getInt(getDisplayKey(bufferType));
 
   // If the requested display ID is not available, default to the first one
   // in the container (normally the primary display)
@@ -145,88 +201,75 @@ uInt32 FrameBuffer::displayId(BufferType bufferType) const
 
 #ifdef GUI_SUPPORT
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void FrameBuffer::setupFonts()
+const GUI::Font& FrameBuffer::font() const
 {
-  ////////////////////////////////////////////////////////////////////
-  // Create fonts to draw text
-  // NOTE: the logic determining appropriate font sizes is done here,
-  //       so that the UI classes can just use the font they expect,
-  //       and not worry about it
-  //       This logic should also take into account the size of the
-  //       framebuffer, and try to be intelligent about font sizes
-  //       We can probably add ifdefs to take care of corner cases,
-  //       but that means we've failed to abstract it enough ...
-  ////////////////////////////////////////////////////////////////////
-
-  // This font is used in a variety of situations when a really small
-  // font is needed; we let the specific widget/dialog decide when to
-  // use it
-  mySmallFont = std::make_unique<GUI::Font>(GUI::stellaDesc); // 6x10
-
-  if(myOSystem.settings().getBool("minimal_ui"))
-  {
-    // The general font used in all UI elements
-    myFont = std::make_unique<GUI::Font>(GUI::stella12x24tDesc);           // 12x24
-    // The info font used in all UI elements
-    myInfoFont = std::make_unique<GUI::Font>(GUI::stellaLargeDesc);        // 10x20
-  }
-  else
-  {
-    constexpr int NUM_FONTS = 7;
-    const FontDesc FONT_DESC[NUM_FONTS] = {
-      GUI::consoleDesc, GUI::consoleMediumDesc, GUI::stellaMediumDesc,
-      GUI::stellaLargeDesc, GUI::stella12x24tDesc, GUI::stella14x28tDesc,
-      GUI::stella16x32tDesc};
-    const string_view dialogFont = myOSystem.settings().getString("dialogfont");
-    const FontDesc fd = getFontDesc(dialogFont);
-
-    // The general font used in all UI elements
-    myFont = std::make_unique<GUI::Font>(fd);                                //  default: 9x18
-    // The info font used in all UI elements,
-    //  automatically determined aiming for 1 / 1.4 (~= 18 / 13) size
-    int fontIdx = 0;
-    for(int i = 0; i < NUM_FONTS; ++i)
-    {
-      if(fd.height <= FONT_DESC[i].height * 1.4)
-      {
-        fontIdx = i;
-        break;
-      }
-    }
-    myInfoFont = std::make_unique<GUI::Font>(FONT_DESC[fontIdx]);            //  default 8x13
-
-    // Determine minimal zoom level based on the default font
-    //  So what fits with default font should fit for any font.
-    //  However, we have to make sure all Dialogs are sized using the fontsize.
-    const int zoom_h = (fd.height * 4 * 2) / GUI::stellaMediumDesc.height;
-    const int zoom_w = (fd.maxwidth * 4 * 2) / GUI::stellaMediumDesc.maxwidth;
-    // round to 25% steps, >= 200%
-    myTIAMinZoom = std::max(std::max(zoom_w, zoom_h) / 4., 2.);
-  }
-
-  // The font used by the ROM launcher
-  const string_view lf = myOSystem.settings().getString("launcherfont");
-
-  myLauncherFont = std::make_unique<GUI::Font>(getFontDesc(lf));       //  8x13
+  return myOSystem.fonts().font();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-FontDesc FrameBuffer::getFontDesc(string_view name)
+const GUI::Font& FrameBuffer::infoFont() const
 {
-  if(name == "small")
-    return GUI::consoleDesc;        //  8x13
-  else if(name == "low_medium")
-    return GUI::consoleMediumBDesc; //  9x15
-  else if(name == "medium")
-    return GUI::stellaMediumDesc;   //  9x18
-  else if(name == "large" || name == "large10")
-    return GUI::stellaLargeDesc;    // 10x20
-  else if(name == "large12")
-    return GUI::stella12x24tDesc;   // 12x24
-  else if(name == "large14")
-    return GUI::stella14x28tDesc;   // 14x28
-  else // "large16"
-    return GUI::stella16x32tDesc;   // 16x32
+  return myOSystem.fonts().infoFont();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+const GUI::Font& FrameBuffer::smallFont() const
+{
+  return myOSystem.fonts().smallFont();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+const GUI::Font& FrameBuffer::launcherFont() const
+{
+  return myOSystem.fonts().launcherFont();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void FrameBuffer::setupTIAMinZoom()
+{
+  // Determine minimal zoom level based on the dialog font
+  //  So what fits with default font should fit for any font.
+  //  However, we have to make sure all Dialogs are sized using the fontsize.
+  //  The font in the settings counts, not one stepped down by fitDialogFont()
+  const Common::Size space =
+    FontManager::minDialogSpace(myOSystem.fonts().configuredDialogDesc());
+
+  // 25% steps, >= 200%
+  myTIAMinZoom = std::max({DBL(space.w) / TIAConstants::viewableWidth,
+                           DBL(space.h) / TIAConstants::viewableHeight, 2.});
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void FrameBuffer::fitDialogFont(const WindowState& win)
+{
+  // Only the primary window shows dialogs in the dialog font
+  if(&win != &myPrimaryWindow)
+    return;
+
+  Common::Size space;
+  switch(win.bufferType)
+  {
+    case BufferType::Emulator:
+    {
+      // The menus share the TIA window, which at the smallest zoom can still be
+      // too small for the font (e.g. without aspect correction)
+      const uInt32 scale = hidpiScaleFactor(win);
+      space = Common::Size(win.vidMode.screenS.w / scale, win.vidMode.screenS.h / scale);
+      break;
+    }
+
+    case BufferType::Launcher:
+      // No limit; the launcher uses the font in the settings
+      break;
+
+    default:
+      // The debugger keeps the font emulation had, so moving between the two
+      // does not re-font every dialog each time
+      return;
+  }
+
+  if(myOSystem.fonts().setDialogSpace(space))
+    myOSystem.refreshFonts();
 }
 #endif  // GUI_SUPPORT
 
@@ -234,18 +277,26 @@ FontDesc FrameBuffer::getFontDesc(string_view name)
 FBInitStatus FrameBuffer::createDisplay(string_view title, BufferType type,
                                         Common::Size size, bool honourHiDPI)
 {
+  return createDisplay(myPrimaryWindow, title, type, size, honourHiDPI);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+FBInitStatus FrameBuffer::createDisplay(WindowState& win, string_view title, BufferType type,
+                                        Common::Size size, bool honourHiDPI)
+{
   ++myInitializedCount;
-  myBackend->setTitle(title);
+  win.backend->setTitle(title);
 
   // Always save, maybe only the mode of the window has changed
-  saveCurrentWindowPosition();
-  myBufferType = type;
+  saveCurrentWindowPosition(win);
+  win.bufferType = type;
 
-  // In HiDPI mode, all created displays must be scaled appropriately
-  if(honourHiDPI && hidpiEnabled())
+  // In HiDPI mode, all created displays must be scaled appropriately, by
+  // this window's own display (a companion window may be on another monitor)
+  if(honourHiDPI && myHiDPIEnabled.at(displayId(win)))
   {
-    size.w *= hidpiScaleFactor();
-    size.h *= hidpiScaleFactor();
+    size.w *= hidpiScaleFactor(win);
+    size.h *= hidpiScaleFactor(win);
   }
 
   // A 'windowed' system is defined as one where the window size can be
@@ -258,7 +309,7 @@ FBInitStatus FrameBuffer::createDisplay(string_view title, BufferType type,
   // If the WINDOWED_SUPPORT macro is defined, we treat the system as the
   // former type; if not, as the latter type
 
-  const int display = displayId();
+  const int display = displayId(win);
 #ifdef WINDOWED_SUPPORT
   // We assume that a desktop of at least minimum acceptable size means that
   // we're running on a 'large' system, and the window size requirements
@@ -276,29 +327,34 @@ FBInitStatus FrameBuffer::createDisplay(string_view title, BufferType type,
     return FBInitStatus::FailTooLarge;
 #endif
 
-  if(myBufferType == BufferType::Emulator)
+  if(win.bufferType == BufferType::Emulator)
   {
     myBezel->load(); // make sure we have the correct bezel size
 
     // Determine possible TIA windowed zoom levels
-    const auto currentTIAZoom =
-      static_cast<double>(myOSystem.settings().getFloat("tia.zoom"));
+    const auto currentTIAZoom = DBL(myOSystem.settings().getFloat("tia.zoom"));
     myOSystem.settings().setValue("tia.zoom",
       BSPF::clamp(currentTIAZoom, supportedTIAMinZoom(), supportedTIAMaxZoom()));
   }
 
-  myMsgHandler.init();
+  win.msgHandler->init();
 
-  // Initialize video mode handler, so it can know what video modes are
-  // appropriate for the requested image size
-  myVidModeHandler.setImageSize(size);
+  // The image size applyVideoMode() builds this window's video modes from
+  win.imageSize = size;
+
+  // Set before the window is shown, otherwise the compositor may draw the
+  // wrong decorations.  Each resizable window's owner sets its own minimum.
+  win.backend->setWindowResizable(isResizable(win.bufferType));
+
+  // A new owner of the window sets its own minimum after this
+  win.minSize = Common::Size();
 
   // Initialize video subsystem
-  const string pre_about = myBackend->about();
-  const FBInitStatus status = applyVideoMode();
+  const string pre_about = win.backend->about();
+  const FBInitStatus status = applyVideoMode(win);
 
   // Only set phosphor once when ROM is started
-  if(myOSystem.eventHandler().inTIAMode())
+  if(inTIAMode(win))
   {
     // Phosphor mode can be enabled either globally or per-ROM
     int p_blend = 0;
@@ -336,11 +392,11 @@ FBInitStatus FrameBuffer::createDisplay(string_view title, BufferType type,
   // Print initial usage message, but only print it later if the status has changed
   if(myInitializedCount == 1)
   {
-    Logger::info(myBackend->about());
+    Logger::info(win.backend->about());
   }
   else
   {
-    const string post_about = myBackend->about();
+    const string post_about = win.backend->about();
     if(post_about != pre_about)
       Logger::info(post_about);
   }
@@ -349,8 +405,153 @@ FBInitStatus FrameBuffer::createDisplay(string_view title, BufferType type,
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void FrameBuffer::setWindowMinSize(const Common::Size& size)
+{
+  setWindowMinSize(myPrimaryWindow, size);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void FrameBuffer::setWindowMinSize(WindowState& win, const Common::Size& size) const
+{
+  const uInt32 scale = hidpiScaleFactor(win);
+  const Common::Size scaled(size.w * scale, size.h * scale);
+
+  // A resizeable dialog re-asserts the same minimum every frame of a drag, and
+  // re-applying it mid-drag can disturb the resize, so forward only a change
+  if(scaled == win.minSize)
+    return;
+  win.minSize = scaled;
+  win.backend->setWindowMinSize(scaled);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void FrameBuffer::growWindowTo(const Common::Size& minSize)
+{
+  growWindowTo(myPrimaryWindow, minSize);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void FrameBuffer::growWindowTo(WindowState& win, const Common::Size& minSize)
+{
+  setWindowMinSize(win, minSize);
+
+  const uInt32 scale = hidpiScaleFactor(win);
+  const Common::Rect& r = imageRect(win);
+  const Common::Size current(r.w() / scale, r.h() / scale);
+
+  if(current.w >= minSize.w && current.h >= minSize.h)
+    return;
+
+  Common::Size grown = current;
+  const Common::Size& d = desktopSize();
+  grown.clamp(minSize.w, d.w, minSize.h, d.h);
+
+  win.backend->resizeWindow(Common::Size(grown.w * scale, grown.h * scale));
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void FrameBuffer::handleResize(int width, int height)
+{
+  handleResize(myPrimaryWindow, width, height);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void FrameBuffer::handleResize(WindowState& win, int width, int height)
+{
+  // Only the launcher and debugger windows are user-resizable, and never in
+  // fullscreen (see liveResize())
+  if((win.bufferType != BufferType::Launcher &&
+      win.bufferType != BufferType::Debugger) || win.backend->fullScreen())
+    return;
+
+  // The new window size becomes the new UI image/screen size
+  win.imageSize = Common::Size(width, height);
+  myVidModeHandler.setImageSize(win.imageSize);
+  win.vidMode = myVidModeHandler.buildMode(
+      myOSystem.settings(), false, myBezel->info());
+
+  // The window already has its new size; refresh the backend's cached
+  // dimensions so the blitters scale correctly, then reload all surfaces
+  win.backend->refreshDimensions();
+  resetSurfaces(win);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool FrameBuffer::liveResize(int width, int height)
+{
+  return liveResize(myPrimaryWindow, width, height);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool FrameBuffer::liveResize(WindowState& win, int width, int height)
+{
+  // The launcher, the debugger and its companion TIA window are the only
+  // user-resizable windows, and all re-flow live; everything else resizes
+  // immediately via handleResize()
+  if(!isResizable(win.bufferType))
+    return false;
+
+  // Ignore resizes in fullscreen: they come from the window manager fitting the
+  // window to the display (late, on macOS), and would maximize the UI
+  if(win.backend->fullScreen())
+    return false;
+
+  win.pendingResize = Common::Size(width, height);
+  win.liveResizePending = true;
+  return true;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool FrameBuffer::applyLiveResize(WindowState& win)
+{
+  if(!win.liveResizePending)
+    return false;
+
+  win.liveResizePending = false;
+
+  // Rebuild the video mode without reloading surfaces (each dialog re-flows its own),
+  // and let the backend trade what it must to keep up with the drag until resizeSettled()
+  win.backend->beginLiveResize();
+
+  win.imageSize = win.pendingResize;
+  myVidModeHandler.setImageSize(win.imageSize);
+  win.vidMode = myVidModeHandler.buildMode(
+      myOSystem.settings(), false, myBezel->info());
+  win.backend->refreshDimensions();
+  return true;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void FrameBuffer::resizeSettled()
+{
+  resizeSettled(myPrimaryWindow);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void FrameBuffer::resizeSettled(WindowState& win)
+{
+  win.backend->endLiveResize();
+
+  // Restoring vsync disturbs the frame on screen, so redraw now rather than wait
+  // for the next draw (seconds, in an idle debugger)
+  update(win, UpdateMode::REDRAW);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void FrameBuffer::update(UpdateMode mode)
 {
+  update(myPrimaryWindow, mode);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void FrameBuffer::update(WindowState& win, UpdateMode mode)
+{
+  // Ignore re-entrant renders triggered by the SDL event-watch hook while a
+  // backend is still building its renderer (see myInVideoMode).  The pending
+  // frame is reissued once applyVideoMode() completes (win.pendingRender).
+  if(myInVideoMode)
+    return;
+
   // Onscreen messages are a special case and require different handling than
   // other objects; they aren't UI dialogs in the normal sense nor are they
   // TIA images, and they need to be rendered on top of everything
@@ -365,12 +566,14 @@ void FrameBuffer::update(UpdateMode mode)
 
   // Forced render without draw required if messages or dialogs were closed
   // Note: For dialogs only relevant when two or more dialogs were stacked
-  const bool rerender = (mode == UpdateMode::REDRAW || mode == UpdateMode::RERENDER
-                         || myPendingRender);
-  myPendingRender = false;
+  // A dialog's tick() can request a render too (e.g. a tooltip appearing),
+  // so the GUI states below check again after ticking
+  bool rerender = (mode == UpdateMode::REDRAW || mode == UpdateMode::RERENDER
+                   || win.pendingRender);
+  win.pendingRender = false;
 
   // Show any messages enqueued from other threads (e.g. PlusROM/cart callbacks)
-  myMsgHandler.drainPending();
+  myPrimaryWindow.msgHandler->drainPending();
 
   switch(myOSystem.eventHandler().state())
   {
@@ -384,7 +587,7 @@ void FrameBuffer::update(UpdateMode mode)
       // Show a pause message immediately and then every 7 seconds
       const bool shade = myOSystem.settings().getBool("pausedim");
 
-      if(myMsgHandler.tickPause())
+      if(myPrimaryWindow.msgHandler->tickPause())
       {
         showTextMessage("Paused", MessagePosition::MiddleCenter);
         renderTIA(false, shade);
@@ -398,7 +601,6 @@ void FrameBuffer::update(UpdateMode mode)
     case EventHandlerState::OPTIONSMENU:
     case EventHandlerState::CMDMENU:
     case EventHandlerState::HIGHSCORESMENU:
-    case EventHandlerState::MESSAGEMENU:
     case EventHandlerState::PLUSROMSMENU:
     case EventHandlerState::OVERLAYMENU:
     {
@@ -406,6 +608,7 @@ void FrameBuffer::update(UpdateMode mode)
       // the active DialogContainer is tracked by EventHandler::overlay()
       DialogContainer& overlay = myOSystem.eventHandler().overlay();
       overlay.tick();
+      rerender |= std::exchange(win.pendingRender, false);
       redraw |= overlay.needsRedraw();
       if(redraw)
       {
@@ -423,6 +626,7 @@ void FrameBuffer::update(UpdateMode mode)
     case EventHandlerState::TIMEMACHINE:
     {
       myOSystem.timeMachine().tick();
+      rerender |= std::exchange(win.pendingRender, false);
       redraw |= myOSystem.timeMachine().needsRedraw();
       if(redraw)
       {
@@ -450,7 +654,7 @@ void FrameBuffer::update(UpdateMode mode)
         success = r.unwindStates(1);
 
         // Determine playback speed, the faster the more the states are apart
-        const Int64 frameCycles = static_cast<Int64>(76) * std::max<Int32>(myOSystem.console().tia().scanlinesLastFrame(), 240);
+        const Int64 frameCycles = I64(76) * std::max<Int32>(myOSystem.console().tia().scanlinesLastFrame(), 240);
         const Int64 intervalFrames = r.getInterval() / frameCycles;
         const Int64 stateFrames = (r.getCurrentCycles() - prevCycles) / frameCycles;
 
@@ -479,6 +683,7 @@ void FrameBuffer::update(UpdateMode mode)
     case EventHandlerState::LAUNCHER:
     {
       myOSystem.launcher().tick();
+      rerender |= std::exchange(win.pendingRender, false);
       redraw |= myOSystem.launcher().needsRedraw();
       if(redraw)
         myOSystem.launcher().draw(forceRedraw);
@@ -492,6 +697,7 @@ void FrameBuffer::update(UpdateMode mode)
     case EventHandlerState::DEBUGGER:
     {
       myOSystem.debugger().tick();
+      rerender |= std::exchange(win.pendingRender, false);
       redraw |= myOSystem.debugger().needsRedraw();
       if(redraw)
         myOSystem.debugger().draw(forceRedraw);
@@ -509,16 +715,173 @@ void FrameBuffer::update(UpdateMode mode)
   // If the message is to be disabled, logic inside the draw method
   // indicates that, and then the code at the top of this method sees
   // the change and redraws everything
-  if(myMsgHandler.isShown())
-    redraw |= myMsgHandler.draw();
+  if(win.msgHandler->isShown())
+    redraw |= win.msgHandler->draw();
 
   // Push buffers to screen only when necessary
   if(redraw || rerender)
-    myBackend->renderToScreen();
+    win.backend->renderToScreen();
+}
+
+#ifdef GUI_SUPPORT
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+FBInitStatus FrameBuffer::openSecondaryWindow(DialogContainer& container,
+                                              string_view title, BufferType type,
+                                              Common::Size size,
+                                              Common::Size minSize)
+{
+  // Fullscreen and multiple windows don't mix (see toggleFullscreen())
+  if(fullScreen())
+  {
+    showTextMessage("Not available in fullscreen mode");
+    return FBInitStatus::FailNotSupported;
+  }
+
+  // First call for this container: give it its own window, kept (hidden, not
+  // destroyed) across close/re-open, so a later call reuses it
+  if(container.myWindow == &myPrimaryWindow)
+  {
+    WindowState& win = myWindows.emplace_back();
+    win.backend = MediaFactory::createVideoBackend(myOSystem);
+    win.msgHandler = std::make_unique<FBMessageHandler>(*this, myOSystem, win);
+    win.backend->queryHardware(myFullscreenDisplays, myWindowedDisplays, myRenderers);
+    container.myWindow = &win;
+    win.container = &container;
+  }
+  WindowState& win = *container.myWindow;
+
+  const FBInitStatus status = createDisplay(win, title, type, size);
+  if(status == FBInitStatus::Success)
+  {
+    setWindowMinSize(win, minSize);
+
+    container.reStack();
+    win.backend->setWindowVisible(true);
+    win.active = true;
+
+    // The memory-view window redraws every emulation frame, so presenting it
+    // must never block on vsync, which could stall the primary window's
+    // pacing.  The TIA window redraws only when dirty, so keeps normal vsync.
+    win.vsyncAlwaysOff = (type == BufferType::MemViewWindow);
+    win.backend->setVSyncEnabled(!win.vsyncAlwaysOff);
+  }
+
+  return status;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool FrameBuffer::resizeSecondaryWindow(DialogContainer& container,
+                                        int width, int height)
+{
+  if(container.myWindow == &myPrimaryWindow || !container.myWindow->active)
+    return false;
+
+  return liveResize(*container.myWindow, width, height) && container.applyResize();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void FrameBuffer::settleSecondaryWindow(DialogContainer& container)
+{
+  if(container.myWindow == &myPrimaryWindow || !container.myWindow->active)
+    return;
+
+  WindowState& win = *container.myWindow;
+
+  win.backend->endLiveResize();
+  // endLiveResize() just restored the backend's normal vsync setting; put
+  // the always-off override back for a window that needs it
+  if(win.vsyncAlwaysOff)
+    win.backend->setVSyncEnabled(false);
+
+  // Restoring vsync disturbs the frame already on screen, so put a correct one
+  // up now; see resizeSettled()
+  updateContainer(win, container, UpdateMode::RERENDER);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void FrameBuffer::renderSecondaryWindow(DialogContainer& container, UpdateMode mode)
+{
+  if(container.myWindow == &myPrimaryWindow || !container.myWindow->active)
+    return;
+
+  updateContainer(*container.myWindow, container, mode);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void FrameBuffer::closeSecondaryWindow(DialogContainer& container)
+{
+  if(container.myWindow == &myPrimaryWindow || !container.myWindow->active)
+    return;
+
+  // Keep the backend and surfaces alive for a fast re-open; just hide it
+  container.myWindow->backend->setWindowVisible(false);
+  container.myWindow->active = false;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void FrameBuffer::destroySecondaryWindow(DialogContainer& container)
+{
+  // Surfaces are declared after the backend, so they go first
+  std::erase_if(myWindows, [this, &container](const WindowState& win) {
+    return &win != &myPrimaryWindow && win.container == &container;
+  });
+  container.myWindow = &myPrimaryWindow;
+}
+#endif  // GUI_SUPPORT
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool FrameBuffer::secondaryWindowOpen() const
+{
+  for(const WindowState& win: myWindows)
+    if(&win != &myPrimaryWindow && win.active)
+      return true;
+  return false;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt32 FrameBuffer::primaryWindowId() const
+{
+  return myPrimaryWindow.backend->windowId();
+}
+
+#ifdef GUI_SUPPORT
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void FrameBuffer::updateContainer(WindowState& win, DialogContainer& container, UpdateMode mode)
+{
+  const bool forceRedraw = (mode == UpdateMode::REDRAW);
+  bool redraw = forceRedraw;
+
+  // Tick first: it can request a render (e.g. a tooltip appearing, or a
+  // widget that updated its own surfaces), which belongs in this frame
+  container.tick();
+
+  const bool rerender = (mode == UpdateMode::REDRAW || mode == UpdateMode::RERENDER
+                         || win.pendingRender);
+  win.pendingRender = false;
+
+  redraw |= container.needsRedraw();
+  if(redraw)
+    container.draw(forceRedraw);
+  else if(rerender)
+    container.render();
+
+  // Draw any pending messages, last, so they're on top (see update())
+  if(win.msgHandler->isShown())
+    redraw |= win.msgHandler->draw();
+
+  if(redraw || rerender)
+    win.backend->renderToScreen();
+}
+#endif  // GUI_SUPPORT
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void FrameBuffer::updateInEmulationMode(float framesPerSecond)
+{
+  updateInEmulationMode(myPrimaryWindow, framesPerSecond);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void FrameBuffer::updateInEmulationMode(WindowState& win, float framesPerSecond)
 {
   // Update method that is specifically tailored to emulation mode
   //
@@ -529,75 +892,75 @@ void FrameBuffer::updateInEmulationMode(float framesPerSecond)
 
   // Show any messages enqueued from the emulation worker thread (e.g. AR
   // Supercharger load notifications) before drawing them this frame
-  myMsgHandler.drainPending();
+  myPrimaryWindow.msgHandler->drainPending();
 
   // Show frame statistics
-  if(myMsgHandler.statsShown())
-    myMsgHandler.drawStats(framesPerSecond);
+  if(myPrimaryWindow.msgHandler->statsShown())
+    myPrimaryWindow.msgHandler->drawStats(framesPerSecond);
 
-  myMsgHandler.onEmulationFrame();
+  myPrimaryWindow.msgHandler->onEmulationFrame();
 
   // Draw any pending messages
-  if(myMsgHandler.isShown())
-    myMsgHandler.draw();
+  if(win.msgHandler->isShown())
+    win.msgHandler->draw();
 
   // Push buffers to screen
-  myBackend->renderToScreen();
+  win.backend->renderToScreen();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void FrameBuffer::showTextMessage(string_view message,
-                                  MessagePosition position, bool force)
+                                  MessagePosition position, bool force) const
 {
 #ifdef GUI_SUPPORT
-  myMsgHandler.showText(message, position, force);
+  myPrimaryWindow.msgHandler->showText(message, position, force);
 #else
-  if(myBackend && (force || myOSystem.settings().getBool("uimessages")))
-    myBackend->showMessage(message);
+  if(myPrimaryWindow.backend && (force || myOSystem.settings().getBool("uimessages")))
+    myPrimaryWindow.backend->showMessage(message);
 #endif  // GUI_SUPPORT
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void FrameBuffer::showGaugeMessage(string_view message, string_view valueText,
-                                   float value, float minValue, float maxValue)
+                                   float value, float minValue, float maxValue) const
 {
 #ifdef GUI_SUPPORT
-  myMsgHandler.showGauge(message, valueText, value, minValue, maxValue);
+  myPrimaryWindow.msgHandler->showGauge(message, valueText, value, minValue, maxValue);
 #else
-  if(myBackend && (myOSystem.settings().getBool("uimessages")))
-    myBackend->showGaugeMessage(message, valueText, value, minValue, maxValue);
+  if(myPrimaryWindow.backend && (myOSystem.settings().getBool("uimessages")))
+    myPrimaryWindow.backend->showGaugeMessage(message, valueText, value, minValue, maxValue);
 #endif  // GUI_SUPPORT
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool FrameBuffer::messageShown() const
 {
-  return myMsgHandler.isShown();
+  return myPrimaryWindow.msgHandler->isShown();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void FrameBuffer::toggleFrameStats(bool toggle)
 {
   if(toggle)
-    myMsgHandler.showStats(!myMsgHandler.statsEnabled());
+    myPrimaryWindow.msgHandler->showStats(!myPrimaryWindow.msgHandler->statsEnabled());
   myOSystem.settings().setValue(
     myOSystem.settings().getBool("dev.settings") ? "dev.stats" : "plr.stats",
-    myMsgHandler.statsEnabled());
+    myPrimaryWindow.msgHandler->statsEnabled());
 
   showTextMessage(std::format("Console info {}",
-    myMsgHandler.statsEnabled() ? "enabled" : "disabled"));
+    myPrimaryWindow.msgHandler->statsEnabled() ? "enabled" : "disabled"));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void FrameBuffer::showFrameStats(bool enable)
+void FrameBuffer::showFrameStats(bool enable) const
 {
-  myMsgHandler.showStats(enable);
+  myPrimaryWindow.msgHandler->showStats(enable);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void FrameBuffer::enableMessages(bool enable)
 {
-  myMsgHandler.enable(enable);
+  myPrimaryWindow.msgHandler->enable(enable);
   if(!enable)
   {
     // Update immediately
@@ -609,33 +972,33 @@ void FrameBuffer::enableMessages(bool enable)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void FrameBuffer::setPauseDelay()
+void FrameBuffer::setPauseDelay() const
 {
-  myMsgHandler.setPauseDelay();
+  myPrimaryWindow.msgHandler->setPauseDelay();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 shared_ptr<FBSurface> FrameBuffer::allocateSurface(
-    int w, int h, ScalingInterpolation inter, const uInt32* data)
+    WindowState& win, int w, int h, ScalingInterpolation inter, const uInt32* data)
 {
-  mySurfaceList.push_back(myBackend->createSurface(w, h, inter, data));
-  return mySurfaceList.back();
+  win.surfaceList.push_back(win.backend->createSurface(w, h, inter, data));
+  return win.surfaceList.back();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void FrameBuffer::deallocateSurface(const shared_ptr<FBSurface>& surface)
+void FrameBuffer::deallocateSurface(WindowState& win, const shared_ptr<FBSurface>& surface)
 {
   if(surface)
-    mySurfaceList.remove(surface);
+    win.surfaceList.remove(surface);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void FrameBuffer::resetSurfaces()
+void FrameBuffer::resetSurfaces(WindowState& win)
 {
-  for(auto& surface: mySurfaceList)
+  for(const auto& surface: win.surfaceList)
     surface->reload();
 
-  update(UpdateMode::REDRAW); // force full update
+  update(win, UpdateMode::REDRAW); // force full update
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -652,7 +1015,7 @@ void FrameBuffer::renderTIA(bool doClear, bool shade)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void FrameBuffer::setTIAPalette(const PaletteArray& rgb_palette)
 {
-  // Hoist shift values — surface format is constant
+  // Hoist the shift values, as the surface format is constant
   const uInt32 rShift = std::countr_zero(rMask());
   const uInt32 gShift = std::countr_zero(gMask());
   const uInt32 bShift = std::countr_zero(bMask());
@@ -664,10 +1027,14 @@ void FrameBuffer::setTIAPalette(const PaletteArray& rgb_palette)
   {
     const uInt32 rgb = rgb_palette[i];
     tia_palette[i] = aMask_
-                   | (((rgb >> 16) & 0xFF) << rShift)
-                   | (((rgb >>  8) & 0xFF) << gShift)
-                   | (( rgb        & 0xFF) << bShift);
+                   | (((rgb >> 16U) & 0xFFU) << rShift)
+                   | (((rgb >>  8U) & 0xFFU) << gShift)
+                   | (( rgb        & 0xFFU) << bShift);
   }
+
+  if(myOSystem.rawStream())
+    myOSystem.rawStream()->setPalette(rgb_palette);
+
   // Remember the TIA palette; place it at the beginning of the full palette
   std::copy_n(tia_palette.begin(), tia_palette.size(), myFullPalette.begin());
 
@@ -690,19 +1057,19 @@ void FrameBuffer::setUIPalette()
      (settings.getString(key) == "dark")    ? ourDarkUIPalette :
       ourStandardUIPalette;
 
-  // Hoist shift values — surface format is constant
+  // Hoist the shift values, as the surface format is constant
   const uInt32 rShift = std::countr_zero(rMask());
   const uInt32 gShift = std::countr_zero(gMask());
   const uInt32 bShift = std::countr_zero(bMask());
   const uInt32 aMask_ = aMask();
 
-  for(size_t i = 0; i < ui_palette.size(); ++i)
+  for(auto i = 0UZ; i < ui_palette.size(); ++i)
   {
     const uInt32 rgb = ui_palette[i];
     myFullPalette[kColor + i] = aMask_
-                              | (((rgb >> 16) & 0xFF) << rShift)
-                              | (((rgb >>  8) & 0xFF) << gShift)
-                              | (( rgb        & 0xFF) << bShift);
+                              | (((rgb >> 16U) & 0xFFU) << rShift)
+                              | (((rgb >>  8U) & 0xFFU) << gShift)
+                              | (( rgb        & 0xFFU) << bShift);
   }
   setDisasmPalette();  // fills disasm slots and calls FBSurface::setPalette
 }
@@ -721,13 +1088,13 @@ void FrameBuffer::setDisasmPalette()
   const uInt32 bShift = std::countr_zero(bMask());
   const uInt32 aMask_ = aMask();
 
-  for(size_t i = 0; i < dp.size(); ++i)
+  for(auto i = 0UZ; i < dp.size(); ++i)
   {
     const uInt32 rgb = dp[i];
     myFullPalette[kUINColors + i] = aMask_
-                                  | (((rgb >> 16) & 0xFF) << rShift)
-                                  | (((rgb >>  8) & 0xFF) << gShift)
-                                  | (( rgb        & 0xFF) << bShift);
+                                  | (((rgb >> 16U) & 0xFFU) << rShift)
+                                  | (((rgb >>  8U) & 0xFFU) << gShift)
+                                  | (( rgb        & 0xFFU) << bShift);
   }
   FBSurface::setPalette(myFullPalette);
 }
@@ -736,17 +1103,14 @@ void FrameBuffer::setDisasmPalette()
 void FrameBuffer::stateChanged(EventHandlerState state)
 {
   // Prevent removing state change messages (brand-new ones survive transitions)
-  if(!myMsgHandler.msgJustShown())
-    myMsgHandler.hide();
+  if(!myPrimaryWindow.msgHandler->msgJustShown())
+    myPrimaryWindow.msgHandler->hide();
   update(); // update immediately
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-string FrameBuffer::getDisplayKey(BufferType bufferType) const
+string_view FrameBuffer::getDisplayKey(BufferType bufferType)
 {
-  if(bufferType == BufferType::None)
-    bufferType = myBufferType;
-
   // save current window's display and position
   switch(bufferType)
   {
@@ -759,6 +1123,12 @@ string FrameBuffer::getDisplayKey(BufferType bufferType) const
     #ifdef DEBUGGER_SUPPORT
     case BufferType::Debugger:
       return "dbg.display";
+
+    case BufferType::TiaWindow:
+      return "tiawindow.display";
+
+    case BufferType::MemViewWindow:
+      return "memview.display";
     #endif
 
     default:
@@ -767,10 +1137,10 @@ string FrameBuffer::getDisplayKey(BufferType bufferType) const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-string FrameBuffer::getPositionKey() const
+string_view FrameBuffer::getPositionKey(BufferType bufferType)
 {
   // save current window's display and position
-  switch(myBufferType)
+  switch(bufferType)
   {
     case BufferType::Launcher:
       return "launcherpos";
@@ -781,6 +1151,12 @@ string FrameBuffer::getPositionKey() const
     #ifdef DEBUGGER_SUPPORT
     case BufferType::Debugger:
       return "dbg.pos";
+
+    case BufferType::TiaWindow:
+      return "tiawindow.pos";
+
+    case BufferType::MemViewWindow:
+      return "memview.pos";
     #endif
 
     default:
@@ -789,27 +1165,75 @@ string FrameBuffer::getPositionKey() const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void FrameBuffer::saveCurrentWindowPosition() const
+void FrameBuffer::savePosition(const FBBackend& backend, BufferType type) const
 {
-  if(myBackend)
-  {
+  myOSystem.settings().setValue(
+    getDisplayKey(type), backend.getCurrentDisplayID());
+  if(backend.isCurrentWindowPositioned())
     myOSystem.settings().setValue(
-      getDisplayKey(), myBackend->getCurrentDisplayID());
-    if(myBackend->isCurrentWindowPositioned())
-      myOSystem.settings().setValue(
-        getPositionKey(), myBackend->getCurrentWindowPos());
+      getPositionKey(type), backend.getCurrentWindowPos());
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void FrameBuffer::saveCurrentWindowPosition(const WindowState& win) const
+{
+  if(win.backend)
+    savePosition(*win.backend, win.bufferType);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void FrameBuffer::saveWindowPosition(uInt32 windowId) const
+{
+  // Each window keeps its own position/display keys
+  for(const WindowState& win: myWindows)
+    if(win.backend && win.backend->windowId() == windowId)
+    {
+      saveCurrentWindowPosition(win);
+      return;
+    }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void FrameBuffer::handlePixelSizeChanged(uInt32 windowId)
+{
+  for(WindowState& win: myWindows)
+  {
+    if(!win.backend || win.backend->windowId() != windowId)
+      continue;
+
+    if(!win.backend->refreshPixelDensity())
+      return;
+
+    // Reloading rebuilds each surface's blitter at the new scale
+    if(&win == &myPrimaryWindow)
+    {
+      resetSurfaces(win);
+      return;
+    }
+
+    // update() only draws the primary window; a secondary window draws its
+    // own container (skipped while it is hidden)
+    for(const auto& surface: win.surfaceList)
+      surface->reload();
+  #ifdef GUI_SUPPORT
+    if(win.container)
+      renderSecondaryWindow(*win.container, UpdateMode::REDRAW);
+  #endif
+    return;
   }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void FrameBuffer::saveConfig(Settings& settings) const
 {
-  // Save the last windowed position and display on system shutdown
-  saveCurrentWindowPosition();
+  // Save the last windowed position and display of every window on shutdown
+  // (a hidden secondary window keeps its backend alive, so it needs saving too)
+  for(const WindowState& win: myWindows)
+    saveCurrentWindowPosition(win);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void FrameBuffer::setFullscreen(bool enable)
+void FrameBuffer::setFullscreen(WindowState& win, bool enable)
 {
 #ifdef WINDOWED_SUPPORT
   // Switching between fullscreen and windowed modes will invariably mean
@@ -824,21 +1248,29 @@ void FrameBuffer::setFullscreen(bool enable)
       break; // continue with processing (aka, allow a mode switch)
     case EventHandlerState::DEBUGGER:
     case EventHandlerState::LAUNCHER:
+    #ifdef GUI_SUPPORT
       if(myOSystem.eventHandler().overlay().baseDialogIsActive())
         break; // allow a mode switch when there is only one dialog
+    #endif
       [[fallthrough]];
     default:
       return;
   }
 
   myOSystem.settings().setValue("fullscreen", enable);
-  saveCurrentWindowPosition();
-  applyVideoMode();
+  saveCurrentWindowPosition(win);
+  applyVideoMode(win);
 #endif  // WINDOWED_SUPPORT
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void FrameBuffer::toggleFullscreen(bool toggle)
+{
+  toggleFullscreen(myPrimaryWindow, toggle);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void FrameBuffer::toggleFullscreen(WindowState& win, bool toggle)
 {
   const EventHandlerState state = myOSystem.eventHandler().state();
 
@@ -850,7 +1282,15 @@ void FrameBuffer::toggleFullscreen(bool toggle)
     case EventHandlerState::DEBUGGER:
     {
       const bool isFullscreen = toggle ? !fullScreen() : fullScreen();
-      setFullscreen(isFullscreen);
+
+      // Fullscreen and multiple windows don't mix (see also
+      // openSecondaryWindow())
+      if(isFullscreen && secondaryWindowOpen())
+      {
+        showTextMessage("Fullscreen not available while other windows are open");
+        break;
+      }
+      setFullscreen(win, isFullscreen);
 
       if(state != EventHandlerState::LAUNCHER)
       {
@@ -860,11 +1300,11 @@ void FrameBuffer::toggleFullscreen(bool toggle)
         {
           const string msg = isFullscreen
             ? std::format("Fullscreen {} ({} Hz, Zoom {}%)",
-                state_str, myBackend->refreshRate(),
-                static_cast<int>(round(myActiveVidMode.zoom * 100)))
+                state_str, win.backend->refreshRate(),
+                I32(round(win.vidMode.zoom * 100)))
             : std::format("Fullscreen {} (Zoom {}%)",
                 state_str,
-                static_cast<int>(round(myActiveVidMode.zoom * 100)));
+                I32(round(win.vidMode.zoom * 100)));
           showTextMessage(msg);
         }
         else
@@ -881,12 +1321,18 @@ void FrameBuffer::toggleFullscreen(bool toggle)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void FrameBuffer::toggleAdaptRefresh(bool toggle)
 {
+  toggleAdaptRefresh(myPrimaryWindow, toggle);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void FrameBuffer::toggleAdaptRefresh(WindowState& win, bool toggle)
+{
   bool isAdaptRefresh = myOSystem.settings().getInt("tia.fs_refresh");
 
   if(toggle)
     isAdaptRefresh = !isAdaptRefresh;
 
-  if(myBufferType == BufferType::Emulator)
+  if(win.bufferType == BufferType::Emulator)
   {
     if(toggle)
     {
@@ -897,7 +1343,7 @@ void FrameBuffer::toggleAdaptRefresh(bool toggle)
 
     showTextMessage(std::format("Adapt refresh rate {} ({} Hz)",
       isAdaptRefresh ? "enabled" : "disabled",
-      myBackend->refreshRate()));
+      win.backend->refreshRate()));
   }
 }
 #endif  // ADAPTABLE_REFRESH_SUPPORT
@@ -928,14 +1374,20 @@ void FrameBuffer::changeOverscan(int direction)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void FrameBuffer::switchVideoMode(int direction)
 {
+  switchVideoMode(myPrimaryWindow, direction);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void FrameBuffer::switchVideoMode(WindowState& win, int direction)
+{
   // Only applicable when in TIA/emulation mode
-  if(!myOSystem.eventHandler().inTIAMode())
+  if(!inTIAMode(win))
     return;
 
   if(!fullScreen())
   {
     // Windowed TIA modes support variable zoom levels
-    auto zoom = static_cast<double>(myOSystem.settings().getFloat("tia.zoom"));
+    auto zoom = DBL(myOSystem.settings().getFloat("tia.zoom"));
     if(direction == +1)       zoom += ZOOM_STEPS;
     else if(direction == -1)  zoom -= ZOOM_STEPS;
 
@@ -954,25 +1406,31 @@ void FrameBuffer::switchVideoMode(int direction)
     }
   }
 
-  saveCurrentWindowPosition();
-  if(!direction || applyVideoMode() == FBInitStatus::Success)
+  saveCurrentWindowPosition(win);
+  if(!direction || applyVideoMode(win) == FBInitStatus::Success)
   {
     if(fullScreen())
-      showTextMessage(myActiveVidMode.description);
+      showTextMessage(win.vidMode.description);
     else
-      showGaugeMessage("Zoom", myActiveVidMode.description,
-                       static_cast<float>(myActiveVidMode.zoom),
-                       static_cast<float>(supportedTIAMinZoom()),
-                       static_cast<float>(supportedTIAMaxZoom()));
+      showGaugeMessage("Zoom", win.vidMode.description,
+                       FLT(win.vidMode.zoom),
+                       FLT(supportedTIAMinZoom()),
+                       FLT(supportedTIAMaxZoom()));
   }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void FrameBuffer::toggleBezel(bool toggle)
 {
+  toggleBezel(myPrimaryWindow, toggle);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void FrameBuffer::toggleBezel(WindowState& win, bool toggle)
+{
   bool enabled = myOSystem.settings().getBool("bezel.show");
 
-  if(toggle && myBufferType == BufferType::Emulator)
+  if(toggle && win.bufferType == BufferType::Emulator)
   {
     if(!fullScreen() && !myOSystem.settings().getBool("bezel.windowed"))
     {
@@ -991,13 +1449,12 @@ void FrameBuffer::toggleBezel(bool toggle)
       else
       {
         // Determine possible TIA windowed zoom levels
-        const auto currentTIAZoom =
-          static_cast<double>(myOSystem.settings().getFloat("tia.zoom"));
+        const auto currentTIAZoom = DBL(myOSystem.settings().getFloat("tia.zoom"));
         myOSystem.settings().setValue("tia.zoom",
           BSPF::clamp(currentTIAZoom, supportedTIAMinZoom(), supportedTIAMaxZoom()));
 
-        saveCurrentWindowPosition();
-        applyVideoMode();
+        saveCurrentWindowPosition(win);
+        applyVideoMode(win);
       }
     }
   }
@@ -1005,27 +1462,48 @@ void FrameBuffer::toggleBezel(bool toggle)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-FBInitStatus FrameBuffer::applyVideoMode()
+DialogContainer* FrameBuffer::containerForWindowId(uInt32 id) const
+{
+  if(id == 0)
+    return nullptr;
+
+  for(const WindowState& win: myWindows)
+    if(&win != &myPrimaryWindow && win.active && win.backend && windowId(win) == id)
+      return win.container;
+
+  return nullptr;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool FrameBuffer::inTIAMode(const WindowState& win) const
+{
+  return &win == &myPrimaryWindow && myOSystem.eventHandler().inTIAMode();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+FBInitStatus FrameBuffer::applyVideoMode(WindowState& win)
 {
   // Update display size, in case windowed/fullscreen mode has changed
   const Settings& s = myOSystem.settings();
-  const int ID = displayId(); // TODO SDL 3:
+  const int ID = displayId(win); // TODO SDL 3:
 
   if(s.getBool("fullscreen"))
     myVidModeHandler.setDisplaySize(myFullscreenDisplays[ID], true);
   else
     myVidModeHandler.setDisplaySize(myAbsDesktopSize[ID], false);
 
-  const bool inTIAMode = myOSystem.eventHandler().inTIAMode();
+  const bool tiaMode = inTIAMode(win);
 
 #ifdef IMAGE_SUPPORT
-  if(inTIAMode)
+  if(tiaMode)
     myBezel->load();
 #endif
 
-  // Build the new mode based on current settings
+  // Build the new mode based on current settings, from this window's own
+  // image size (another window may have set the handler's since)
+  myVidModeHandler.setImageSize(win.imageSize);
   const VideoModeHandler::Mode& mode
-    = myVidModeHandler.buildMode(s, inTIAMode, myBezel->info());
+    = myVidModeHandler.buildMode(s, tiaMode, myBezel->info());
   if(mode.imageR.size() > mode.screenS)
     return FBInitStatus::FailTooLarge;
 
@@ -1035,34 +1513,55 @@ FBInitStatus FrameBuffer::applyVideoMode()
   const bool oldPauseState = myOSystem.sound().pause(true);
   FBInitStatus status = FBInitStatus::FailNotSupported;
 
-  if(myBackend->setVideoMode(mode,
-      myOSystem.settings().getInt(getDisplayKey()),
-      myOSystem.settings().getPoint(getPositionKey()))
-    )
+  // Guard against the SDL event-watch hook re-entering update() while the
+  // backend pumps events from inside window/renderer creation (see
+  // myInVideoMode); critical for the companion TIA window whose renderer does
+  // not exist yet at this point
+  myInVideoMode = true;
+  const bool modeApplied = win.backend->setVideoMode(mode,
+      myOSystem.settings().getInt(getDisplayKey(win.bufferType)),
+      myOSystem.settings().getPoint(getPositionKey(win.bufferType)));
+  myInVideoMode = false;
+
+  if(modeApplied)
   {
-    myActiveVidMode = mode;
+    win.vidMode = mode;
     status = FBInitStatus::Success;
+
+    // A completed mode change supersedes any in-progress interactive resize, so
+    // a size still pending from the previous mode (launcher/debugger) can't
+    // leak into this one
+    win.liveResizePending = false;
+
+    // Going windowed, setVideoMode() cleared the window's minimum; the owner
+    // only sets it when it takes the window (createDisplay()), so put it back
+    if(!mode.fullscreen && win.minSize.valid())
+      win.backend->setWindowMinSize(win.minSize);
 
     // Did we get the requested fullscreen state?
     myOSystem.settings().setValue("fullscreen", fullScreen());
 
     // Inform TIA surface about new mode, and update TIA settings
-    if(inTIAMode)
+    if(tiaMode)
     {
-      myTIASurface->initialize(myOSystem.console(), myActiveVidMode);
+      myTIASurface->initialize(myOSystem.console(), win.vidMode);
       if(fullScreen())
         myOSystem.settings().setValue("tia.fs_stretch",
-          myActiveVidMode.stretch == VideoModeHandler::Mode::Stretch::Fill);
+          win.vidMode.stretch == VideoModeHandler::Mode::Stretch::Fill);
       else
-        myOSystem.settings().setValue("tia.zoom", myActiveVidMode.zoom);
+        myOSystem.settings().setValue("tia.zoom", win.vidMode.zoom);
 
       myBezel->apply();
     }
 
-    resetSurfaces();
-    setCursorState();
+    resetSurfaces(win);
+    setCursorState(win);
 
-    myPendingRender = true;
+  #ifdef GUI_SUPPORT
+    fitDialogFont(win);
+  #endif
+
+    win.pendingRender = true;
   }
   else
     Logger::error("ERROR: Couldn't initialize video subsystem");
@@ -1076,14 +1575,14 @@ FBInitStatus FrameBuffer::applyVideoMode()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 double FrameBuffer::maxWindowZoom() const
 {
-  const uInt32 display = displayId(BufferType::Emulator);
+  const uInt32 display = displayId(myPrimaryWindow, BufferType::Emulator);
   double multiplier = 1;
 
   for(;;)
   {
     // Figure out the zoomed size of the window (incl. the bezel)
-    const uInt32 width  = static_cast<double>(TIAConstants::viewableWidth)  * myBezel->ratioW() * multiplier;
-    const uInt32 height = static_cast<double>(TIAConstants::viewableHeight) * myBezel->ratioH() * multiplier;
+    const uInt32 width  = DBL(TIAConstants::viewableWidth)  * myBezel->ratioW() * multiplier;
+    const uInt32 height = DBL(TIAConstants::viewableHeight) * myBezel->ratioH() * multiplier;
 
     if((width > myAbsDesktopSize.at(display).w) ||
        (height > myAbsDesktopSize.at(display).h))
@@ -1097,6 +1596,12 @@ double FrameBuffer::maxWindowZoom() const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void FrameBuffer::setCursorState()
 {
+  setCursorState(myPrimaryWindow);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void FrameBuffer::setCursorState(WindowState& win)
+{
   myGrabMouse = myOSystem.settings().getBool("grabmouse");
   // Always grab mouse in emulation (if enabled) and emulating a controller
   // that always uses the mouse
@@ -1106,11 +1611,16 @@ void FrameBuffer::setCursorState()
     myOSystem.console().leftController().type() == Controller::Type::Lightgun ||
     myOSystem.console().rightController().type() == Controller::Type::Lightgun : false;
   // Show/hide cursor in UI/emulation mode based on 'cursor' setting
-  int cursor = myOSystem.settings().getInt("cursor");
+  uInt32 cursor = myOSystem.settings().getInt("cursor");
 
   // Always enable cursor in lightgun games
   if (usesLightgun && !myGrabMouse)
-    cursor |= 1;  // +Emulation
+    cursor |= 1U;  // +Emulation
+
+  // The cursor is application-wide, and a secondary window always shows it
+  // while the pointer is inside, whatever state the main window is in
+  if(containerForWindowId(myOSystem.eventHandler().currentWindowId()) != nullptr)
+    cursor = 3U;
 
   switch(cursor)
   {
@@ -1131,13 +1641,19 @@ void FrameBuffer::setCursorState()
   }
 
   myGrabMouse &= grabMouseAllowed();
-  myBackend->grabMouse(myGrabMouse);
+  win.backend->grabMouse(myGrabMouse);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void FrameBuffer::enableTextEvents(bool enable)
 {
-  myBackend->enableTextEvents(enable);
+  enableTextEvents(myPrimaryWindow, enable);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void FrameBuffer::enableTextEvents(WindowState& win, bool enable)
+{
+  win.backend->enableTextEvents(enable);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1156,7 +1672,7 @@ bool FrameBuffer::grabMouseAllowed()
   const bool alwaysUseMouse = BSPF::equalsIgnoreCase("always", myOSystem.settings().getString("usemouse"));
 
   // Disable grab while cursor is shown in emulation
-  const bool cursorHidden = !(myOSystem.settings().getInt("cursor") & 1);
+  const bool cursorHidden = !(U32(myOSystem.settings().getInt("cursor")) & 1U);
 
   return emulation && (analog || usesLightgun || alwaysUseMouse) && cursorHidden;
 }
@@ -1193,12 +1709,18 @@ void FrameBuffer::toggleGrabMouse(bool toggle)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool FrameBuffer::updateTheme()
 {
+  return updateTheme(myPrimaryWindow);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool FrameBuffer::updateTheme(WindowState& win)
+{
   if(myOSystem.settings().getBool("autouipalette"))
   {
     const bool darkTheme = myOSystem.settings().getBool("altuipalette");
 
-    if((myBackend->isLightTheme() && darkTheme) ||
-       (myBackend->isDarkTheme() && !darkTheme))
+    if((win.backend->isLightTheme() && darkTheme) ||
+       (win.backend->isDarkTheme() && !darkTheme))
     {
       myOSystem.settings().setValue("altuipalette", !darkTheme);
       return true;
@@ -1307,7 +1829,7 @@ UIPaletteArray FrameBuffer::ourDarkUIPalette = {
   }
 };
 
-// Disassembly palettes — entry order matches kDisasmBlack..kDisasmWhite
+// Disassembly palettes, in kDisasmBlack..kDisasmWhite entry order
 // "standard": muted shades readable on light UI backgrounds (Standard, Light)
 DisasmPaletteArray FrameBuffer::ourStandardDisasmPalette = {{
   0x202020,  // Black

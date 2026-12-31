@@ -154,6 +154,18 @@
     <Filter Include="Header Files\lib\dr_libs">
       <UniqueIdentifier>{3ae6ce19-97c3-4362-a3ae-176d35cad1f5}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Header Files\debugger\gui\memview">
+      <UniqueIdentifier>{de11f57e-67dd-483c-b8a1-8fec548adb50}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\debugger\gui\memview">
+      <UniqueIdentifier>{55cc5b16-9afe-4ed2-b052-80ae04396afc}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\emucore\speakjet">
+      <UniqueIdentifier>{3e8dcb60-a5c1-4388-94b2-ca23e8bec61f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\emucore\speakjet">
+      <UniqueIdentifier>{bcfde2ce-3913-4693-b4e8-0d7b54cfe206}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\emucore\AtariVox.cxx">
@@ -293,6 +305,9 @@
     </ClCompile>
     <ClCompile Include="..\..\emucore\PropsSet.cxx">
       <Filter>Source Files\emucore</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\common\RawStream.cxx">
+      <Filter>Source Files\common</Filter>
     </ClCompile>
     <ClCompile Include="..\..\emucore\SaveKey.cxx">
       <Filter>Source Files\emucore</Filter>
@@ -687,9 +702,6 @@
     <ClCompile Include="..\..\gui\StellaSettingsDialog.cxx">
       <Filter>Source Files\gui</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\gui\MinUICommandDialog.cxx">
-      <Filter>Source Files\gui</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\debugger\BreakpointMap.cxx">
       <Filter>Source Files\debugger</Filter>
     </ClCompile>
@@ -698,9 +710,6 @@
     </ClCompile>
     <ClCompile Include="..\..\emucore\Lightgun.cxx">
       <Filter>Source Files\emucore</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\gui\MessageDialog.cxx">
-      <Filter>Source Files\gui</Filter>
     </ClCompile>
     <ClCompile Include="..\..\gui\HighScoresDialog.cxx">
       <Filter>Source Files\gui</Filter>
@@ -733,6 +742,9 @@
       <Filter>Source Files\gui</Filter>
     </ClCompile>
     <ClCompile Include="..\..\gui\UndoHandler.cxx">
+      <Filter>Source Files\gui</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\gui\UpdateDialog.cxx">
       <Filter>Source Files\gui</Filter>
     </ClCompile>
     <ClCompile Include="..\..\gui\ToolTip.cxx">
@@ -1176,6 +1188,9 @@
     <ClCompile Include="..\..\common\TimerManager.cxx">
       <Filter>Source Files\common</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\common\UpdateChecker.cxx">
+      <Filter>Source Files\common</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\common\VideoModeHandler.cxx">
       <Filter>Source Files\common</Filter>
     </ClCompile>
@@ -1189,6 +1204,9 @@
       <Filter>Source Files\os</Filter>
     </ClCompile>
     <ClCompile Include="SerialPortWINDOWS.cxx">
+      <Filter>Source Files\os</Filter>
+    </ClCompile>
+    <ClCompile Include="HttpsClientWINDOWS.cxx">
       <Filter>Source Files\os</Filter>
     </ClCompile>
     <ClCompile Include="..\..\emucore\CartWF8.cxx">
@@ -1259,6 +1277,84 @@
     </ClCompile>
     <ClCompile Include="..\..\gui\OverlayMenu.cxx">
       <Filter>Source Files\gui</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\debugger\gui\TiaDisplayWidget.cxx">
+      <Filter>Source Files\debugger\gui</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\debugger\gui\TiaWindow.cxx">
+      <Filter>Source Files\debugger\gui</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\debugger\gui\TiaWindowDialog.cxx">
+      <Filter>Source Files\debugger\gui</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\gui\Layout.cxx">
+      <Filter>Source Files\gui</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\gui\GuiObject.cxx">
+      <Filter>Source Files\gui</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\gui\TabPaneWidget.cxx">
+      <Filter>Source Files\gui</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\gui\WrappedTextWidget.cxx">
+      <Filter>Source Files\gui</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\debugger\gui\ControllerWidget.cxx">
+      <Filter>Source Files\debugger\gui</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\debugger\gui\NullControlWidget.cxx">
+      <Filter>Source Files\debugger\gui</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\debugger\gui\CartMVCWidget.cxx">
+      <Filter>Source Files\debugger\gui</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\gui\FontManager.cxx">
+      <Filter>Source Files\gui</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\gui\ScrollBarHWidget.cxx">
+      <Filter>Source Files\gui</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\debugger\gui\memview\MemViewAccessLayer.cxx">
+      <Filter>Source Files\debugger\gui\memview</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\debugger\gui\memview\MemViewDataLayer.cxx">
+      <Filter>Source Files\debugger\gui\memview</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\debugger\gui\memview\MemViewLayer.cxx">
+      <Filter>Source Files\debugger\gui\memview</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\debugger\gui\memview\MemViewMarkerLayer.cxx">
+      <Filter>Source Files\debugger\gui\memview</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\debugger\gui\memview\MemViewParams.cxx">
+      <Filter>Source Files\debugger\gui\memview</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\debugger\gui\memview\MemViewWidget.cxx">
+      <Filter>Source Files\debugger\gui\memview</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\debugger\gui\memview\MemViewWindow.cxx">
+      <Filter>Source Files\debugger\gui\memview</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\debugger\gui\memview\MemViewWindowDialog.cxx">
+      <Filter>Source Files\debugger\gui\memview</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\speakjet\SpeakJet.cxx">
+      <Filter>Source Files\emucore\speakjet</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\speakjet\SpeakJetMSA.cxx">
+      <Filter>Source Files\emucore\speakjet</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\speakjet\SpeakJetSerial.cxx">
+      <Filter>Source Files\emucore\speakjet</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\speakjet\SpeakJetStream.cxx">
+      <Filter>Source Files\emucore\speakjet</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\speakjet\SpeakJetSynth.cxx">
+      <Filter>Source Files\emucore\speakjet</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\emucore\speakjet\SpeakJetTables.cxx">
+      <Filter>Source Files\emucore\speakjet</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -1417,6 +1513,9 @@
     </ClInclude>
     <ClInclude Include="..\..\emucore\Random.hxx">
       <Filter>Header Files\emucore</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\common\RawStream.hxx">
+      <Filter>Header Files\common</Filter>
     </ClInclude>
     <ClInclude Include="..\..\emucore\SaveKey.hxx">
       <Filter>Header Files\emucore</Filter>
@@ -1853,6 +1952,9 @@
     <ClInclude Include="..\..\common\audio\HighPass.hxx">
       <Filter>Header Files\common\audio</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\common\audio\LowPass.hxx">
+      <Filter>Header Files\common\audio</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\emucore\Bankswitch.hxx">
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
@@ -1874,9 +1976,6 @@
     <ClInclude Include="..\..\emucore\ControlLowLevel.hxx">
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\gui\MinUICommandDialog.hxx">
-      <Filter>Header Files\gui</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\common\repository\KeyValueRepository.hxx">
       <Filter>Header Files\common\repository</Filter>
     </ClInclude>
@@ -1891,9 +1990,6 @@
     </ClInclude>
     <ClInclude Include="..\..\emucore\Lightgun.hxx">
       <Filter>Header Files\emucore</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\gui\MessageDialog.hxx">
-      <Filter>Header Files\gui</Filter>
     </ClInclude>
     <ClInclude Include="..\..\gui\HighScoresDialog.hxx">
       <Filter>Header Files\gui</Filter>
@@ -1941,6 +2037,9 @@
       <Filter>Header Files\emucore</Filter>
     </ClInclude>
     <ClInclude Include="..\..\gui\UndoHandler.hxx">
+      <Filter>Header Files\gui</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\gui\UpdateDialog.hxx">
       <Filter>Header Files\gui</Filter>
     </ClInclude>
     <ClInclude Include="..\..\gui\ToolTip.hxx">
@@ -2393,6 +2492,9 @@
     <ClInclude Include="..\..\common\HighScoresManager.hxx">
       <Filter>Header Files\common</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\common\HttpsClient.hxx">
+      <Filter>Header Files\common</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\common\JoyMap.hxx">
       <Filter>Header Files\common</Filter>
     </ClInclude>
@@ -2471,6 +2573,9 @@
     <ClInclude Include="..\..\common\TimerManager.hxx">
       <Filter>Header Files\common</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\common\UpdateChecker.hxx">
+      <Filter>Header Files\common</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\common\Variant.hxx">
       <Filter>Header Files\common</Filter>
     </ClInclude>
@@ -2478,6 +2583,9 @@
       <Filter>Header Files\common</Filter>
     </ClInclude>
     <ClInclude Include="..\..\common\Version.hxx">
+      <Filter>Header Files\common</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\common\VersionCompare.hxx">
       <Filter>Header Files\common</Filter>
     </ClInclude>
     <ClInclude Include="..\..\common\VideoModeHandler.hxx">
@@ -2496,6 +2604,9 @@
       <Filter>Header Files\os</Filter>
     </ClInclude>
     <ClInclude Include="SerialPortWINDOWS.hxx">
+      <Filter>Header Files\os</Filter>
+    </ClInclude>
+    <ClInclude Include="HttpsClientWINDOWS.hxx">
       <Filter>Header Files\os</Filter>
     </ClInclude>
     <ClInclude Include="Windows.hxx">
@@ -2558,9 +2669,6 @@
     <ClInclude Include="..\..\debugger\gui\CartEFFWidget.hxx">
       <Filter>Header Files\debugger\gui</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\common\SpanStream.hxx">
-      <Filter>Header Files\common</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\common\BitmaskEnum.hxx">
       <Filter>Header Files\common</Filter>
     </ClInclude>
@@ -2602,6 +2710,81 @@
     </ClInclude>
     <ClInclude Include="..\..\gui\OverlayMenu.hxx">
       <Filter>Header Files\gui</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\debugger\gui\TiaDisplayWidget.hxx">
+      <Filter>Header Files\debugger\gui</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\debugger\gui\TiaWindow.hxx">
+      <Filter>Header Files\debugger\gui</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\debugger\gui\TiaWindowDialog.hxx">
+      <Filter>Header Files\debugger\gui</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\gui\Layout.hxx">
+      <Filter>Header Files\gui</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\gui\TabPaneWidget.hxx">
+      <Filter>Header Files\gui</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\gui\WrappedTextWidget.hxx">
+      <Filter>Header Files\gui</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\debugger\gui\CartMVCWidget.hxx">
+      <Filter>Header Files\debugger\gui</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\gui\FontManager.hxx">
+      <Filter>Header Files\gui</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\gui\ScrollBarHWidget.hxx">
+      <Filter>Header Files\gui</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\debugger\gui\memview\MemViewAccessLayer.hxx">
+      <Filter>Header Files\debugger\gui\memview</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\debugger\gui\memview\MemViewDataLayer.hxx">
+      <Filter>Header Files\debugger\gui\memview</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\debugger\gui\memview\MemViewLayer.hxx">
+      <Filter>Header Files\debugger\gui\memview</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\debugger\gui\memview\MemViewMarkerLayer.hxx">
+      <Filter>Header Files\debugger\gui\memview</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\debugger\gui\memview\MemViewWidget.hxx">
+      <Filter>Header Files\debugger\gui\memview</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\debugger\gui\memview\MemViewWindow.hxx">
+      <Filter>Header Files\debugger\gui\memview</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\debugger\gui\memview\MemViewWindowDialog.hxx">
+      <Filter>Header Files\debugger\gui\memview</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\emucore\speakjet\SpeakJet.hxx">
+      <Filter>Header Files\emucore\speakjet</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\emucore\speakjet\SpeakJetBackend.hxx">
+      <Filter>Header Files\emucore\speakjet</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\emucore\speakjet\SpeakJetChip.hxx">
+      <Filter>Header Files\emucore\speakjet</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\emucore\speakjet\SpeakJetMSA.hxx">
+      <Filter>Header Files\emucore\speakjet</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\emucore\speakjet\SpeakJetSCP.hxx">
+      <Filter>Header Files\emucore\speakjet</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\emucore\speakjet\SpeakJetSerial.hxx">
+      <Filter>Header Files\emucore\speakjet</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\emucore\speakjet\SpeakJetStream.hxx">
+      <Filter>Header Files\emucore\speakjet</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\emucore\speakjet\SpeakJetSynth.hxx">
+      <Filter>Header Files\emucore\speakjet</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\emucore\speakjet\SpeakJetTables.hxx">
+      <Filter>Header Files\emucore\speakjet</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

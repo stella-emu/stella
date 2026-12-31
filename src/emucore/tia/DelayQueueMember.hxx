@@ -43,12 +43,16 @@ class DelayQueueMember : public Serializable {
 
     /**
       Add a pending write for the given register address and value.
-      Throws if the slot is already at capacity.
+      If the slot is already at capacity, this replaces the oldest write to
+      the same address, or throws if there is none.  Emulation never fills a
+      slot, but the debugger can write any number of times in one clock.
+
+      @return  True if the number of pending writes has increased
      */
-    void push(uInt8 address, uInt8 value);
+    bool push(uInt8 address, uInt8 value);
 
     /**
-      Remove the pending write for the given register address, if any.
+      Remove the oldest pending write for the given register address, if any.
      */
     void remove(uInt8 address);
 
@@ -88,12 +92,17 @@ DelayQueueMember<capacity>::DelayQueueMember() = default;
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 template<unsigned capacity>
-void DelayQueueMember<capacity>::push(uInt8 address, uInt8 value)
+bool DelayQueueMember<capacity>::push(uInt8 address, uInt8 value)
 {
-  if (mySize == capacity) throw std::runtime_error("delay queue overflow");
+  const bool full = mySize == capacity;
+  if (full) {
+    remove(address);
+    if (mySize == capacity) throw std::runtime_error("delay queue overflow");
+  }
 
   myEntries[mySize].address = address;
   myEntries[mySize++].value = value;
+  return !full;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

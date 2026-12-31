@@ -44,16 +44,20 @@ class FrameManager: public AbstractFrameManager
       baseHeightNTSC = 228,
       // visible range: 260..288
       baseHeightPAL = 274,
-      // NOLINTNEXTLINE(bugprone-incorrect-roundings) lround not constexpr until C++23
-      maxHeight = static_cast<uInt32>(baseHeightPAL * 1.05 + 0.5),
+      maxHeight = (baseHeightPAL * 105 + 50) / 100,
       maxLinesVsync = 50,
+      // half a scanline; games use 73 cycles and more, stray pulses are up to 22
+      minVsyncCycles = 38,
       initialGarbageFrames = TIAConstants::initialGarbageFrames,
       ystartNTSC = 23,
       ystartPAL = 32
     };
 
   public:
-    FrameManager();
+    /**
+      @param jitterSeed  Seed for the random part of the jitter emulation
+    */
+    explicit FrameManager(uInt32 jitterSeed);
     ~FrameManager() override = default;
 
     /**
@@ -237,10 +241,9 @@ class FrameManager: public AbstractFrameManager
     // Vertical size adjustment in scanlines
     Int32 myVSizeAdjust{0};
 
-    // Pending VSYNC: VSYNC has gone high but hasn't yet lasted the minimum 2
-    // scanlines required to be treated as real.  onNextLine() promotes it to
-    // waitForVsyncEnd once the count is reached; a falling edge before that
-    // is silently discarded.
+    // Pending VSYNC: VSYNC has gone high, but it isn't known yet if the pulse
+    // is long enough; it counts after 2 scanlines, or when it ends with at
+    // least minVsyncCycles
     bool myVsyncPending{false};
     uInt32 myVsyncPendingLines{0};
 

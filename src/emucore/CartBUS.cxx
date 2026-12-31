@@ -34,8 +34,8 @@ namespace {
     COMMSTREAM = 0x10,
     JUMPSTREAM = 0x11;
 
-  constexpr bool BUS_STUFF_ON(uInt8 mode) { return (mode & 0x0F) == 0; }
-  constexpr bool DIGITAL_AUDIO_ON(uInt8 mode) { return (mode & 0xF0) == 0; }
+  constexpr bool BUS_STUFF_ON(uInt8 mode) { return (mode & 0x0FU) == 0; }
+  constexpr bool DIGITAL_AUDIO_ON(uInt8 mode) { return (mode & 0xF0U) == 0; }
 
 }  // namespace
 
@@ -45,8 +45,8 @@ CartridgeBUS::CartridgeBUS(ByteSpan image, string_view md5,
   : CartridgeARM(settings, md5)
 {
   // Copy the ROM image into my buffer
-  const size_t size = image.size();
-  std::copy_n(image.data(), std::min(32_KB, size), myImage.data());
+  const size_t size = std::min(image.size(), 32_KB);
+  std::copy_n(image.data(), size, myImage.data());
 
   // Detect cart version
   setupVersion();
@@ -71,13 +71,12 @@ CartridgeBUS::CartridgeBUS(ByteSpan image, string_view md5,
     myThumbEmulator = std::make_unique<Thumbulator>(
       reinterpret_cast<uInt16*>(myImage.data()),
       reinterpret_cast<uInt16*>(myRAM.data()),
-      static_cast<uInt32>(32_KB),
+      U32(32_KB),
       0x00000C00,
       0x00000C08,
       0x40001FFC,
       devSettings ? settings.getBool("dev.thumb.trapfatal") : false,
-      devSettings ? static_cast<double>(
-          settings.getFloat("dev.thumb.cyclefactor")) : 1.0,
+      devSettings ? DBL(settings.getFloat("dev.thumb.cyclefactor")) : 1.0,
       Thumbulator::ConfigureFor::BUS,
       this);
   }
@@ -96,20 +95,23 @@ CartridgeBUS::CartridgeBUS(ByteSpan image, string_view md5,
     myThumbEmulator = std::make_unique<Thumbulator>(
       reinterpret_cast<uInt16*>(myImage.data()),
       reinterpret_cast<uInt16*>(myRAM.data()),
-      static_cast<uInt32>(32_KB),
+      U32(32_KB),
       0x00000800,
       0x00000808,
       0x40001FFC,
       devSettings ? settings.getBool("dev.thumb.trapfatal") : false,
-      devSettings ? static_cast<double>(
-          settings.getFloat("dev.thumb.cyclefactor")) : 1.0,
+      devSettings ? DBL(settings.getFloat("dev.thumb.cyclefactor")) : 1.0,
       Thumbulator::ConfigureFor::BUS,
       this);
   }
 
+  // Store image scopes to be accessible by getImage()
+  myImageScopes[ImageScope::FULL] = myImage;
+  myImageScopes[ImageScope::PROGRAM] = myProgramImage;
+
   this->setInitialState();  // NOLINT(clang-analyzer-optin.cplusplus.VirtualCall)
 
-  myPlusROM = std::make_unique<PlusROM>(mySettings, *this);
+  myPlusROM = std::make_unique<PlusROM>(mySettings);
 
   // Determine whether we have a PlusROM cart
   myPlusROM->initialize(ByteSpan{myImage}.first(size));
@@ -185,17 +187,17 @@ void CartridgeBUS::install(System& system)
 inline void CartridgeBUS::updateMusicModeDataFetchers()
 {
   // Calculate the number of cycles since the last update
-  const auto cycles = static_cast<uInt32>(mySystem->cycles() - myAudioCycles);
+  const auto cycles = U32(mySystem->cycles() - myAudioCycles);
   myAudioCycles = mySystem->cycles();
 
   // Calculate the number of BUS OSC clocks since the last update
   const double clocks = ((20000.0 * cycles) / myClockRate) + myFractionalClocks;
-  const auto wholeClocks = static_cast<uInt32>(clocks);
-  myFractionalClocks = clocks - static_cast<double>(wholeClocks);
+  const auto wholeClocks = U32(clocks);
+  myFractionalClocks = clocks - DBL(wholeClocks);
 
   // Let's update counters and flags of the music mode data fetchers
   if(wholeClocks > 0)
-    for(size_t x = 0; x < myMusicCounters.size(); ++x)
+    for(auto x = 0UZ; x < myMusicCounters.size(); ++x)
       myMusicCounters[x] += myMusicFrequencies[x] * wholeClocks;
 }
 
@@ -209,7 +211,7 @@ inline void CartridgeBUS::callFunction(uInt8 value)
               // time for Stella as ARM code "runs in zero 6507 cycles".
     case 255: // call without IRQ driven audio
       try {
-        auto cycles = static_cast<uInt32>(mySystem->cycles() - myARMCycles);
+        auto cycles = U32(mySystem->cycles() - myARMCycles);
 
         myARMCycles = mySystem->cycles();
         myThumbEmulator->run(cycles, value == 254);
@@ -238,25 +240,20 @@ uInt8 CartridgeBUS::peek(uInt16 address)
       return value;
   }
 
-  if(!(address & 0x1000))                      // Hotspots below 0x1000
+  if(!(address & 0x1000U))                      // Hotspots below 0x1000
   {
     // Check for RAM or TIA mirroring
-    const uInt16 lowAddress = address & 0x3ff;
-    if(lowAddress & 0x80)
+    const uInt16 lowAddress = address & 0x3ffU;
+    if(lowAddress & 0x80U)
       return mySystem->m6532().peek(address);
-    else if(!(lowAddress & 0x200))
+    else if(!(lowAddress & 0x200U))
       return mySystem->tia().peek(address);
   }
   else
   {
-    address &= 0x0FFF;
+    address &= 0x0FFFU;
 
     uInt8 peekvalue = myProgramImage[myBankOffset + address];
-
-    // In debugger/bank-locked mode, we ignore all hotspots and in general
-    // anything that can change the internal state of the cart
-    if(hotspotsLocked())
-      return peekvalue;
 
     if (myBUSSubtype == BUSSubtype::BUS3)
     {
@@ -269,7 +266,7 @@ uInt8 CartridgeBUS::peek(uInt16 address)
         ++myJMPoperandAddress;
 
         uInt32 pointer = getDatastreamPointer(JUMPSTREAM);
-        const uInt8 value = myDisplayImage[pointer >> 20];
+        const uInt8 value = myDisplayImage[pointer >> 20U];
         pointer += 0x100000;  // always increment by 1
         setDatastreamPointer(JUMPSTREAM, pointer);
 
@@ -302,8 +299,8 @@ uInt8 CartridgeBUS::peek(uInt16 address)
       uInt8 result = 0;
 
       // Get the index of the data fetcher that's being accessed
-      const uInt32 index = address & 0x0f;
-      const uInt32 function = (address >> 4) & 0x01;
+      const uInt32 index = address & 0x0fU;
+      const uInt32 function = (U32(address) >> 4U) & 0x01U;
 
       switch(function)
       {
@@ -336,11 +333,9 @@ uInt8 CartridgeBUS::peek(uInt16 address)
 
               // using myDisplayImage[] instead of myProgramImage[] because waveforms
               // can be modified during runtime.
-              const uInt32 i = myDisplayImage[(getWaveform(0)) + (myMusicCounters[0] >> myMusicWaveformSize[0])] +
-                myDisplayImage[(getWaveform(1)) + (myMusicCounters[1] >> myMusicWaveformSize[1])] +
-                myDisplayImage[(getWaveform(2)) + (myMusicCounters[2] >> myMusicWaveformSize[2])];
+              const uInt32 i = waveformSample(0) + waveformSample(1) + waveformSample(2);
 
-              result = static_cast<uInt8>(i);
+              result = U8(i);
               break;
             }
 
@@ -367,7 +362,7 @@ uInt8 CartridgeBUS::peek(uInt16 address)
           if (DIGITAL_AUDIO_ON(myMode))
           {
             // retrieve packed sample (max size is 2K, or 4K of unpacked data)
-            const uInt32 sampleaddress = getSample() + (myMusicCounters[0] >> 21);
+            const uInt32 sampleaddress = getSample() + (myMusicCounters[0] >> 21U);
 
             // get sample value from ROM or RAM
             if (sampleaddress < 0x8000)
@@ -378,20 +373,17 @@ uInt8 CartridgeBUS::peek(uInt16 address)
               peekvalue = 0;
 
             // make sure current volume value is in the lower nybble
-            if ((myMusicCounters[0] & (1<<20)) == 0)
-              peekvalue >>= 4;
-            peekvalue &= 0x0f;
+            if ((myMusicCounters[0] & (1U<<20U)) == 0)
+              peekvalue >>= 4U;
+            peekvalue &= 0x0fU;
           }
           else
           {
             // using myDisplayImage[] instead of myProgramImage[] because waveforms
             // can be modified during runtime.
-            const uInt32 i =
-                myDisplayImage[(getWaveform(0) ) + (myMusicCounters[0] >> myMusicWaveformSize[0])] +
-                myDisplayImage[(getWaveform(1) ) + (myMusicCounters[1] >> myMusicWaveformSize[1])] +
-                myDisplayImage[(getWaveform(2) ) + (myMusicCounters[2] >> myMusicWaveformSize[2])];
+            const uInt32 i = waveformSample(0) + waveformSample(1) + waveformSample(2);
 
-            peekvalue = static_cast<uInt8>(i);
+            peekvalue = U8(i);
           }
           break;
 
@@ -513,28 +505,52 @@ uInt8 CartridgeBUS::peek(uInt16 address)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeBUS::poke(uInt16 address, uInt8 value)
 {
-  // Is this a PlusROM?
-  if(myPlusROM->isValid() && myPlusROM->pokeHotspot(address, value))
-    return true;
+  return pokeImpl<false>(address, value);
+}
 
-  if (!(address & 0x1000))
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool CartridgeBUS::pokeOob(uInt16 address, uInt8 value)
+{
+  return pokeImpl<true>(address, value);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+template<bool oob>
+bool CartridgeBUS::pokeImpl(uInt16 address, uInt8 value)
+{
+  if constexpr(!oob)
   {
-    value &= busOverdrive(address);
+    // Is this a PlusROM?
+    if(myPlusROM->isValid() && myPlusROM->pokeHotspot(address, value))
+      return true;
+  }
+
+  if (!(address & 0x1000U))
+  {
+    if constexpr(!oob)
+      value &= busOverdrive(address);
 
     // Check for RAM or TIA mirroring
-    const uInt16 lowAddress = address & 0x3ff;
-    if(lowAddress & 0x80)
-      mySystem->m6532().poke(address, value);
-    else if(!(lowAddress & 0x200))
-      mySystem->tia().poke(address, value);
+    const uInt16 lowAddress = address & 0x3ffU;
+    if(lowAddress & 0x80U)
+      oob ? mySystem->m6532().pokeOob(address, value)
+          : mySystem->m6532().poke(address, value);
+    else if(!(lowAddress & 0x200U))
+      oob ? mySystem->tia().pokeOob(address, value)
+          : mySystem->tia().poke(address, value);
   }
   else
   {
-    address &= 0x0FFF;
+    address &= 0x0FFFU;
+
+    // The hotspots for bankswitching follow the registers
+    if constexpr(oob)
+      if(address >= 0x0FF5)
+        return false;
 
     if (myBUSSubtype == BUSSubtype::BUS0)
     {
-      uInt32 index = address & 0x0f;
+      uInt32 index = address & 0x0fU;
       uInt32 pointer = 0, increment = 0;
 
       switch(address)
@@ -550,7 +566,7 @@ bool CartridgeBUS::poke(uInt16 address, uInt8 value)
           // F = Fractional
 
           pointer = getDatastreamPointer(index);
-          myDisplayImage[ pointer >> 20 ] = value;
+          myDisplayImage[ pointer >> 20U ] = value;
           pointer += 0x100000;  // always increment by 1 when writing
           setDatastreamPointer(index, pointer);
           break;
@@ -576,9 +592,9 @@ bool CartridgeBUS::poke(uInt16 address, uInt8 value)
           // P = Pointer
           // F = Fractional
           pointer = getDatastreamPointer(index);
-          pointer <<=8;
+          pointer <<=8U;
           pointer &= 0xf0000000;
-          pointer |= (value << 20);
+          pointer |= (U32(value) << 20U);
           setDatastreamPointer(index, pointer);
           break;
 
@@ -592,9 +608,9 @@ bool CartridgeBUS::poke(uInt16 address, uInt8 value)
           // I = Increment
           // F = Fractional
           increment = getDatastreamIncrement(index);
-          index <<= 8;
+          index <<= 8U;
           index |= value;
-          index &= 0xffff;
+          index &= 0xffffU;
           setDatastreamIncrement(index, increment);
           break;
 
@@ -689,16 +705,16 @@ bool CartridgeBUS::poke(uInt16 address, uInt8 value)
 
         case 0xFF0: // DSWRITE
           pointer = getDatastreamPointer(COMMSTREAM);
-          myDisplayImage[ pointer >> 20 ] = value;
+          myDisplayImage[ pointer >> 20U ] = value;
           pointer += 0x100000;  // always increment by 1 when writing
           setDatastreamPointer(COMMSTREAM, pointer);
           break;
 
         case 0xFF1: // DSPTR
           pointer = getDatastreamPointer(COMMSTREAM);
-          pointer <<=8;
+          pointer <<=8U;
           pointer &= 0xf0000000;
-          pointer |= (value << 20);
+          pointer |= (U32(value) << 20U);
           setDatastreamPointer(COMMSTREAM, pointer);
           break;
 
@@ -719,7 +735,7 @@ bool CartridgeBUS::poke(uInt16 address, uInt8 value)
       if ((address >= 0x10) && (address <= 0x1F))
       {
         // Get the index of the data fetcher that's being accessed
-        uInt32 index = address & 0x0f;
+        uInt32 index = address & 0x0fU;
         uInt32 pointer = 0;
 
         switch (index)
@@ -735,7 +751,7 @@ bool CartridgeBUS::poke(uInt16 address, uInt8 value)
             // F = Fractional
 
             pointer = getDatastreamPointer(index);
-            myDisplayImage[ pointer >> 20 ] = value;
+            myDisplayImage[ pointer >> 20U ] = value;
             pointer += 0x100000;  // always increment by 1 when writing
             setDatastreamPointer(index, pointer);
             break;
@@ -750,11 +766,11 @@ bool CartridgeBUS::poke(uInt16 address, uInt8 value)
             // P = Pointer
             // F = Fractional
 
-            index &= 0x03;
+            index &= 0x03U;
             pointer = getDatastreamPointer(index);
-            pointer <<=8;
+            pointer <<=8U;
             pointer &= 0xf0000000;
-            pointer |= (value << 20);
+            pointer |= (U32(value) << 20U);
             setDatastreamPointer(index, pointer);
             break;
 
@@ -780,12 +796,31 @@ bool CartridgeBUS::poke(uInt16 address, uInt8 value)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 CartridgeBUS::peekOob(uInt16 address)
+{
+  // Skip the hotspots; the TIA and RIOT need out-of-band accesses too
+  if(!(address & 0x1000U))
+  {
+    const uInt16 lowAddress = address & 0x3ffU;
+
+    if(lowAddress & 0x80U)
+      return mySystem->m6532().peekOob(address);
+    else if(!(lowAddress & 0x200U))
+      return mySystem->tia().peekOob(address);
+
+    return 0;
+  }
+
+  return myProgramImage[myBankOffset + (address & 0x0FFFU)];
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeBUS::bank(uInt16 bank, uInt16)
 {
-  if(hotspotsLocked()) return false;
-
   // Remember what bank we're in
-  myBankOffset = bank << 12;
+  // Constrain to a valid bank so a corrupt bank value (e.g. from a
+  // tampered save state) can never offset myProgramImage[] out of bounds
+  myBankOffset = U32(bank % romBankCount()) << 12U;
 
   // Setup the page access methods for the current bank
   System::PageAccess access(this, System::PageAccessType::READ);
@@ -793,9 +828,10 @@ bool CartridgeBUS::bank(uInt16 bank, uInt16)
   // Map Program ROM image into the system
   for(uInt16 addr = 0x1040; addr < 0x2000; addr += System::PAGE_SIZE)
   {
-    access.romAccessBase = &myRomAccessBase[myBankOffset + (addr & 0x0FFF)];
-    access.romPeekCounter = &myRomAccessCounter[myBankOffset + (addr & 0x0FFF)];
-    access.romPokeCounter = &myRomAccessCounter[myBankOffset + (addr & 0x0FFF) + 28_KB];
+    access.romAccessBase = &myRomAccessBase[myBankOffset + (addr & 0x0FFFU)];
+    access.romCodePeekCounter = &myRomCodePeekCounter[myBankOffset + (addr & 0x0FFFU)];
+    access.romDataPeekCounter = &myRomDataPeekCounter[myBankOffset + (addr & 0x0FFFU)];
+    access.romPokeCounter = &myRomPokeCounter[myBankOffset + (addr & 0x0FFFU)];
     mySystem->setPageAccess(addr, access);
   }
   return myBankChanged = true;
@@ -804,34 +840,40 @@ bool CartridgeBUS::bank(uInt16 bank, uInt16)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt16 CartridgeBUS::getBank(uInt16) const
 {
-  return myBankOffset >> 12;
+  return myBankOffset >> 12U;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt16 CartridgeBUS::romBankCount() const
 {
-  return 7;
+  // BUS0's access arrays are sized for 24K (createRomAccessArrays above), so
+  // it only has 6 banks; BUS1+ use the full 28K/7-bank layout
+  return myBUSSubtype == BUSSubtype::BUS0 ? 6 : 7;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Cartridge::AddressWindows CartridgeBUS::addressWindows() const
+{
+  // The registers hide the start of the bank
+  return {
+    {0x1000, 0x40},
+    {0x1040, 0xFC0, WindowSource::PROGRAM, myBankOffset + 0x40U, true, false}
+  };
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeBUS::patch(uInt16 address, uInt8 value)
 {
-  address &= 0x0FFF;
+  address &= 0x0FFFU;
 
   // For now, we ignore attempts to patch the BUS address space
   if(address >= 0x0040)
   {
-    myProgramImage[myBankOffset + (address & 0x0FFF)] = value;
+    myProgramImage[myBankOffset + (address & 0x0FFFU)] = value;
     return myBankChanged = true;
   }
   else
     return false;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-ByteSpan CartridgeBUS::getImage() const
-{
-  return myImage;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -842,16 +884,16 @@ uInt8 CartridgeBUS::busOverdrive(uInt16 address)
   // only overdrive if the address matches
   if (address == myBusOverdriveAddress)
   {
-    const uInt8 map = address & 0x7f;
+    const uInt8 map = address & 0x7fU;
     if (map <= 0x24) // map TIA registers VSYNC thru HMBL inclusive
     {
       uInt32 alldatastreams = getAddressMap(map);
-      const uInt8 datastream = alldatastreams & 0x0f;  // lowest nybble has the current datastream to use
+      const uInt8 datastream = alldatastreams & 0x0fU;  // lowest nybble has the current datastream to use
       overdrive = readFromDatastream(datastream);
 
       // rotate map nybbles for next time
-      alldatastreams >>= 4;
-      alldatastreams |= (datastream << 28);
+      alldatastreams >>= 4U;
+      alldatastreams |= (U32(datastream) << 28U);
       setAddressMap(map, alldatastreams);
     }
   }
@@ -1034,7 +1076,7 @@ bool CartridgeBUS::load(Serializer& in)
   }
 
   // Now, go to the current bank
-  bank(myBankOffset >> 12);
+  bank(myBankOffset >> 12U);
 
   return true;
 }
@@ -1089,6 +1131,20 @@ uInt32 CartridgeBUS::getWaveform(uInt8 index) const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 CartridgeBUS::waveformSample(uInt8 index) const
+{
+  // myMusicCounters/myMusicWaveformSize can grow or be corrupted (via save
+  // states, or a driver that simply doesn't reset the counter often enough)
+  // beyond what getWaveform()'s own bounding accounts for. Real hardware
+  // would alias into the Harmony RAM chip rather than fault, so wrap into
+  // myDisplayImage rather than fabricate a value; the shift is also
+  // clamped since 32+ is UB.
+  const uInt8 shift = std::min<uInt8>(myMusicWaveformSize[index], 31);
+  const uInt64 idx = U64(getWaveform(index)) + (myMusicCounters[index] >> shift);
+  return myDisplayImage[idx % myDisplayImage.size()];
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt32 CartridgeBUS::getSample()
 {
   return getUInt32(myRAM.data(), myWaveformBase);
@@ -1121,8 +1177,8 @@ uInt8 CartridgeBUS::readFromDatastream(uInt8 index)
 
   uInt32 pointer = getDatastreamPointer(index);
   const uInt16 increment = getDatastreamIncrement(index);
-  const uInt8 value = myDisplayImage[pointer >> 20];
-  pointer += (increment << 12);
+  const uInt8 value = myDisplayImage[pointer >> 20U];
+  pointer += (increment << 12U);
   setDatastreamPointer(index, pointer);
   return value;
 }
@@ -1203,16 +1259,17 @@ string CartridgeBUS::name() const
 }
 
 #ifdef DEBUGGER_SUPPORT
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+  // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
   CartDebugWidget* CartridgeBUS::debugWidget(GuiObject* boss, const GUI::Font& lfont,
-                               const GUI::Font& nfont, int x, int y, int w, int h)
+                               const GUI::Font& nfont)
   {
-    return new CartridgeBUSWidget(boss, lfont, nfont, x, y, w, h, *this);
+    return new CartridgeBUSWidget(boss, lfont, nfont, *this);
   }
 
+  // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
   CartDebugWidget* CartridgeBUS::infoWidget(GuiObject* boss, const GUI::Font& lfont,
-                                             const GUI::Font& nfont, int x, int y, int w, int h)
+                                             const GUI::Font& nfont)
   {
-    return new CartridgeBUSInfoWidget(boss, lfont, nfont, x, y, w, h, *this);
+    return new CartridgeBUSInfoWidget(boss, lfont, nfont, *this);
   }
 #endif

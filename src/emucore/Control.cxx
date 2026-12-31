@@ -33,16 +33,16 @@ Controller::Controller(Jack jack, const Event& event, const System& system,
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 Controller::read()
 {
-  return (static_cast<uInt8>(read(DigitalPin::One))   << 0) |
-         (static_cast<uInt8>(read(DigitalPin::Two))   << 1) |
-         (static_cast<uInt8>(read(DigitalPin::Three)) << 2) |
-         (static_cast<uInt8>(read(DigitalPin::Four))  << 3);
+  return (U32(read(DigitalPin::One))   << 0U) |
+         (U32(read(DigitalPin::Two))   << 1U) |
+         (U32(read(DigitalPin::Three)) << 2U) |
+         (U32(read(DigitalPin::Four))  << 3U);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool Controller::read(DigitalPin pin)
 {
-  const auto& events = myDigitalPinEvent[static_cast<int>(pin)];
+  const auto& events = myDigitalPinEvent[std::to_underlying(pin)];
 
   // An event-bound pin reflects the input's value at the current position
   // within the input window, so it can change mid-window just as the user's
@@ -89,6 +89,10 @@ bool Controller::save(Serializer& out) const
     // Output the analog pins
     getPin(AnalogPin::Five).save(out);
     getPin(AnalogPin::Nine).save(out);
+
+    // Output the auto fire counters
+    out.putInt(myFireDelay);
+    out.putInt(myFireDelayP1);
   }
   catch(...)
   {
@@ -116,6 +120,10 @@ bool Controller::load(Serializer& in)
     setPin(AnalogPin::Five, conn);
     conn.load(in);
     setPin(AnalogPin::Nine, conn);
+
+    // Input the auto fire counters
+    myFireDelay = I32(in.getInt());
+    myFireDelayP1 = I32(in.getInt());
   }
   catch(...)
   {
@@ -126,17 +134,55 @@ bool Controller::load(Serializer& in)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool Controller::saveSection(Serializer& out, const Controller& controller)
+{
+  out.putByte(std::to_underlying(controller.type()));
+
+  // The size goes in front of the state, once the state has been written
+  const size_t sizePos = out.position();
+  out.putInt(0);
+  if(!controller.save(out))
+    return false;
+
+  const size_t end = out.position();
+  out.setPosition(sizePos);
+  out.putInt(U32(end - sizePos - sizeof(uInt32)));
+  out.setPosition(end);
+
+  return true;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool Controller::loadSection(Serializer& in, Controller& controller, bool& skipped)
+{
+  const auto type = Type{in.getByte()};
+  const size_t size = in.getInt();
+  const size_t start = in.position();
+  if(start + size > in.size())
+    return false;
+
+  if(type != controller.type())
+  {
+    in.setPosition(start + size);
+    skipped = true;
+    return true;
+  }
+
+  return controller.load(in) && in.position() == start + size;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 string_view Controller::getName(const Type type)
 {
-  assert(static_cast<std::size_t>(type) < CONTROLLER_INFO.size());
-  return CONTROLLER_INFO[static_cast<int>(type)].name;
+  assert(SZT(type) < CONTROLLER_INFO.size());
+  return CONTROLLER_INFO[std::to_underlying(type)].name;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 string_view Controller::getPropName(const Type type)
 {
-  assert(static_cast<std::size_t>(type) < CONTROLLER_INFO.size());
-  return CONTROLLER_INFO[static_cast<int>(type)].propName;
+  assert(SZT(type) < CONTROLLER_INFO.size());
+  return CONTROLLER_INFO[std::to_underlying(type)].propName;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -146,7 +192,7 @@ Controller::Type Controller::getType(string_view propName)
   const auto it = std::ranges::find_if(CONTROLLER_INFO,
       [&](const auto& info) { return BSPF::equalsIgnoreCase(propName, info.propName); });
   if(it != CONTROLLER_INFO.end())
-    return Type{static_cast<uInt8>(std::distance(CONTROLLER_INFO.begin(), it))};
+    return Type{U8(std::distance(CONTROLLER_INFO.begin(), it))};
 
   // special case
   if(BSPF::equalsIgnoreCase(propName, "KEYPAD"))

@@ -29,6 +29,7 @@ class PaletteHandler
     // Setting names of palette types
     static constexpr string_view SETTING_STANDARD = "standard";
     static constexpr string_view SETTING_Z26 = "z26";
+    static constexpr string_view SETTING_JOSHO = "josho";
     static constexpr string_view SETTING_USER = "user";
     static constexpr string_view SETTING_CUSTOM = "custom";
 
@@ -128,6 +129,7 @@ class PaletteHandler
     enum PaletteType: uInt8 {
       Standard,
       Z26,
+      Josho,
       User,
       Custom,
       NumTypes,
@@ -147,19 +149,19 @@ class PaletteHandler
       Convert RGB adjustables from/to 100% scale
     */
     static constexpr float scaleRGBFrom100(float x) { return x / 50.F; }
-    static constexpr uInt32 scaleRGBTo100(float x) { return static_cast<uInt32>(50.0001F * (x - 0.F)); }
+    static constexpr uInt32 scaleRGBTo100(float x) { return U32(50.0001F * (x - 0.F)); }
 
     /**
       Convert angles
     */
     static constexpr float scaleFromAngles(float x) { return x / 10.F; }
-    static constexpr Int32 scaleToAngles(float x) { return static_cast<Int32>(10.F * x); }
+    static constexpr Int32 scaleToAngles(float x) { return I32(10.F * x); }
 
     /**
       Convert adjustables from/to 100% scale
     */
     static constexpr float scaleFrom100(float x) { return (x / 50.F) - 1.F; }
-    static constexpr uInt32 scaleTo100(float x)  { return static_cast<uInt32>(50.0001F * (x + 1.F)); }
+    static constexpr uInt32 scaleTo100(float x)  { return U32(50.0001F * (x + 1.F)); }
 
     /**
       Check for 'Custom' palette only adjustables
@@ -313,6 +315,10 @@ class PaletteHandler
     static const PaletteArray ourNTSCPaletteZ26;
     static const PaletteArray ourPALPaletteZ26;
     static const PaletteArray ourSECAMPaletteZ26;
+
+    // Table of RGB values for NTSC and PAL - Josho version
+    static const PaletteArray ourNTSCPaletteJosho;
+    static const PaletteArray ourPALPaletteJosho;
 
     // Table of RGB values for NTSC, PAL and SECAM - user-defined
     static PaletteArray ourUserNTSCPalette;

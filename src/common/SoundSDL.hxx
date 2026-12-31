@@ -97,6 +97,11 @@ class SoundSDL : public Sound
     */
     void setVolume(uInt32 volume, bool persist = true) override;
 
+    void queueSpeech(sShortSpan samples, uInt32 sampleRate) override;
+    void stopSpeech() override;
+    void flushSpeech() override;
+    uInt32 speechQueued() const override;
+
     /**
       Adjusts the volume of the sound device based on the given direction.
 
@@ -183,17 +188,37 @@ class SoundSDL : public Sound
         bool play(SDL_AudioDeviceID device, const string& fileName,
                   uInt32 position, uInt32 length);
         void stop();
-        uInt32 size() const { return myBuffer ? myRemaining : 0; }
+        void close();
+        void rebind(SDL_AudioDeviceID device) const;
+        uInt32 size() const { return myRemaining; }
         void setSpeed(double speed) { mySpeed = speed; }
         void setVolumeFactor(float volumeFactor);
         void pause(bool state) const;
 
       private:
-        string myFilename;
+        // A loaded WAV file
+        struct Wav
+        {
+          string name;
+          SDL_AudioSpec spec{};
+          uInt8* buffer{nullptr};
+          uInt32 length{0};
+        };
+
+        // Load the given file into a WAV that wavCallback isn't reading
+        static bool load(Wav& wav, const string& fileName);
+        static void release(Wav& wav);
+
+      private:
+        // The two most recently played stay loaded, since KidVid alternates
+        // between a tape's own file and one shared by all tapes
+        std::array<Wav, 2> myWavs;
+        // Index of the most recently played
+        size_t myLast{1};
+        // Started and not yet stopped
+        bool myPlaying{false};
+
         SDL_AudioStream* myStream{nullptr};
-        SDL_AudioSpec mySpec{};
-        uInt8* myBuffer{nullptr};
-        uInt32 myLength{0};
         double mySpeed{1.0};
         float myVolumeFactor{1.F};  // Current volume level (0.F - 1.F)
 
@@ -213,6 +238,10 @@ class SoundSDL : public Sound
     };
 
     WavHandler myWavHandler;
+
+    // Continuous PCM for a device with its own speaker; see queueSpeech()
+    SDL_AudioStream* mySpeechStream{nullptr};
+    uInt32 mySpeechRate{0};
 
   private:
     // Callback functions invoked by the SDL Audio library when it needs data

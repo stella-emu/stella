@@ -32,8 +32,9 @@
 
   Bytes are written as characters, shorts as 2 characters (16-bits),
   integers as 4 characters (32-bits), long integers and doubles as 8 bytes
-  (64-bits), strings are written as characters prepended by the length of
-  the string, boolean values are written using a special character pattern.
+  (64-bits), strings are written as characters prepended by their length
+  as a short (so at most 65535 characters), boolean values are written
+  using a special character pattern.
 
   @author  Stephen Anthony
 */
@@ -75,14 +76,38 @@ class Serializer
     void setPosition(size_t pos);
 
     /**
+      Returns the current read/write location in the stream.
+    */
+    size_t position();
+
+    /**
       Resets the read/write location to the beginning of the stream.
     */
     void rewind();
 
     /**
+      Empties a memory stream, so that it can be written again from the
+      start; its buffer is kept for reuse.
+    */
+    void clear();
+
+    /**
       Returns the current total size of the stream.
     */
     size_t size();
+
+    /**
+      Swaps the buffer of a memory stream with the given one, so that the
+      bytes written so far can be handed on without copying them.  The
+      stream carries on, empty, in the given buffer, reusing its memory as
+      is, so a recycled buffer isn't zero-filled again.
+
+      @param buffer  In: the buffer to write into from now on.
+                     Out: the stream's buffer, which may be longer than
+                     the number of bytes written
+      @return  The number of bytes written before the swap
+    */
+    size_t swapBuffer(vector<std::byte>& buffer);
 
     /**
       Reads a byte value (unsigned 8-bit) from the current input stream.
@@ -211,7 +236,8 @@ class Serializer
     void putDouble(double value);
 
     /**
-      Writes a string(view) to the current output stream.
+      Writes a string(view) to the current output stream; one longer than
+      65535 characters is an error.
 
       @param str The string to write to the output stream.
     */
@@ -230,27 +256,14 @@ class Serializer
     template<typename T> void writeRaw(T value);
 
     // Endian conversion helpers
-    // TODO: until we can use C++23 std::byteswap
-    template<typename T> static constexpr T byteswap(T v) {
-      static_assert(sizeof(T) == 1 || sizeof(T) == 2 ||
-                    sizeof(T) == 4 || sizeof(T) == 8,
-                    "Unsupported type size for byteswap");
-
-      if constexpr(sizeof(T) > 1) {
-        auto src = std::bit_cast<std::array<std::byte, sizeof(T)>>(v);
-        std::ranges::reverse(src);
-        return std::bit_cast<T>(src);
-      }
-      return v;
-    }
     template<typename T> static constexpr T toLittle(T v) {
       if constexpr(std::endian::native != std::endian::little)
-        return byteswap(v);
+        return std::byteswap(v);
       return v;
     }
     template<typename T> static constexpr T fromLittle(T v) {
       if constexpr (std::endian::native != std::endian::little)
-        return byteswap(v);
+        return std::byteswap(v);
       return v;
     }
 
@@ -305,7 +318,7 @@ class Serializer
 
       // Buffer small writes to a vector, and flush to disk occasionally
       void writeBuffered(const uInt8* data, size_t dataSize) {
-        size_t offset = 0;
+        auto offset = 0UZ;
         while(dataSize > 0) {
           const size_t space = MAX_BUF_SIZE - bufferPos;
           const size_t toWrite = std::min(space, dataSize);

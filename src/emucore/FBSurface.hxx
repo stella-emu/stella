@@ -23,6 +23,7 @@ class TIASurface;
 
 namespace GUI {
   class Font;
+  class Icon;
 }  // namespace GUI
 namespace Common {
   struct Rect;
@@ -48,16 +49,29 @@ namespace Common {
 class FBSurface
 {
   public:
+    // Surface pixel pointer and pitch (in pixels)
+    template<typename T>
+    struct PixelPtr { T* pixels{nullptr}; uInt32 pitch{0}; };
+
     FBSurface() = default;
     virtual ~FBSurface() = default;
 
     /**
       This method returns the surface pixel pointer and pitch, which are
-      used when one wishes to modify the surface pixels directly.
+      used when one wishes to modify the surface pixels directly.  The
+      surface is marked as changed, so the next render() uploads it.
     */
-    void basePtr(uInt32*& pixels, uInt32& pitch) const {
-      pixels = myPixels;
-      pitch = myPitch;
+    PixelPtr<uInt32> basePtr() {
+      myPixelsDirty = true;
+      return { myPixels, myPitch };
+    }
+
+    /**
+      This method returns the surface pixel pointer and pitch, which are
+      used when one wishes to read the surface pixels directly.
+    */
+    PixelPtr<const uInt32> readBasePtr() const {
+      return { myPixels, myPitch };
     }
 
     //////////////////////////////////////////////////////////////////////////
@@ -98,6 +112,17 @@ class FBSurface
     virtual void hLine(uInt32 x, uInt32 y, uInt32 x2, ColorId color);
 
     /**
+      This method should be called to draw a horizontal line in an arbitrary
+      RGB color, bypassing the palette.
+
+      @param x      The first x coordinate
+      @param y      The y coordinate
+      @param x2     The second x coordinate
+      @param color  The RGB color of the line
+    */
+    virtual void hLineRgb(uInt32 x, uInt32 y, uInt32 x2, uInt32 color);
+
+    /**
       This method should be called to draw a vertical line.
 
       @param x      The x coordinate
@@ -120,6 +145,19 @@ class FBSurface
                           ColorId color);
 
     /**
+      This method should be called to draw a filled rectangle in an
+      arbitrary RGB color, bypassing the palette.
+
+      @param x      The x coordinate
+      @param y      The y coordinate
+      @param w      The width of the area
+      @param h      The height of the area
+      @param color  The RGB fill color of the rectangle
+    */
+    virtual void fillRectRgb(uInt32 x, uInt32 y, uInt32 w, uInt32 h,
+                             uInt32 color);
+
+    /**
       This method should be called to draw the specified character.
 
       @param font   The font to use to draw the character
@@ -132,29 +170,34 @@ class FBSurface
                           ColorId color, ColorId shadowColor = kNone);
 
     /**
-      This method should be called to draw the bitmap image.
+      Draw an icon.  It carries its own size, so there is nothing to describe
+      to us about it beyond where it goes and what colour to use.
 
-      @param bitmap The data to draw
+      @param icon   The icon to draw
       @param x      The x coordinate
       @param y      The y coordinate
-      @param color  The color of the bitmap
-      @param h      The height of the data image
+      @param color  The color to draw it in
     */
-    virtual void drawBitmap(const uInt32* bitmap, uInt32 x, uInt32 y, ColorId color,
-                            uInt32 h = 8);
+    virtual void drawIcon(const GUI::Icon& icon, uInt32 x, uInt32 y,
+                          ColorId color);
 
     /**
-      This method should be called to draw the bitmap image.
+      Draw an arrow, sized by the caller rather than picked from a fixed set of
+      bitmaps -- so it follows the font instead of stepping.
 
-      @param bitmap The data to draw
-      @param x      The x coordinate
-      @param y      The y coordinate
-      @param color  The color of the bitmap
-      @param w      The width of the data image
-      @param h      The height of the data image
+      @param x          The x coordinate
+      @param y          The y coordinate
+      @param w          The width of the arrow
+      @param h          The height of the arrow
+      @param dir        Which way it points
+      @param color      The color to draw it in
+      @param thickness  The width of the stroke, or 0 for a filled arrow.  A
+                        stroke runs at 45 degrees and is clipped to the box; a
+                        filled one is a triangle spanning the whole box
     */
-    virtual void drawBitmap(const uInt32* bitmap, uInt32 x, uInt32 y, ColorId color,
-                            uInt32 w, uInt32 h);
+    virtual void drawArrow(uInt32 x, uInt32 y, uInt32 w, uInt32 h,
+                           ArrowDirection dir, ColorId color,
+                           uInt32 thickness = 0);
 
     /**
       This method should be called to convert and copy a given row of pixel
@@ -216,7 +259,6 @@ class FBSurface
       @param underline    Whether to underline the link
       @return       Number of lines drawn
     */
-
     virtual int drawString(const GUI::Font& font, string_view s, int x, int y,
                            int w, int h, ColorId color,
                            TextAlign align = TextAlign::Left,
@@ -244,7 +286,6 @@ class FBSurface
       @param underline    Whether to underline the link
 
       @return    x coordinate of end of string
-
     */
     virtual int drawString(const GUI::Font& font, string_view s, int x, int y,
                            int w, ColorId color, TextAlign align = TextAlign::Left,
@@ -324,7 +365,8 @@ class FBSurface
 
     /**
       This method should be called to draw the surface to the screen.
-      It will return true if rendering actually occurred.
+      The pixels are uploaded first only if they changed since the last
+      render.  It will return true if rendering actually occurred.
     */
     virtual bool render() = 0;
 
@@ -382,6 +424,11 @@ class FBSurface
 
     static void setPalette(const FullPaletteArray& palette) { myPalette = palette; }
 
+    // The RGB value a palette ColorId currently resolves to
+    static uInt32 getColorRgb(ColorId color) {
+      return (color < kNumColors) ? myPalette[color] : 0;
+    }
+
   protected:
     /**
       This method should be called to check if the given coordinates
@@ -400,7 +447,7 @@ class FBSurface
     */
     static bool isWhiteSpace(char c) {
       static constexpr string_view spaces{" ,.;:+-*/\\'([\n"};
-      return spaces.find(c) != string_view::npos;
+      return spaces.contains(c);
     }
 
   protected:
@@ -408,6 +455,10 @@ class FBSurface
     uInt32 myPitch{0};          // NOTE: MUST be set in child classes
     bool myEnableBlend{false};
     uInt32 myBlendLevel{100};
+
+    // The pixels changed since they were last uploaded by render(); set by
+    // every drawing primitive and by basePtr()
+    bool myPixelsDirty{true};
 
     static FullPaletteArray myPalette;
 

@@ -33,12 +33,10 @@
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 RomListWidget::RomListWidget(GuiObject* boss, const GUI::Font& lfont,
-                             const GUI::Font& nfont,
-                             int x, int y, int w, int h)
-  : EditableWidget(boss, nfont, x, y, 16, 16),
-    _rows{h / _lineHeight}
+                             const GUI::Font& dfont)
+  : EditableWidget(boss, dfont)
 {
-  _flags = Widget::FLAG_ENABLED | Widget::FLAG_CLEARBG | Widget::FLAG_RETAIN_FOCUS;
+  _flags = Widget::Flag::Enabled | Widget::Flag::ClearBG | Widget::Flag::RetainFocus;
   _bgcolor = kWidColor;
   _bgcolorhi = kWidColor;
   _textcolor = kTextColor;
@@ -47,54 +45,31 @@ RomListWidget::RomListWidget(GuiObject* boss, const GUI::Font& lfont,
   _editMode = false;
   _dyText = -1; // fixes the vertical position of selected text
 
-  // Set real dimensions
-  _w = w - ScrollBarWidget::scrollBarWidth(_font);
-  _h = h + 2;
+  // Real dimensions arrive via setWidth()/setHeight(), which recompute the
+  // visible row count and keep the scrollbar flush with our right edge
 
-  // Create scrollbar and attach to the list
+  // Create scrollbar and attach to the list.  It takes _font because the width
+  // reserved for it is scrollBarWidth(_font) (see setWidth/getWidth), which is
+  // also how ListWidget pairs the two
   // We want to initialize here, not in the member list
   // NOLINTNEXTLINE(cppcoreguidelines-prefer-member-initializer)
-  myScrollBar = new ScrollBarWidget(boss, lfont, _x + _w, _y,
-                                    ScrollBarWidget::scrollBarWidth(_font), _h);
+  myScrollBar = new ScrollBarWidget(boss, _font);
   myScrollBar->setTarget(this);
 
   // Add settings menu
   myMenu = std::make_unique<RomListSettings>(this, lfont);
 
-  // Disassembly colour dialog and initial colour map
+  // Add disassembly colour dialog, and load the initial colour map
   myDisasmColorsDialog = std::make_unique<DisasmColorsDialog>(this, lfont);
   loadDisasmColorMap();
 
-  // Take advantage of a wide debugger window when possible
-  const int fontWidth = lfont.getMaxCharWidth(),
-            numchars = w / fontWidth;
-
-  _labelWidth = std::max(14, static_cast<int>(0.45 * (numchars - 8 - 8 - 9 - 2))) * fontWidth - 1;
-  _bytesWidth = 9 * fontWidth;
-
-  ///////////////////////////////////////////////////////
-  // Add checkboxes
-  int ypos = _y + 2;
-
-  // rowheight is determined by largest item on a line,
-  // possibly meaning that number of rows will change
+  // rowheight is determined by largest item on a line, so the row count that
+  // follows from it is settled by setHeight(); the columns likewise widen with
+  // setWidth(), which is what takes advantage of a wide debugger window
   _lineHeight = std::max(_lineHeight, CheckboxWidget::boxSize(_font));
-  // The following must be initialized after _lineHeight
-  _rows = h / _lineHeight;  // NOLINT(cppcoreguidelines-prefer-member-initializer)
 
-  // Create a CheckboxWidget for each row in the list
-  for(int i = 0; i < _rows; ++i)
-  {
-    auto* t = new CheckboxWidget(boss, lfont, _x + 2, ypos, "",
-        CheckboxWidget::kCheckActionCmd);
-    t->setTarget(this);
-    t->setID(i);
-    t->setFill(CheckboxWidget::FillType::Circle);
-    t->setTextColor(kTextColorEm);
-    ypos += _lineHeight;
-
-    myCheckList.push_back(t);
-  }
+  // Create and position a CheckboxWidget for each visible row
+  reflowCheckboxes();
 
   // Add filtering
   const EditableWidget::TextFilter f = [&](char c)
@@ -109,6 +84,7 @@ RomListWidget::RomListWidget(GuiObject* boss, const GUI::Font& lfont,
         return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || c == ' ';
 
       case Common::Base::Fmt::_2:
+      case Common::Base::Fmt::_2_2:
       case Common::Base::Fmt::_2_8:
       case Common::Base::Fmt::_2_16:
         return c == '0' || c == '1' || c == ' ';
@@ -125,18 +101,124 @@ RomListWidget::RomListWidget(GuiObject* boss, const GUI::Font& lfont,
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void RomListWidget::setPos(const Common::Point& pos)
+{
+  EditableWidget::setPos(pos);
+  // The scrollbar is a sibling widget, not a child, so it must be moved to
+  // track the list (it sits flush against the list's right edge)
+  myScrollBar->setPos(_x + _w, _y);
+  reflowCheckboxes();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void RomListWidget::setWidth(int w)
+{
+  // getWidth() reports the full footprint (list area + scrollbar), so
+  // setWidth() must subtract the scrollbar again to stay its inverse
+  // (mirrors the constructor); the scrollbar stays flush against the right edge
+  Widget::setWidth(w - ScrollBarWidget::scrollBarWidth(_font));
+  myScrollBar->setPosX(_x + _w);
+
+  // The label/bytes columns scale with the available width
+  recalcColumnWidths(w);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void RomListWidget::setHeight(int h)
+{
+  Widget::setHeight(h);
+  myScrollBar->setHeight(h);
+
+  // The visible row count follows the height (the constructor's _h reserves 2px)
+  _rows = (h - 2) / _lineHeight;
+  reflowCheckboxes();
+
+  // recalc() dereferences the disassembly, which is only set once a ROM is
+  // loaded; skip until then (setList() will recalc)
+  if(myDisasm)
+    recalc();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+int RomListWidget::getWidth() const
+{
+  return _w + ScrollBarWidget::scrollBarWidth(_font);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void RomListWidget::refreshFont()
+{
+  EditableWidget::refreshFont();
+  // The base reset _lineHeight to the plain font line height; the row must
+  // still clear the checkbox (mirrors the constructor)
+  _lineHeight = std::max(_lineHeight, CheckboxWidget::boxSize(_font));
+
+  // The columns are measured in _font too, so they are stale now as well.
+  // getWidth() is the footprint setWidth() is handed, which is what they scale
+  // against
+  recalcColumnWidths(getWidth());
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void RomListWidget::reflowCheckboxes()
+{
+  // Grow the pool so there is a checkbox for every visible row.  The boss owns
+  // these widgets for its lifetime and there is no removal API, so we only ever
+  // append (surplus rows are hidden below).
+  while(std::cmp_less(myCheckList.size(), _rows))
+  {
+    // _font, since the row reserves boxSize(_font) for it in _lineHeight, the column
+    // separator and getLineRect (as CheckListWidget does)
+    auto* t = new CheckboxWidget(_boss, _font, "",
+                                 CheckboxWidget::Cmd::CheckAction);
+    t->setTarget(this);
+    t->setID(I32(myCheckList.size()));
+    t->setFill(CheckboxWidget::FillType::Circle);
+    t->setTextColor(kTextColorEm);
+    myCheckList.push_back(t);
+  }
+
+  // Position each checkbox against the list's current origin; hide any that
+  // fall past the visible row count
+  int ypos = _y + 2;
+  for(int i = 0; std::cmp_less(i, myCheckList.size()); ++i)
+  {
+    if(i < _rows)
+    {
+      myCheckList[i]->setPos(_x + 2, ypos);
+      myCheckList[i]->setVisible(true);
+      ypos += _lineHeight;
+    }
+    else
+      myCheckList[i]->setVisible(false);
+  }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void RomListWidget::recalcColumnWidths(int w)
+{
+  // Take advantage of a wide debugger window when possible.  Every column here
+  // holds text drawn in _font (see drawWidget, which sizes the remaining ones
+  // with _fontWidth), so _font is what they are all measured in
+  const int numchars = w / _fontWidth;
+
+  _labelWidth = std::max(14, I32(0.45 * (numchars - 8 - 8 - 9 - 2))) * _fontWidth - 1;
+  _bytesWidth = 9 * _fontWidth;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void RomListWidget::setList(const CartDebug::Disassembly& disasm)
 {
   myDisasm = &disasm;
 
   // Enable all checkboxes
   for(int i = 0; i < _rows; ++i)
-    myCheckList[i]->setFlags(Widget::FLAG_ENABLED);
+    myCheckList[i]->setFlags(Widget::Flag::Enabled);
 
   // Then turn off any extras
   if(std::cmp_less(myDisasm->list.size(), _rows))
-    for(int i = static_cast<int>(myDisasm->list.size()); i < _rows; ++i)
-      myCheckList[i]->clearFlags(Widget::FLAG_ENABLED);
+    for(int i = I32(myDisasm->list.size()); i < _rows; ++i)
+      myCheckList[i]->clearFlags(Widget::Flag::Enabled);
 
   recalc();
 }
@@ -189,7 +271,7 @@ int RomListWidget::findItem(int x, int y) const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void RomListWidget::recalc()
 {
-  const int size = static_cast<int>(myDisasm->list.size());
+  const int size = I32(myDisasm->list.size());
 
   _currentPos = BSPF::clamp(_currentPos, 0, size - 1);
 
@@ -198,8 +280,8 @@ void RomListWidget::recalc()
 
   _editMode = false;
 
-  myScrollBar->_numEntries     = static_cast<int>(myDisasm->list.size());
-  myScrollBar->_entriesPerPage = _rows;
+  myScrollBar->setNumEntries(I32(myDisasm->list.size()));
+  myScrollBar->setEntriesPerPage(_rows);
 
   // Reset to normal data entry
   abortEditMode();
@@ -222,13 +304,13 @@ void RomListWidget::scrollToCurrent(int item)
     _currentPos = item - _rows + 1;
   }
 
-  const int size = static_cast<int>(myDisasm->list.size());
+  const int size = I32(myDisasm->list.size());
   if(_currentPos < 0 || _rows > size)
     _currentPos = 0;
   else if(_currentPos + _rows > size)
     _currentPos = size - _rows;
 
-  myScrollBar->_currentPos = _currentPos;
+  myScrollBar->setCurrentPos(_currentPos);
   myScrollBar->recalc();
 
   setDirty();
@@ -255,7 +337,7 @@ void RomListWidget::handleMouseDown(int x, int y, MouseButton b, int clickCount)
   {
     // First check whether the selection changed
     int newSelectedItem = findItem(x, y);
-    if(newSelectedItem > static_cast<int>(myDisasm->list.size()) - 1)
+    if(newSelectedItem > I32(myDisasm->list.size()) - 1)
       newSelectedItem = -1;
 
     if(_selectedItem != newSelectedItem)
@@ -272,13 +354,10 @@ void RomListWidget::handleMouseDown(int x, int y, MouseButton b, int clickCount)
 void RomListWidget::handleMouseUp(int x, int y, MouseButton b, int clickCount)
 {
   // If this was a double click and the mouse is still over the selected item,
-  // send the double click command
-  if(clickCount == 2 && (_selectedItem == findItem(x, y)))
-  {
-    // Start edit mode
-    if(isEditable() && !_editMode)
-      startEditMode();
-  }
+  // send the double click command; start edit mode
+  if(clickCount == 2 && (_selectedItem == findItem(x, y)) &&
+     isEditable() && !_editMode)
+    startEditMode();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -315,20 +394,17 @@ bool RomListWidget::handleKeyDown(StellaKey key, StellaMod mod)
   }
   else
   {
-    switch(key)
+    if(key == StellaKey::SPACE)
     {
-      case StellaKey::SPACE:
-        // Snap list back to currently highlighted line
-        if(_highlightedItem >= 0)
-        {
-          _currentPos = _highlightedItem;
-          scrollToHighlighted();
-        }
-        break;
-
-      default:
-        handled = false;
+      // Snap list back to currently highlighted line
+      if(_highlightedItem >= 0)
+      {
+        _currentPos = _highlightedItem;
+        scrollToHighlighted();
+      }
     }
+    else
+      handled = false;
   }
 
   if(_selectedItem != oldSelectedItem)
@@ -361,11 +437,8 @@ bool RomListWidget::handleEvent(Event::Type e)
   switch(e)
   {
     case Event::UISelect:
-      if(_selectedItem >= 0)
-      {
-        if(isEditable())
-          startEditMode();
-      }
+      if(_selectedItem >= 0 && isEditable())
+        startEditMode();
       break;
 
     case Event::UIUp:
@@ -374,7 +447,7 @@ bool RomListWidget::handleEvent(Event::Type e)
       break;
 
     case Event::UIDown:
-      if(_selectedItem < static_cast<int>(myDisasm->list.size()) - 1)
+      if(_selectedItem < I32(myDisasm->list.size()) - 1)
         _selectedItem++;
       break;
 
@@ -384,7 +457,7 @@ bool RomListWidget::handleEvent(Event::Type e)
 
     case Event::UIPgDown:
       _selectedItem = std::min(_selectedItem + (_rows - 1),
-          static_cast<int>(myDisasm->list.size()) - 1);
+          I32(myDisasm->list.size()) - 1);
       break;
 
     case Event::UIHome:
@@ -392,7 +465,7 @@ bool RomListWidget::handleEvent(Event::Type e)
       break;
 
     case Event::UIEnd:
-      _selectedItem = static_cast<int>(myDisasm->list.size()) - 1;
+      _selectedItem = I32(myDisasm->list.size()) - 1;
       break;
 
     default:
@@ -409,17 +482,18 @@ bool RomListWidget::handleEvent(Event::Type e)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void RomListWidget::handleCommand(CommandSender* sender, int cmd, int data, int id)
+void RomListWidget::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
+                                  int data, int id)
 {
   switch(cmd)
   {
-    case CheckboxWidget::kCheckActionCmd:
+    case CheckboxWidget::Cmd::CheckAction:
       // We let the parent class handle this
       // Pass it as a kRLBreakpointChangedCmd command, since that's the intent
-      sendCommand(RomListWidget::kBPointChangedCmd, _currentPos+id, 0);
+      sendCommand(Cmd::BreakpointChanged, _currentPos+id, 0);
       break;
 
-    case GuiObject::kSetPositionCmd:
+    case GuiObject::Cmd::SetPosition:
       if(_currentPos != data)
       {
         _currentPos = data;
@@ -427,11 +501,12 @@ void RomListWidget::handleCommand(CommandSender* sender, int cmd, int data, int 
       }
       break;
 
-    case kDisasmColorsCmd:
-      myDisasmColorsDialog->open();
+    case Cmd::DisasmColors:
+      if(myDisasmColorsDialog)
+        myDisasmColorsDialog->open();
       break;
 
-    case kDisasmColorsChangedCmd:
+    case Cmd::DisasmColorsChanged:
       loadDisasmColorMap();
       setDirty();
       break;
@@ -459,7 +534,7 @@ Common::Point RomListWidget::getToolTipIndex(const Common::Point& pos) const
   const int row = (pos.y - getAbsY()) / _lineHeight;
 
   if(col < 0 || col >= 8
-     || row < 0 || row + _currentPos >= static_cast<int>(myDisasm->list.size()))
+     || row < 0 || row + _currentPos >= I32(myDisasm->list.size()))
     return Common::Point(-1, -1);
   else
     return Common::Point(col, row + _currentPos);
@@ -475,14 +550,14 @@ string RomListWidget::getToolTip(const Common::Point& pos) const
 
   const string bytes = myDisasm->list[idx.y].bytes;
 
-  if(static_cast<Int32>(bytes.length()) < idx.x + 1)
+  if(I32(bytes.length()) < idx.x + 1)
     return {};
 
   Int32 val = 0;
   if(bytes.length() == 8 && bytes[2] != ' ')
   {
     // Binary value
-    val = static_cast<Int32>(stol(bytes, nullptr, 2));
+    val = I32(stol(bytes, nullptr, 2));
   }
   else
   {
@@ -495,12 +570,12 @@ string RomListWidget::getToolTip(const Common::Point& pos) const
 
     if(idx.x < 2 || bytes.length() < 8)
       // 1 or 2 hex bytes, get one hex byte
-      valStr = bytes.substr((static_cast<size_t>(idx.x) / 3) * 3, 2);
+      valStr = bytes.substr((SZT(idx.x) / 3) * 3, 2);
     else
       // 3 hex bytes, get two rightmost hex bytes
       valStr = bytes.substr(6, 2) + bytes.substr(3, 2);
 
-    val = static_cast<Int32>(stol(valStr, nullptr, 16));
+    val = I32(stol(valStr, nullptr, 16));
   }
 
   string result = std::format("{}${} = #{}",
@@ -527,44 +602,13 @@ bool RomListWidget::changedToolTip(const Common::Point& oldPos,
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void RomListWidget::loadDisasmColorMap()
 {
-  // Index 0 (Default role) always uses the UI text colour, never the palette
-  myDisasmColorMap[0] = CartDebug::DISASM_COLOR_TEXT;
-
-  const string raw = instance().settings().getString("dis.color");
-  if(raw.empty())
-  {
-    for(int i = 1; i <= CartDebug::NUM_DISASM_ROLES; ++i)
-      myDisasmColorMap[i] = CartDebug::ourDisasmThemes[0].map[i];
-    return;
-  }
-
-  std::istringstream ss(raw);
-  string token;
-  int i = 1;
-  while(i <= CartDebug::NUM_DISASM_ROLES && std::getline(ss, token, ','))
-  {
-    try
-    {
-      const auto v = static_cast<uInt8>(std::stoi(token));
-      myDisasmColorMap[i] = (v == CartDebug::DISASM_COLOR_TEXT || v <= 15)
-                            ? v
-                            : CartDebug::ourDisasmThemes[0].map[i];
-    }
-    catch(...)
-    {
-      myDisasmColorMap[i] = CartDebug::ourDisasmThemes[0].map[i];
-    }
-    ++i;
-  }
-  // Fill any roles not covered by a short/malformed string
-  for(; i <= CartDebug::NUM_DISASM_ROLES; ++i)
-    myDisasmColorMap[i] = CartDebug::ourDisasmThemes[0].map[i];
+  myDisasmColorMap = DisasmColorsDialog::colorMap(instance().settings());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 ColorId RomListWidget::segColor(CartDebug::DisasmSegColor seg) const
 {
-  const uInt8 idx = myDisasmColorMap[static_cast<uInt8>(seg)];
+  const uInt8 idx = myDisasmColorMap[std::to_underlying(seg)];
   return (idx == CartDebug::DISASM_COLOR_TEXT)
          ? kTextColor
          : static_cast<ColorId>(kDisasmBlack + idx);
@@ -591,7 +635,7 @@ void RomListWidget::drawWidget(bool hilite)
       actualWidth = myDisasm->fieldwidth * _fontWidth,
       codeDisasmW = std::min(actualWidth, noCodeDisasmW - cycleCountW);
 
-  const int len = static_cast<int>(dlist.size());
+  const int len = I32(dlist.size());
   const int xpos = _x + CheckboxWidget::boxSize(_font) + 10;
   int ypos = _y + 2;
   for(int i = 0, pos = _currentPos; i < _rows && pos < len; i++, pos++, ypos += _lineHeight)
@@ -629,7 +673,7 @@ void RomListWidget::drawWidget(bool hilite)
 
     // Bytes are only editable if they represent code, graphics, or accessible data
     // Otherwise, the disassembly should get all remaining space
-    if(dlist[pos].type & (Device::CODE | Device::GFX | Device::PGFX |
+    if(Bitmask::Enum{dlist[pos].type}.any_of(Device::CODE | Device::GFX | Device::PGFX |
        Device::COL | Device::PCOL | Device::BCOL | Device::DATA))
     {
       if(dlist[pos].type == Device::CODE)
@@ -649,7 +693,7 @@ void RomListWidget::drawWidget(bool hilite)
       {
         // Draw disassembly only
         s.drawString(_font, dlist[pos].disasm, xpos + _labelWidth, ypos,
-                      noCodeDisasmW - 4, kTextColor);
+                      noCodeDisasmW - 4, segColor(dlist[pos].operandColor));
       }
 
       // Draw separator
@@ -675,7 +719,7 @@ void RomListWidget::drawWidget(bool hilite)
     {
       // Draw disassembly, giving it all remaining horizontal space
       s.drawString(_font, dlist[pos].disasm, xpos + _labelWidth, ypos,
-                    noTypeDisasmW, textColor);
+                    noTypeDisasmW, segColor(dlist[pos].operandColor));
     }
   }
 }
@@ -699,8 +743,8 @@ Common::Rect RomListWidget::getEditRect() const
   const uInt32 yoffset = std::max(0, (_selectedItem - _currentPos) * _lineHeight);
 
   return {
-    static_cast<uInt32>(2 + _w - _bytesWidth), 1 + yoffset + 1,
-    static_cast<uInt32>(_w), _lineHeight + yoffset + 1
+    U32(2 + _w - _bytesWidth), 1 + yoffset + 1,
+    U32(_w), _lineHeight + yoffset + 1
   };
 }
 
@@ -740,7 +784,7 @@ void RomListWidget::endEditMode()
   // Send a message that editing finished with a return/enter key press
   // The parent then calls getText() to get the newly entered data
   _editMode = false;
-  sendCommand(RomListWidget::kRomChangedCmd, _selectedItem, static_cast<int>(_base));
+  sendCommand(Cmd::RomChanged, _selectedItem, I32(_base));
 
   // Reset to normal data entry
   EditableWidget::endEditMode();

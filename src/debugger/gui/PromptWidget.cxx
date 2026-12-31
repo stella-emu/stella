@@ -33,32 +33,30 @@
 
 static constexpr string_view PROMPT = "> ";
 
+// Marks the last cell of a line whose text carries on into the next one
+static constexpr uInt32 WRAPPED = 1U << 18U;
+
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-PromptWidget::PromptWidget(GuiObject* boss, const GUI::Font& font,
-                           int x, int y, int w, int h)
-  : Widget(boss, font, x, y, w - ScrollBarWidget::scrollBarWidth(font), h),
+PromptWidget::PromptWidget(GuiObject* boss, const GUI::Font& font)
+  : Widget(boss, font),
     CommandSender(boss),
     _kConsoleCharWidth{font.getMaxCharWidth()},
     _kConsoleCharHeight{font.getFontHeight()},
     _kConsoleLineHeight{_kConsoleCharHeight + 2}
 {
-  _flags = Widget::FLAG_ENABLED | Widget::FLAG_CLEARBG | Widget::FLAG_RETAIN_FOCUS |
-           Widget::FLAG_WANTS_TAB | Widget::FLAG_WANTS_RAWDATA |
-           Widget::FLAG_TRACK_MOUSE;
+  _flags = Widget::Flag::Enabled | Widget::Flag::ClearBG | Widget::Flag::RetainFocus |
+           Widget::Flag::WantsTab | Widget::Flag::WantsRawData |
+           Widget::Flag::TrackMouse;
   _textcolor = kTextColor;
   _bgcolor = kWidColor;
   _bgcolorlo = kDlgColor;
 
-  // Calculate depending values
-  _lineWidth = (_w - ScrollBarWidget::scrollBarWidth(_font) - 2) / _kConsoleCharWidth;
-  _linesPerPage = (_h - 2) / _kConsoleLineHeight;
-  _linesInBuffer = kBufferSize / _lineWidth;
+  recalcMetrics();
 
   // Add scrollbar
   // We want to initialize here, not in the member list
   // NOLINTNEXTLINE(cppcoreguidelines-prefer-member-initializer)
-  _scrollBar = new ScrollBarWidget(boss, font, _x + _w, _y,
-                                   ScrollBarWidget::scrollBarWidth(_font), _h);
+  _scrollBar = new ScrollBarWidget(boss, font);
   _scrollBar->setTarget(this);
 
   myUndoHandler = std::make_unique<UndoHandler>();
@@ -66,7 +64,185 @@ PromptWidget::PromptWidget(GuiObject* boss, const GUI::Font& font,
   clearScreen();
 
   addFocusWidget(this);
-  setHelpAnchor("PromptTab", true);
+  setHelpAnchor("PromptTab");
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void PromptWidget::recalcMetrics()
+{
+  // The scrollbar is already excluded from _w (see the constructor), so the
+  // text spans the full width less a one pixel margin on each side
+  _lineWidth = std::max((_w - 2) / _kConsoleCharWidth, 1);
+  _linesPerPage = std::max((_h - 2) / _kConsoleLineHeight, 1);
+  _linesInBuffer = kBufferSize / _lineWidth;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void PromptWidget::markInputWraps()
+{
+  // Editing shifts the wrap marks along with the input's text, so mark its line
+  // ends afresh; the input holds no newlines, so every full line of it wraps
+  const int start = std::max(_promptStartPos, _firstLineInBuffer * _wrapWidth);
+  for(int i = start; i < _promptEndPos; ++i)
+  {
+    if((i + 1) % _wrapWidth == 0)
+      buffer(i) |= WRAPPED;
+    else
+      buffer(i) &= ~WRAPPED;
+  }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void PromptWidget::rewrap()
+{
+  markInputWraps();
+
+  const int oldWidth = _wrapWidth,
+            first = _firstLineInBuffer * oldWidth,
+            last = std::max(_promptEndPos, _currentPos),
+            lastLine = last / oldWidth;
+  const bool hasPrompt = _promptStartPos >= first,
+             atBottom = _scrollLine >= lastLine;
+
+  std::vector<uInt32> text(last - first);
+  for(int i = first; i < last; ++i)
+    text[i - first] = buffer(i);
+
+  // The positions to find again in the rewrapped text; the last is the end of
+  // the line drawn on the page's last row
+  std::array<int, 5> pos{_promptStartPos, _promptEndPos, _currentPos,
+                         _currentPos + _selectSize,
+                         _scrollLine * oldWidth + oldWidth - 1};
+  std::array<bool, 5> found{};
+  const auto findUpTo = [&](int oldPos) {
+    for(size_t i = 0; i < pos.size(); ++i)
+      if(!found[i] && pos[i] <= oldPos)
+      {
+        pos[i] = _currentPos;
+        found[i] = true;
+      }
+  };
+  // Cells never printed to, as opposed to a printed space, which has a colour
+  const auto isUnwritten = [](uInt32 cell) {
+    cell &= ~WRAPPED;
+    return cell == 0 || cell == ' ';
+  };
+
+  // Print the text again from an empty buffer, as print() would have
+  const ColorId textcolor = _textcolor;
+  const bool inverse = _inverse;
+
+  _buffer.fill(0);
+  _currentPos = _firstLineInBuffer = 0;
+  _scrollLine = _linesPerPage - 1;
+  _promptStartPos = _promptEndPos = -1;
+  _wrapWidth = _lineWidth;
+
+  for(int line = first / oldWidth; line <= lastLine; ++line)
+  {
+    const int start = line * oldWidth;
+    const bool wraps = line < lastLine &&
+                       (text[start + oldWidth - 1 - first] & WRAPPED);
+    int end = std::min(start + oldWidth, last);
+
+    // A line ended by a newline holds its text, then blanks
+    if(line < lastLine && !wraps)
+      while(end > start && isUnwritten(text[end - 1 - first]))
+        --end;
+
+    for(int i = start; i < end; ++i)
+    {
+      findUpTo(i);
+      putCell(text[i - first] & ~WRAPPED);
+    }
+    // A position among the trimmed blanks lands at the end of the text
+    findUpTo(start + oldWidth - 1);
+
+    if(line < lastLine && !wraps)
+      nextLine();
+  }
+  findUpTo(INT_MAX);
+
+  _textcolor = textcolor;
+  _inverse = inverse;
+
+  if(hasPrompt)
+  {
+    _promptStartPos = pos[0];
+    _promptEndPos = pos[1];
+  }
+  _currentPos = pos[2];
+  _selectSize = pos[3] - pos[2];
+  if(!atBottom)
+    _scrollLine = pos[4] / _lineWidth;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void PromptWidget::setPos(const Common::Point& pos)
+{
+  Widget::setPos(pos);
+  // The scrollbar is a sibling widget, not a child, so it must be moved to
+  // track the console (it sits flush against the console's right edge)
+  _scrollBar->setPos(_x + _w, _y);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void PromptWidget::setWidth(int w)
+{
+  // getWidth() reports the full footprint (console + scrollbar), so setWidth()
+  // must subtract the scrollbar again to stay its inverse (mirrors the
+  // constructor); the scrollbar stays flush against the right edge
+  Widget::setWidth(w - ScrollBarWidget::scrollBarWidth(_font));
+  _scrollBar->setPosX(_x + _w);
+
+  recalcMetrics();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void PromptWidget::setHeight(int h)
+{
+  Widget::setHeight(h);
+  _scrollBar->setHeight(h);
+
+  recalcMetrics();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void PromptWidget::setArea(int x, int y, int w, int h)
+{
+  // Both of these recompute the metrics; only once the area is fully settled
+  // can the buffer be rewrapped to it
+  Widget::setArea(x, y, w, h);
+
+  if(_wrapWidth != _lineWidth)
+    rewrap();
+
+  // A new height resizes the page the buffer is viewed through.  _scrollLine
+  // is the buffer line drawn on the page's last row, so pin it between the
+  // oldest line the buffer still holds and the newest line written: a page
+  // that grew would otherwise reach above the first, and one that shrank would
+  // leave it stale, scrolling the newest line (and the cursor with it) off the
+  // top.  Within those bounds the user's own scroll position survives
+  const int lastLine = std::max(_promptEndPos, _currentPos) / _lineWidth,
+            minScroll = _firstLineInBuffer + _linesPerPage - 1;
+  _scrollLine = BSPF::clamp(_scrollLine, minScroll,
+                            std::max(lastLine, minScroll));
+  updateScrollBuffer();
+  setDirty();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void PromptWidget::refreshFont()
+{
+  Widget::refreshFont();
+
+  _kConsoleCharWidth = _font.getMaxCharWidth();
+  _kConsoleCharHeight = _font.getFontHeight();
+  _kConsoleLineHeight = _kConsoleCharHeight + 2;
+
+  // A new character width means a new line width; the setArea() that follows
+  // from the ensuing relayout() rewraps the buffer to it
+  recalcMetrics();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -87,25 +263,25 @@ void PromptWidget::drawWidget(bool hilite)
     int x = _x + 1;
     for (int column = 0; column < _lineWidth; ++column) {
       const int bufPos = (start + line) * _lineWidth + column;
-      const int c = buffer(bufPos);
+      const uInt32 c = buffer(bufPos);
       const bool isSelected = (_selectSize != 0) && (bufPos >= selStart) && (bufPos < selEnd);
 
       if(isSelected)
       {
         s.fillRect(x, y, _kConsoleCharWidth, _kConsoleCharHeight, kTextColorHi);
-        s.drawChar(_font, c & 0x7f, x, y, kTextColorInv);
+        s.drawChar(_font, c & 0x7fU, x, y, kTextColorInv);
       }
-      else if(c & (1 << 17))  // inverse video flag
+      else if(c & (1U << 17U))  // inverse video flag
       {
         fgcolor = _bgcolor;
-        bgcolor = static_cast<ColorId>((c & 0x1ffff) >> 8);
+        bgcolor = static_cast<ColorId>((c & 0x1ffffU) >> 8U);
         s.fillRect(x, y, _kConsoleCharWidth, _kConsoleCharHeight, bgcolor);
-        s.drawChar(_font, c & 0x7f, x, y, fgcolor);
+        s.drawChar(_font, c & 0x7fU, x, y, fgcolor);
       }
       else
       {
-        fgcolor = static_cast<ColorId>(c >> 8);
-        s.drawChar(_font, c & 0x7f, x, y, fgcolor);
+        fgcolor = static_cast<ColorId>((c & 0x1ffffU) >> 8U);
+        s.drawChar(_font, c & 0x7fU, x, y, fgcolor);
       }
       x += _kConsoleCharWidth;
     }
@@ -468,7 +644,7 @@ bool PromptWidget::handleKeyDown(StellaKey key, StellaMod mod)
       if(ok)
       {
         setLine(newLine);
-        const auto diffPos = static_cast<int>(UndoHandler::lastDiff(newLine, oldLine));
+        const auto diffPos = I32(UndoHandler::lastDiff(newLine, oldLine));
         _currentPos = std::clamp(_promptStartPos + diffPos, _promptStartPos, _promptEndPos);
         scrollToCurrent();
         changeInput = true;
@@ -555,10 +731,10 @@ ContextMenu& PromptWidget::mouseMenu()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void PromptWidget::handleCommand(CommandSender* sender, int cmd,
+void PromptWidget::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
                                  int data, int id)
 {
-  if(cmd == ContextMenu::kItemSelectedCmd)
+  if(cmd == ContextMenu::Cmd::ItemSelected)
   {
     const string_view sel = mouseMenu().getSelectedTag().toString();
     if(sel == "cut")
@@ -569,7 +745,7 @@ void PromptWidget::handleCommand(CommandSender* sender, int cmd,
       textPaste();
     setDirty();
   }
-  else if(cmd == GuiObject::kSetPositionCmd)
+  else if(cmd == GuiObject::Cmd::SetPosition)
   {
     const int newPos = data + _linesPerPage - 1 + _firstLineInBuffer;
     if (newPos != _scrollLine)
@@ -714,7 +890,7 @@ void PromptWidget::killWord(int direction)
     int cnt = 0;
     while(_currentPos > _promptStartPos)
     {
-      if((buffer(_currentPos - 1) & 0xff) == ' ')
+      if((buffer(_currentPos - 1) & 0xffU) == ' ')
       {
         if(!space) break;
       }
@@ -737,7 +913,7 @@ void PromptWidget::killWord(int direction)
     int pos = _currentPos;
     while(pos < _promptEndPos)
     {
-      if(pos > _promptStartPos && (buffer(pos - 1) & 0xff) == ' ')
+      if(pos > _promptStartPos && (buffer(pos - 1) & 0xffU) == ' ')
       {
         if(!space) break;
       }
@@ -766,7 +942,7 @@ void PromptWidget::moveWord(int direction, bool select)
   {
     while(pos > _promptStartPos)
     {
-      if((buffer(pos - 1) & 0xff) == ' ')
+      if((buffer(pos - 1) & 0xffU) == ' ')
       {
         if(!space) break;
       }
@@ -780,7 +956,7 @@ void PromptWidget::moveWord(int direction, bool select)
   {
     while(pos < _promptEndPos)
     {
-      if(pos > _promptStartPos && (buffer(pos - 1) & 0xff) == ' ')
+      if(pos > _promptStartPos && (buffer(pos - 1) & 0xffU) == ' ')
       {
         if(!space) break;
       }
@@ -801,12 +977,12 @@ void PromptWidget::markWord()
 
   // Extend selection rightward while non-space
   while(_currentPos + _selectSize < _promptEndPos &&
-        (buffer(_currentPos + _selectSize) & 0xff) != ' ')
+        (buffer(_currentPos + _selectSize) & 0xffU) != ' ')
     _selectSize++;
 
   // Walk cursor leftward while non-space, growing selection to cover the whole word
   while(_currentPos > bufStart &&
-        (buffer(_currentPos - 1) & 0xff) != ' ')
+        (buffer(_currentPos - 1) & 0xffU) != ' ')
   {
     _currentPos--;
     _selectSize++;
@@ -831,7 +1007,7 @@ void PromptWidget::setLine(string_view text)
 void PromptWidget::killSelectedText()
 {
   if(_selectSize == 0) return;
-  // Clamp to the editable prompt area — scrollback content is read-only
+  // Clamp to the editable prompt area, since scrollback content is read-only
   const int start = std::max(selectStartPos(), _promptStartPos);
   const int end = std::min(selectEndPos(), _promptEndPos);
   _selectSize = 0;
@@ -854,7 +1030,7 @@ string PromptWidget::getLine() const
   string text;
   text.reserve(_promptEndPos - _promptStartPos);
   for(int i = _promptStartPos; i < _promptEndPos; i++)
-    text += static_cast<char>(buffer(i) & 0x7f);
+    text += static_cast<char>(buffer(i) & 0x7fU);
   return text;
 }
 
@@ -868,17 +1044,16 @@ string PromptWidget::selectedText() const
 
   if(start >= _promptStartPos)
   {
-    // Entirely within the prompt area — preserve as-is (may include intentional spaces)
+    // Entirely within the prompt area, so keep it as-is (spaces may be intentional)
     for(int i = start; i < end; i++)
-      text += static_cast<char>(buffer(i) & 0x7f);
+      text += static_cast<char>(buffer(i) & 0x7fU);
   }
   else
   {
-    // Includes scrollback — strip trailing blanks per line and join with newlines.
-    // Unwritten cells hold NUL (0), not space, so treat both as blank; an embedded
-    // NUL would otherwise truncate the clipboard text at the end of the first line.
+    // Includes scrollback: strip trailing blanks per line, counting NUL (unwritten
+    // cells) as blank, since an embedded NUL would truncate the clipboard text
     const auto isBlank = [&](int idx) {
-      const int ch = buffer(idx) & 0x7f;
+      const int ch = buffer(idx) & 0x7fU;
       return ch == ' ' || ch == '\0';
     };
     int lineEnd = ((start / _lineWidth) + 1) * _lineWidth;
@@ -889,7 +1064,7 @@ string PromptWidget::selectedText() const
       while(lastNonBlank >= i && isBlank(lastNonBlank))
         lastNonBlank--;
       for(int j = i; j <= lastNonBlank; j++)
-        text += static_cast<char>(buffer(j) & 0x7f);
+        text += static_cast<char>(buffer(j) & 0x7fU);
       i = segEnd;
       lineEnd += _lineWidth;
       if(i < end)
@@ -954,9 +1129,9 @@ int PromptWidget::historyDir(int& index, int direction)
 {
   index += direction;
   if(index < 0)
-    index += static_cast<int>(_history.size());
+    index += I32(_history.size());
   else
-    index %= static_cast<int>(_history.size());
+    index %= I32(_history.size());
 
   return index;
 }
@@ -1023,7 +1198,7 @@ bool PromptWidget::historyScroll(int direction)
   do
   {
     const int idx = _historyLine
-      ? (_historyIndex - _historyLine + _history.size()) % static_cast<int>(_history.size())
+      ? (_historyIndex - _historyLine + _history.size()) % I32(_history.size())
       : _historyIndex;
 
     if(BSPF::startsWithIgnoreCase(_history[idx], _history[_historyIndex]))
@@ -1043,7 +1218,7 @@ bool PromptWidget::historyScroll(int direction)
 
   // Print the text from the history
   const int idx = _historyLine
-    ? (_historyIndex - _historyLine + _history.size()) % static_cast<int>(_history.size())
+    ? (_historyIndex - _historyLine + _history.size()) % I32(_history.size())
     : _historyIndex;
 
   _selectSize = 0;
@@ -1061,16 +1236,20 @@ bool PromptWidget::historyScroll(int direction)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool PromptWidget::execute()
 {
+  // Copy the user input to command
+  const string command = getLine();
+
+  // The input becomes scrollback, continuing below its last line, not the caret's
+  markInputWraps();
+  _currentPos = _promptEndPos;
   nextLine();
 
-  assert(_promptEndPos >= _promptStartPos);
-  const int len = _promptEndPos - _promptStartPos;
+  // Until the next prompt the input is empty; left stale, a rewrap would mark
+  // the committed line as wrapping into what follows
+  _promptStartPos = _promptEndPos = _currentPos;
 
-  if(len > 0)
+  if(!command.empty())
   {
-    // Copy the user input to command
-    const string command = getLine();
-
     // Add the input to the history
     addToHistory(command);
 
@@ -1098,6 +1277,9 @@ bool PromptWidget::autoComplete(int direction)
   // Tab completion: we complete either commands or labels, but not
   // both at once.
 
+  static constexpr int COMPLETION_FIRST_FUZZINESS = 0;
+  static constexpr int COMPLETION_LAST_FUZZINESS = 2;
+
   if(_currentPos <= _promptStartPos)
     return false; // no input
 
@@ -1106,7 +1288,7 @@ bool PromptWidget::autoComplete(int direction)
   int len = _promptEndPos - _promptStartPos;
 
   if(_tabCount != -1)
-    len = static_cast<int>(strlen(_inputStr));
+    len = I32(strlen(_inputStr));
   len = std::min(len, kLineBufferSize - 1);
 
   int lastDelimPos = -1;
@@ -1116,8 +1298,8 @@ bool PromptWidget::autoComplete(int direction)
   {
     // copy the input at first tab press only
     if(_tabCount == -1)
-      _inputStr[i] = buffer(_promptStartPos + i) & 0x7f;
-    if(string_view{"{*@<> =[]()+-/&|!^~%"}.find(_inputStr[i]) != string_view::npos)
+      _inputStr[i] = buffer(_promptStartPos + i) & 0x7fU;
+    if(string_view{"*@<> =[]()+-/&|!^~%"}.contains(_inputStr[i]))
     {
       lastDelimPos = i;
       delimiter = _inputStr[i];
@@ -1128,37 +1310,56 @@ bool PromptWidget::autoComplete(int direction)
 
   StringList lst;
 
-  if(lastDelimPos == -1)
-    // no delimiters, do only command completion:
-    DebuggerParser::getCompletions(_inputStr, lst);
-  else
+  // Go through all levels of fuzziness from very strict matching
+  // criteria to a highly flexible fuzzy search and build a complete
+  // list of possibilities in that order
+  for (int fuzziness = COMPLETION_FIRST_FUZZINESS;
+    fuzziness <= COMPLETION_LAST_FUZZINESS; fuzziness++)
   {
-    const size_t strLen = len - lastDelimPos - 1;
-    // do not show ALL commands/labels without any filter as it makes no sense
-    if(strLen > 0)
-    {
-      // Special case for 'help' command
-      if(BSPF::startsWithIgnoreCase(_inputStr, "help"))
-        DebuggerParser::getCompletions(_inputStr + lastDelimPos + 1, lst);
-      else
-      {
-        // we got a delimiter, so this must be a label or a function
-        const Debugger& dbg = instance().debugger();
+    StringList tempLst;
 
-        dbg.cartDebug().getCompletions(_inputStr + lastDelimPos + 1, lst);
-        dbg.getCompletions(_inputStr + lastDelimPos + 1, lst);
+    if(lastDelimPos == -1)
+      // no delimiters, do only command completion:
+      DebuggerParser::getCompletions(_inputStr, tempLst, fuzziness);
+    else
+    {
+      const size_t strLen = len - lastDelimPos - 1;
+      // do not show ALL commands/labels without any filter as it makes no sense
+      if(strLen > 0)
+      {
+        // Special case for 'help' command
+        if(BSPF::startsWithIgnoreCase(_inputStr, "help"))
+          DebuggerParser::getCompletions(_inputStr + lastDelimPos + 1, tempLst, fuzziness);
+        else
+        {
+          // we got a delimiter, so this must be a label or a function
+          const Debugger& dbg = instance().debugger();
+
+          dbg.cartDebug().getCompletions(_inputStr + lastDelimPos + 1, tempLst, fuzziness);
+          dbg.getCompletions(_inputStr + lastDelimPos + 1, tempLst, fuzziness);
+        }
       }
     }
 
+    if (!tempLst.empty())
+    {
+      // Sort the new found keywords
+      std::ranges::sort(tempLst);
+      // Add all new keywords to the resulting lst
+      std::ranges::copy_if(tempLst, std::back_inserter(lst),
+        [&lst](StringList::const_reference elem)
+          { return !BSPF::contains(lst, elem); }
+      );
+    }
   }
+
   if(lst.empty())
     return false;
-  std::ranges::sort(lst);
 
   if(direction < 0)
   {
     if(--_tabCount < 0)
-      _tabCount = static_cast<int>(lst.size()) - 1;
+      _tabCount = I32(lst.size()) - 1;
   }
   else
     _tabCount = (_tabCount + 1) % lst.size();
@@ -1189,6 +1390,15 @@ void PromptWidget::nextLine()
   _textcolor = kTextColor;
   _inverse = false;
 
+  // A line that exactly filled the width already wrapped onto the next, so the
+  // newline only ends it
+  if(_currentPos > 0 && _currentPos % _lineWidth == 0 &&
+     (buffer(_currentPos - 1) & WRAPPED))
+  {
+    buffer(_currentPos - 1) &= ~WRAPPED;
+    return;
+  }
+
   const int line = _currentPos / _lineWidth;
   if (line == _scrollLine && _scrollLine < _scrollStopLine)
     _scrollLine++;
@@ -1216,20 +1426,23 @@ void PromptWidget::updateScrollBuffer()
     _firstLineInBuffer = firstline;
   }
 
-  _scrollBar->_numEntries = numlines;
-  _scrollBar->_currentPos = _scrollBar->_numEntries - (line - _scrollLine + _linesPerPage);
-  _scrollBar->_entriesPerPage = _linesPerPage;
+  _scrollBar->setNumEntries(numlines);
+  _scrollBar->setCurrentPos(numlines - (line - _scrollLine + _linesPerPage));
+  _scrollBar->setEntriesPerPage(_linesPerPage);
   _scrollBar->recalc();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void PromptWidget::putcharIntern(int c)
+void PromptWidget::putcharIntern(uInt32 c)
 {
   if (c == '\n')
     nextLine();
-  else if(c & 0x80) { // set foreground color to TIA color
-                      // don't print or advance cursor
-    _textcolor = static_cast<ColorId>((c & 0x7f) << 1);
+  else if(c & 0x80U) { // set foreground color to TIA color
+                       // don't print or advance cursor
+    _textcolor = static_cast<ColorId>((c & 0x7fU) << 1U);
+  }
+  else if(c == U8(DebuggerParser::kErrorMark)) {
+    _textcolor = kDbgColorRed;
   }
   else if(c && c < 0x1e) { // first actual character is large dash
     // More colors (the regular GUI ones)
@@ -1239,17 +1452,26 @@ void PromptWidget::putcharIntern(int c)
     _inverse = !_inverse;
   }
   else if(isprint(c) || c == 0x1e || c == 0x1f) // graphic bits chars
-  {
-    buffer(_currentPos) = c | (_textcolor << 8) | (_inverse << 17);
-    _currentPos++;
-    if ((_scrollLine + 1) * _lineWidth == _currentPos
-        && _scrollLine < _scrollStopLine)
-    {
-      _scrollLine++;
-      updateScrollBuffer();
-    }
-  }
+    putCell(c | (_textcolor << 8U) | (U32(_inverse) << 17U));
   setDirty();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void PromptWidget::putCell(uInt32 cell)
+{
+  buffer(_currentPos++) = cell;
+
+  // Filling a line wraps onto the next, which a new line width must undo
+  if(_currentPos % _lineWidth == 0)
+  {
+    buffer(_currentPos - 1) |= WRAPPED;
+
+    if(_currentPos / _lineWidth == _scrollLine + 1 && _scrollLine < _scrollStopLine)
+      _scrollLine++;
+
+    // Even when not scrolling, as the next line may be recycled, holding old text
+    updateScrollBuffer();
+  }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1272,15 +1494,20 @@ void PromptWidget::drawCaret()
   FBSurface& s = _boss->dialog().surface();
   const int line = _currentPos / _lineWidth;
 
-  // Don't draw the cursor if it's not in the current view
-  if(_scrollLine < line)
+  // Don't draw the cursor if it's not in the current view, which spans the
+  // lines [_scrollLine - _linesPerPage + 1, _scrollLine]; drawing above the
+  // first would land outside the widget, as nothing clips us to it
+  if(line < _scrollLine - _linesPerPage + 1 || line > _scrollLine)
     return;
 
   const int displayLine = line - _scrollLine + _linesPerPage - 1,
                           x = _x + 1 + (_currentPos % _lineWidth) * _kConsoleCharWidth,
                           y = _y + displayLine * _kConsoleLineHeight;
 
-  const char c = buffer(_currentPos); //FIXME: int to char??
+  // buffer() packs char (bits 0-7) + color + inverse into one int; truncating to
+  // char here and back to uInt8 in drawChar() below round-trips the same bits as
+  // an explicit & 0xff would.
+  const char c = buffer(_currentPos);
   s.fillRect(x, y, _kConsoleCharWidth, _kConsoleLineHeight, kTextColor);
   s.drawChar(_font, c, x, y + 2, kBGColor);
 }
@@ -1304,19 +1531,22 @@ void PromptWidget::scrollToCurrent()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 string PromptWidget::saveBuffer(const FSNode& file)
 {
+  // Positions grow without bound while the buffer recycles, so only the lines
+  // it still holds can be saved; buffer() maps a position onto the cell that
+  // currently backs it
+  const int first = _firstLineInBuffer * _lineWidth;
+  const int last = std::max(_promptStartPos, first);
+
   string out;
-  out.reserve(_promptStartPos);  // reasonable upper bound
+  out.reserve(last - first);  // reasonable upper bound
 
-  const auto buf = std::span{_buffer}.first(
-      static_cast<size_t>(_promptStartPos));  // hard upper bound the analyzer can see
-
-  for(int start = 0; start < _promptStartPos; start += _lineWidth)
+  for(int start = first; start < last; start += _lineWidth)
   {
     // Clamp end to the last valid position in the buffer
-    int end = std::min(start + _lineWidth, _promptStartPos) - 1;
+    int end = std::min(start + _lineWidth, last) - 1;
 
     // Look for first non-space, printing char from end of line
-    while(end >= start && static_cast<char>(buf[end] & 0xff) <= ' ')
+    while(end >= start && static_cast<char>(buffer(end) & 0xffU) <= ' ')
       end--;
 
     // Skip entirely blank lines rather than letting end stay < start
@@ -1329,7 +1559,7 @@ string PromptWidget::saveBuffer(const FSNode& file)
     // Spit out the line minus its trailing junk
     // Strip off any color/inverse bits
     for(int j = start; j <= end; ++j)
-      out += static_cast<char>(buf[j] & 0xff);
+      out += static_cast<char>(buffer(j) & 0xffU);
 
     out += '\n';
   }
@@ -1339,11 +1569,11 @@ string PromptWidget::saveBuffer(const FSNode& file)
     if(file.write(out) > 0)
       return "saved " + file.getShortPath() + " OK";
     else
-      return "unable to save session";
+      return DebuggerParser::error("unable to save session");
   }
   catch(...)
   {
-    return "unable to save session";
+    return DebuggerParser::error("unable to save session");
   }
 }
 
@@ -1356,6 +1586,7 @@ void PromptWidget::clearScreen()
   _firstLineInBuffer = 0;
   _promptStartPos = _promptEndPos = -1;
   _buffer.fill(0);
+  _wrapWidth = _lineWidth;
 
   if(!_firstTime)
     updateScrollBuffer();

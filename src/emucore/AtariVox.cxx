@@ -15,28 +15,43 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include "MediaFactory.hxx"
+#include "MT24LC256.hxx"
+#include "OSystem.hxx"
+#include "Settings.hxx"
+#include "Serializer.hxx"
+#include "SpeakJetSerial.hxx"
+#include "SpeakJetStream.hxx"
 #include "System.hxx"
 #include "AtariVox.hxx"
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-AtariVox::AtariVox(Jack jack, const Event& event, const System& system,
-                   const string& portname, const FSNode& eepromfile,
-                   const onMessageCallback& callback)
-  : SaveKey(jack, event, system, eepromfile, callback, Controller::Type::AtariVox),
-    mySerialPort{MediaFactory::createSerialPort()}
+AtariVox::AtariVox(Jack jack, const Event& event, const OSystem& osystem,
+                   const System& system, const string& portname,
+                   const FSNode& eepromfile, const onMessageCallback& callback)
+  : Controller(jack, event, system, Controller::Type::AtariVox),
+    myEEPROM{std::make_unique<MT24LC256>(eepromfile, system, callback)}
 {
-  if(mySerialPort->openPort(portname))
-  {
-    myCTSFlip = !mySerialPort->isCTS();
-    if(myCTSFlip)
-      myAboutString = " (serial port \'" + portname + "\', inverted CTS)";
-    else
-      myAboutString = " (serial port \'" + portname + "\')";
-  }
-  else
-    myAboutString = " (invalid serial port \'" + portname + "\')";
+  // Talk to a real AtariVox only when it is chosen and the configured port opens
+  string deadPort;
 
+  if(!portname.empty() &&
+     osystem.settings().getString("avoxmode") == "device")
+  {
+    auto serial = std::make_unique<SpeakJetSerial>(portname);
+
+    if(serial->isOpen())
+      myBackend = std::move(serial);
+    else
+      // Tried and failed, so say which port in about(); choosing emulation
+      // outright is not a failure and gets no such note
+      deadPort = portname;
+  }
+
+  if(myBackend == nullptr)
+    myBackend = std::make_unique<SpeakJetStream>(osystem, system, deadPort);
+
+  setPin(DigitalPin::One, true);
+  setPin(DigitalPin::Two, true);
   setPin(DigitalPin::Three, true);
   setPin(DigitalPin::Four, true);
 }
@@ -47,36 +62,22 @@ AtariVox::~AtariVox() = default;
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool AtariVox::read(DigitalPin pin)
 {
-  // We need to override the Controller::read() method, since the timing
-  // of the actual read is important for the EEPROM (we can't just read
-  // 60 times per second in the ::update() method)
+  // The EEPROM needs each read at its actual time, not once a frame in
+  // update(), so Controller::read() is overridden
   switch(pin)
   {
     // Pin 2: SpeakJet READY
     //        READY signal is sent directly to pin 2
     case DigitalPin::Two:
-    {
-      // Some USB-serial adaptors support only CTS, others support only
-      // software flow control
-      // So we check the state of both then AND the results, on the
-      // assumption that if a mode isn't supported, then it reads as TRUE
-      // and doesn't change the boolean result
-      // Thus the logic is:
-      //   READY_SIGNAL = READY_STATE_CTS && READY_STATE_FLOW
-      // Note that we also have to take inverted CTS into account
+      return setPin(pin, myBackend->ready());
 
-      // When using software flow control, only update on a state change
-      uInt8 flowCtrl = 0;
-      if(mySerialPort->readByte(flowCtrl))
-        myReadyStateSoftFlow = flowCtrl == 0x11;  // XON
-
-      // Now combine the results of CTS and'ed with flow control
-      return setPin(pin,
-          (mySerialPort->isCTS() ^ myCTSFlip) && myReadyStateSoftFlow);
-    }
+    // Pin 3: EEPROM SDA
+    //        input data from the 24LC256 EEPROM using the I2C protocol
+    case DigitalPin::Three:
+      return setPin(pin, myEEPROM->readSDA());
 
     default:
-      return SaveKey::read(pin);
+      return Controller::read(pin);
   }
 }
 
@@ -89,59 +90,153 @@ void AtariVox::write(DigitalPin pin, bool value)
     // Pin 1: SpeakJet DATA
     //        output serial data to the speakjet
     case DigitalPin::One:
-      setPin(pin, value);
+      // Take the bit samples due at the old level before the pin changes
       clockDataIn(value);
+      setPin(pin, value);
+      break;
+
+    // Pin 3: EEPROM SDA
+    //        output data to the 24LC256 EEPROM using the I2C protocol
+    case DigitalPin::Three:
+      setPin(pin, value);
+      myEEPROM->writeSDA(value);
+      break;
+
+    // Pin 4: EEPROM SCL
+    //        output clock data to the 24LC256 EEPROM using the I2C protocol
+    case DigitalPin::Four:
+      setPin(pin, value);
+      myEEPROM->writeSCL(value);
       break;
 
     default:
-      SaveKey::write(pin, value);
+      break;
   }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void AtariVox::clockDataIn(bool value)
 {
-  if(value && (myShiftCount == 0))
-    return;
-
-  // If this is the first write this frame, or if it's been a long time
-  // since the last write, start a new data byte.
   const uInt64 cycle = mySystem.cycles();
-  if((cycle < myLastDataWriteCycle) || (cycle > myLastDataWriteCycle + 1000))
-  {
-    myShiftRegister = 0;
-    myShiftCount = 0;
-  }
+  runReceiver(cycle);
 
-  // If this is the first write this frame, or if it's been 62 cycles
-  // since the last write, shift this bit into the current byte.
-  if((cycle < myLastDataWriteCycle) || (cycle >= myLastDataWriteCycle + 62))
+  // Any falling edge starts a byte, however short the low; the SaveKey
+  // routines' I2C writes pulse this pin low, and the chip sees those too
+  if(myRxBit == 0 && !value && getPin(DigitalPin::One))
   {
-    myShiftRegister >>= 1;
-    myShiftRegister |= (value << 15);
-    if(++myShiftCount == 10)
+    myRxBit = 1;
+    myRxData = 0;
+    myRxStartCycle = cycle;
+  }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void AtariVox::runReceiver(uInt64 cycle)
+{
+  // The cycle count goes back on a reset or a state load
+  if(cycle < myRxStartCycle)
+    myRxBit = 0;
+
+  const bool level = getPin(DigitalPin::One);
+  while(myRxBit != 0 &&
+        myRxStartCycle + SAMPLE_CYCLES + U64(BIT_CYCLES) * myRxBit <= cycle)
+  {
+    if(myRxBit == 9)
     {
-      myShiftCount = 0;
-      myShiftRegister >>= 6;
-      if(!(myShiftRegister & (1<<9)))
-        cerr << "AtariVox: bad start bit\n";
-      else if((myShiftRegister & 1))
-        cerr << "AtariVox: bad stop bit\n";
-      else
-      {
-        const uInt8 data = ((myShiftRegister >> 1) & 0xff);
-        mySerialPort->writeByte(data);
-      }
-      myShiftRegister = 0;
+      myRxBit = 0;
+      break;
     }
-  }
+    myRxData |= U32(level) << (myRxBit - 1U);
 
-  myLastDataWriteCycle = cycle;
+    // The chip acts on a byte whatever its stop bit, so it goes out now;
+    // speech sent during autodetection would be heard twice on a real AtariVox
+    if(myRxBit == 8 && !mySystem.autodetectMode())
+      myBackend->write(U8(myRxData));
+    ++myRxBit;
+  }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void AtariVox::update()
+{
+  // A byte whose last bits needed no write is finished here
+  runReceiver(mySystem.cycles());
+  myBackend->update();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void AtariVox::reset()
 {
-  myLastDataWriteCycle = 0;
-  SaveKey::reset();
+  // Drop any partially received byte, so it can't be completed after the reset
+  myRxBit = 0;
+  myRxData = 0;
+  myRxStartCycle = 0;
+  // SpeakJetBackend::reset(), not unique_ptr::reset()
+  (*myBackend).reset();
+  myEEPROM->systemReset();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void AtariVox::close()
+{
+  myEEPROM.reset();
+  myBackend->close();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void AtariVox::eraseCurrent()
+{
+  myEEPROM->eraseCurrent();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool AtariVox::isPageUsed(uInt32 page) const
+{
+  return myEEPROM->isPageUsed(page);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+string AtariVox::about(bool swappedPorts) const
+{
+  return Controller::about(swappedPorts) + myBackend->about();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool AtariVox::save(Serializer& out) const
+{
+  if(!(Controller::save(out) && myEEPROM->save(out))) return false;
+  try
+  {
+    out.putByte(myRxBit);
+    out.putShort(myRxData);
+    out.putLong(myRxStartCycle);
+  }
+  catch(...)
+  {
+    cerr << "ERROR: AtariVox::save\n";
+    return false;
+  }
+  return myBackend->save(out);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool AtariVox::load(Serializer& in)
+{
+  if(!(Controller::load(in) && myEEPROM->load(in))) return false;
+  try
+  {
+    myRxBit = in.getByte();
+    myRxData = in.getShort();
+    myRxStartCycle = in.getLong();
+
+    // 0 is idle, and 1 to 9 count the bits of a byte being received
+    if(myRxBit > 9)
+      return false;
+  }
+  catch(...)
+  {
+    cerr << "ERROR: AtariVox::load\n";
+    return false;
+  }
+  return myBackend->load(in);
 }

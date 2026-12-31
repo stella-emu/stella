@@ -18,23 +18,23 @@
 #ifndef CHEETAH_CHEAT_HXX
 #define CHEETAH_CHEAT_HXX
 
-#include "Cheat.hxx"
+#include "BankRomCheat.hxx"
 
-class CheetahCheat : public Cheat
+/**
+  A cheat that patches ROM bytes at a fixed address in the current bank,
+  decoded from a 6-digit Cheetah-style cheatcode.
+
+  @author  Stephen Anthony
+*/
+class CheetahCheat : public BankRomCheat
 {
   public:
+    // Decodes a 6-digit ROM cheat
     CheetahCheat(OSystem& os, string_view name, string_view code);
     ~CheetahCheat() override = default;
 
-    bool enable() override;
-    bool disable() override;
+    // Applies the patch to the current bank if not already enabled
     void evaluate() override;
-
-  private:
-    std::array<uInt8, 16> savedRom{};
-    uInt16 address{0};
-    uInt8  value{0};
-    uInt8  count{0};
 
   private:
     // Following constructors and assignment operators not supported

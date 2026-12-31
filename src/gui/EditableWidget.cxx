@@ -28,13 +28,16 @@
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 EditableWidget::EditableWidget(GuiObject* boss, const GUI::Font& font,
-                               int x, int y, int w, int h, string_view str)
-  : Widget(boss, font, x, y, w, h),
+                               int w, int h, string_view str)
+  : Widget(boss, font),
     CommandSender(boss),
     _editString{str},
     myUndoHandler{std::make_unique<UndoHandler>()},
     _filter{[](char c) { return isprint(c) && c != '\"'; }}
 {
+  _w = w;
+  _h = h;
+
   _bgcolor = kWidColor;
   _bgcolorhi = kWidColor;
   _bgcolorlo = kDlgColor;
@@ -61,7 +64,7 @@ void EditableWidget::setText(string_view str, bool changed)
   (*myUndoHandler).reset();  // Make sure to call ::reset, not smartptr reset
   myUndoHandler->doo(_editString);
 
-  _caretPos = static_cast<int>(_editString.size());
+  _caretPos = I32(_editString.size());
   _selectSize = 0;
 
   _editScrollOffset = std::max<int>(0,
@@ -96,12 +99,12 @@ void EditableWidget::setEditable(bool editable, bool hiliteBG)
   _editable = editable;
   if(_editable)
   {
-    setFlags(Widget::FLAG_WANTS_RAWDATA | Widget::FLAG_RETAIN_FOCUS);
+    setFlags(Widget::Flag::WantsRawData | Widget::Flag::RetainFocus);
     _bgcolor = kWidColor;
   }
   else
   {
-    clearFlags(Widget::FLAG_WANTS_RAWDATA | Widget::FLAG_RETAIN_FOCUS);
+    clearFlags(Widget::Flag::WantsRawData | Widget::Flag::RetainFocus);
     _bgcolor = hiliteBG ? kBGColorHi : kWidColor;
   }
 }
@@ -216,16 +219,17 @@ void EditableWidget::handleMouseMoved(int x, int y)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EditableWidget::handleCommand(CommandSender* sender, int cmd, int data, int id)
+void EditableWidget::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
+                                   int data, int id)
 {
-  if(cmd == ContextMenu::kItemSelectedCmd)
+  if(cmd == ContextMenu::Cmd::ItemSelected)
   {
     const string_view rmb = mouseMenu().getSelectedTag().toString();
 
     if(rmb == "cut")
     {
       if(cutSelectedText())
-        sendCommand(EditableWidget::kChangedCmd, 0, _id);
+        sendCommand(Cmd::Changed, 0, _id);
     }
     else if(rmb == "copy")
     {
@@ -233,15 +237,12 @@ void EditableWidget::handleCommand(CommandSender* sender, int cmd, int data, int
       {
         // Copy everything if widget is not editable
         _caretPos = 0;
-        _selectSize = static_cast<int>(_editString.length());
+        _selectSize = I32(_editString.length());
       }
       copySelectedText();
     }
-    else if(rmb == "paste")
-    {
-      if(pasteSelectedText())
-        sendCommand(EditableWidget::kChangedCmd, 0, _id);
-    }
+    else if(rmb == "paste" && pasteSelectedText())
+      sendCommand(Cmd::Changed, 0, _id);
     setDirty();
   }
   else
@@ -275,7 +276,7 @@ bool EditableWidget::handleText(char text)
   if(tryInsertChar(text, _caretPos))
   {
     setCaretPos(_caretPos + 1);
-    sendCommand(EditableWidget::kChangedCmd, 0, _id);
+    sendCommand(Cmd::Changed, 0, _id);
     setDirty();
     return true;
   }
@@ -325,7 +326,7 @@ bool EditableWidget::handleKeyDown(StellaKey key, StellaMod mod)
       break;
 
     case Event::MoveEnd:
-      handled = setCaretPos(static_cast<int>(_editString.size()));
+      handled = setCaretPos(I32(_editString.size()));
       _selectSize = 0;
       break;
 
@@ -352,12 +353,12 @@ bool EditableWidget::handleKeyDown(StellaKey key, StellaMod mod)
       break;
 
     case Event::SelectEnd:
-      handled = moveCaretPos(static_cast<int>(_editString.size()) - _caretPos);
+      handled = moveCaretPos(I32(_editString.size()) - _caretPos);
       break;
 
     case Event::SelectAll:
-      if(setCaretPos(static_cast<int>(_editString.size())))
-        _selectSize = -static_cast<int>(_editString.size());
+      if(setCaretPos(I32(_editString.size())))
+        _selectSize = -I32(_editString.size());
       break;
 
     case Event::Backspace:
@@ -365,7 +366,7 @@ bool EditableWidget::handleKeyDown(StellaKey key, StellaMod mod)
       if(!handled)
         handled = killChar(-1);
       if(handled)
-        sendCommand(EditableWidget::kChangedCmd, static_cast<int>(key), _id);
+        sendCommand(Cmd::Changed, I32(key), _id);
       break;
 
     case Event::Delete:
@@ -373,37 +374,37 @@ bool EditableWidget::handleKeyDown(StellaKey key, StellaMod mod)
       if(!handled)
         handled = killChar(+1);
       if(handled)
-        sendCommand(EditableWidget::kChangedCmd, static_cast<int>(key), _id);
+        sendCommand(Cmd::Changed, I32(key), _id);
       break;
 
     case Event::DeleteLeftWord:
       handled = killWord(-1);
       if(handled)
-        sendCommand(EditableWidget::kChangedCmd, static_cast<int>(key), _id);
+        sendCommand(Cmd::Changed, I32(key), _id);
       break;
 
     case Event::DeleteRightWord:
       handled = killWord(+1);
       if(handled)
-        sendCommand(EditableWidget::kChangedCmd, static_cast<int>(key), _id);
+        sendCommand(Cmd::Changed, I32(key), _id);
       break;
 
     case Event::DeleteEnd:
       handled = killLine(+1);
       if(handled)
-        sendCommand(EditableWidget::kChangedCmd, static_cast<int>(key), _id);
+        sendCommand(Cmd::Changed, I32(key), _id);
       break;
 
     case Event::DeleteHome:
       handled = killLine(-1);
       if(handled)
-        sendCommand(EditableWidget::kChangedCmd, static_cast<int>(key), _id);
+        sendCommand(Cmd::Changed, I32(key), _id);
       break;
 
     case Event::Cut:
       handled = cutSelectedText();
       if(handled)
-        sendCommand(EditableWidget::kChangedCmd, static_cast<int>(key), _id);
+        sendCommand(Cmd::Changed, I32(key), _id);
       break;
 
     case Event::Copy:
@@ -413,7 +414,7 @@ bool EditableWidget::handleKeyDown(StellaKey key, StellaMod mod)
     case Event::Paste:
       handled = pasteSelectedText();
       if(handled)
-        sendCommand(EditableWidget::kChangedCmd, static_cast<int>(key), _id);
+        sendCommand(Cmd::Changed, I32(key), _id);
       break;
 
     case Event::Undo:
@@ -434,7 +435,7 @@ bool EditableWidget::handleKeyDown(StellaKey key, StellaMod mod)
         UndoHandler::lastDiff(_editString, oldString);
         setCaretPos(UndoHandler::lastDiff(_editString, oldString));
         _selectSize = 0;
-        sendCommand(EditableWidget::kChangedCmd, static_cast<int>(key), _id);
+        sendCommand(Cmd::Changed, I32(key), _id);
       }
       break;
     }
@@ -442,13 +443,13 @@ bool EditableWidget::handleKeyDown(StellaKey key, StellaMod mod)
     case Event::EndEdit:
       // confirm edit and exit editmode
       endEditMode();
-      sendCommand(EditableWidget::kAcceptCmd, 0, _id);
+      sendCommand(Cmd::Accept, 0, _id);
       break;
 
     case Event::AbortEdit:
       handled = isChanged();
       abortEditMode();
-      sendCommand(EditableWidget::kCancelCmd, 0, _id);
+      sendCommand(Cmd::Cancel, 0, _id);
       break;
 
     default:
@@ -495,7 +496,7 @@ void EditableWidget::drawCaretSelection()
     int y = editRect.y();
     int w = editRect.w();
     const int h = editRect.h();
-    int wt = static_cast<int>(text.length()) * _boss->dialog().fontWidth() + 1;
+    int wt = I32(text.length()) * _boss->dialog().fontWidth() + 1;
     int dx = selectStartPos() * _boss->dialog().fontWidth() - _editScrollOffset;
 
     if(dx < 0)
@@ -618,14 +619,12 @@ bool EditableWidget::killChar(int direction, bool addEdit)
       handled = true;
     }
   }
-  else if(direction == 1)  // Delete next character (delete)
+  // Delete next character (delete)
+  else if(direction == 1 && std::cmp_less(_caretPos, _editString.size()))
   {
-    if(std::cmp_less(_caretPos, _editString.size()))
-    {
-      if(_selectSize > 0)
-        _selectSize--;
-      handled = true;
-    }
+    if(_selectSize > 0)
+      _selectSize--;
+    handled = true;
   }
 
   if(handled)
@@ -649,7 +648,7 @@ bool EditableWidget::killLine(int direction)
   if(direction == -1)  // erase from current position to beginning of line
     count = _caretPos;
   else if(direction == +1)  // erase from current position to end of line
-    count = static_cast<int>(_editString.size()) - _caretPos;
+    count = I32(_editString.size()) - _caretPos;
 
   if(count > 0)
   {
@@ -768,7 +767,7 @@ bool EditableWidget::markWord()
 {
   _selectSize = 0;
 
-  while(_caretPos + _selectSize < static_cast<int>(_editString.size()))
+  while(_caretPos + _selectSize < I32(_editString.size()))
   {
     if(BSPF::isWhiteSpace(_editString[_caretPos + _selectSize]))
       break;
@@ -880,7 +879,7 @@ bool EditableWidget::pasteSelectedText()
       lastOk = false;
     }
   }
-  const auto filteredLen = static_cast<int>(filtered.size());
+  const auto filteredLen = I32(filtered.size());
   _editString.insert(_caretPos, filtered);
   // position cursor at the end of pasted text
   setCaretPos(_caretPos + filteredLen);

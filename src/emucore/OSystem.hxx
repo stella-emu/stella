@@ -26,10 +26,10 @@ class PropertiesSet;
 class Random;
 class Sound;
 class StateManager;
-class TimerManager;
 class HighScoresManager;
 class EmulationWorker;
 class AudioSettings;
+class RawStream;
 #ifdef CHEATCODE_SUPPORT
   class CheatManager;
 #endif
@@ -37,9 +37,11 @@ class AudioSettings;
   class Debugger;
 #endif
 #ifdef GUI_SUPPORT
+  class FontManager;
   class Launcher;
   class OverlayMenu;
   class TimeMachine;
+  class UpdateChecker;
   class VideoAudioDialog;
 #endif
 #ifdef IMAGE_SUPPORT
@@ -103,6 +105,9 @@ class OSystem
     */
     FrameBuffer& frameBuffer() const { return *myFrameBuffer; }
     bool hasFrameBuffer() const { return myFrameBuffer != nullptr; }
+  #ifdef DEBUGGER_SUPPORT
+    bool hasDebugger() const { return myDebugger != nullptr; }
+  #endif
 
     /**
       Get the sound object of the system.
@@ -155,6 +160,41 @@ class OSystem
       @return The highscore manager object
     */
     HighScoresManager& highScores() const { return *myHighScoresManager; }
+
+    /**
+      Get the object that checks for newer Stella releases.
+
+      @return The update checker object
+    */
+    UpdateChecker& updateChecker() const { return *myUpdateChecker; }
+
+    /**
+      Get the font manager of the system, which owns every UI font.
+
+      @return The font manager object
+    */
+    FontManager& fonts() const { return *myFontManager; }
+
+    /**
+      Re-resolve every UI font role from the current settings, then re-font
+      every dialog in the application.
+
+      A font role is global, so it is not enough to refresh whichever
+      container the change was made from: the dialogs another container is
+      holding on to (the menus cached over emulation, for instance) would
+      keep the old font's metrics and draw the new glyphs at the old
+      spacing.  Only this class owns both the fonts and every container, so
+      this is the one place that can reach all of them.
+    */
+    void refreshFonts();
+
+    /**
+      Re-flow the open dialogs of every container.  Like the fonts above, the
+      HiDPI scale factor is global: a dialog scales its surface at layout
+      time, so all of them go stale together when the factor changes, and
+      only this class can reach every container.
+    */
+    void relayoutDialogs();
   #endif
 
     /**
@@ -163,13 +203,6 @@ class OSystem
       @return The statemanager object
     */
     StateManager& state() const { return *myStateManager; }
-
-    /**
-      Get the timer/callback manager of the system.
-
-      @return The timermanager object
-    */
-    TimerManager& timer() const { return *myTimerManager; }
 
     /**
       This method should be called to save the current settings. It first asks
@@ -238,6 +271,13 @@ class OSystem
 #endif
 
     /**
+      Get the raw picture/sound stream ('-rawstream'), if one is open.
+
+      @return The raw stream, or nullptr
+    */
+    RawStream* rawStream() const { return myRawStream.get(); }
+
+    /**
       Set all config file paths for the OSystem.
     */
     void setConfigPaths();
@@ -246,6 +286,22 @@ class OSystem
       Return the default full/complete path name for storing data.
     */
     const FSNode& baseDir() const { return myBaseDir; }
+
+    /**
+      The online manual, which openURL() may serve from a local copy.
+    */
+    static constexpr string_view MANUAL_URL = "https://stella-emu.github.io/docs/";
+
+    /**
+      Return the online manual's URL for a context-help anchor, on whichever
+      page holds it.  openURL() may show a local copy instead.
+    */
+    static string manualURL(string_view anchor);
+
+    /**
+      Open a URL in the system browser.
+    */
+    virtual bool openURL(string_view url);
 
     /**
       Return the full/complete path name for storing state files.
@@ -523,6 +579,10 @@ class OSystem
     // Pointer to the PropertiesSet object
     unique_ptr<PropertiesSet> myPropSet;
 
+    // Raw picture/sound output; declared before the console so that it
+    // outlives the TIA that writes to it
+    unique_ptr<RawStream> myRawStream;
+
     // Pointer to the (currently defined) Console object
     unique_ptr<Console> myConsole;
 
@@ -562,12 +622,16 @@ class OSystem
     // Pointer to the StateManager object
     unique_ptr<StateManager> myStateManager;
 
-    // Pointer to the TimerManager object
-    unique_ptr<TimerManager> myTimerManager;
-
   #ifdef GUI_SUPPORT
     // Pointer to the HighScoresManager object
     unique_ptr<HighScoresManager> myHighScoresManager;
+
+    // Pointer to the UpdateChecker object
+    unique_ptr<UpdateChecker> myUpdateChecker;
+
+    // Pointer to the FontManager object, which owns every UI font.  It is
+    // created before the FrameBuffer, which asks it for the dialog font
+    unique_ptr<FontManager> myFontManager;
   #endif
 
     // Indicates whether ROM launcher was ever opened during this run

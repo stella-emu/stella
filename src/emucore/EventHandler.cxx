@@ -32,7 +32,6 @@
 #include "Sound.hxx"
 #include "StateManager.hxx"
 #include "RewindManager.hxx"
-#include "TimerManager.hxx"
 #include "GlobalKeyHandler.hxx"
 #ifdef GUI_SUPPORT
 #include "HighScoresManager.hxx"
@@ -55,7 +54,7 @@
 #endif
 #ifdef GUI_SUPPORT
   #include "BrowserDialog.hxx"
-  #include "MessageDialog.hxx"
+  #include "MessageBox.hxx"
   #include "OverlayMenu.hxx"
   #include "DialogContainer.hxx"
   #include "Launcher.hxx"
@@ -65,7 +64,7 @@
 #endif
 
 using namespace std::placeholders;
-using json = nlohmann::json;
+using nlohmann::json;
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 EventHandler::EventHandler(OSystem& osystem)
@@ -95,7 +94,7 @@ void EventHandler::initialize()
   setActionMappings(EventMode::kMenuMode);
 
   Controller::setDigitalDeadZone(myOSystem.settings().getInt("joydeadzone"));
-  Controller::setAnalogDeadZone(myOSystem.settings().getInt("adeadzone"));
+  Controller::setAnalogDeadZone(myOSystem.settings().getInt("paddledeadzone"));
   Paddles::setAnalogLinearity(myOSystem.settings().getInt("plinear"));
   Paddles::setDejitterDiff(myOSystem.settings().getInt("dejitter.diff"));
   Paddles::setDejitterBase(myOSystem.settings().getInt("dejitter.base"));
@@ -103,8 +102,7 @@ void EventHandler::initialize()
   Controller::setMouseSensitivity(myOSystem.settings().getInt("msense"));
   PointingDevice::setSensitivity(myOSystem.settings().getInt("tsense"));
   Driving::setSensitivity(myOSystem.settings().getInt("dcsense"));
-  Controller::setAutoFire(myOSystem.settings().getBool("autofire"));
-  Controller::setAutoFireRate(myOSystem.settings().getInt("autofirerate"));
+  Controller::setAutoFireRate(myOSystem.settings().getInt("autofire"));
 
 #ifdef GUI_SUPPORT
   // Set quick select delay when typing characters in listwidgets
@@ -117,10 +115,10 @@ void EventHandler::initialize()
   DialogContainer::setDoubleClickDelay(myOSystem.settings().getInt("mdouble"));
 
   // Input delay
-  DialogContainer::setControllerDelay(myOSystem.settings().getInt("inpDelay"));
+  DialogContainer::setControllerDelay(myOSystem.settings().getInt("ctrldelay"));
 
   // Input rate
-  DialogContainer::setControllerRate(myOSystem.settings().getInt("inpRate"));
+  DialogContainer::setControllerRate(myOSystem.settings().getInt("ctrlrate"));
 #endif
 
   // Integer to string conversions (for HEX) use upper or lower-case
@@ -137,11 +135,9 @@ void EventHandler::reset(EventHandlerState state)
 #endif
   myFryingFlag = false;
 
-  // Reset events almost immediately after starting emulation mode
-  // We wait a little while (0.5s), since 'hold' events may be present,
-  // and we want time for the ROM to process them
-  if(state == EventHandlerState::EMULATION)
-    myOSystem.timer().setTimeout([&ev = myEvent]() { ev.clear(); }, 500);
+  // Any 'hold' events are set after this
+  myClearEventsDelay = 0;
+
   // Toggle 7800 mode
   set7800Mode();
 }
@@ -156,8 +152,10 @@ void EventHandler::addPhysicalJoystick(const PhysicalJoystickPtr& joy)
   setActionMappings(EventMode::kEmulationMode);
   setActionMappings(EventMode::kMenuMode);
 
+#ifdef GUI_SUPPORT
   if(myOverlay)
     myOverlay->handleEvent(Event::UIReload);
+#endif
 #endif
 }
 
@@ -167,8 +165,13 @@ void EventHandler::removePhysicalJoystick(int id)
 #ifdef JOYSTICK_SUPPORT
   myPJoyHandler->remove(id);
 
+  setActionMappings(EventMode::kEmulationMode);
+  setActionMappings(EventMode::kMenuMode);
+
+#ifdef GUI_SUPPORT
   if(myOverlay)
     myOverlay->handleEvent(Event::UIReload);
+#endif
 #endif
 }
 
@@ -177,6 +180,9 @@ void EventHandler::mapStelladaptors(string_view saport)
 {
 #ifdef JOYSTICK_SUPPORT
   myPJoyHandler->mapStelladaptors(saport);
+
+  setActionMappings(EventMode::kEmulationMode);
+  setActionMappings(EventMode::kMenuMode);
 #endif
 }
 
@@ -307,18 +313,31 @@ void EventHandler::enableTextEvents(bool enable)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::handleTextEvent(char text)
+void EventHandler::handleTextEvent(char text, uInt32 windowID)
 {
 #ifdef GUI_SUPPORT
-  // Text events are only used in GUI mode
-  if(myOverlay && myTextEventsEnabled)
+  // Text events are only used in GUI mode, and go to the window they came from
+  if(!myTextEventsEnabled)
+    return;
+  if(DialogContainer* container = containerForWindow(windowID))
+    container->handleTextEvent(text);
+  else if(myOverlay)
     myOverlay->handleTextEvent(text);
 #endif
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::handleMouseMotionEvent(int x, int y, int xrel, int yrel)
+void EventHandler::handleMouseMotionEvent(int x, int y, int xrel, int yrel,
+                                          uInt32 windowID)
 {
+#ifdef GUI_SUPPORT
+  // A secondary window's mouse is its own, even while emulating
+  if(DialogContainer* container = containerForWindow(windowID))
+  {
+    container->handleMouseMotionEvent(x, y);
+    return;
+  }
+#endif
   // Determine which mode we're in, then send the event to the appropriate place
   if(myState == EventHandlerState::EMULATION)
   {
@@ -326,50 +345,149 @@ void EventHandler::handleMouseMotionEvent(int x, int y, int xrel, int yrel)
     {
       myEvent.set(Event::MouseAxisXValue, x); // required for Lightgun controller
       myEvent.set(Event::MouseAxisYValue, y); // required for Lightgun controller
-      myEvent.set(Event::MouseAxisXMove, xrel);
-      myEvent.set(Event::MouseAxisYMove, yrel);
+      // Several motion events can arrive per frame; poll() resets the sums
+      myEvent.set(Event::MouseAxisXMove, myEvent.get(Event::MouseAxisXMove) + xrel);
+      myEvent.set(Event::MouseAxisYMove, myEvent.get(Event::MouseAxisYMove) + yrel);
     }
     mySkipMouseMotion = false;
   }
 #ifdef GUI_SUPPORT
-  else if(myOverlay)
-    myOverlay->handleMouseMotionEvent(x, y);
+  else if(DialogContainer* overlay = overlayForWindow(windowID))
+    overlay->handleMouseMotionEvent(x, y);
 #endif
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void EventHandler::handleMouseButtonEvent(MouseButton b, bool pressed,
-                                          int x, int y)
+                                          int x, int y, uInt32 windowID)
 {
+#ifdef GUI_SUPPORT
+  // A secondary window's mouse is its own, even while emulating
+  if(DialogContainer* container = containerForWindow(windowID))
+  {
+    container->handleMouseButtonEvent(b, pressed, x, y);
+    return;
+  }
+#endif
   // Determine which mode we're in, then send the event to the appropriate place
   if(myState == EventHandlerState::EMULATION)
   {
     switch(b)
     {
       case MouseButton::LEFT:
-        myEvent.set(Event::MouseButtonLeftValue, static_cast<int>(pressed));
+        myEvent.set(Event::MouseButtonLeftValue, I32(pressed));
         break;
       case MouseButton::RIGHT:
-        myEvent.set(Event::MouseButtonRightValue, static_cast<int>(pressed));
+        myEvent.set(Event::MouseButtonRightValue, I32(pressed));
         break;
       default:
         return;
     }
   }
 #ifdef GUI_SUPPORT
-  else if(myOverlay)
-    myOverlay->handleMouseButtonEvent(b, pressed, x, y);
+  else if(DialogContainer* overlay = overlayForWindow(windowID))
+    overlay->handleMouseButtonEvent(b, pressed, x, y);
 #endif
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::handleSystemEvent(SystemEvent e, int, int)
+DialogContainer* EventHandler::overlayForWindow([[maybe_unused]] uInt32 windowID) const
+{
+#ifdef GUI_SUPPORT
+  // Events that originate from a secondary window are routed to its own
+  // container rather than the main overlay
+  if(DialogContainer* container = containerForWindow(windowID))
+    return container;
+#endif
+  return myOverlay;
+}
+
+#ifdef GUI_SUPPORT
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+DialogContainer* EventHandler::containerForWindow(uInt32 windowID) const
+{
+  return myOSystem.hasFrameBuffer()
+    ? myOSystem.frameBuffer().containerForWindowId(windowID) : nullptr;
+}
+#endif
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void EventHandler::handleSystemEvent(SystemEvent e, int data1, int data2,
+                                     int data3)
 {
   switch(e)
   {
-    case SystemEvent::WINDOW_EXPOSED:
     case SystemEvent::WINDOW_RESIZED:
-      // Force full render update
+    {
+      auto& fb = myOSystem.frameBuffer();
+      const auto windowID = U32(data3);
+
+    #ifdef GUI_SUPPORT
+      // A secondary window resizes independently of the primary window
+      // (data3 carries the window ID)
+      if(DialogContainer* container = containerForWindow(windowID))
+      {
+        container->handleWindowResized(data1, data2);
+        break;
+      }
+    #endif
+      // Ignore a resize reported for any window we are not driving
+      if(windowID != fb.primaryWindowId())
+        break;
+
+      // A user-resizable window re-flows and presents here (throttled), so it keeps working
+      // during the Windows/macOS modal resize loop, when the main loop is blocked
+      if(fb.liveResize(data1, data2))
+      {
+      #ifdef GUI_SUPPORT
+        if(myOverlay && myOverlay->applyResize())
+          fb.update(FrameBuffer::UpdateMode::RERENDER);
+      #endif
+      }
+      else
+      {
+        fb.handleResize(data1, data2);
+        // Force full render update
+        fb.update(FrameBuffer::UpdateMode::RERENDER);
+      }
+      break;
+    }
+
+    case SystemEvent::WINDOW_PIXEL_SIZE_CHANGED:
+      // A pixel density change (e.g. moving to a display with a different
+      // scale) needs the window redrawn at the new scale (data1 carries the
+      // window ID); a resize also sends this, but is handled above
+      myOSystem.frameBuffer().handlePixelSizeChanged(U32(data1));
+      break;
+
+    case SystemEvent::WINDOW_MOVED:
+      // Remember where the user put this window (data3 carries the window ID);
+      // the position is read back from the window itself, so a fullscreen or
+      // centered window is correctly skipped
+      myOSystem.frameBuffer().saveWindowPosition(U32(data3));
+      break;
+
+    case SystemEvent::WINDOW_EXPOSED:
+    #ifdef GUI_SUPPORT
+      // A secondary window repaints itself (data1 carries the window ID); just
+      // mark it dirty, leaving the primary window untouched
+      if(DialogContainer* container = containerForWindow(U32(data1)))
+      {
+        container->handleWindowExposed();
+        break;
+      }
+    #endif
+    #ifdef GUI_SUPPORT
+      // Skip the repaint the resize handler already did, but only where the drag blocks
+      // the main loop and our last frame isn't rescaled with the window
+      if(LiveResize::blocksMainLoop() &&
+         !LiveResize::rescalesOurLastFrame())
+      {
+        if(myOverlay && myOverlay->resizeInProgress())
+          break;
+      }
+    #endif
+      // Force full render update of the primary window
       myOSystem.frameBuffer().update(FrameBuffer::UpdateMode::RERENDER);
       break;
 
@@ -382,6 +500,25 @@ void EventHandler::handleSystemEvent(SystemEvent e, int, int)
       if(myOSystem.settings().getBool("autopause") && myState == EventHandlerState::EMULATION
           && myOSystem.launcherLostFocus())
         setState(EventHandlerState::PAUSE);
+      break;
+
+    case SystemEvent::WINDOW_ENTER:
+      myCurrentWindowId = U32(data1);
+    #ifdef GUI_SUPPORT
+      // A secondary window always shows the cursor (see
+      // FrameBuffer::setCursorState()); data1 carries the window ID
+      if(containerForWindow(U32(data1)))
+        myOSystem.frameBuffer().setCursorState();
+    #endif
+      break;
+
+    case SystemEvent::WINDOW_LEAVE:
+      myCurrentWindowId = 0;
+    #ifdef GUI_SUPPORT
+      // We need to switch the cursor to the default state when leaving the window
+      if(containerForWindow(U32(data1)))
+        myOSystem.frameBuffer().setCursorState();
+    #endif
       break;
 
     case SystemEvent::THEME_CHANGED:
@@ -401,6 +538,17 @@ void EventHandler::handleSystemEvent(SystemEvent e, int, int)
 void EventHandler::handleDropfileEvent(string_view file)
 {
   myOSystem.createConsole(FSNode(file));
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void EventHandler::handleWindowCloseEvent([[maybe_unused]] uInt32 windowID) const
+{
+#ifdef GUI_SUPPORT
+  // A close request on a secondary window closes only that window; the main
+  // window's close is left to the normal SDL_EVENT_QUIT path.
+  if(DialogContainer* container = containerForWindow(windowID))
+    container->handleWindowClose();
+#endif
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1581,60 +1729,31 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
 
         case EventHandlerState::EMULATION:
           if(pressed && !repeated)
-          {
-#ifdef GUI_SUPPORT
-            if (myOSystem.settings().getBool("confirmexit"))
-            {
-              StringList msg;
-              const string saveOnExit = myOSystem.settings().getString("saveonexit");
-              const bool activeTM = myOSystem.settings().getBool(
-                myOSystem.settings().getBool("dev.settings") ? "dev.timemachine" : "plr.timemachine");
-
-
-              msg.emplace_back("Do you really want to exit emulation?");
-              if (saveOnExit != "all" || !activeTM)
-              {
-                msg.emplace_back("");
-                msg.emplace_back("You will lose all your progress.");
-              }
-              MessageDialog::setMessage("Exit Emulation", msg, true);
-              enterMenuMode(EventHandlerState::MESSAGEMENU);
-            }
-            else
-#endif
-              exitEmulation(true);
-
-          }
+            confirmExitEmulation();
           return;
 
-#ifdef GUI_SUPPORT
-        case EventHandlerState::MESSAGEMENU:
-          if(pressed && !repeated)
-          {
-            leaveMenuMode();
-            if (MessageDialog::confirmed())
-              exitEmulation(true);
-          }
-          return;
-#endif
         default:
           return;
       }
 
     case Event::ExitGame:
-      exitEmulation(true);
+      if(pressed && !repeated)
+        confirmExitEmulation();
       return;
 
     case Event::Quit:
       if(pressed && !repeated)
       {
-        saveKeyMapping();
-        saveJoyMapping();
-        if (myState != EventHandlerState::LAUNCHER)
-          exitEmulation();
+#ifdef GUI_SUPPORT
+        // Quitting from an active game loses progress just like exiting it,
+        // so honor 'confirmexit' here too; the window-manager close button
+        // also arrives here (as SDL_EVENT_QUIT)
+        if(myState == EventHandlerState::EMULATION ||
+           myState == EventHandlerState::PAUSE)
+          confirmExitEmulation(true);
         else
-          exitLauncher();
-        myOSystem.quit();
+#endif
+          doQuit();
       }
       return;
 
@@ -1809,36 +1928,42 @@ void EventHandler::handleEvent(Event::Type event, Int32 value, bool repeated)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void EventHandler::handleConsoleStartupEvents()
 {
+  // Give the ROM time to process a 'hold' event before releasing it
+  const auto hold = [this](Event::Type event) {
+    handleEvent(event);
+    myClearEventsDelay = CLEAR_EVENTS_FRAMES;
+  };
+
   if(myOSystem.settings().getBool("holdreset"))
-    handleEvent(Event::ConsoleReset);
+    hold(Event::ConsoleReset);
 
   if(myOSystem.settings().getBool("holdselect"))
-    handleEvent(Event::ConsoleSelect);
+    hold(Event::ConsoleSelect);
 
   const string_view holdjoy0 = myOSystem.settings().getString("holdjoy0");
 
   if(BSPF::containsIgnoreCase(holdjoy0, "U"))
-    handleEvent(Event::LeftJoystickUp);
+    hold(Event::LeftJoystickUp);
   if(BSPF::containsIgnoreCase(holdjoy0, "D"))
-    handleEvent(Event::LeftJoystickDown);
+    hold(Event::LeftJoystickDown);
   if(BSPF::containsIgnoreCase(holdjoy0, "L"))
-    handleEvent(Event::LeftJoystickLeft);
+    hold(Event::LeftJoystickLeft);
   if(BSPF::containsIgnoreCase(holdjoy0, "R"))
-    handleEvent(Event::LeftJoystickRight);
+    hold(Event::LeftJoystickRight);
   if(BSPF::containsIgnoreCase(holdjoy0, "F"))
-    handleEvent(Event::LeftJoystickFire);
+    hold(Event::LeftJoystickFire);
 
   const string_view holdjoy1 = myOSystem.settings().getString("holdjoy1");
   if(BSPF::containsIgnoreCase(holdjoy1, "U"))
-    handleEvent(Event::RightJoystickUp);
+    hold(Event::RightJoystickUp);
   if(BSPF::containsIgnoreCase(holdjoy1, "D"))
-    handleEvent(Event::RightJoystickDown);
+    hold(Event::RightJoystickDown);
   if(BSPF::containsIgnoreCase(holdjoy1, "L"))
-    handleEvent(Event::RightJoystickLeft);
+    hold(Event::RightJoystickLeft);
   if(BSPF::containsIgnoreCase(holdjoy1, "R"))
-    handleEvent(Event::RightJoystickRight);
+    hold(Event::RightJoystickRight);
   if(BSPF::containsIgnoreCase(holdjoy1, "F"))
-    handleEvent(Event::RightJoystickFire);
+    hold(Event::RightJoystickFire);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1869,9 +1994,7 @@ bool EventHandler::changeStateByEvent(Event::Type type)
       if(myState == EventHandlerState::EMULATION || myState == EventHandlerState::PAUSE
          || myState == EventHandlerState::TIMEMACHINE || myState == EventHandlerState::PLAYBACK)
         enterMenuMode(EventHandlerState::CMDMENU);
-      else if(myState == EventHandlerState::CMDMENU && !myOSystem.settings().getBool("minimal_ui"))
-        // The extra check for "minimal_ui" allows mapping e.g. right joystick fire
-        //  to open the command dialog and navigate there using that fire button
+      else if(myState == EventHandlerState::CMDMENU)
         leaveMenuMode();
       else
         handled = false;
@@ -1941,6 +2064,15 @@ bool EventHandler::changeStateByEvent(Event::Type type)
   #endif
       break;
 
+    case Event::ToggleMemView:
+  #ifdef DEBUGGER_SUPPORT
+      if(myOSystem.hasConsole() && myOSystem.hasDebugger())
+        myOSystem.debugger().toggleMemViewWindow();
+      else
+        handled = false;
+  #endif
+      break;
+
     default:
       handled = false;
   }
@@ -1999,7 +2131,7 @@ void EventHandler::setComboMap()
   }
 
   // Erase the 'combo' array
-  const auto ERASE_ALL = [&]() {
+  const auto ERASE_ALL = [&] {
     for(int i = 0; i < COMBO_SIZE; ++i)
       for(int j = 0; j < EVENTS_PER_COMBO; ++j)
         myComboTable[i][j] = Event::NoType;
@@ -2014,12 +2146,33 @@ void EventHandler::setComboMap()
     {
       for(const json& combo : mapping)
       {
+        // An unrecognized "combo" value deserializes to Event::NoType (see
+        // jsonDefinitions.hxx's NLOHMANN_JSON_SERIALIZE_ENUM, which never
+        // throws), so a corrupted settings file can drive i far outside
+        // [0, COMBO_SIZE) rather than tripping the catch below
         const int i = combo.at("combo").get<Event::Type>() - Event::Combo1;
+        if(i < 0 || i >= COMBO_SIZE)
+          continue;
+
         int j = 0;
         const json events = combo.at("events");
 
         for(const json& event: events)
-          myComboTable[i][j++] = event;
+        {
+          if(j >= EVENTS_PER_COMBO)
+            break;
+
+          const Event::Type e = event;
+          // The GUI's combo-event-slot list excludes Combo1..Combo16 (see
+          // getComboList()'s "exclude combo events"); a settings file that
+          // names one anyway would make this combo trigger itself, directly
+          // or through another combo, recursing without bound in
+          // handleEvent()
+          if(e >= Event::Combo1 && e <= Event::Combo16)
+            continue;
+
+          myComboTable[i][j++] = e;
+        }
       }
     }
     catch(const json::exception&)
@@ -2101,6 +2254,7 @@ void EventHandler::setPhysicalJoystickPortInDatabase(string_view name,
 {
 #ifdef JOYSTICK_SUPPORT
   myPJoyHandler->setPort(name, port);
+  setActionMappings(EventMode::kEmulationMode);
 #endif
 }
 
@@ -2121,6 +2275,9 @@ bool EventHandler::addJoyMapping(Event::Type event, EventMode mode,
 {
 #ifdef JOYSTICK_SUPPORT
   const bool mapped = myPJoyHandler->addJoyMapping(event, mode, stick, button, axis, adir);
+  // update running emulation mapping too
+  if(mapped)
+    myPJoyHandler->enableEmulationMappings();
   if (mapped && updateMenus)
     setActionMappings(mode);
 
@@ -2137,6 +2294,9 @@ bool EventHandler::addJoyHatMapping(Event::Type event, EventMode mode,
 {
 #ifdef JOYSTICK_SUPPORT
   const bool mapped = myPJoyHandler->addJoyHatMapping(event, mode, stick, button, hat, dir);
+  // update running emulation mapping too
+  if(mapped)
+    myPJoyHandler->enableEmulationMappings();
   if (mapped && updateMenus)
     setActionMappings(mode);
 
@@ -2155,6 +2315,8 @@ void EventHandler::eraseMapping(Event::Type event, EventMode mode)
 #ifdef JOYSTICK_SUPPORT
   // Erase the joystick mapping arrays
   myPJoyHandler->eraseMapping(event, mode);
+  // update running emulation mapping too
+  myPJoyHandler->enableEmulationMappings();
 #endif
 
   setActionMappings(mode);
@@ -2194,6 +2356,29 @@ void EventHandler::saveJoyMapping()
 #ifdef JOYSTICK_SUPPORT
   myPJoyHandler->saveMapping();
 #endif
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void EventHandler::backupMapping()
+{
+  myPKeyHandler->backupMapping();
+#ifdef JOYSTICK_SUPPORT
+  myPJoyHandler->backupMapping();
+#endif
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void EventHandler::restoreMapping()
+{
+  if(!myPKeyHandler->restoreMapping())
+    return;
+
+#ifdef JOYSTICK_SUPPORT
+  myPJoyHandler->restoreMapping();
+#endif
+
+  setActionMappings(EventMode::kEmulationMode);
+  setActionMappings(EventMode::kMenuMode);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -2281,11 +2466,10 @@ StringList EventHandler::getActionList(const Event::EventSet& events,
         l.push_back(item.action);
   };
 
-  switch(mode)
-  {
-    case EventMode::kMenuMode: collectMatchingActions(ourMenuActionList); break;
-    default:                   collectMatchingActions(ourEmulActionList); break;
-  }
+  if(mode == EventMode::kMenuMode)
+    collectMatchingActions(ourMenuActionList);
+  else
+    collectMatchingActions(ourEmulActionList);
   return l;
 }
 
@@ -2494,6 +2678,14 @@ void EventHandler::changeMouseControllerMode(int direction)
     }
     ++i;
   }
+  if(std::cmp_greater_equal(i, MODES.size()))
+  {
+    // 'usemouse' held a value that isn't one of the known modes (e.g. a
+    // hand-edited or corrupted settings file); fall back to the documented
+    // default rather than leaving i one past MSG's last valid index
+    i = 1;  // "analog", matches Settings.cxx's default
+    usemouse = MODES[i];
+  }
   myOSystem.settings().setValue("usemouse", usemouse);
   setMouseControllerMode(usemouse);
   myOSystem.frameBuffer().setCursorState(); // if necessary change grab mouse
@@ -2505,15 +2697,15 @@ void EventHandler::changeMouseControllerMode(int direction)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void EventHandler::changeMouseCursor(int direction)
 {
-  const int cursor = BSPF::clampw(myOSystem.settings().getInt("cursor") + direction, 0, 3);
+  const uInt32 cursor = BSPF::clampw(myOSystem.settings().getInt("cursor") + direction, 0, 3);
 
   myOSystem.settings().setValue("cursor", cursor);
   myOSystem.frameBuffer().setCursorState();
 
   myOSystem.frameBuffer().showTextMessage(
     std::format("Mouse cursor visibility: {}UI, {}Emulation",
-      (cursor & 2) ? "+" : "-",
-      (cursor & 1) ? "+" : "-"));
+      (cursor & 2U) ? "+" : "-",
+      (cursor & 1U) ? "+" : "-"));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -2527,10 +2719,10 @@ void EventHandler::enterMenuMode(EventHandlerState state)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void EventHandler::openDialog(Dialog* dialog)
+void EventHandler::openDialog(unique_ptr<Dialog> dialog)
 {
 #ifdef GUI_SUPPORT
-  myOSystem.overlayMenu().setDialog(dialog);
+  myOSystem.overlayMenu().setDialog(std::move(dialog));
   enterMenuMode(EventHandlerState::OVERLAYMENU);
 #endif
 }
@@ -2547,6 +2739,16 @@ void EventHandler::openBrowserDialog(string_view title, string_view startpath,
   setState(EventHandlerState::OVERLAYMENU);
   myOSystem.sound().pause(true);
   BrowserDialog::show(myOSystem, title, startpath, mode, command, namefilter);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void EventHandler::openMessageBox(string_view title, string_view text,
+                                  const std::function<void(bool ok)>& callback,
+                                  string_view okText, string_view cancelText)
+{
+  openDialog(GUI::MessageBox::create(
+    myOSystem, myOSystem.overlayMenu(), myOSystem.frameBuffer().font(), text,
+    callback, okText, cancelText, title));
 }
 #endif
 
@@ -2638,6 +2840,9 @@ void EventHandler::enterPlayBackMode()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void EventHandler::setState(EventHandlerState state)
 {
+  // If the input settings are still open, this is the same as cancelling them
+  restoreMapping();
+
   myState = state;
 
   // Normally, the usage of modifier keys is determined by 'modcombo'
@@ -2666,7 +2871,6 @@ void EventHandler::setState(EventHandlerState state)
     case EventHandlerState::OPTIONSMENU:
     case EventHandlerState::CMDMENU:
     case EventHandlerState::HIGHSCORESMENU:
-    case EventHandlerState::MESSAGEMENU:
     case EventHandlerState::PLUSROMSMENU:
     case EventHandlerState::OVERLAYMENU:
       myOverlay = &myOSystem.overlayMenu();
@@ -2711,6 +2915,9 @@ void EventHandler::setState(EventHandlerState state)
   // Erase any previously set events, since a state change implies
   // that old events are now invalid
   myEvent.clear();
+#ifdef JOYSTICK_SUPPORT
+  myPJoyHandler->clearEvents();
+#endif
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -2748,6 +2955,57 @@ void EventHandler::exitEmulation(bool checkLauncher)
   }
 }
 
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void EventHandler::confirmExitEmulation(bool quitApp)
+{
+#ifdef GUI_SUPPORT
+  if(myOSystem.settings().getBool("confirmexit"))
+  {
+    const string saveOnExit = myOSystem.settings().getString("saveonexit");
+    const bool activeTM = myOSystem.settings().getBool(
+      myOSystem.settings().getBool("dev.settings") ? "dev.timemachine" : "plr.timemachine");
+
+    string msg = quitApp ? "Do you really want to quit Stella?"
+                         : "Do you really want to exit emulation?";
+    if(saveOnExit != "all" || !activeTM)
+      msg += "\n\nYou will lose all your progress.";
+
+    openMessageBox(quitApp ? "Quit Stella" : "Exit Emulation", msg,
+      [this, quitApp](bool ok)
+      {
+        if(ok)
+        {
+          if(quitApp)
+            doQuit();
+          else
+            exitEmulation(true);
+        }
+      }, "Yes", "No");
+  }
+  else
+#endif
+  {
+    if(quitApp)
+      doQuit();
+    else
+      exitEmulation(true);
+  }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void EventHandler::doQuit()
+{
+  // Don't save changes when the input settings are still open
+  restoreMapping();
+  saveKeyMapping();
+  saveJoyMapping();
+  if(myState != EventHandlerState::LAUNCHER)
+    exitEmulation();
+  else
+    exitLauncher();
+  myOSystem.quit();
+}
+
 #ifdef __clang__
   #pragma clang diagnostic ignored "-Wmissing-field-initializers"
 #elif defined(__GNUC__) || defined(__GNUG__)
@@ -2774,6 +3032,7 @@ EventHandler::EmulActionList EventHandler::ourEmulActionList = { {
   { Event::IncreaseSpeed,           "Increase emulation speed"              },
   { Event::ToggleTurbo,             "Toggle 'Turbo' mode"                   },
   { Event::DebuggerMode,            "Toggle Debugger mode"                  },
+  { Event::ToggleMemView,           "Toggle memory view"                    },
 
   { Event::ConsoleSelect,           "Select"                                },
   { Event::ConsoleReset,            "Reset"                                 },
@@ -2814,16 +3073,16 @@ EventHandler::EmulActionList EventHandler::ourEmulActionList = { {
   { Event::LeftJoystickLeft,        "Left Joystick Left"                    },
   { Event::LeftJoystickRight,       "Left Joystick Right"                   },
   { Event::LeftJoystickFire,        "Left Joystick Fire"                    },
-  { Event::LeftJoystickFire5,       "Left Top Booster Button, Button 'C'"   },
-  { Event::LeftJoystickFire9,       "Left Handle Grip Trigger, Button '3'"  },
+  { Event::LeftJoystickFire9,       "Left Top Booster Button, Button 'C'"   },
+  { Event::LeftJoystickFire5,       "Left Handle Grip Trigger, Button '3'"  },
 
   { Event::RightJoystickUp,         "Right Joystick Up"                     },
   { Event::RightJoystickDown,       "Right Joystick Down"                   },
   { Event::RightJoystickLeft,       "Right Joystick Left"                   },
   { Event::RightJoystickRight,      "Right Joystick Right"                  },
   { Event::RightJoystickFire,       "Right Joystick Fire"                   },
-  { Event::RightJoystickFire5,      "Right Top Booster Button, Button 'C'"  },
-  { Event::RightJoystickFire9,      "Right Handle Grip Trigger, Button '3'" },
+  { Event::RightJoystickFire9,      "Right Top Booster Button, Button 'C'"  },
+  { Event::RightJoystickFire5,      "Right Handle Grip Trigger, Button '3'" },
 
   { Event::QTJoystickThreeUp,       "QuadTari Joystick 3 Up"                },
   { Event::QTJoystickThreeDown,     "QuadTari Joystick 3 Down"              },
@@ -2959,10 +3218,10 @@ EventHandler::EmulActionList EventHandler::ourEmulActionList = { {
   { Event::VolumeIncrease,          "Increase volume"                       },
 
   // Devices & Ports:
-  { Event::DecreaseDeadzone,        "Decrease digital dead zone"            },
-  { Event::IncreaseDeadzone,        "Increase digital dead zone"            },
-  { Event::DecAnalogDeadzone,       "Decrease analog dead zone"             },
-  { Event::IncAnalogDeadzone,       "Increase analog dead zone"             },
+  { Event::DecreaseDeadzone,        "Decrease joystick dead zone"           },
+  { Event::IncreaseDeadzone,        "Increase joystick dead zone"           },
+  { Event::DecAnalogDeadzone,       "Decrease paddle/driving dead zone"     },
+  { Event::IncAnalogDeadzone,       "Increase paddle/driving dead zone"     },
   { Event::DecAnalogSense,          "Decrease analog paddle sensitivity"    },
   { Event::IncAnalogSense,          "Increase analog paddle sensitivity"    },
   { Event::DecAnalogLinear,         "Decrease analog paddle linearity"      },
@@ -3159,9 +3418,9 @@ const Event::EventSet EventHandler::ConsoleEvents = {
 // NOLINTNEXTLINE(bugprone-throwing-static-initialization)
 const Event::EventSet EventHandler::JoystickEvents = {
   Event::LeftJoystickUp, Event::LeftJoystickDown, Event::LeftJoystickLeft, Event::LeftJoystickRight,
-  Event::LeftJoystickFire, Event::LeftJoystickFire5, Event::LeftJoystickFire9,
+  Event::LeftJoystickFire, Event::LeftJoystickFire9, Event::LeftJoystickFire5,
   Event::RightJoystickUp, Event::RightJoystickDown, Event::RightJoystickLeft, Event::RightJoystickRight,
-  Event::RightJoystickFire, Event::RightJoystickFire5, Event::RightJoystickFire9,
+  Event::RightJoystickFire, Event::RightJoystickFire9, Event::RightJoystickFire5,
   Event::QTJoystickThreeUp, Event::QTJoystickThreeDown, Event::QTJoystickThreeLeft, Event::QTJoystickThreeRight,
   Event::QTJoystickThreeFire,
   Event::QTJoystickFourUp, Event::QTJoystickFourDown, Event::QTJoystickFourLeft, Event::QTJoystickFourRight,
@@ -3244,7 +3503,7 @@ const Event::EventSet EventHandler::ComboEvents = {
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 // NOLINTNEXTLINE(bugprone-throwing-static-initialization)
 const Event::EventSet EventHandler::DebugEvents = {
-  Event::DebuggerMode, Event::ToggleDeveloperSet,
+  Event::DebuggerMode, Event::ToggleMemView, Event::ToggleDeveloperSet,
   Event::ToggleFrameStats,
   Event::ToggleP0Collision, Event::ToggleP0Bit, Event::ToggleP1Collision, Event::ToggleP1Bit,
   Event::ToggleM0Collision, Event::ToggleM0Bit, Event::ToggleM1Collision, Event::ToggleM1Bit,

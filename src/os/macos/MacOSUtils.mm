@@ -15,7 +15,7 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#import <Foundation/Foundation.h>
+#import <Cocoa/Cocoa.h>
 
 #include "MacOSUtils.hxx"
 
@@ -50,6 +50,19 @@ std::string desktopPath()
     }
   }
   return {};
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void disableNativeFullscreen(void* nsWindow)
+{
+  if(nsWindow == nullptr)
+    return;
+
+  NSWindow* window = (__bridge NSWindow*)nsWindow;
+  NSWindowCollectionBehavior behavior = window.collectionBehavior;
+  behavior &= ~(NSWindowCollectionBehaviorFullScreenPrimary |
+                NSWindowCollectionBehaviorFullScreenAuxiliary);
+  window.collectionBehavior = behavior | NSWindowCollectionBehaviorFullScreenNone;
 }
 
 }  // namespace MacOSUtils

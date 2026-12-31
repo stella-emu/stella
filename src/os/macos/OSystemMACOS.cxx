@@ -23,6 +23,24 @@
 #include "MacOSUtils.hxx"
 #include "OSystemMACOS.hxx"
 
+namespace {
+  // Full path of the executable with links resolved, or empty on failure
+  string executablePath()
+  {
+    uint32_t len = 0;
+    _NSGetExecutablePath(nullptr, &len);
+
+    string filename(len, '\0');
+    if(_NSGetExecutablePath(filename.data(), &len) != 0)
+      return {};
+    filename.resize(std::strlen(filename.c_str()));
+
+    char resolved[PATH_MAX];
+    return realpath(filename.c_str(), resolved) != nullptr
+        ? string{resolved} : string{};
+  }
+}  // namespace
+
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void OSystemMACOS::getBaseDirectories(string& basedir, string& homedir,
                                       bool useappdir, string_view usedir)
@@ -37,24 +55,22 @@ void OSystemMACOS::getBaseDirectories(string& basedir, string& homedir,
 
   if(useappdir)
   {
-    uint32_t len = 0;
-    _NSGetExecutablePath(nullptr, &len);
-
-    string filename(len, '\0');
-    if(_NSGetExecutablePath(filename.data(), &len) == 0)
+    if(const string exepath = executablePath(); !exepath.empty())
     {
-      filename.resize(std::strlen(filename.c_str()));
-
-      char resolved[PATH_MAX];
-      if(realpath(filename.c_str(), resolved) != nullptr)
-      {
-        const FSNode appdir(resolved);
-        const FSNode parent = appdir.getParent();
-        if(parent.isDirectory())
-          basedir = parent.getPath();
-      }
+      const FSNode parent = FSNode(exepath).getParent();
+      if(parent.isDirectory())
+        basedir = parent.getPath();
     }
   }
   else if(!usedir.empty())
     basedir = FSNode(usedir).getPath();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+StringList OSystemMACOS::getDocsDirectories() const
+{
+  // Xcode copies the manual into the bundle: Contents/MacOS/../Resources/docs
+  if(const string exepath = executablePath(); !exepath.empty())
+    return { FSNode(exepath).getParent().getParent().getPath() + "Resources/docs/" };
+  return {};
 }

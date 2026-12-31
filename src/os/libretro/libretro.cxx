@@ -54,7 +54,7 @@ void post_message(const char* msg, retro_log_level level, unsigned duration_ms =
   {
     const retro_message_ext ext = {
       msg, duration_ms,
-      level == RETRO_LOG_ERROR ? 3u : 1u,
+      level == RETRO_LOG_ERROR ? 3U : 1U,
       level, RETRO_MESSAGE_TARGET_ALL, RETRO_MESSAGE_TYPE_NOTIFICATION, -1
     };
     environ_cb(RETRO_ENVIRONMENT_SET_MESSAGE_EXT, (void*)&ext);
@@ -425,10 +425,10 @@ void update_input()
 
     case Joy2BPlus:
     case BoosterGrip:
-      MASK_EVENT(Event::LeftJoystickFire9, pad, RETRO_DEVICE_ID_JOYPAD_Y);
+      MASK_EVENT(Event::LeftJoystickFire5, pad, RETRO_DEVICE_ID_JOYPAD_Y);
       [[fallthrough]];
     case Genesis:
-      MASK_EVENT(Event::LeftJoystickFire5, pad, RETRO_DEVICE_ID_JOYPAD_A);
+      MASK_EVENT(Event::LeftJoystickFire9, pad, RETRO_DEVICE_ID_JOYPAD_A);
       [[fallthrough]];
     case Joystick:
     default:
@@ -546,10 +546,10 @@ void update_input()
 
     case Joy2BPlus:
     case BoosterGrip:
-      MASK_EVENT(Event::RightJoystickFire9, pad, RETRO_DEVICE_ID_JOYPAD_Y);
+      MASK_EVENT(Event::RightJoystickFire5, pad, RETRO_DEVICE_ID_JOYPAD_Y);
       [[fallthrough]];
     case Genesis:
-      MASK_EVENT(Event::RightJoystickFire5, pad, RETRO_DEVICE_ID_JOYPAD_A);
+      MASK_EVENT(Event::RightJoystickFire9, pad, RETRO_DEVICE_ID_JOYPAD_A);
       [[fallthrough]];
     case Joystick:
     default:
@@ -646,7 +646,7 @@ static void update_variables(bool init = false)
 
   RETRO_GET("stella_ntsc_aspect")
   {
-    uInt32 value = strcmp(var.value, "par") ? static_cast<uInt32>(atoi(var.value)) : 0;
+    uInt32 value = strcmp(var.value, "par") ? U32(atoi(var.value)) : 0;
 
     if(stella_settings.video_aspect_ntsc != value)
     {
@@ -657,7 +657,7 @@ static void update_variables(bool init = false)
 
   RETRO_GET("stella_pal_aspect")
   {
-    uInt32 value = strcmp(var.value, "par") ? static_cast<uInt32>(atoi(var.value)) : 0;
+    uInt32 value = strcmp(var.value, "par") ? U32(atoi(var.value)) : 0;
 
     if(stella_settings.video_aspect_pal != value)
     {
@@ -873,6 +873,18 @@ static void update_variables(bool init = false)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+static void plug_controller(unsigned port)
+{
+  const Controller::Jack jack = port == 0 ? Controller::Jack::Left
+                                          : Controller::Jack::Right;
+  input_type[port] = stella.setController(jack, input_override[port]);
+
+  // A rebuilt Paddles controller takes the core's default analog sensitivity
+  stella.setPaddleJoypadSensitivity(stella_settings.paddle_joypad_sensitivity);
+  stella.setPaddleAnalogSensitivity(stella_settings.paddle_analog_sensitivity);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 static bool reset_system()
 {
   // clean restart
@@ -891,14 +903,9 @@ static bool reset_system()
   const retro_memory_map mem_map = { &mem_desc, 1 };
   environ_cb(RETRO_ENVIRONMENT_SET_MEMORY_MAPS, (void*)&mem_map);
 
-  // get auto-detect controllers, then apply any user override
-  input_type[0] = stella.getLeftControllerType();
-  input_type[1] = stella.getRightControllerType();
-  if(input_override[0] != Controller::Type::Unknown) input_type[0] = input_override[0];
-  if(input_override[1] != Controller::Type::Unknown) input_type[1] = input_override[1];
-
-  stella.setPaddleJoypadSensitivity(stella_settings.paddle_joypad_sensitivity);
-  stella.setPaddleAnalogSensitivity(stella_settings.paddle_analog_sensitivity);
+  // plug in any user override, and read back the controllers in use
+  plug_controller(0);
+  plug_controller(1);
 
   system_reset = false;
 
@@ -976,12 +983,7 @@ void retro_set_controller_port_device(unsigned port, unsigned device)
   input_override[port] = device_to_type(device);
 
   if(stella.isSystemReady())
-  {
-    const auto autoType = (port == 0) ? stella.getLeftControllerType()
-                                      : stella.getRightControllerType();
-    input_type[port] = (input_override[port] != Controller::Type::Unknown)
-                       ? input_override[port] : autoType;
-  }
+    plug_controller(port);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1032,6 +1034,7 @@ void retro_set_environment(retro_environment_t cb)
       {
         { "standard", NULL },
         { "z26", NULL },
+        { "josho", NULL },
         { "user", NULL },
         { "custom", NULL },
         { NULL, NULL },
@@ -1639,7 +1642,7 @@ void retro_set_environment(retro_environment_t cb)
   static struct retro_variable variables[] = {
     // Adding more variables and rearranging them is safe.
     { "stella_console", "Console display; auto|ntsc|pal|secam|ntsc50|pal60|secam60" },
-    { "stella_palette", "Palette colors; standard|z26|user|custom" },
+    { "stella_palette", "Palette colors; standard|z26|josho|user|custom" },
     { "stella_filter", "TV effects; disabled|composite|s-video|rgb|badly adjusted" },
     { "stella_crop_hoverscan", "Crop horizontal overscan; disabled|enabled" },
     { "stella_crop_voverscan", "Crop vertical overscan; 0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24" },

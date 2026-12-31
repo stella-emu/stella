@@ -18,7 +18,6 @@
 #ifndef CARTRIDGE_HXX
 #define CARTRIDGE_HXX
 
-class Properties;
 class FSNode;
 class CartDebugWidget;
 class CartRamWidget;
@@ -26,6 +25,8 @@ class GuiObject;
 class Settings;
 
 #include <functional>
+#include <map>
+#include <optional>
 
 #include "bspf.hxx"
 #include "Device.hxx"
@@ -34,6 +35,18 @@ class Settings;
     class Font;
   }  // namespace GUI
 #endif
+
+namespace Common
+{
+  struct RwAddress {
+    RwAddress() : valid{false}, read{0}, write{0} { };
+    RwAddress(bool v, uInt32 a) : valid{v}, read{a}, write{a} { }
+    RwAddress(bool v, uInt32 r, uInt32 w) : valid{v}, read{r}, write{w} { }
+    bool valid;
+    uInt32 read;
+    uInt32 write;
+  };
+} // namespace Common
 
 /**
   A cartridge is a device which contains the machine code for a
@@ -47,6 +60,7 @@ class Cartridge : public Device
 {
   public:
     using StartBankFromPropsFunc = std::function<int()>;
+    using DisplayFormatFunc = std::function<string()>;
 
     /**
       Callback type for general cart messages
@@ -54,7 +68,51 @@ class Cartridge : public Device
     using messageCallback = std::function<void(const string&)>;
 
     // Maximum size of a ROM cart that Stella can support
-    static constexpr size_t maxSize() { return 512_KB; }
+    static constexpr size_t maxSize() { return 1024_KB; }
+
+    /**
+      Scope types for querying ROM image data
+    */
+    enum class ImageScope : Int8
+    {
+      NONE = -1,
+      FULL = 0,
+      PROGRAM,
+      DISPLAY_DATA
+    };
+
+    /**
+      What can be seen in a part of the cart's address space: the image,
+      RAM, or something else (registers, or generated data)
+    */
+    enum class WindowSource : uInt8
+    {
+      PROGRAM,
+      RAM,
+      OTHER
+    };
+
+    /**
+      A part of the address space where the cart currently shows a contiguous
+      piece of one source.  The offset is relative to getImage(PROGRAM) or
+      getRAM(), and unused for OTHER.  The two ports of cart RAM are separate
+      windows with the same offset.
+    */
+    struct AddressWindow
+    {
+      uInt16 start{0};
+      uInt16 size{0};
+      WindowSource source{WindowSource::OTHER};
+      uInt32 offset{0};
+      bool read{true};
+      bool write{true};
+
+      // The source's offset for an address (or mirror) inside this window
+      uInt32 offsetAt(uInt16 address) const {
+        return offset + ((U32(address) - start) & 0x0FFFU);
+      }
+    };
+    using AddressWindows = vector<AddressWindow>;
 
   public:
     /**
@@ -65,13 +123,6 @@ class Cartridge : public Device
     */
     Cartridge(const Settings& settings, string_view md5);
     ~Cartridge() override = default;
-
-    /**
-     * @brief Set the game properties container
-     *
-     * @param props   game properties container
-     */
-    void setProperties(const Properties* props);
 
     /**
       Set/query some information about this cartridge.
@@ -87,15 +138,6 @@ class Cartridge : public Device
       @param out  The output file to save the image
     */
     bool saveROM(const FSNode& out) const;
-
-    /**
-      Lock/unlock bankswitching and other hotspot capabilities. The debugger
-      will lock the hotspots before querying the cart state, otherwise reading
-      values could inadvertantly cause e.g. a bankswitch to occur.
-    */
-    void lockHotspots()   { myHotspotsLocked = true;  }
-    void unlockHotspots() { myHotspotsLocked = false; }
-    bool hotspotsLocked() const { return myHotspotsLocked; }
 
     void enableRandomHotspots(bool enable) { myRandomHotspots = enable; }
 
@@ -114,13 +156,19 @@ class Cartridge : public Device
     virtual bool supportsSaveDisassembly() const { return false; }
 
     /**
+      Whether running the first frames after reset reveals the ROM's display
+      format.  Carts whose early frames show something else return false.
+    */
+    virtual bool canAutodetectFormat() const { return true; }
+
+    /**
       Get the default startup bank for a cart.  This is the bank where
       the system will look at address 0xFFFC to determine where to
       start running code.
 
       @return  The startup bank
     */
-    uInt16 startBank() const { return myStartBank; }
+    virtual uInt16 startBank() const { return myStartBank; }
 
     /**
       Set the function to use when we want to query the 'Cartridge.StartBank'
@@ -128,6 +176,15 @@ class Cartridge : public Device
     */
     void setStartBankFromPropsFunc(const StartBankFromPropsFunc& func) {
       myStartBankFromPropsFunc = func;
+    }
+
+    /**
+      Set the function to use when we want to query the display format the
+      console is running in (filename, signature and autodetection already
+      applied, so never 'AUTO' once the console is fully created).
+    */
+    void setDisplayFormatFunc(const DisplayFormatFunc& func) {
+      myDisplayFormatFunc = func;
     }
 
     /**
@@ -218,13 +275,171 @@ class Cartridge : public Device
     string getAccessCounters() const override;
 
     /**
-      Determine the bank's origin
+      Increase the given address's access counter.  Only called for
+      addresses on pages the cart has claimed without counters; accesses
+      to claimed TIA and RIOT pages are passed on to those devices.
+
+      @param address The address to modify
+      @param flag    One flag indicating the kind of access (e.g. CODE, DATA, WRITE)
+    */
+    void increaseAccessCounter(uInt16 address, AccessType flag = NONE) override;
+
+    /**
+      Get the start address of a bank, in the mirror it is mostly used in.
+      Without a PC, this is where the bank is mapped or the only place where it
+      can be; if there are several, the first possible one is used.
 
       @param bank  The bank to query
-      @param PC    The current PC
-      @return  The origin of the bank
+      @param PC    An address in the bank (optional)
+      @return  The start address of the bank
     */
-    virtual uInt16 bankOrigin(uInt16 bank, uInt16 PC = 0) const;
+    uInt16 bankAddress(uInt16 bank, uInt16 PC = 0) const;
+
+    /**
+      Query the access flags recorded for a ROM bank, which doesn't have to
+      be mapped.
+
+      @param bank    The bank to query
+      @param offset  The offset within the bank
+      @return  The access flags, or NONE if there is no such address
+    */
+    Device::AccessType getBankAccessFlags(uInt16 bank, uInt16 offset) const;
+
+    /**
+      Query how often a byte of a ROM bank was read (as code or data).  The
+      bank doesn't have to be mapped.
+
+      @param bank    The bank to query
+      @param offset  The offset within the bank
+      @return  The number of reads, or 0 if there is no such address
+    */
+    virtual Device::AccessCounter getBankAccessCounter(uInt16 bank, uInt16 offset) const;
+
+    /**
+      Get back the code read (program counter) access counters for a specific ROM scope
+
+      @param scope  Determines which part of the ROM image is meant
+      @return Pointer to the buffer holding the counters for each address of the ROM's scope
+    */
+    virtual Device::AccessCounter* getRomCodePeekCounter(ImageScope scope = ImageScope::FULL) const;
+
+    /**
+      Get back the data read access counters for a specific ROM scope
+
+      @param scope  Determines which part of the ROM image is meant
+      @return Pointer to the buffer holding the counters for each address of the ROM's scope
+    */
+    virtual Device::AccessCounter* getRomDataPeekCounter(ImageScope scope = ImageScope::FULL) const;
+
+    /**
+      Get back the data write access counters for a specific ROM scope (shouldn't be too many)
+
+      @param scope  Determines which part of the ROM image is meant
+      @return Pointer to the buffer holding the counters for each address of the ROM's scope
+    */
+    virtual Device::AccessCounter* getRomPokeCounter(ImageScope scope = ImageScope::FULL) const;
+
+    /**
+      Get the size of each access counter buffers for a specific ROM scope which will be retrieved by
+      getRomCodePeekCounter(), getRomDataPeekCounter() and getRomPokeCounter()
+
+      @param scope  Determines which part of the ROM image is meant
+      @return Size in Device::AccessCounter values
+    */
+    virtual uInt32 getRomCounterSize(ImageScope scope = ImageScope::FULL) const;
+
+    /**
+      Get the offset position of the ROM access counters for a scope in relation to the data
+      you get when calling getImage() for that scope
+
+      @param scope  Determines which part of the ROM image is meant
+      @return Offset in bytes
+    */
+    virtual uInt32 getRomCounterOffset(ImageScope scope = ImageScope::FULL) const;
+
+    /**
+      Returns the internal offset position where a specific ImageScope part start at
+      within the full myImage range.
+
+      @param  ImageScope identifier which part is meant (defaults to ImageScope::FULL)
+      @return  The offset in bytes
+    */
+    uInt32 getRomScopeOffset(ImageScope scope = ImageScope::FULL) const;
+
+    /**
+      Get back the full access counters for cartridge RAM code reads
+      (reads of the program counter)
+
+      @return Pointer to the buffer holding the counters for each address of the RAM
+    */
+    virtual Device::AccessCounter* getRamCodePeekCounter() const;
+
+    /**
+      Get back the full access counters for cartridge RAM data reads
+
+      @return Pointer to the buffer holding the counters for each address of the RAM
+    */
+    virtual Device::AccessCounter* getRamDataPeekCounter() const;
+
+    /**
+      Get back the full access counters for data writes on the cartridge RAM
+
+      @return Pointer to the buffer holding the counters for each address of the RAM
+    */
+    virtual Device::AccessCounter* getRamPokeCounter() const;
+
+    /**
+      Get the size of each access counter buffers which will be retrieved by
+      getRamCodePeekCounter(), getRamDataPeekCounter() and getRamPokeCounter()
+
+      @return Size in Device::AccessCounter values
+    */
+    virtual uInt32 getRamCounterSize() const;
+
+    /**
+      Get the offset position of the cartridge RAM access counters within the getRAM()
+      data range. This will probably always be 0.
+
+      @return Offset in bytes
+    */
+    static constexpr uInt32 getRamCounterOffset() { return 0; }
+
+    /**
+      Get the address of a byte of the image or RAM, in the mirror used by the
+      program.  A byte mapped more than once has its highest address.  If it
+      isn't mapped, the address is only valid when there is just one possible.
+
+      @param source  Either PROGRAM or RAM
+      @param offset  The offset within the source
+      @return  The read/write addresses and a flag if valid
+    */
+    Common::RwAddress addressOf(WindowSource source, uInt32 offset) const;
+
+    /**
+      Get the address (without mirrors) of a byte which isn't mapped currently.
+
+      @param source  Either PROGRAM or RAM
+      @param offset  The offset within the source
+      @return  The read/write addresses; not valid if there are none or several
+    */
+    virtual Common::RwAddress unmappedAddress(WindowSource source, uInt32 offset) const;
+
+    /**
+      Query whether a ROM bank with several possible addresses can be mapped
+      into a segment.  See unmappedAddress() for banks with only one.
+
+      @param bank     The bank to query
+      @param segment  The segment to query
+      @return  True, if the bank can be used in that segment
+    */
+    virtual bool canMapBank(uInt16 bank, uInt16 segment) const { return true; }
+
+    /**
+      Get cartridge RAM contents for direct external access
+
+      @return  Mutable span over RAM array.
+    */
+    virtual ByteSpan getRAM() { return {}; }
   #endif
 
   public:
@@ -264,13 +479,6 @@ class Cartridge : public Device
     virtual uInt16 getBank(uInt16 address = 0) const { return 0; }
 
     /**
-      Get the current bank for a bank segment.
-
-      @param segment  The segment to get the bank for
-    */
-    virtual uInt16 getSegmentBank(uInt16 segment = 0) const { return getBank(); }
-
-    /**
       Query the number of ROM 'banks' supported by the cartridge.  Note that
       this information is cart-specific, where each cart basically defines
       what a 'bank' is.
@@ -291,6 +499,12 @@ class Cartridge : public Device
       what a 'bank' is.
     */
     virtual uInt16 ramBankCount() const { return 0; }
+
+    /**
+      Query the number of banks getBank() can report.  The RAM banks are
+      enumerated after the ROM ones.
+    */
+    virtual uInt16 bankCount() const { return romBankCount() + ramBankCount(); }
 
     /**
       Query whether the current PC allows code execution.
@@ -322,11 +536,51 @@ class Cartridge : public Device
     virtual bool patch(uInt16 address, uInt8 value) = 0;
 
     /**
-      Access the internal ROM image for this cartridge.
+      Access a specific scope of the internal ROM image for this cartridge
+      (defaults to ImageScope::FULL for full ROM).  The full ROM must be what
+      was in the ROM file (padded if necessary), so without areas which are
+      only RAM.
 
+      @param scope    Selects the image part (or FULL) to be returned
       @return  A const span of the internal ROM image data
     */
-    virtual ByteSpan getImage() const = 0;
+    virtual ByteSpan getImage(ImageScope scope = ImageScope::FULL) const;
+
+    /**
+      Set the ROM file the image was created from.  Only needed if the file and
+      the image can have different sizes (e.g. multicarts, incomplete dumps).
+
+      @param file    The complete ROM file
+      @param offset  The position of the image in the file
+    */
+    void setFile(ByteSpan file, size_t offset = 0);
+
+    /**
+      Get the complete ROM file, including all changes made to the image.
+    */
+    ByteArray getFile() const;
+
+    /**
+      Get the position of the image in the ROM file.
+    */
+    size_t getFileOffset() const { return myFileOffset; }
+
+    /**
+      Get what is currently mapped into the cart's address space.  Must not be
+      called before the cart is installed.  Single hotspots which return other
+      data are ignored.
+
+      @return  The windows, sorted by address, without gaps or overlaps
+    */
+    virtual AddressWindows addressWindows() const;
+
+    /**
+      Find the window an address belongs to.
+
+      @param address  The address (or a mirror) to query
+      @return  The window, or nullopt if the address is outside of the cart
+    */
+    std::optional<AddressWindow> findWindow(uInt16 address) const;
 
     /**
       Get a descriptor for the cart name.
@@ -362,22 +616,19 @@ class Cartridge : public Device
       This can be used when the debugWidget runs out of space.
     */
     virtual CartDebugWidget* infoWidget(GuiObject* boss, const GUI::Font& lfont,
-                                        const GUI::Font& nfont, int x, int y, int w, int h)
+                                        const GUI::Font& nfont)
     {
       return nullptr;
     }
 
     /**
       Get debugger widget responsible for accessing the inner workings
-      of the cart.  This will need to be overridden and implemented by
-      each specific cart type, since the bankswitching/inner workings
-      of each cart type can be very different from each other.
+      of the cart.  This must be overridden and implemented by each specific
+      cart type, since the bankswitching/inner workings of each cart type can
+      be very different from each other.
     */
     virtual CartDebugWidget* debugWidget(GuiObject* boss, const GUI::Font& lfont,
-                                         const GUI::Font& nfont, int x, int y, int w, int h)
-    {
-      return nullptr;
-    }
+                                         const GUI::Font& nfont) = 0;
   #endif
 
   protected:
@@ -455,22 +706,48 @@ class Cartridge : public Device
     // Settings class for the application
     const Settings& mySettings;
 
+    // Look up table for separate image scopes (if any)
+    std::map<ImageScope, ByteSpan> myImageScopes;
+
+    // The position of the image in the ROM file, for types which skip a header
+    size_t myFileOffset{0};
+
     // Indicates if the bank has changed somehow (a bankswitch has occurred)
     bool myBankChanged{true};
 
     // The array containing information about every byte of ROM indicating
     // whether it is used as code, data, graphics etc.
-    std::unique_ptr<Device::AccessFlags[]> myRomAccessBase;
+    std::unique_ptr<Device::AccessType[]> myRomAccessBase;
 
-    // The array containing information about every byte of ROM indicating
+    // The arrays containing information about every byte of ROM indicating
     // how often it is accessed.
-    std::unique_ptr<Device::AccessCounter[]> myRomAccessCounter;
+    std::unique_ptr<Device::AccessCounter[]> myRomCodePeekCounter;
+    std::unique_ptr<Device::AccessCounter[]> myRomDataPeekCounter;
+    std::unique_ptr<Device::AccessCounter[]> myRomPokeCounter;
 
     // Contains address of illegal RAM write access or 0
     uInt16 myRamWriteAccess{0};
 
     // Total size of ROM access area (might include RAM too)
     uInt32 myAccessSize{0};
+
+  #ifdef DEBUGGER_SUPPORT
+    // Sizes of access counter data sets for specific ImageScopes
+    std::map<ImageScope, uInt32> myRomAccessSizes;
+    // Offsets for access counter data sets for specific ImageScopes,
+    // relative to the start of the corresponding ROM image part
+    // retrieved by getImage(scope)
+    std::map<ImageScope, uInt32> myRomAccessOffsets;
+    // Internal offsets to use for handing out ROM image parts by
+    // getImage(scope) relative to the full myImage (getImage(FULL))
+    std::map<ImageScope, uInt32> myRomOffsets;
+
+    // Size of RAM access counters delivered by getRam***Counter()
+    uInt32 myRamAccessSize{0};
+    // Offset of RAM access counters delivered by getRam***Counter()
+    uInt32 myRamPeekAccessOffset{0};
+    uInt32 myRamPokeAccessOffset{0};
+  #endif
 
     // Callback to output messages
     messageCallback myMsgCallback{nullptr};
@@ -481,22 +758,35 @@ class Cartridge : public Device
     // If myRandomHotspots is true, peeks to hotspots return semi-random values.
     bool myRandomHotspots{false};
 
-    // Game properties. Set after construction when Console is created
-    const Properties* myProperties{nullptr};
+    // Used when we want the display format the console is running in
+    DisplayFormatFunc myDisplayFormatFunc{[] { return string{"NTSC"}; }};
+
+  private:
+  #ifdef DEBUGGER_SUPPORT
+    /**
+      Get the mirror a bank is mostly used in.
+
+      @param bank  The bank to query, RAM banks included
+      @param PC    An address in the bank, which counts as one access (optional)
+      @return  The highest 3 address bits
+    */
+    uInt16 bankMirror(uInt16 bank, uInt16 PC = 0) const;
+  #endif
 
   private:
     // The startup bank to use (where to look for the reset vector address)
     uInt16 myStartBank{0};
-
-    // If myHotspotsLocked is true, ignore attempts at bankswitching. This is used
-    // by the debugger, when disassembling/dumping ROM.
-    bool myHotspotsLocked{false};
 
     // Contains various info about this cartridge
     // This needs to be stored separately from child classes, since
     // sometimes the information in both do not match
     // (ie, detected type could be '2in1' while name of cart is '4K')
     string myAbout, myDetectedType, myMultiCartID;
+
+    // The ROM file, followed by the padding of the image; empty if the image
+    // is the whole file
+    ByteArray myFile;
+    size_t myFileSize{0};
 
     // Used when we want the 'Cartridge.StartBank' ROM property
     StartBankFromPropsFunc myStartBankFromPropsFunc;

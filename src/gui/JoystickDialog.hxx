@@ -24,44 +24,58 @@ class ButtonWidget;
 class EditTextWidget;
 class PopUpWidget;
 class StringListWidget;
+class LabelWidget;
 
+#include "Command.hxx"
 #include "Dialog.hxx"
 
 /**
  * Show a listing of joysticks currently stored in the eventhandler database,
  * and allow to remove those that aren't currently being used.
  */
-class JoystickDialog : public Dialog
+class JoystickDialog : public Dialog, public CommandSender
 {
   public:
-    JoystickDialog(GuiObject* boss, const GUI::Font& font,
-                   int max_w, int max_h);
+    struct Cmd {
+      static constexpr GuiCmd::Code
+        Remove  = GuiCmd::of("JoystickDialog.Remove"),
+        Port    = GuiCmd::of("JoystickDialog.Port"),
+        // Tells the parent that mappings may have changed
+        Changed = GuiCmd::of("JoystickDialog.Changed");
+    };
+
+    JoystickDialog(GuiObject* boss, const GUI::Font& font);
     ~JoystickDialog() override = default;
 
-    /** Place the dialog onscreen and center it */
-    void show() { open(); }
-
+    // (Re)populates the list from the eventhandler's physical joystick database
     void loadConfig() override;
 
   protected:
-    void handleCommand(CommandSender* sender, int cmd, int data, int id) override;
+    void layout() override;
+    // Reacts to a list selection, a port change, Remove, or Close
+    void handleCommand(CommandSender* sender, GuiCmd::Code cmd, int data, int id) override;
+    // UIReload (e.g. a device plugged/unplugged) refreshes the list
     void handleEvent(Event::Type event) override;
 
   private:
+    // The known controllers, one row each
     StringListWidget* myJoyList{nullptr};
+    // Read-only controller-ID readout for the selected entry
+    LabelWidget*      myIDLbl{nullptr};
     EditTextWidget*   myJoyText{nullptr};
+    // Default port assignment for the selected entry
+    LabelWidget*      myJoyPortLbl{nullptr};
     PopUpWidget*      myJoyPort{nullptr};
 
     ButtonWidget* myRemoveBtn{nullptr};
     ButtonWidget* myCloseBtn{nullptr};
 
+    // Numeric device ID if currently plugged in (else negative), parallel to myJoyList
     IntArray myJoyIDs;
+    // Controller number shown to the user, parallel to myJoyList
+    IntArray myJoySlots;
+    // Default port assignment, parallel to myJoyList
     IntArray myJoyPorts;
-
-    enum {
-      kRemoveCmd = 'JDrm',
-      kPortCmd   = 'JDpt'
-    };
 
   private:
     // Following constructors and assignment operators not supported

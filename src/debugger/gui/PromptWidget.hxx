@@ -30,8 +30,7 @@ class FSNode;
 class PromptWidget : public Widget, public CommandSender
 {
   public:
-    PromptWidget(GuiObject* boss, const GUI::Font& font,
-                 int x, int y, int w, int h);
+    PromptWidget(GuiObject* boss, const GUI::Font& font);
     ~PromptWidget() override = default;
 
     void loadConfig() override;
@@ -52,6 +51,17 @@ class PromptWidget : public Widget, public CommandSender
     // Account for the extra width of embedded scrollbar
     int getWidth() const override;
 
+    using Widget::setPos;
+    void setPos(const Common::Point& pos) override;
+    void setWidth(int w) override;
+    void setHeight(int h) override;
+    void setArea(int x, int y, int w, int h) override;
+
+    // I fill whatever area I am given, so I have no height of my own to
+    // constrain the window with (see the note in TabWidget::naturalSize)
+    Common::Size naturalSize() const override { return {}; }
+    void refreshFont() override;
+
     bool wantsFocus() const override { return true; }
 
     void handleMouseDown(int x, int y, MouseButton b, int clickCount) override;
@@ -62,12 +72,13 @@ class PromptWidget : public Widget, public CommandSender
     bool handleKeyDown(StellaKey key, StellaMod mod) override;
 
   protected:
-    int& buffer(int idx) { return _buffer[idx % kBufferSize]; }
-    int  buffer(int idx) const { return _buffer[idx % kBufferSize]; }
+    uInt32& buffer(int idx) { return _buffer[idx % kBufferSize]; }
+    uInt32  buffer(int idx) const { return _buffer[idx % kBufferSize]; }
 
     void drawWidget(bool hilite) override;
     void drawCaret();
-    void putcharIntern(int c);
+    void putcharIntern(uInt32 c);
+    void putCell(uInt32 cell);
     void updateScrollBuffer();
     void scrollToCurrent();
 
@@ -94,7 +105,7 @@ class PromptWidget : public Widget, public CommandSender
     bool autoComplete(int direction);
     void resetFunctions();
 
-    void handleCommand(CommandSender* sender, int cmd, int data, int id) override;
+    void handleCommand(CommandSender* sender, GuiCmd::Code cmd, int data, int id) override;
     void lostFocusWidget() override
     {
       _selectSize = 0;
@@ -109,7 +120,7 @@ class PromptWidget : public Widget, public CommandSender
       kHistorySize = 1000
     };
 
-    std::array<int, kBufferSize> _buffer{};
+    std::array<uInt32, kBufferSize> _buffer{};
     int  _linesInBuffer{0};
 
     int  _lineWidth{0};
@@ -141,9 +152,15 @@ class PromptWidget : public Widget, public CommandSender
     bool _firstTime{true};
     bool _exitedEarly{false};
 
+    // The line width the buffer's text is currently wrapped at
+    int _wrapWidth{0};
+
     int historyDir(int& index, int direction);
     void historyAdd(string_view entry);
     ContextMenu& mouseMenu();
+    void recalcMetrics();
+    void markInputWraps();
+    void rewrap();
 
     int selectStartPos() const {
       return _selectSize < 0 ? _currentPos + _selectSize : _currentPos;

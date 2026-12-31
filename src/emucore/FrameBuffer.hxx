@@ -27,6 +27,8 @@ class Settings;
 class FBSurface;
 class TIASurface;
 class Bezel;
+class DialogContainer;
+class FBMessageHandler;
 
 #ifdef GUI_SUPPORT
   #include "Font.hxx"
@@ -36,7 +38,6 @@ class Bezel;
 #include "Variant.hxx"
 #include "TIAConstants.hxx"
 #include "FBBackend.hxx"
-#include "FBMessageHandler.hxx"
 #include "FrameBufferConstants.hxx"
 #include "EventHandlerConstants.hxx"
 #include "VideoModeHandler.hxx"
@@ -64,9 +65,60 @@ class FrameBuffer
       RERENDER = 2
     };
 
+    /**
+      The state belonging to one window. Every window (primary or a companion
+      such as TiaWindow/MemViewWindow) is one of these, held in a stable-address
+      collection so a DialogContainer can keep a direct reference to its own
+      for its lifetime.
+    */
+    struct WindowState {
+      // This window's backend, and the surfaces bound to it
+      unique_ptr<FBBackend> backend;
+      std::list<shared_ptr<FBSurface>> surfaceList;
+
+      // This window's onscreen messages (after the backend, since it holds
+      // surfaces)
+      unique_ptr<FBMessageHandler> msgHandler;
+
+      VideoModeHandler::Mode vidMode;
+      BufferType bufferType{BufferType::None};
+
+      // The image size this window's video mode is built from; the (shared)
+      // VideoModeHandler only holds whichever window's size was set last
+      Common::Size imageSize;
+
+      // The latest size recorded by liveResize(), waiting for applyLiveResize()
+      Common::Size pendingResize;
+      bool liveResizePending{false};
+
+      // Last minimum size forwarded to the backend (scaled), so an unchanged
+      // minimum isn't re-applied on every layout() during a drag
+      Common::Size minSize;
+
+      // Set when something must be presented even if nothing is dirty
+      bool pendingRender{false};
+
+      // Force vsync off for a window that redraws every emulation frame
+      bool vsyncAlwaysOff{false};
+
+      // Whether this window is currently shown (always true for the primary)
+      bool active{false};
+
+      // The container rendered into a secondary window (see
+      // openSecondaryWindow()); the primary window leaves it unset
+      DialogContainer* container{nullptr};
+    };
+
   public:
     explicit FrameBuffer(OSystem& osystem);
     ~FrameBuffer();
+
+    /**
+      The primary window's state. Exists from construction onwards, so it is
+      safe for a DialogContainer to take its address at construction time
+      (see DialogContainer::window()).
+    */
+    WindowState& primaryWindow() const { return myPrimaryWindow; }
 
     /**
       Initialize the framebuffer object (set up the underlying hardware).
@@ -90,10 +142,186 @@ class FrameBuffer
                                Common::Size size, bool honourHiDPI = true);
 
     /**
+      Handle a resize of a window that does not re-flow live (see liveResize()).
+      Rebuilds the active video mode for the new window size and reloads all
+      surfaces, *without* recreating the window.
+
+      @param width   The new window width, in pixels
+      @param height  The new window height, in pixels
+    */
+    void handleResize(int width, int height);
+
+    /**
+      Whether a window of this type may be resized by the user.  Such windows
+      all re-flow live, rather than resizing immediately via handleResize().
+    */
+    static constexpr bool isResizable(BufferType type) {
+      return type == BufferType::Launcher || type == BufferType::Debugger
+          || type == BufferType::TiaWindow || type == BufferType::MemViewWindow;
+    }
+
+    /**
+      Record the latest window size for a live, per-frame re-flow.  Returns true
+      for a user-resizable window, which the caller then applies it via
+      applyLiveResize() and re-lays-out its dialogs; false otherwise, so the
+      caller falls back to handleResize().
+
+      @param width   The latest window width, in pixels
+      @param height  The latest window height, in pixels
+      @return  True if this window re-flows live
+    */
+    bool liveResize(int width, int height);
+
+    /**
+      If a live resize is pending for the given window, rebuild its UI at the
+      recorded size and clear the flag.  Returns true if it applied (the
+      caller then re-flows its dialogs), false if nothing was pending.
+    */
+    bool applyLiveResize(WindowState& win);
+
+    /**
+      An interactive resize has settled.  Lets the backend undo whatever it
+      traded away to keep up with the drag.
+    */
+    void resizeSettled();
+
+    /**
+      Set the minimum size (in logical UI pixels) the current window may be
+      resized to.  Used by resizeable UI dialogs to prevent the window being
+      shrunk small enough to clip their content.
+
+      @param size  The minimum size, in logical (unscaled) UI pixels
+    */
+    void setWindowMinSize(const Common::Size& size);
+
+    /**
+      Ensure a resizeable UI window (the launcher or the debugger) is at
+      least the given size, growing it in place if not -- used when a live
+      font change raises the content's minimum past the window's current
+      size.  Also applies the size as the new minimum (see setWindowMinSize).
+      Never shrinks a window the user has already sized larger, and never
+      exceeds the desktop.  A no-op window resize (already big enough) costs
+      nothing beyond the minimum-size update.
+
+      @param minSize  The new minimum, in logical (unscaled) UI pixels
+    */
+    void growWindowTo(const Common::Size& minSize);
+
+    /**
+      As above, for the given window, so a companion window's container can
+      re-assert its content's minimum whenever the dialog's layout changes.
+
+      @param win      The window to apply the minimum to
+      @param minSize  The new minimum, in logical (unscaled) UI pixels
+    */
+    void growWindowTo(WindowState& win, const Common::Size& minSize);
+
+    /**
       Updates the display, which depending on the current mode could mean
       drawing the TIA, any pending menus, etc.
     */
     void update(UpdateMode mode = UpdateMode::NONE);
+
+  #ifdef GUI_SUPPORT
+    /**
+      Open a secondary window.  Besides the primary window (launcher /
+      emulation / debugger), the FrameBuffer drives any number of these, each
+      with its own FBBackend and owned by its own DialogContainer (e.g. the
+      debugger's TIA window).  Palette, fonts and TIASurface are shared; only
+      the window, renderer and surfaces differ.  A container gets its own
+      WindowState (see DialogContainer::window()) the first time this is
+      called for it, and keeps it (hidden) across close/re-open.
+
+      @param container  The DialogContainer rendered into the secondary window
+      @param title      The secondary window title
+      @param type       The BufferType (geometry/position key) for the window
+      @param size       The secondary window size, in logical UI pixels
+      @param minSize    The smallest size the user may drag it to
+    */
+    FBInitStatus openSecondaryWindow(DialogContainer& container,
+                                     string_view title, BufferType type,
+                                     Common::Size size, Common::Size minSize);
+
+    /**
+      Apply a user resize of the secondary window: rebuild its video mode at the
+      new size and re-flow its dialogs, whose surfaces are bound to its backend.
+
+      @param container  The DialogContainer rendered into the secondary window
+      @param width      The latest window width, in pixels
+      @param height     The latest window height, in pixels
+      @return  True if a resize was applied
+    */
+    bool resizeSecondaryWindow(DialogContainer& container,
+                               int width, int height);
+
+    /**
+      An interactive resize of the secondary window has settled.  The secondary
+      counterpart of resizeSettled(): lets its backend undo whatever it traded
+      away to keep up with the drag.
+
+      @param container  The DialogContainer rendered into the secondary window
+    */
+    void settleSecondaryWindow(DialogContainer& container);
+
+    /**
+      Draw the secondary window's container and present it.  No-op if it isn't
+      open.
+    */
+    void renderSecondaryWindow(DialogContainer& container,
+                               UpdateMode mode = UpdateMode::REDRAW);
+
+    /**
+      Hide the secondary window (its backend/surfaces are kept for re-open).
+    */
+    void closeSecondaryWindow(DialogContainer& container);
+
+    /**
+      Destroy the secondary window made for this container, with its backend
+      and surfaces.  Called as the container itself is destroyed, once its
+      dialogs (and so their surfaces) are gone.
+    */
+    void destroySecondaryWindow(DialogContainer& container);
+  #endif  // GUI_SUPPORT
+
+    /**
+      Whether any secondary window is currently shown.
+    */
+    bool secondaryWindowOpen() const;
+
+    /**
+      The platform window ID of the primary window (0 if none).  Used to ignore
+      window-specific events reported for any other window.
+    */
+    uInt32 primaryWindowId() const;
+
+    /**
+      The platform window ID of the given window.
+    */
+    static uInt32 windowId(const WindowState& win) { return win.backend->windowId(); }
+
+    /**
+      The container of the open secondary window with the given platform
+      window ID, or nullptr if there is none (including for the primary
+      window).  Every window-specific event is routed through this.
+    */
+    DialogContainer* containerForWindowId(uInt32 id) const;
+
+    /**
+      The user has moved a window: remember its position and display, under that
+      window's own settings keys.  Ignored for a window we do not own.
+
+      @param windowId  The platform window ID reported by the move event
+    */
+    void saveWindowPosition(uInt32 windowId) const;
+
+    /**
+      A window's size in pixels has changed.  If its pixel density changed
+      (e.g. it moved to a display with a different scale), reload its surfaces
+      for the new scale and redraw it.  Ignored for a window we do not own.
+
+      @param windowId  The platform window ID reported by the event
+    */
+    void handlePixelSizeChanged(uInt32 windowId);
 
     /**
       There is a dedicated update method for emulation mode.
@@ -101,12 +329,13 @@ class FrameBuffer
     void updateInEmulationMode(float framesPerSecond);
 
     /**
-      Set pending rendering flag.
+      Set the given window's pending-rendering flag.
     */
-    void setPendingRender() { myPendingRender = true; }
+    static void setPendingRender(WindowState& win) { win.pendingRender = true; }
 
     /**
-      Shows a text message onscreen.
+      Shows a text message onscreen, in the main window.  GUI code shows its
+      messages in its own window, through Dialog::showTextMessage().
 
       @param message  The message to be shown
       @param position Onscreen position for the message
@@ -114,7 +343,7 @@ class FrameBuffer
     */
     void showTextMessage(string_view message,
                          MessagePosition position = MessagePosition::BottomCenter,
-                         bool force = false);
+                         bool force = false) const;
     /**
       Shows a message with a gauge bar onscreen.
 
@@ -125,7 +354,7 @@ class FrameBuffer
       @param maxValue   The maximal value of the gauge bar
     */
     void showGaugeMessage(string_view message, string_view valueText,
-                          float value, float minValue = 0.F, float maxValue = 100.F);
+                          float value, float minValue = 0.F, float maxValue = 100.F) const;
 
     bool messageShown() const;
 
@@ -137,7 +366,7 @@ class FrameBuffer
     /**
       Shows a message containing frame statistics for the current frame.
     */
-    void showFrameStats(bool enable);
+    void showFrameStats(bool enable) const;
 
     /**
       Enable/disable any pending messages.  Disabled messages aren't removed
@@ -148,12 +377,15 @@ class FrameBuffer
     /**
       Reset 'Paused' display delay counter
     */
-    void setPauseDelay();
+    void setPauseDelay() const;
 
     /**
-      Allocate a new surface.  The FrameBuffer class takes all responsibility
-      for freeing this surface (ie, other classes must not delete it directly).
+      Allocate a new surface, bound to the given window.  The FrameBuffer
+      class takes all responsibility for freeing this surface (ie, other
+      classes must not delete it directly).
 
+      @param win    The window this surface belongs to (see Dialog::window(),
+                    or primaryWindow() for the main window)
       @param w      The requested width of the new surface
       @param h      The requested height of the new surface
       @param inter  Interpolation mode
@@ -161,20 +393,18 @@ class FrameBuffer
 
       @return  A pointer to a valid surface object, or nullptr
     */
-    shared_ptr<FBSurface> allocateSurface(
-      int w,
-      int h,
+    static shared_ptr<FBSurface> allocateSurface(WindowState& win, int w, int h,
       ScalingInterpolation inter = ScalingInterpolation::none,
-      const uInt32* data = nullptr
-    );
+      const uInt32* data = nullptr);
 
     /**
       Deallocate a previously allocated surface.  If no such surface exists,
       this method does nothing.
 
+      @param win      The window this surface belongs to
       @param surface  The surface to remove/deallocate
     */
-    void deallocateSurface(const shared_ptr<FBSurface>& surface);
+    static void deallocateSurface(WindowState& win, const shared_ptr<FBSurface>& surface);
 
     /**
       Set up the TIA/emulation palette.  Due to the way the palette is stored,
@@ -199,26 +429,24 @@ class FrameBuffer
     void setDisasmPalette();
 
     /**
-      Returns the current dimensions of the framebuffer image.
-      Note that this will take into account the current scaling (if any)
-      as well as image 'centering'.
+      Returns the given window's image dimensions. Note that this takes into
+      account the current scaling (if any) as well as image 'centering'.
     */
-    const Common::Rect& imageRect() const { return myActiveVidMode.imageR; }
+    static const Common::Rect& imageRect(const WindowState& win) { return win.vidMode.imageR; }
 
     /**
-      Returns the current dimensions of the framebuffer window.
-      This is the entire area containing the framebuffer image as well as any
-      'unusable' area.
+      Returns the given window's dimensions: the entire area containing the
+      image as well as any 'unusable' area.
     */
-    const Common::Size& screenSize() const { return myActiveVidMode.screenS; }
-    const Common::Rect& screenRect() const { return myActiveVidMode.screenR; }
+    static const Common::Size& screenSize(const WindowState& win) { return win.vidMode.screenS; }
+    static const Common::Rect& screenRect(const WindowState& win) { return win.vidMode.screenR; }
 
     /**
       Returns the dimensions of the mode specific users' desktop, or if
       BufferType::None, return the dimensions of the current active screen.
     */
     const Common::Size& desktopSize(BufferType bufferType = BufferType::None) const {
-      return myDesktopSize.at(displayId(bufferType));
+      return myDesktopSize.at(displayId(myPrimaryWindow, bufferType));
     }
 
     /**
@@ -232,7 +460,7 @@ class FrameBuffer
       Get the minimum/maximum supported TIA zoom level (windowed mode)
       for the framebuffer.
     */
-    double supportedTIAMinZoom() const { return myTIAMinZoom * hidpiScaleFactor(); }
+    double supportedTIAMinZoom() const { return myTIAMinZoom * hidpiScaleFactor(myPrimaryWindow); }
     double supportedTIAMaxZoom() const { return maxWindowZoom(); }
 
     /**
@@ -251,8 +479,8 @@ class FrameBuffer
       Currently this is used only for taking PNG snapshots.  As such, it is slow
       and should not be used for anything else.
     */
-    const FBSurface& compositedSurface() {
-      return myBackend->compositedSurface();
+    const FBSurface& compositedSurface() const {
+      return myPrimaryWindow.backend->compositedSurface();
     }
 
     /**
@@ -329,14 +557,22 @@ class FrameBuffer
       Answer whether hidpi mode is allowed.  In this mode, all FBSurfaces
       are scaled to 2x normal size.
     */
-    bool hidpiAllowed() const { return myHiDPIAllowed.at(displayId()); }
+    bool hidpiAllowed() const { return myHiDPIAllowed.at(displayId(myPrimaryWindow)); }
 
     /**
       Answer whether hidpi mode is enabled.  In this mode, all FBSurfaces
       are scaled to 2x normal size.
     */
-    bool hidpiEnabled() const { return myHiDPIEnabled.at(displayId()); }
-    uInt32 hidpiScaleFactor() const { return myHiDPIEnabled.at(displayId()) ? 2 : 1; }
+    bool hidpiEnabled() const { return myHiDPIEnabled.at(displayId(myPrimaryWindow)); }
+    // HiDPI scale factor for the given window
+    uInt32 hidpiScaleFactor(const WindowState& win) const { return myHiDPIEnabled.at(displayId(win)) ? 2 : 1; }
+
+    /**
+      Re-evaluate the 'hidpi' setting for every attached display and, if the
+      scale factor of the current one has changed, rebuild the window and
+      re-flow the UI at the new scale.  Call after changing the setting.
+    */
+    void refreshHiDPI();
 
     /**
       This method should be called to save the current settings of all
@@ -348,32 +584,25 @@ class FrameBuffer
 
   #ifdef GUI_SUPPORT
     /**
-      Get the font object(s) of the framebuffer
+      Get the font object(s) used by the UI.  The fonts are owned by the
+      FontManager; these are here because the UI classes reach their fonts
+      through the framebuffer
     */
-    const GUI::Font& font() const { return *myFont; }
-    const GUI::Font& infoFont() const { return *myInfoFont; }
-    const GUI::Font& smallFont() const { return *mySmallFont; }
-    const GUI::Font& launcherFont() const { return *myLauncherFont; }
-
-    /**
-      Get the font description from the font name
-
-      @param name  The settings name of the font
-
-      @return  The description of the font
-    */
-    static FontDesc getFontDesc(string_view name);
+    const GUI::Font& font() const;
+    const GUI::Font& infoFont() const;
+    const GUI::Font& smallFont() const;
+    const GUI::Font& launcherFont() const;
   #endif  // GUI_SUPPORT
 
     /**
       Shows or hides the cursor based on the given boolean value.
     */
-    void showCursor(bool show) { myBackend->showCursor(show); }
+    void showCursor(bool show) const { myPrimaryWindow.backend->showCursor(show); }
 
     /**
       Answers if the display is currently in fullscreen mode.
     */
-    bool fullScreen() const { return myBackend->fullScreen(); }
+    bool fullScreen() const { return myPrimaryWindow.backend->fullScreen(); }
 
     /**
       Updates theme according to OS setting.
@@ -385,36 +614,57 @@ class FrameBuffer
     /**
       Retrieve the R/G/B/A masks from the FrameBuffer backend renderer.
     */
-    uInt32 rMask() const { return myBackend->rMask(); }
-    uInt32 gMask() const { return myBackend->gMask(); }
-    uInt32 bMask() const { return myBackend->bMask(); }
-    uInt32 aMask() const { return myBackend->aMask(); }
+    uInt32 rMask() const { return myPrimaryWindow.backend->rMask(); }
+    uInt32 gMask() const { return myPrimaryWindow.backend->gMask(); }
+    uInt32 bMask() const { return myPrimaryWindow.backend->bMask(); }
+    uInt32 aMask() const { return myPrimaryWindow.backend->aMask(); }
 
     /**
       Clear the framebuffer.
     */
-    void clear() { myBackend->clear(); }
-    void flush() { myBackend->flush(); }
+    void clear() const { myPrimaryWindow.backend->clear(); }
+    void flush() const { myPrimaryWindow.backend->flush(); }
 
     /**
       Transform from window to renderer coordinates, x/y direction.
      */
-    int scaleX(int x) const { return myBackend->scaleX(x); }
-    int scaleY(int y) const { return myBackend->scaleY(y); }
+    int scaleX(int x) const { return myPrimaryWindow.backend->scaleX(x); }
+    int scaleY(int y) const { return myPrimaryWindow.backend->scaleY(y); }
 
   private:
     /**
-      These methods are used to load/save position and display of the
-      current window.
+      The settings keys for the position and display of the window of the
+      given buffer type.
     */
-    string getPositionKey() const;
-    string getDisplayKey(BufferType bufferType = BufferType::None) const;
-    void saveCurrentWindowPosition() const;
+    static string_view getPositionKey(BufferType bufferType);
+    static string_view getDisplayKey(BufferType bufferType);
 
     /**
-      Frees and reloads all surfaces that the framebuffer knows about.
+      Save the given window's position and display under that window's own
+      settings keys.
     */
-    void resetSurfaces();
+    void saveCurrentWindowPosition(const WindowState& win) const;
+    void savePosition(const FBBackend& backend, BufferType type) const;
+
+    /**
+      Work out the desktop size of every attached display, along with whether
+      HiDPI mode is allowed and wanted there.  Runs at startup and again
+      whenever the 'hidpi' setting changes.
+    */
+    void computeDesktopSizes();
+
+    /**
+      Answer whether HiDPI mode is wanted on a desktop of the given size.  The
+      'hidpi' setting is either an explicit boolean, or 'auto': enabled on a
+      very high resolution screen, and then only while the smallest UI Stella
+      can build covers too little of it to read comfortably.
+    */
+    bool wantsHiDPI(const Common::Size& desktop) const;
+
+    /**
+      Frees and reloads all surfaces that the given window knows about.
+    */
+    void resetSurfaces(WindowState& win);
 
     /**
       Renders TIA and overlaying, optional bezel surface
@@ -426,18 +676,25 @@ class FrameBuffer
     void renderTIA(bool doClear = true, bool shade = false);
 
     /**
-      Get the display used for the current mode.
+      Get the display used for the given window's mode.
     */
-    uInt32 displayId(BufferType bufferType = BufferType::None) const;
+    uInt32 displayId(const WindowState& win, BufferType bufferType = BufferType::None) const;
 
     /**
       Build an applicable video mode based on the current settings in
-      effect, whether TIA mode is active, etc.  Then tell the backend
-      to actually use the new mode.
+      effect, whether TIA mode is active, etc.  Then tell the given
+      window's backend to actually use the new mode.
 
       @return  Whether the operation succeeded or failed
     */
-    FBInitStatus applyVideoMode();
+    FBInitStatus applyVideoMode(WindowState& win);
+
+    /**
+      Whether the given window shows the TIA image.  Only the primary window
+      ever does; a secondary window (e.g. the debugger's TIA or memory-view
+      window) is always a UI window, whatever the emulation state.
+    */
+    bool inTIAMode(const WindowState& win) const;
 
     /**
       Calculate the maximum level by which the base window can be zoomed and
@@ -446,26 +703,71 @@ class FrameBuffer
     double maxWindowZoom() const;
 
     /**
-      Enables/disables fullscreen mode.
+      Enables/disables fullscreen mode for the given window.
     */
-    void setFullscreen(bool enable);
+    void setFullscreen(WindowState& win, bool enable);
 
   #ifdef GUI_SUPPORT
     /**
-      Setup the UI fonts
+      Determine the minimal TIA zoom level from the dialog font, so that what
+      fits with the reference font also fits with a larger one
     */
-    void setupFonts();
+    void setupTIAMinZoom();
+
+    /**
+      Step the dialog font down while the window is too small for the one in
+      the settings (see FontManager::setDialogSpace()).
+    */
+    void fitDialogFont(const WindowState& win);
   #endif  // GUI_SUPPORT
+
+  #ifdef GUI_SUPPORT
+    /**
+      Draw a DialogContainer into the given window and present it.
+    */
+    static void updateContainer(WindowState& win, DialogContainer& container, UpdateMode mode);
+  #endif  // GUI_SUPPORT
+
+    /**
+      Window-scoped versions of the public API above, which forwards to them
+      for the primary window.  (allocateSurface/deallocateSurface are public,
+      since dialogs need them for any window.)
+    */
+    FBInitStatus createDisplay(WindowState& win, string_view title, BufferType type,
+                               Common::Size size, bool honourHiDPI = true);
+    void handleResize(WindowState& win, int width, int height);
+    static bool liveResize(WindowState& win, int width, int height);
+    void resizeSettled(WindowState& win);
+    void setWindowMinSize(WindowState& win, const Common::Size& size) const;
+    void update(WindowState& win, UpdateMode mode);
+    void updateInEmulationMode(WindowState& win, float framesPerSecond);
+    void toggleFullscreen(WindowState& win, bool toggle);
+  #ifdef ADAPTABLE_REFRESH_SUPPORT
+    void toggleAdaptRefresh(WindowState& win, bool toggle);
+  #endif
+    void switchVideoMode(WindowState& win, int direction);
+    void toggleBezel(WindowState& win, bool toggle);
+    void setCursorState(WindowState& win);
+    static void enableTextEvents(WindowState& win, bool enable);
+    bool updateTheme(WindowState& win);
 
   private:
     // The parent system for the framebuffer
     OSystem& myOSystem;
 
-    // Backend used for all platform-specific graphics operations
-    unique_ptr<FBBackend> myBackend;
+    // Every window (primary and any secondaries), stable addresses so a
+    // DialogContainer can keep a direct reference to its own for its
+    // lifetime.  Shared state (palette, fonts, TIASurface) stays below.
+    std::list<WindowState> myWindows;
+    // The first entry in myWindows, inserted by the constructor
+    WindowState& myPrimaryWindow;
 
     // Indicates the number of times the framebuffer was initialized
     uInt32 myInitializedCount{0};
+
+    // Builds a window's video mode; shared, since each window configures it
+    // immediately before building its own mode (the result lives per-window)
+    VideoModeHandler myVidModeHandler;
 
     // Maximum dimensions of each attached display desktop area
     // Note that this takes 'hidpi' mode into account, so in some cases
@@ -489,30 +791,13 @@ class FrameBuffer
     // Supported renderers
     VariantList myRenderers;
 
-    // Flag for pending render
-    bool myPendingRender{false};
-
-    // The VideoModeHandler class takes responsibility for all video
-    // mode functionality
-    VideoModeHandler myVidModeHandler;
-    VideoModeHandler::Mode myActiveVidMode;
-
-    // Type of the frame buffer
-    BufferType myBufferType{BufferType::None};
-
-  #ifdef GUI_SUPPORT
-    // The font object to use for the normal in-game GUI
-    unique_ptr<GUI::Font> myFont;
-
-    // The info font object to use for the normal in-game GUI
-    unique_ptr<GUI::Font> myInfoFont;
-
-    // The font object to use when space is very limited
-    unique_ptr<GUI::Font> mySmallFont;
-
-    // The font object to use for the ROM launcher
-    unique_ptr<GUI::Font> myLauncherFont;
-  #endif  // GUI_SUPPORT
+    // Re-entrancy guard: true only while a backend is (re)creating its window
+    // and renderer.  On X11, SDL pumps the event queue synchronously from
+    // inside those calls and delivers WINDOW_EXPOSED, which fires the
+    // EventHandlerSDL::resizeWatch hook and re-enters update().  For the
+    // companion TIA window that would flush a renderer that does not exist yet
+    // (segfault), so update() bails out while this is set.
+    bool myInVideoMode{false};
 
     // The TIASurface class takes responsibility for TIA rendering
     shared_ptr<TIASurface> myTIASurface;
@@ -520,17 +805,10 @@ class FrameBuffer
     // The BezelSurface which blends over the TIA surface
     unique_ptr<Bezel> myBezel;
 
-    // The FBMessageHandler class takes responsibility for all onscreen
-    // message and frame-statistics overlay functionality
-    FBMessageHandler myMsgHandler;
-
     bool myGrabMouse{false};
 
     // Minimum TIA zoom level that can be used for this framebuffer
     double myTIAMinZoom{2.};
-
-    // Holds a reference to all the surfaces that have been created
-    std::list<shared_ptr<FBSurface>> mySurfaceList;
 
     FullPaletteArray myFullPalette{0};
     // Holds UI palette data (for each variation)
