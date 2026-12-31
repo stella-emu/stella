@@ -242,10 +242,10 @@
     - Fixed undefined behaviour in the playfield during an extended
       HBLANK after RSYNC
     - Properly initialise HMxy shadow registers (issue #1081)
-    - VSYNC now only takes effect once it has lasted at least 2
-      scanlines, as on a real TV; shorter pulses are ignored
-    - TV jitter emulation now also considers VBLANK during VSYNC, at
-      jitter sensitivity 6 and above
+    - Very short VSYNC pulses (less than half a scanline) are now ignored,
+      as on a real TV
+    - TV jitter emulation now considers VBLANK during VSYNC (at sensitivity
+      6 and above), and accepts slightly shorter VSYNCs at low sensitivity
     - Polling SWCHA multiple times per frame now detects events and
       works as expected; fixes California Games not passing BMX event,
       and others (issue #858, #689)
