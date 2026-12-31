@@ -497,9 +497,10 @@ bool FBBackendSDL::createRenderer()
   bool recreate = myRenderer == nullptr;
   if(myRenderer)
   {
-    // With no request, whatever SDL already gave us satisfies the preference
+    // With no request, or one that already failed, whatever SDL gave us will do
     recreate = recreate ||
-        (!request.empty() && request != SDL_GetRendererName(myRenderer));
+        (!request.empty() && request != myFailedRenderer &&
+         request != SDL_GetRendererName(myRenderer));
 
     const SDL_PropertiesID props = SDL_GetRendererProperties(myRenderer);
     const bool currentVSync = SDL_GetNumberProperty(props,
@@ -523,6 +524,16 @@ bool FBBackendSDL::createRenderer()
                            myWindow);
 
     myRenderer = SDL_CreateRendererWithProperties(props);
+    myFailedRenderer.clear();
+    if(myRenderer == nullptr && !request.empty())
+    {
+      // SDL tries only the renderer we name, so let it choose from all of them
+      Logger::error(std::format("ERROR: Unable to create '{}' renderer: {}",
+                                request, SDL_GetError()));
+      myFailedRenderer = request;
+      SDL_ClearProperty(props, SDL_PROP_RENDERER_CREATE_NAME_STRING);
+      myRenderer = SDL_CreateRendererWithProperties(props);
+    }
     SDL_DestroyProperties(props);
 
     if(myRenderer == nullptr)

@@ -344,6 +344,9 @@ class FBBackendSDL : public FBBackend
     // Does the renderer support render targets?
     bool myRenderTargetSupport{false};
 
+    // The requested renderer, if SDL couldn't create it and chose another
+    string myFailedRenderer;
+
     // Vsync dropped for the duration of an interactive resize
     bool myVSyncSuspended{false};
 
