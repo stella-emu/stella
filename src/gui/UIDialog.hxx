@@ -56,8 +56,6 @@ class UIDialog : public Dialog, public CommandSender
     void handleRomViewer();
     // The current ROM viewer width, as a percentage of the launcher width
     int romViewerPercentage() const;
-    // Enables the debugger font style only for fonts that have different styles
-    void handleDebuggerFont();
 
   private:
     // Command ids dispatched in handleCommand()
@@ -68,8 +66,7 @@ class UIDialog : public Dialog, public CommandSender
         ControllerDelay   = GuiCmd::of("UIDialog.ControllerDelay"),
         ChooseRomDir      = GuiCmd::of("UIDialog.ChooseRomDir"),
         RomViewer         = GuiCmd::of("UIDialog.RomViewer"),
-        ChooseSnapLoadDir = GuiCmd::of("UIDialog.ChooseSnapLoadDir"),
-        DebuggerFont      = GuiCmd::of("UIDialog.DebuggerFont");
+        ChooseSnapLoadDir = GuiCmd::of("UIDialog.ChooseSnapLoadDir");
     };
 
     // Hosts the two option tabs (Look & Feel, Launcher)
@@ -99,9 +96,6 @@ class UIDialog : public Dialog, public CommandSender
     CheckboxWidget* myAutoPalette{nullptr};
     LabelWidget*    myDialogFontLbl{nullptr};
     PopUpWidget*    myDialogFontPopup{nullptr};
-    LabelWidget*    myDebuggerFontLbl{nullptr};
-    PopUpWidget*    myDebuggerFontPopup{nullptr};
-    PopUpWidget*    myDebuggerFontStylePopup{nullptr};
     LabelWidget*    myHidpiLbl{nullptr};
     PopUpWidget*    myHidpiPopup{nullptr};
     LabelWidget*    myPositionLbl{nullptr};
