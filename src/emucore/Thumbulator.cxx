@@ -359,7 +359,7 @@ void Thumbulator::write16Checked(uInt32 addr, uInt32 data)
       {
         doDbug(statusMsg, "write16(MAMCR,{:08x}) *\n", data);
         if(!_lockMamcr)
-          mamcr = static_cast<MamModeType>(data);
+          mamcr = static_cast<MamModeType>(data & 0x3);
         return;
       }
   }
@@ -772,7 +772,7 @@ void Thumbulator::writePeripheral(uInt32 addr, uInt32 data)
     case 0xE01FC000: //MAMCR
       doDbug(statusMsg, "write32(MAMCR,{:08x}) *\n", data);
       if(!_lockMamcr)
-        mamcr = static_cast<MamModeType>(data);
+        mamcr = static_cast<MamModeType>(data & 0x3);
       break;
   #endif
     default:
