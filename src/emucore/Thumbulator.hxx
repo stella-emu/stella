@@ -231,8 +231,10 @@ class Thumbulator
 
   private:
     string doRun(uInt32& cycles, bool irqDrivenAudio);
+    // Returns false if the ARM code has enabled cycle counting meanwhile
+    template<bool COUNT> bool runLoop();
     uInt32 read_register(uInt32 reg);
-    void write_register(uInt32 reg, uInt32 data, bool isFlowBreak = true);
+    template<bool COUNT> void write_register(uInt32 reg, uInt32 data);
     uInt32 fetch16(uInt32 addr);
     uInt32 read16(uInt32 addr);
     uInt32 read32(uInt32 addr);
@@ -241,6 +243,11 @@ class Thumbulator
     bool isProtectedRAM(uInt32 addr);
     void write16(uInt32 addr, uInt32 data);
     void write32(uInt32 addr, uInt32 data);
+    // Used for everything except valid accesses to ROM and unprotected RAM
+    uInt32 read16Checked(uInt32 addr);
+    uInt32 read32Checked(uInt32 addr);
+    void write16Checked(uInt32 addr, uInt32 data);
+    void write32Checked(uInt32 addr, uInt32 data);
     // LPC2103 memory-mapped peripherals (MAM, Timer0/1, SysTick), split out
     // from the 32-bit memory accessors to keep those readable
     uInt32 readPeripheral(uInt32 addr);
@@ -259,7 +266,7 @@ class Thumbulator
 
     void dump_counters() const;
     void dump_regs();
-    int execute();
+    template<bool COUNT> int execute();
     int reset();
 
   #ifdef THUMB_CYCLE_COUNT
@@ -281,34 +288,43 @@ class Thumbulator
     void doNCycles(uInt32 addr, AccessType accessType);
     void doICycles(uInt32 m);
 
-    // Inline gated wrappers replacing the former INC_*_CYCLES macros.  The
-    // counting only runs once the ARM code has enabled it (_countCycles).
+    // Inline gated wrappers replacing the former INC_*_CYCLES macros.  COUNT is
+    // the state of _countCycles, so that not counting has no overhead.
+    template<bool COUNT>
     FORCE_INLINE void incSCycles(uInt32 addr, AccessType t = AccessType::data)
-    { if(_countCycles) doSCycles(addr, t); }
+    { if constexpr(COUNT) doSCycles(addr, t); }
+    template<bool COUNT>
     FORCE_INLINE void incNCycles(uInt32 addr, AccessType t = AccessType::data)
-    { if(_countCycles) doNCycles(addr, t); }
+    { if constexpr(COUNT) doNCycles(addr, t); }
+    template<bool COUNT>
     FORCE_INLINE void incICycles(uInt32 m = 1)
-    { if(_countCycles) doICycles(m); }
+    { if constexpr(COUNT) doICycles(m); }
+    // Not templates, since a load can enable the counting (see readPeripheral)
     FORCE_INLINE void incLdrCycles(uInt32 rb)
-    { incNCycles(rb, AccessType::data); incICycles(); }
+    { if(_countCycles) { doNCycles(rb, AccessType::data); doICycles(1); } }
     FORCE_INLINE void incLdrbCycles(uInt32 rb)
-    { incNCycles(rb & (~1U), AccessType::data); incICycles(); }
+    { incLdrCycles(rb & (~1U)); }
+    template<bool COUNT>
     FORCE_INLINE void incStrCycles(uInt32 rb)
-    { incNCycles(rb, AccessType::data); fetchTypeN(); }
+    { incNCycles<COUNT>(rb, AccessType::data); fetchTypeN<COUNT>(); }
+    template<bool COUNT>
     FORCE_INLINE void incStrbCycles(uInt32 rb)
-    { incNCycles(rb & (~1U), AccessType::data); fetchTypeN(); }
+    { incStrCycles<COUNT>(rb & (~1U)); }
     // The fetch following a store is non-sequential
-    FORCE_INLINE void fetchTypeN() { _nextFetchN = _countCycles; }
+    template<bool COUNT>
+    FORCE_INLINE void fetchTypeN() { if constexpr(COUNT) _nextFetchN = true; }
   #else
     // No-ops when cycle counting is compiled out (zero overhead).
+    template<bool COUNT>
     void incSCycles(uInt32, AccessType = AccessType::data) {}
+    template<bool COUNT>
     void incNCycles(uInt32, AccessType = AccessType::data) {}
-    void incICycles(uInt32 = 1) {}
+    template<bool COUNT> void incICycles(uInt32 = 1) {}
     void incLdrCycles(uInt32) {}
     void incLdrbCycles(uInt32) {}
-    void incStrCycles(uInt32) {}
-    void incStrbCycles(uInt32) {}
-    void fetchTypeN() {}
+    template<bool COUNT> void incStrCycles(uInt32) {}
+    template<bool COUNT> void incStrbCycles(uInt32) {}
+    template<bool COUNT> void fetchTypeN() {}
     void finishFetch(bool = false) {}
   #endif
     bool searchPattern(uInt32 pattern, uInt32 repeats = 1) const;
@@ -322,6 +338,9 @@ class Thumbulator
     uInt32 cBase{0};
     uInt32 cStart{0};
     uInt32 cStack{0};
+    // Valid ROM addresses start at romStart, and end after romSpan bytes
+    uInt32 romStart{0}, romSpan{0};
+    uInt32 ramSize{0};
     const unique_ptr<Op[]> decodedRom;
     const unique_ptr<uInt32[]> decodedParam;
     uInt16* ram{nullptr};
@@ -390,6 +409,9 @@ class Thumbulator
     static constexpr uInt32
       ROMADDMASK = 0x7FFFF,
       RAMADDMASK = 0x7FFF,
+      RAMBASE    = 0x40000000,
+      // Largest RAM area used by any driver
+      DRIVERSIZE = 0xC00,
 
       ROMSIZE = ROMADDMASK + 1,  // 512KB
       RAMSIZE = RAMADDMASK + 1,  // 32KB

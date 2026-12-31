@@ -429,6 +429,8 @@
       at a time instead of in bulk
     - TIA rendering; eliminated per-pixel multiplies and divides in hot path
     - TIA and audio processing: about 10% less CPU
+    - ARM emulation: about 40% less CPU, which speeds up emulation of
+      ARM games by up to ~15% (issue #945)
     - LinkedObjectPool switched from std::list to std::vector (cache-friendly)
     - PNGLibrary; zero-copy loading implemented
     - JPGLibrary; files now loaded once (previously loaded twice: once for

@@ -99,6 +99,9 @@ namespace {
   constexpr bool THUMB_STATS_ENABLED = false;
 #endif
 
+  // The checked accesses also do the logging and statistics
+  constexpr bool FAST_ACCESS = !THUMB_DBUG_ENABLED && !THUMB_STATS_ENABLED;
+
   FORCE_INLINE void thumbStat(uInt32& stat)
   {
     if constexpr(THUMB_STATS_ENABLED)
@@ -129,6 +132,26 @@ Thumbulator::Thumbulator(const uInt16* rom_ptr, uInt16* ram_ptr, uInt32 rom_size
   for(uInt32 i = 0; i < romSize / 2; ++i)
     decodedRom[i] = decodeInstructionWord(CONV_RAMROM(rom[i]), i * 2);
 
+  romStart = configuration == ConfigureFor::DPCplus ? 0xc00 : 0x750; // was 0x800
+  romSpan = std::max(romSize, romStart) - romStart;
+
+  switch(romSize) // CDFJ+ allows more than 8 KB RAM depending on ROM sizes
+  {
+    case 64_KB:
+    case 128_KB:
+      ramSize = 16_KB;
+      break;
+
+    case 256_KB:
+    case 512_KB:
+      ramSize = 32_KB;
+      break;
+
+    default: // assuming 32 KB
+      ramSize = 8_KB;
+      break;
+  }
+
   setConsoleTiming(ConsoleTiming::ntsc);
   trapFatalErrors(traponfatal);
 #ifdef DEBUGGER_SUPPORT
@@ -138,17 +161,29 @@ Thumbulator::Thumbulator(const uInt16* rom_ptr, uInt16* ram_ptr, uInt32 rom_size
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+template<bool COUNT>
+bool Thumbulator::runLoop()
+{
+  do
+  {
+    if(execute<COUNT>())
+      return true;
+    if(_stats.instructions > 500000) // way more than would otherwise be possible
+      throw std::runtime_error("instructions > 500000");
+  }
+  while(_countCycles == COUNT);
+
+  return false;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 // NOLINTNEXTLINE(modernize-use-string-view): THUMB_DISS/THUMB_DBUG below return a real built string
 string Thumbulator::doRun(uInt32& cycles, bool irqDrivenAudio)
 {
   _irqDrivenAudio = irqDrivenAudio;
   reset();
-  for(;;)
-  {
-    if(execute()) break;
-    if(_stats.instructions > 500000) // way more than would otherwise be possible
-      throw std::runtime_error("instructions > 500000");
-  }
+  while(!(_countCycles ? runLoop<true>() : runLoop<false>()));
+
 #ifdef THUMB_CYCLE_COUNT
   _totalCycles *= _armCyclesFactor;
 
@@ -267,36 +302,13 @@ void Thumbulator::dump_regs()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-FORCE_INLINE uInt32 Thumbulator::fetch16(uInt32 addr)
+uInt32 Thumbulator::fetch16(uInt32 addr)
 {
   uInt32 data = 0;
 
-#ifdef THUMB_CYCLE_COUNT
-  // Due to the pipeline, an instruction at 'addr' fetches the one at addr + 4
-  startFetch(addr + 4);
-#endif
-
+  // Valid ROM addresses are handled in execute()
   switch(addr & 0xF0000000)
   {
-    case 0x00000000: //ROM
-      // isInvalidROM() checks the real per-cart romSize; the fixed
-      // ROMADDMASK (512K) alone doesn't, and rom[] is only ever as large
-      // as the cart's actual ROM buffer (e.g. 32K for BUS/DPC+)
-      if(isInvalidROM(addr))
-        return fatalError("fetch16", addr, "abort");
-
-      addr &= ROMADDMASK;
-      addr >>= 1;
-      data = CONV_RAMROM(rom[addr]);
-      // Other than all other branches, conditional ones always wait for the fetch
-      if((data & 0xF000) == 0xD000)
-        finishFetch();
-    #ifdef THUMB_CYCLE_COUNT
-      _fetchBX = (data & 0xFF80) == 0x4700;
-    #endif
-      doDbug(statusMsg, "fetch16({:08x})={:04x}\n", addr, data);
-      return data;
-
     case 0x40000000: //RAM
       if(isInvalidRAM(addr))
         return fatalError("fetch16", addr, "abort");
@@ -314,7 +326,7 @@ FORCE_INLINE uInt32 Thumbulator::fetch16(uInt32 addr)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void Thumbulator::write16(uInt32 addr, uInt32 data)
+void Thumbulator::write16Checked(uInt32 addr, uInt32 data)
 {
   if(addr & 1)
     fatalError("write16", addr, "abort - misaligned");
@@ -355,7 +367,7 @@ void Thumbulator::write16(uInt32 addr, uInt32 data)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void Thumbulator::write32(uInt32 addr, uInt32 data)
+void Thumbulator::write32Checked(uInt32 addr, uInt32 data)
 {
   if(addr & 3)
     fatalError("write32", addr, "abort - misaligned");
@@ -394,8 +406,8 @@ void Thumbulator::write32(uInt32 addr, uInt32 data)
       return;
 
     case 0x40000000: //RAM
-      write16(addr+0, (data >>  0) & 0xFFFF);
-      write16(addr+2, (data >> 16) & 0xFFFF);
+      write16Checked(addr+0, (data >>  0) & 0xFFFF);
+      write16Checked(addr+2, (data >> 16) & 0xFFFF);
       return;
 
     default:
@@ -407,28 +419,15 @@ void Thumbulator::write32(uInt32 addr, uInt32 data)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 FORCE_INLINE bool Thumbulator::isInvalidROM(uInt32 addr) const
 {
-  const uInt32 romStart = configuration == ConfigureFor::DPCplus ? 0xc00 : 0x750; // was 0x800
-
-  return addr < romStart || addr >= romSize; // CDFJ+ allows ROM sizes larger than 32 KB
+  // Also true for addresses below romStart, due to the wraparound
+  return addr - romStart >= romSpan;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 FORCE_INLINE bool Thumbulator::isInvalidRAM(uInt32 addr) const
 {
-  // Note: addr is already checked for RAM (0x4xxxxxxx)
-  switch(romSize) // CDFJ+ allows more than 8 KB RAM depending on ROM sizes
-  {
-    case 64_KB:
-    case 128_KB:
-      return addr > 0x40003fff; // 16 KB
-
-    case 256_KB:
-    case 512_KB:
-      return addr > 0x40007fff; // 32 KB
-
-    default: // assuming 32 KB
-      return addr > 0x40001fff; // 8 KB
-  }
+  // Also true for addresses below RAMBASE, due to the wraparound
+  return addr - RAMBASE >= ramSize;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -469,7 +468,7 @@ FORCE_INLINE bool Thumbulator::isProtectedRAM(uInt32 addr)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt32 Thumbulator::read16(uInt32 addr)
+uInt32 Thumbulator::read16Checked(uInt32 addr)
 {
   uInt32 data = 0;
   if(addr & 1)
@@ -522,7 +521,7 @@ uInt32 Thumbulator::read16(uInt32 addr)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt32 Thumbulator::read32(uInt32 addr)
+uInt32 Thumbulator::read32Checked(uInt32 addr)
 {
   if(addr & 3)
     fatalError("read32", addr, "abort - misaligned");
@@ -534,8 +533,8 @@ uInt32 Thumbulator::read32(uInt32 addr)
       if(isInvalidROM(addr))
         return fatalError("read32", addr, "abort - out of range");
 
-      data = read16(addr+0);
-      data |= read16(addr+2) << 16;
+      data = read16Checked(addr+0);
+      data |= read16Checked(addr+2) << 16;
       doDbug(statusMsg, "read32({:08x})={:08x}\n", addr, data);
       return data;
 
@@ -543,8 +542,8 @@ uInt32 Thumbulator::read32(uInt32 addr)
       if(isInvalidRAM(addr))
         return fatalError("read32", addr, "abort - out of range");
 
-      data = read16(addr+0);
-      data |= read16(addr+2) << 16;
+      data = read16Checked(addr+0);
+      data |= read16Checked(addr+2) << 16;
       doDbug(statusMsg, "read32({:08x})={:08x}\n", addr, data);
       return data;
 
@@ -552,6 +551,60 @@ uInt32 Thumbulator::read32(uInt32 addr)
     default:
       return readPeripheral(addr);
   }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+FORCE_INLINE uInt32 Thumbulator::read16(uInt32 addr)
+{
+  if(FAST_ACCESS && (addr & 1) == 0)
+  {
+    if(!isInvalidRAM(addr))
+      return CONV_RAMROM(ram[(addr - RAMBASE) >> 1]);
+    if(!isInvalidROM(addr))
+      return CONV_RAMROM(rom[addr >> 1]);
+  }
+  return read16Checked(addr);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+FORCE_INLINE uInt32 Thumbulator::read32(uInt32 addr)
+{
+  if(FAST_ACCESS && (addr & 3) == 0)
+  {
+    const uInt16* data = nullptr;
+
+    if(!isInvalidRAM(addr))
+      data = &ram[(addr - RAMBASE) >> 1];
+    else if(!isInvalidROM(addr))
+      data = &rom[addr >> 1];
+    if(data)
+      return CONV_RAMROM(data[0]) | (CONV_RAMROM(data[1]) << 16);
+  }
+  return read32Checked(addr);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+FORCE_INLINE void Thumbulator::write16(uInt32 addr, uInt32 data)
+{
+  // RAM above the driver is never protected
+  if(FAST_ACCESS && (addr & 1) == 0 && addr >= RAMBASE + DRIVERSIZE && !isInvalidRAM(addr))
+    ram[(addr - RAMBASE) >> 1] = CONV_DATA(data);
+  else
+    write16Checked(addr, data);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+FORCE_INLINE void Thumbulator::write32(uInt32 addr, uInt32 data)
+{
+  if(FAST_ACCESS && (addr & 3) == 0 && addr >= RAMBASE + DRIVERSIZE && !isInvalidRAM(addr))
+  {
+    const uInt32 idx = (addr - RAMBASE) >> 1;
+
+    ram[idx] = CONV_DATA(data);
+    ram[idx + 1] = CONV_DATA(data >> 16);
+  }
+  else
+    write32Checked(addr, data);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -731,31 +784,24 @@ void Thumbulator::writePeripheral(uInt32 addr, uInt32 data)
 FORCE_INLINE uInt32 Thumbulator::read_register(uInt32 reg)
 {
   reg &= 0xF;
-  uInt32 data = reg_norm[reg];
+  const uInt32 data = reg_norm[reg];
   doDbug(statusMsg, "read_register({})={:08x}\n", reg, data);
-  if(reg == 15 && (data & 1))
-  {
-    doDbug(statusMsg, "pc has lsbit set 0x{:08x}\n", data);
-    data &= ~1;
-  }
   return data;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-FORCE_INLINE void Thumbulator::write_register(uInt32 reg, uInt32 data, bool isFlowBreak)
+template<bool COUNT>
+FORCE_INLINE void Thumbulator::write_register(uInt32 reg, uInt32 data)
 {
   reg &= 0xF;
   doDbug(statusMsg, "write_register({},{:08x})\n", reg, data);
   if(reg == 15)
   {
     data &= ~1;
-    if(isFlowBreak)
-    {
-      thumbStat(_stats.taken);
-      // Refill the pipeline ('data' is the branch target + 2)
-      incNCycles(data - 2, AccessType::branch);
-      incSCycles(data, AccessType::branch);
-    }
+    thumbStat(_stats.taken);
+    // Refill the pipeline ('data' is the branch target + 2)
+    incNCycles<COUNT>(data - 2, AccessType::branch);
+    incSCycles<COUNT>(data, AccessType::branch);
   }
   reg_norm[reg] = data;
 }
@@ -769,23 +815,20 @@ uInt32 Thumbulator::reg(uInt32 n)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Thumbulator::setReg(uInt32 n, uInt32 value)
 {
-  write_register(n, value);
+  if(_countCycles)
+    write_register<true>(n, value);
+  else
+    write_register<false>(n, value);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void Thumbulator::do_cvflag(uInt32 a, uInt32 b, uInt32 c)
+FORCE_INLINE void Thumbulator::do_cvflag(uInt32 a, uInt32 b, uInt32 c)
 {
-  uInt32 rc = (a & 0x7FFFFFFF) + (b & 0x7FFFFFFF) + c; //carry in
-  rc >>= 31; //carry in in lsbit
-  a >>= 31;
-  b >>= 31;
-  uInt32 rd = (rc & 1) + (a & 1) + (b & 1); //carry out
-  rd >>= 1; //carry out in lsbit
+  const uInt32 rc = a + b + c;
 
-  vFlag = (rc ^ rd) & 1; //if carry in != carry out then signed overflow
-
-  rc += a + b;             //carry out
-  cFlag = rc & 2;
+  // Carry out of bit 31, and signed overflow
+  cFlag = ((a & b) | ((a | b) & ~rc)) >> 31;
+  vFlag = ((a ^ rc) & (b ^ rc)) >> 31;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1098,6 +1141,7 @@ Thumbulator::Op Thumbulator::decodeInstructionWord(uint16_t inst, uInt32 pc) {
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+template<bool COUNT>
 FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
                                          // google-readability-function-size,
                                          // hicpp-function-size)
@@ -1108,26 +1152,50 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
 
   const uInt32 instructionPtr = pc - 2;
   const uInt32 instructionPtr2 = instructionPtr >> 1;
-  // Valid ROM indices are always < romSize / 2; a decode from RAM-resident
-  // code (instructionPtr2 outside that range) shares the one reserved slot
-  // decodeInstructionWord() clamps its uncached writes to
-  const uInt32 decodedParamIdx = std::min(instructionPtr2, romSize / 2);
-  inst = fetch16(instructionPtr);
+  uInt32 decodedParamIdx = instructionPtr2;
+  Op decodedOp{};
+
+#ifdef THUMB_CYCLE_COUNT
+  // Due to the pipeline, an instruction at 'addr' fetches the one at addr + 4
+  if constexpr(COUNT)
+    startFetch(instructionPtr + 4);
+#endif
+
+  if(!isInvalidROM(instructionPtr)) [[likely]]
+  {
+    inst = CONV_RAMROM(rom[instructionPtr2]);
+    decodedOp = decodedRom[instructionPtr2];
+    doDbug(statusMsg, "fetch16({:08x})={:04x}\n", instructionPtr2, inst);
+
+  #ifdef THUMB_CYCLE_COUNT
+    if constexpr(COUNT)
+    {
+      // Other than all other branches, conditional ones always wait for the fetch
+      if((inst & 0xF000) == 0xD000)
+        finishFetch();
+      _fetchBX = (inst & 0xFF80) == 0x4700;
+    }
+  #endif
+  }
+  else
+  {
+    inst = fetch16(instructionPtr);
+    if(instructionPtr < romSize)
+      decodedOp = decodedRom[instructionPtr2];
+    else
+    {
+      // Code in RAM is decoded each time, and uses the one reserved slot which
+      // decodeInstructionWord() clamps its uncached writes to
+      decodedOp = decodeInstructionWord(U16(inst), instructionPtr);
+      decodedParamIdx = romSize / 2;
+    }
+  }
 
   pc += 2;
-  write_register(15, pc, false);
+  reg_norm[15] = pc;
   doDiss(statusMsg, "{:08x}: {:04x} ", (pc-5), inst);
 
   ++_stats.instructions;
-
-  Op decodedOp{};
-  if ((instructionPtr & 0xF0000000) == 0 && instructionPtr < romSize)
-    decodedOp = decodedRom[instructionPtr2];
-  else
-    // instructionPtr is by construction outside the ROM range here, so
-    // decode the halfword fetch16() already fetched (and bounds-checked)
-    // instead of re-reading rom[] with an unmasked, out-of-range index
-    decodedOp = decodeInstructionWord(U16(inst), instructionPtr);
 
 #ifdef COUNT_OPS
   ++opCount[std::to_underlying(decodedOp)];
@@ -1143,7 +1211,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rc = ra + rb;
       if(cFlag)
         ++rc;
-      write_register(rd, rc);
+      write_register<COUNT>(rd, rc);
       znFlags = rc;
       if(cFlag) do_cvflag(ra, rb, 1);
       else      do_cvflag(ra, rb, 0);
@@ -1161,7 +1229,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
         ra = read_register(rn);
         rc = ra + rb;
         //fprintf(stderr,"0x%08X = 0x%08X + 0x%08X\n",rc,ra,rb);
-        write_register(rd, rc);
+        write_register<COUNT>(rd, rc);
         znFlags = rc;
         do_cvflag(ra, rb, 0);
         return 0;
@@ -1180,7 +1248,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       doDiss(statusMsg, "adds r{},#0x{:02x}\n", rd, rb);
       ra = read_register(rd);
       rc = ra + rb;
-      write_register(rd, rc);
+      write_register<COUNT>(rd, rc);
       znFlags = rc;
       do_cvflag(ra, rb, 0);
       return 0;
@@ -1195,7 +1263,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       ra = read_register(rn);
       rb = read_register(rm);
       rc = ra + rb;
-      write_register(rd, rc);
+      write_register<COUNT>(rd, rc);
       znFlags = rc;
       do_cvflag(ra, rb, 0);
       return 0;
@@ -1223,7 +1291,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
         rc += 2;  //The program counter is special
       }
       //fprintf(stderr,"0x%08X = 0x%08X + 0x%08X\n",rc,ra,rb);
-      write_register(rd, rc);
+      write_register<COUNT>(rd, rc);
       return 0;
     }
 
@@ -1235,7 +1303,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       doDiss(statusMsg, "add r{},PC,#0x{:02x}\n", rd, rb);
       ra = read_register(15);
       rc = (ra & (~3U)) + rb;
-      write_register(rd, rc);
+      write_register<COUNT>(rd, rc);
       return 0;
     }
 
@@ -1247,7 +1315,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       doDiss(statusMsg, "add r{},SP,#0x{:02x}\n", rd, rb);
       ra = read_register(13);
       rc = ra + rb;
-      write_register(rd, rc);
+      write_register<COUNT>(rd, rc);
       return 0;
     }
 
@@ -1258,7 +1326,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       doDiss(statusMsg, "add SP,#0x{:02x}\n", rb);
       ra = read_register(13);
       rc = ra + rb;
-      write_register(13, rc);
+      write_register<COUNT>(13, rc);
       return 0;
     }
 
@@ -1270,7 +1338,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       ra = read_register(rd);
       rb = read_register(rm);
       rc = ra & rb;
-      write_register(rd, rc);
+      write_register<COUNT>(rd, rc);
       znFlags = rc;
       return 0;
     }
@@ -1303,7 +1371,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
         if(ra) //asr, sign is shifted in
           rc |= (~0U) << (32-rb);
       }
-      write_register(rd, rc);
+      write_register<COUNT>(rd, rc);
       znFlags = rc;
       return 0;
     }
@@ -1342,9 +1410,9 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
           rc = 0;
         }
       }
-      write_register(rd, rc);
+      write_register<COUNT>(rd, rc);
       znFlags = rc;
-      incICycles();
+      incICycles<COUNT>();
       return 0;
     }
 
@@ -1353,70 +1421,70 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
     case Op::beq: {
       thumbStat(_stats.branches);
       if(!znFlags)
-        write_register(15, decodedParam[decodedParamIdx]);
+        write_register<COUNT>(15, decodedParam[decodedParamIdx]);
       return 0;
     }
 
     case Op::bne: {
       thumbStat(_stats.branches);
       if(znFlags)
-        write_register(15, decodedParam[decodedParamIdx]);
+        write_register<COUNT>(15, decodedParam[decodedParamIdx]);
       return 0;
     }
 
     case Op::bcs: {
       thumbStat(_stats.branches);
       if(cFlag)
-        write_register(15, decodedParam[decodedParamIdx]);
+        write_register<COUNT>(15, decodedParam[decodedParamIdx]);
       return 0;
     }
 
     case Op::bcc: {
       thumbStat(_stats.branches);
       if(!cFlag)
-        write_register(15, decodedParam[decodedParamIdx]);
+        write_register<COUNT>(15, decodedParam[decodedParamIdx]);
       return 0;
     }
 
     case Op::bmi: {
       thumbStat(_stats.branches);
       if(znFlags & 0x80000000)
-        write_register(15, decodedParam[decodedParamIdx]);
+        write_register<COUNT>(15, decodedParam[decodedParamIdx]);
       return 0;
     }
 
     case Op::bpl: {
       thumbStat(_stats.branches);
       if(!(znFlags & 0x80000000))
-        write_register(15, decodedParam[decodedParamIdx]);
+        write_register<COUNT>(15, decodedParam[decodedParamIdx]);
       return 0;
     }
 
     case Op::bvs: {
       thumbStat(_stats.branches);
       if(vFlag)
-        write_register(15, decodedParam[decodedParamIdx]);
+        write_register<COUNT>(15, decodedParam[decodedParamIdx]);
       return 0;
     }
 
     case Op::bvc: {
       thumbStat(_stats.branches);
       if(!vFlag)
-        write_register(15, decodedParam[decodedParamIdx]);
+        write_register<COUNT>(15, decodedParam[decodedParamIdx]);
       return 0;
     }
 
     case Op::bhi: {
       thumbStat(_stats.branches);
       if(cFlag && znFlags)
-        write_register(15, decodedParam[decodedParamIdx]);
+        write_register<COUNT>(15, decodedParam[decodedParamIdx]);
       return 0;
     }
 
     case Op::bls: {
       thumbStat(_stats.branches);
       if(!znFlags || !cFlag)
-        write_register(15, decodedParam[decodedParamIdx]);
+        write_register<COUNT>(15, decodedParam[decodedParamIdx]);
       return 0;
     }
 
@@ -1424,7 +1492,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       thumbStat(_stats.branches);
       if(((znFlags & 0x80000000) && vFlag) ||
          ((!(znFlags & 0x80000000)) && !vFlag))
-        write_register(15, decodedParam[decodedParamIdx]);
+        write_register<COUNT>(15, decodedParam[decodedParamIdx]);
       return 0;
     }
 
@@ -1432,7 +1500,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       thumbStat(_stats.branches);
       if((!(znFlags & 0x80000000) && vFlag) ||
          ( (znFlags & 0x80000000) && !vFlag))
-        write_register(15, decodedParam[decodedParamIdx]);
+        write_register<COUNT>(15, decodedParam[decodedParamIdx]);
       return 0;
     }
 
@@ -1441,7 +1509,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       if(znFlags &&
          (((znFlags & 0x80000000) && vFlag) ||
           ((!(znFlags & 0x80000000)) && !vFlag)))
-        write_register(15, decodedParam[decodedParamIdx]);
+        write_register<COUNT>(15, decodedParam[decodedParamIdx]);
       return 0;
     }
 
@@ -1450,14 +1518,14 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       if(!znFlags ||
          (!(znFlags & 0x80000000) && vFlag) ||
          ( (znFlags & 0x80000000) && !vFlag))
-        write_register(15, decodedParam[decodedParamIdx]);
+        write_register<COUNT>(15, decodedParam[decodedParamIdx]);
       return 0;
     }
 
     //B(2) unconditional branch
     case Op::b2: {
       thumbStat(_stats.branches);
-      write_register(15, decodedParam[decodedParamIdx]);
+      write_register<COUNT>(15, decodedParam[decodedParamIdx]);
       return 0;
     }
 
@@ -1469,7 +1537,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       ra = read_register(rd);
       rb = read_register(rm);
       rc = ra & (~rb);
-      write_register(rd, rc);
+      write_register<COUNT>(rd, rc);
       znFlags = rc;
       return 0;
     }
@@ -1490,7 +1558,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       if(rb & 1U << 10U) rb |= (~((1U << 11U) - 1U)); //sign extend
       rb <<= 12;
       rb += pc;
-      write_register(14, rb);
+      write_register<COUNT>(14, rb);
       return 0;
     }
 
@@ -1500,8 +1568,8 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rb += (inst & ((1U << 11U) - 1U)) << 1U;
       rb += 2;
       doDiss(statusMsg, "bl 0x{:08x}\n", (rb-3));
-      write_register(14, (pc-2) | 1);
-      write_register(15, rb);
+      write_register<COUNT>(14, (pc-2) | 1);
+      write_register<COUNT>(15, rb);
       return 0;
     }
 
@@ -1515,8 +1583,8 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rb &= 0xFFFFFFFC;
       rb += 2;
       doDiss(statusMsg, "bl 0x{:08x}\n", (rb-3));
-      write_register(14, (pc-2) | 1);
-      write_register(15, rb);
+      write_register<COUNT>(14, (pc-2) | 1);
+      write_register<COUNT>(15, rb);
       return 0;
     }
 
@@ -1529,8 +1597,8 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rc += 2;
       if(rc & 1)
       {
-        write_register(14, (pc-2) | 1);
-        write_register(15, rc);
+        write_register<COUNT>(14, (pc-2) | 1);
+        write_register<COUNT>(15, rc);
         return 0;
       }
       else
@@ -1552,7 +1620,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       {
         // branch to odd address denotes 16 bit ARM code
         rc &= ~1;
-        write_register(15, rc);
+        write_register<COUNT>(15, rc);
         return 0;
       }
       else
@@ -1565,7 +1633,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
         {
           rc = read_register(14); // lr
           rc += 2;
-          write_register(15, rc);
+          write_register<COUNT>(15, rc);
           return 0;
         }
         return 1;
@@ -1648,7 +1716,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rm = (inst >> 3) & 0x7;
       doDiss(statusMsg, "cpy r{},r{}\n", rd, rm);
       rc = read_register(rm);
-      write_register(rd, rc);
+      write_register<COUNT>(rd, rc);
       return 0;
     }
 
@@ -1660,7 +1728,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       ra = read_register(rd);
       rb = read_register(rm);
       rc = ra ^ rb;
-      write_register(rd, rc);
+      write_register<COUNT>(rd, rc);
       znFlags = rc;
       return 0;
     }
@@ -1688,23 +1756,23 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       {
         if(inst & rb)
         {
-          write_register(ra, read32(sp));
+          write_register<COUNT>(ra, read32(sp));
           if(first)
           {
-            incNCycles(sp, AccessType::data);
+            incNCycles<COUNT>(sp, AccessType::data);
             first = false;
           }
           else
           {
-            incSCycles(sp, AccessType::data);
+            incSCycles<COUNT>(sp, AccessType::data);
           }
           sp += 4;
         }
       }
-      incICycles(); // Note: destination PC not possible, see pop instead
+      incICycles<COUNT>(); // Note: destination PC not possible, see pop instead
       //there is a write back exception.
       if((inst & (1 << rn)) == 0)
-        write_register(rn, sp);
+        write_register<COUNT>(rn, sp);
       return 0;
     }
 
@@ -1717,7 +1785,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       doDiss(statusMsg, "ldr r{},[r{},#0x{:02x}]\n", rd, rn, rb);
       rb = read_register(rn) + rb;
       rc = read32(rb);
-      write_register(rd, rc);
+      write_register<COUNT>(rd, rc);
       incLdrCycles(rb);
       return 0;
     }
@@ -1730,7 +1798,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       doDiss(statusMsg, "ldr r{},[r{},r]\n", rd, rn);
       rb = read_register(rn) + read_register(rm);
       rc = read32(rb);
-      write_register(rd, rc);
+      write_register<COUNT>(rd, rc);
       incLdrCycles(rb);
       return 0;
     }
@@ -1746,7 +1814,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rb += ra;
       doDiss(statusMsg, ";@ 0x{:02x}\n", rb);
       rc = read32(rb);
-      write_register(rd, rc);
+      write_register<COUNT>(rd, rc);
       incLdrCycles(rb);
       return 0;
     }
@@ -1761,7 +1829,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       //ra&=~3;
       rb += ra;
       rc = read32(rb);
-      write_register(rd, rc);
+      write_register<COUNT>(rd, rc);
       incLdrCycles(rb);
       return 0;
     }
@@ -1781,7 +1849,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       else
       {
       }
-      write_register(rd, rc & 0xFF);
+      write_register<COUNT>(rd, rc & 0xFF);
       incLdrbCycles(rb);
       return 0;
     }
@@ -1798,7 +1866,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       {
         rc >>= 8;
       }
-      write_register(rd, rc & 0xFF);
+      write_register<COUNT>(rd, rc & 0xFF);
       incLdrbCycles(rb);
       return 0;
     }
@@ -1812,7 +1880,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       doDiss(statusMsg, "ldrh r{},[r{},#0x{:02x}]\n", rd, rn, rb);
       rb = read_register(rn) + rb;
       rc = read16(rb);
-      write_register(rd, rc & 0xFFFF);
+      write_register<COUNT>(rd, rc & 0xFFFF);
       incLdrCycles(rb);
       return 0;
     }
@@ -1825,7 +1893,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       doDiss(statusMsg, "ldrh r{},[r{},r{}]\n", rd, rn, rm);
       rb = read_register(rn) + read_register(rm);
       rc = read16(rb);
-      write_register(rd, rc & 0xFFFF);
+      write_register<COUNT>(rd, rc & 0xFFFF);
       incLdrCycles(rb);
       return 0;
     }
@@ -1845,7 +1913,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rc &= 0xFF;
       if(rc & 0x80)
         rc |= ((~0U) << 8);
-      write_register(rd, rc);
+      write_register<COUNT>(rd, rc);
       incLdrbCycles(rb);
       return 0;
     }
@@ -1861,7 +1929,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rc &= 0xFFFF;
       if(rc & 0x8000)
         rc |= ((~0U) << 16);
-      write_register(rd, rc);
+      write_register<COUNT>(rd, rc);
       incLdrCycles(rb);
       return 0;
     }
@@ -1885,7 +1953,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
         cFlag = rc & (1 << (32-rb));
         rc <<= rb;
       }
-      write_register(rd, rc);
+      write_register<COUNT>(rd, rc);
       znFlags = rc;
       return 0;
     }
@@ -1916,9 +1984,9 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
         cFlag = 0;
         rc = 0;
       }
-      write_register(rd, rc);
+      write_register<COUNT>(rd, rc);
       znFlags = rc;
-      incICycles();
+      incICycles<COUNT>();
       return 0;
     }
 
@@ -1939,7 +2007,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
         cFlag = rc & (1 << (rb-1));
         rc >>= rb;
       }
-      write_register(rd, rc);
+      write_register<COUNT>(rd, rc);
       znFlags = rc;
       return 0;
     }
@@ -1970,9 +2038,9 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
         cFlag = 0;
         rc = 0;
       }
-      write_register(rd, rc);
+      write_register<COUNT>(rd, rc);
       znFlags = rc;
-      incICycles();
+      incICycles<COUNT>();
       return 0;
     }
 
@@ -1981,7 +2049,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rb = (inst >> 0) & 0xFF;
       rd = (inst >> 8) & 0x07;
       doDiss(statusMsg, "movs r{},#0x{:02x}\n", rd, rb);
-      write_register(rd, rb);
+      write_register<COUNT>(rd, rb);
       znFlags = rb;
       return 0;
     }
@@ -1993,7 +2061,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       doDiss(statusMsg, "movs r{},r{}\n", rd, rn);
       rc = read_register(rn);
       //fprintf(stderr,"0x%08X\n",rc);
-      write_register(rd, rc);
+      write_register<COUNT>(rd, rc);
       znFlags = rc;
       cFlag = 0;
       vFlag = 0;
@@ -2017,7 +2085,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
         //rc &= ~1; //write_register may do this as well
         rc += 2;  //The program counter is special
       }
-      write_register(rd, rc);
+      write_register<COUNT>(rd, rc);
       return 0;
     }
 
@@ -2033,23 +2101,23 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       // (measured on LPC2103 hardware)
       if((ra & 0xffffff00) == 0 || (ra & 0xffffff00) == 0xffffff00)       // -2^8 <= ra < 2^8
       {
-        incICycles();
+        incICycles<COUNT>();
       }
       else if((ra & 0xffff0000) == 0 || (ra & 0xffff0000) == 0xffff0000)  // -2^16 <= ra < 2^16
       {
-        incICycles(2);
+        incICycles<COUNT>(2);
       }
       else if((ra & 0xff000000) == 0 || (ra & 0xff000000) == 0xff000000)  // -2^24 <= ra < 2^24
       {
-        incICycles(3);
+        incICycles<COUNT>(3);
       }
       else
       {
-        incICycles(4);
+        incICycles<COUNT>(4);
       }
     #endif
       rc = ra * rb;
-      write_register(rd, rc);
+      write_register<COUNT>(rd, rc);
       znFlags = rc;
       return 0;
     }
@@ -2061,7 +2129,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       doDiss(statusMsg, "mvns r{},r{}\n", rd, rm);
       ra = read_register(rm);
       rc = (~ra);
-      write_register(rd, rc);
+      write_register<COUNT>(rd, rc);
       znFlags = rc;
       return 0;
     }
@@ -2073,7 +2141,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       doDiss(statusMsg, "negs r{},r{}\n", rd, rm);
       ra = read_register(rm);
       rc = 0 - ra;
-      write_register(rd, rc);
+      write_register<COUNT>(rd, rc);
       znFlags = rc;
       do_cvflag(0, ~ra, 1);
       return 0;
@@ -2087,7 +2155,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       ra = read_register(rd);
       rb = read_register(rm);
       rc = ra | rb;
-      write_register(rd, rc);
+      write_register<COUNT>(rd, rc);
       znFlags = rc;
       return 0;
     }
@@ -2119,36 +2187,36 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       {
         if(inst & rb)
         {
-          write_register(ra, read32(sp));
+          write_register<COUNT>(ra, read32(sp));
           if(first)
           {
-            incNCycles(sp, AccessType::data);
+            incNCycles<COUNT>(sp, AccessType::data);
             first = false;
           }
           else
           {
-            incSCycles(sp, AccessType::data);
+            incSCycles<COUNT>(sp, AccessType::data);
           }
           sp += 4;
         }
       }
-      incICycles(); // load writeback (copied from ldmia)
+      incICycles<COUNT>(); // load writeback (copied from ldmia)
       if(inst & 0x100)
       {
         rc = read32(sp);
         if(first)
         {
-          incNCycles(sp, AccessType::data);
+          incNCycles<COUNT>(sp, AccessType::data);
         }
         else
         {
-          incSCycles(sp, AccessType::data);
+          incSCycles<COUNT>(sp, AccessType::data);
         }
         rc += 2;
-        write_register(15, rc);
+        write_register<COUNT>(15, rc);
         sp += 4;
       }
-      write_register(13, sp);
+      write_register<COUNT>(13, sp);
       return 0;
     }
 
@@ -2195,12 +2263,12 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
           write32(rd, read_register(ra));
           if(first)
           {
-            incNCycles(rd, AccessType::data);
+            incNCycles<COUNT>(rd, AccessType::data);
             first = false;
           }
           else
           {
-            incSCycles(rd, AccessType::data);
+            incSCycles<COUNT>(rd, AccessType::data);
           }
           rd += 4;
         }
@@ -2211,19 +2279,19 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
         write32(rd, rc);
         if(first)
         {
-          incNCycles(rd, AccessType::data);
+          incNCycles<COUNT>(rd, AccessType::data);
         }
         else
         {
-          incSCycles(rd, AccessType::data);
+          incSCycles<COUNT>(rd, AccessType::data);
         }
         if((rc & 1) == 0)
         {
           // FIXME fprintf(stderr,"push {lr} with an ARM address pc 0x%08X popped 0x%08X\n",pc,rc);
         }
       }
-      write_register(13, sp);
-      fetchTypeN(); // ??? (copied from stmia)
+      write_register<COUNT>(13, sp);
+      fetchTypeN<COUNT>(); // ??? (copied from stmia)
       return 0;
     }
 
@@ -2237,7 +2305,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rc |= ((ra >>  8) & 0xFF) << 16;
       rc |= ((ra >> 16) & 0xFF) <<  8;
       rc |= ((ra >> 24) & 0xFF) <<  0;
-      write_register(rd, rc);
+      write_register<COUNT>(rd, rc);
       return 0;
     }
 
@@ -2251,7 +2319,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rc |= ((ra >>  8) & 0xFF) <<  0;
       rc |= ((ra >> 16) & 0xFF) << 24;
       rc |= ((ra >> 24) & 0xFF) << 16;
-      write_register(rd, rc);
+      write_register<COUNT>(rd, rc);
       return 0;
     }
 
@@ -2265,7 +2333,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rc |= ((ra >> 8) & 0xFF) << 0;
       if(rc & 0x8000) rc |= 0xFFFF0000;
       else            rc &= 0x0000FFFF;
-      write_register(rd, rc);
+      write_register<COUNT>(rd, rc);
       return 0;
     }
 
@@ -2295,9 +2363,9 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
           rc |= rb;
         }
       }
-      write_register(rd, rc);
+      write_register<COUNT>(rd, rc);
       znFlags = rc;
-      incICycles();
+      incICycles<COUNT>();
       return 0;
     }
 
@@ -2310,7 +2378,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rb = read_register(rm);
       rc = ra - rb;
       if(!cFlag) --rc;
-      write_register(rd, rc);
+      write_register<COUNT>(rd, rc);
       znFlags = rc;
       if(cFlag) do_cvflag(ra, ~rb, 1);
       else      do_cvflag(ra, ~rb, 0);
@@ -2349,18 +2417,18 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
           write32(sp, read_register(ra));
           if(first)
           {
-            incNCycles(sp, AccessType::data);
+            incNCycles<COUNT>(sp, AccessType::data);
             first = false;
           }
           else
           {
-            incSCycles(sp, AccessType::data);
+            incSCycles<COUNT>(sp, AccessType::data);
           }
           sp += 4;
         }
       }
-      write_register(rn, sp);
-      fetchTypeN();
+      write_register<COUNT>(rn, sp);
+      fetchTypeN<COUNT>();
       return 0;
     }
 
@@ -2374,7 +2442,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rb = read_register(rn) + rb;
       rc = read_register(rd);
       write32(rb, rc);
-      incStrCycles(rb);
+      incStrCycles<COUNT>(rb);
       return 0;
     }
 
@@ -2387,7 +2455,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rb = read_register(rn) + read_register(rm);
       rc = read_register(rd);
       write32(rb, rc);
-      incStrCycles(rb);
+      incStrCycles<COUNT>(rb);
       return 0;
     }
 
@@ -2401,7 +2469,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       //fprintf(stderr,"0x%08X\n",rb);
       rc = read_register(rd);
       write32(rb, rc);
-      incStrCycles(rb);
+      incStrCycles<COUNT>(rb);
       return 0;
     }
 
@@ -2425,7 +2493,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
         ra |= rc & 0x00FF;
       }
       write16(rb & (~1U), ra & 0xFFFF);
-      incStrbCycles(rb);
+      incStrbCycles<COUNT>(rb);
       return 0;
     }
 
@@ -2449,7 +2517,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
         ra |= rc & 0x00FF;
       }
       write16(rb & (~1U), ra & 0xFFFF);
-      incStrbCycles(rb);
+      incStrbCycles<COUNT>(rb);
       return 0;
     }
 
@@ -2463,7 +2531,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rb = read_register(rn) + rb;
       rc=  read_register(rd);
       write16(rb, rc & 0xFFFF);
-      incStrCycles(rb);
+      incStrCycles<COUNT>(rb);
       return 0;
     }
 
@@ -2476,7 +2544,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rb = read_register(rn) + read_register(rm);
       rc = read_register(rd);
       write16(rb, rc & 0xFFFF);
-      incStrCycles(rb);
+      incStrCycles<COUNT>(rb);
       return 0;
     }
 
@@ -2488,7 +2556,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       doDiss(statusMsg, "subs r{},r{},#0x{:02x}\n", rd, rn, rb);
       ra = read_register(rn);
       rc = ra - rb;
-      write_register(rd, rc);
+      write_register<COUNT>(rd, rc);
       znFlags = rc;
       do_cvflag(ra, ~rb, 1);
       return 0;
@@ -2501,7 +2569,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       doDiss(statusMsg, "subs r{},#0x{:02x}\n", rd, rb);
       ra = read_register(rd);
       rc = ra - rb;
-      write_register(rd, rc);
+      write_register<COUNT>(rd, rc);
       znFlags = rc;
       do_cvflag(ra, ~rb, 1);
       return 0;
@@ -2516,7 +2584,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       ra = read_register(rn);
       rb = read_register(rm);
       rc = ra - rb;
-      write_register(rd, rc);
+      write_register<COUNT>(rd, rc);
       znFlags = rc;
       do_cvflag(ra, ~rb, 1);
       return 0;
@@ -2529,7 +2597,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       doDiss(statusMsg, "sub SP,#0x{:02x}\n", rb);
       ra = read_register(13);
       ra -= rb;
-      write_register(13, ra);
+      write_register<COUNT>(13, ra);
       return 0;
     }
 
@@ -2540,7 +2608,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
 //
 //      if(rb == 0xCC)
 //      {
-//        write_register(0, cpsr);
+//        write_register<COUNT>(0, cpsr);
 //        return 0;
 //      }
 //      else
@@ -2561,7 +2629,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rc = ra & 0xFF;
       if(rc & 0x80)
         rc |= (~0U) << 8;
-      write_register(rd, rc);
+      write_register<COUNT>(rd, rc);
       return 0;
     }
 
@@ -2574,7 +2642,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rc = ra & 0xFFFF;
       if(rc & 0x8000)
         rc |= (~0U) << 16;
-      write_register(rd, rc);
+      write_register<COUNT>(rd, rc);
       return 0;
     }
 
@@ -2597,7 +2665,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       doDiss(statusMsg, "uxtb r{},r{}\n", rd, rm);
       ra = read_register(rm);
       rc = ra & 0xFF;
-      write_register(rd, rc);
+      write_register<COUNT>(rd, rc);
       return 0;
     }
 
@@ -2608,7 +2676,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       doDiss(statusMsg, "uxth r{},r{}\n", rd, rm);
       ra = read_register(rm);
       rc = ra & 0xFFFF;
-      write_register(rd, rc);
+      write_register<COUNT>(rd, rc);
       return 0;
     }
 
@@ -2633,7 +2701,7 @@ int Thumbulator::reset()
 
   reg_norm[13] = cStack;              // SP
   reg_norm[14] = cBase;               // LR
-  reg_norm[15] = (cStart + 2) | 1;    // PC (+2 for pipeline, lower bit for THUMB)
+  reg_norm[15] = (cStart + 2) & ~1U;  // PC (+2 for pipeline, always even)
 
   znFlags = cFlag = vFlag = 0;
   handler_mode = false;
@@ -2726,9 +2794,6 @@ Thumbulator::ChipPropsType Thumbulator::setChipType(ChipType type)
 */
 void Thumbulator::startFetch(uInt32 addr)
 {
-  if(!_countCycles)
-    return;
-
   finishFetch();
   _fetchAddr = addr;
   _fetchOpen = true;
