@@ -35,6 +35,10 @@ using Common::Base;
 // #define THUMB_DBUG
 
 namespace {
+  // Cycles for a data access to a peripheral register, including the bus wait
+  // states (measured on LPC2103 hardware with VPBDIV = 1)
+  constexpr uInt32 PERIPHERAL_CYCLES = 6;
+
   // Disassembly/debug output, formatted only when the matching toggle is on.
   // The std::format call lives in a discarded if-constexpr branch of a template,
   // so when disabled nothing is built; the format string is still validated at
@@ -252,11 +256,6 @@ FORCE_INLINE uInt32 Thumbulator::fetch16(uInt32 addr)
 
 #ifdef THUMB_CYCLE_COUNT
   _pipeIdx = (_pipeIdx+1) % 3;
-
-#ifdef MERGE_I_S
-  if(_lastCycleType[2] == CycleType::I)
-    --_totalCycles;
-#endif
 
   if(_prefetchCycleType[_pipeIdx] == CycleType::S)
   {
@@ -641,8 +640,11 @@ void Thumbulator::writePeripheral(uInt32 addr, uInt32 data)
       {
         // timer changed counter state
         if(data & 1)
-          // timer switched to counting
-          tim1Start = _totalCycles;
+        {
+          // timer switched to counting; it starts after the enabling write,
+          // whose cycles have not been added yet
+          tim1Start = _totalCycles + PERIPHERAL_CYCLES;
+        }
         else
           // timer switched to disabled
           tim1Total += _totalCycles - tim1Start;
@@ -723,10 +725,9 @@ FORCE_INLINE void Thumbulator::write_register(uInt32 reg, uInt32 data, bool isFl
     if(isFlowBreak)
     {
       thumbStat(_stats.taken);
-      // dummy fetch + fill the pipeline
-      //incNCycles(reg_norm[15] - 2, AccessType::prefetch);
-      //incSCycles(data - 2, AccessType::branch);
-      incNCycles(reg_norm[15] + 4, AccessType::prefetch);
+      // Refill the pipeline: the N-cycle latches the line of the branch target
+      // into the MAM, so the following S-cycle hits (matches LPC2103 hardware)
+      incNCycles(data, AccessType::branch);
       incSCycles(data, AccessType::branch);
     }
   }
@@ -1661,7 +1662,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
           sp += 4;
         }
       }
-      incICycles(); // Note: destination PC not possible, see pop instead
+      incICycles(1, false); // Note: destination PC not possible, see pop instead
       //there is a write back exception.
       if((inst & (1 << rn)) == 0)
         write_register(rn, sp);
@@ -1991,21 +1992,23 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       ra = read_register(rd);
       rb = read_register(rm);
     #ifdef DEBUGGER_SUPPORT
-      if((rb & 0xffffff00) == 0 || (rb & 0xffffff00) == 0xffffff00)       // -2^8 <= rb < 2^8
+      // The number of internal cycles depends on the original Rd value; they
+      // cannot merge with the next fetch (both measured on LPC2103 hardware)
+      if((ra & 0xffffff00) == 0 || (ra & 0xffffff00) == 0xffffff00)       // -2^8 <= ra < 2^8
       {
-        incICycles();
+        incICycles(1, false);
       }
-      else if((rb & 0xffff0000) == 0 || (rb & 0xffff0000) == 0xffff0000)  // -2^16 <= rb < 2^16
+      else if((ra & 0xffff0000) == 0 || (ra & 0xffff0000) == 0xffff0000)  // -2^16 <= ra < 2^16
       {
-        incICycles(2);
+        incICycles(2, false);
       }
-      else if((rb & 0xff000000) == 0 || (rb & 0xff000000) == 0xff000000)  // -2^24 <= rb < 2^24
+      else if((ra & 0xff000000) == 0 || (ra & 0xff000000) == 0xff000000)  // -2^24 <= ra < 2^24
       {
-        incICycles(3);
+        incICycles(3, false);
       }
       else
       {
-        incICycles(4);
+        incICycles(4, false);
       }
     #endif
       rc = ra * rb;
@@ -2092,7 +2095,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
           sp += 4;
         }
       }
-      incICycles(); // ??? (copied from ldmia)
+      incICycles(1, false); // load writeback; non-mergeable (copied from ldmia)
       if(inst & 0x100)
       {
         rc = read32(sp);
@@ -2608,14 +2611,15 @@ int Thumbulator::reset()
   statusMsg.str("");
 #ifdef THUMB_STATS
   _stats.reads = _stats.writes
-    = _stats.nCycles = _stats.nCycles = _stats.iCycles
-    = _stats.branches = _stats.taken
+    = _stats.nCycles = _stats.sCycles = _stats.iCycles
+    = _stats.branches = _stats.taken = _stats.mergedIS
     = _stats.mamPrefetchHits = _stats.mamPrefetchMisses
     = _stats.mamBranchHits = _stats.mamBranchMisses
     = _stats.mamDataHits = _stats.mamDataMisses = 0;
 #endif
 #ifdef THUMB_CYCLE_COUNT
   _totalCycles = 0;
+  _lastCycleType = CycleType::S;
  #ifdef EMULATE_PIPELINE
   _fetchPipeline = _memory0Pipeline = _memory1Pipeline = 0;
  #endif
@@ -2691,17 +2695,24 @@ bool Thumbulator::isMamBuffered(uInt32 addr, AccessType accessType)
     switch(accessType)
     {
       case AccessType::prefetch:
-        if(addr != _prefetchBufferAddr[0] && addr != _branchBufferAddr[0])
+        // [1] is the next line, prefetched while the current one executes, so
+        // sequential code has no wait states (measured on LPC2103 hardware)
+        if(addr != _prefetchBufferAddr[0] && addr != _prefetchBufferAddr[1] &&
+           addr != _branchBufferAddr[0])
         {
           thumbStat(_stats.mamPrefetchMisses);
           _prefetchBufferAddr[0] = addr;
+          _prefetchBufferAddr[1] = addr + 0x80;
           return false;
         }
         thumbStat(_stats.mamPrefetchHits);
+        _prefetchBufferAddr[0] = addr;
+        _prefetchBufferAddr[1] = addr + 0x80;
         break;
 
       case AccessType::branch:
-        if(addr != _prefetchBufferAddr[0] && addr != _branchBufferAddr[0])
+        if(addr != _prefetchBufferAddr[0] && addr != _prefetchBufferAddr[1] &&
+           addr != _branchBufferAddr[0])
         {
           thumbStat(_stats.mamBranchMisses);
           _branchBufferAddr[0] = addr;
@@ -2815,23 +2826,27 @@ void Thumbulator::incCycles(AccessType accessType, uInt32 cycles)
   };
 #endif
 
-//#ifdef MERGE_I_S
-//   TODO
-//  if(accessType == AccessType::branch)
-//    _lastCycleType[2] = _lastCycleType[1] = _lastCycleType[0] = CycleType::S;
-//#endif
-
   _totalCycles += cycles;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Thumbulator::doSCycles(uInt32 addr, AccessType accessType)
 {
-  thumbStat(_stats.nCycles);
+  thumbStat(_stats.sCycles);
+
+  // Merged I-S cycle: an S-cycle directly after an I-cycle costs one cycle less
+  // (ARM7TDMI-S Technical Reference Manual r4p3, section 3.3, page 3-8)
+  if(_lastCycleType == CycleType::I)
+  {
+    --_totalCycles;
+    thumbStat(_stats.mergedIS);
+  }
+  _lastCycleType = CycleType::S;
+
   uInt32 cycles = 0;
 
-  if(addr & 0xC0000000) // RAM, peripherals
-    cycles = 1;
+  if(addr & 0xC0000000) // RAM or peripheral
+    cycles = ((addr & 0xF0000000) == 0xE0000000) ? PERIPHERAL_CYCLES : 1;
   else // Flash
   {
     if(mamcr == MamModeType::mode0 ||
@@ -2848,20 +2863,7 @@ void Thumbulator::doSCycles(uInt32 addr, AccessType accessType)
     }
   }
 
-#ifdef MERGE_I_S
-  _lastCycleType[2] = _lastCycleType[1];
-  _lastCycleType[1] = _lastCycleType[0];
-  _lastCycleType[0] = CycleType::S;
-#endif
   incCycles(accessType, cycles);
-
-#ifdef MERGE_I_S
-  if(accessType == AccessType::branch)
-  {
-    if(_lastCycleType[1] == CycleType::I || _lastCycleType[2] == CycleType::I)
-      _lastCycleType[1] = _lastCycleType[2] = CycleType::S;
-  }
-#endif  // MERGE_I_S
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -2870,28 +2872,30 @@ void Thumbulator::doNCycles(uInt32 addr, AccessType accessType)
   thumbStat(_stats.nCycles);
   uInt32 cycles = 0;
 
-  if(addr & 0xC0000000) // RAM, peripherals
-    cycles = 1;
+  if(addr & 0xC0000000) // RAM or peripheral
+    cycles = ((addr & 0xF0000000) == 0xE0000000) ? PERIPHERAL_CYCLES : 1;
   else // Flash
   {
     if(mamcr < MamModeType::mode2)
+    {
+      // A branch pays the full Flash wait states, but still latches its line
+      // into the MAM, so the next sequential fetch hits
+      if(accessType == AccessType::branch)
+        static_cast<void>(isMamBuffered(addr, accessType));
       cycles = _flashCycles; // 3|4
+    }
     else
       if(isMamBuffered(addr, accessType) || mamcr == MamModeType::modeX)
         cycles = 1;
       else
         cycles = _flashCycles;
   }
-#ifdef MERGE_I_S
-  _lastCycleType[2] = _lastCycleType[1];
-  _lastCycleType[1] = _lastCycleType[0];
-  _lastCycleType[0] = CycleType::N;
-#endif
+  _lastCycleType = CycleType::N;
   incCycles(accessType, cycles);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void Thumbulator::doICycles(uInt32 m)
+void Thumbulator::doICycles(uInt32 m, bool mergeable)
 {
   thumbStat(_stats.iCycles);
 
@@ -2910,11 +2914,9 @@ void Thumbulator::doICycles(uInt32 m)
     ++_memory0Pipeline; // == 1
   }
  #endif
-#ifdef MERGE_I_S
-  _lastCycleType[2] = _lastCycleType[1];
-  _lastCycleType[1] = _lastCycleType[0];
-  _lastCycleType[0] = CycleType::I;
-#endif
+  // Register writeback cycles (loads, MUL) cannot merge with the next fetch
+  // (ARM7TDMI-S Technical Reference Manual r4p3, section 3.3, page 3-8)
+  _lastCycleType = mergeable ? CycleType::I : CycleType::N;
   _totalCycles += m;
 }
 

@@ -78,6 +78,7 @@ class Thumbulator
       uInt32 reads{0}, writes{0};
       uInt32 nCycles{0}, sCycles{0}, iCycles{0};
       uInt32 branches{0}, taken{0};
+      uInt32 mergedIS{0};
       uInt32 mamPrefetchHits{0}, mamPrefetchMisses{0};
       uInt32 mamBranchHits{0}, mamBranchMisses{0};
       uInt32 mamDataHits{0}, mamDataMisses{0};
@@ -266,7 +267,7 @@ class Thumbulator
     void incCycles(AccessType accessType, uInt32 cycles);
     void doSCycles(uInt32 addr, AccessType accessType);
     void doNCycles(uInt32 addr, AccessType accessType);
-    void doICycles(uInt32 m);
+    void doICycles(uInt32 m, bool mergeable);
 
     // Inline gated wrappers replacing the former INC_*_CYCLES macros.  The
     // counting only runs once the ARM code has enabled it (_countCycles).
@@ -274,13 +275,13 @@ class Thumbulator
     { if(_countCycles) doSCycles(addr, t); }
     FORCE_INLINE void incNCycles(uInt32 addr, AccessType t = AccessType::data)
     { if(_countCycles) doNCycles(addr, t); }
-    FORCE_INLINE void incICycles(uInt32 m = 1)
-    { if(_countCycles) doICycles(m); }
+    FORCE_INLINE void incICycles(uInt32 m = 1, bool mergeable = true)
+    { if(_countCycles) doICycles(m, mergeable); }
     FORCE_INLINE void incShiftCycles() { incICycles(); }
     FORCE_INLINE void incLdrCycles(uInt32 rb)
-    { incNCycles(rb, AccessType::data); incICycles(); }
+    { incNCycles(rb, AccessType::data); incICycles(1, false); }
     FORCE_INLINE void incLdrbCycles(uInt32 rb)
-    { incNCycles(rb & (~1U), AccessType::data); incICycles(); }
+    { incNCycles(rb & (~1U), AccessType::data); incICycles(1, false); }
     FORCE_INLINE void incStrCycles(uInt32 rb)
     { incNCycles(rb, AccessType::data); fetchTypeN(); }
     FORCE_INLINE void incStrbCycles(uInt32 rb)
@@ -290,7 +291,7 @@ class Thumbulator
     // No-ops when cycle counting is compiled out (zero overhead).
     void incSCycles(uInt32, AccessType = AccessType::data) {}
     void incNCycles(uInt32, AccessType = AccessType::data) {}
-    void incICycles(uInt32 = 1) {}
+    void incICycles(uInt32 = 1, bool = true) {}
     void incShiftCycles() {}
     void incLdrCycles(uInt32) {}
     void incLdrbCycles(uInt32) {}
@@ -348,12 +349,11 @@ class Thumbulator
     bool _lockMamcr{false};
 
   #ifdef THUMB_CYCLE_COUNT
-    double _armCyclesFactor{1.05};
+    double _armCyclesFactor{1.0};
     uInt32 _pipeIdx{0};
     CycleType _prefetchCycleType[3]{CycleType::S};
-   #ifdef MERGE_I_S
-    CycleType _lastCycleType[3]{CycleType::S};
-   #endif
+    // Type of the most recent cycle, used to detect merged I-S cycles
+    CycleType _lastCycleType{CycleType::S};
    #ifdef EMULATE_PIPELINE
     uInt32 _fetchPipeline{0}; // reserve fetch cycles resulting from pipelining (execution stage)
     uInt32 _memory0Pipeline{0}, _memory1Pipeline{0};

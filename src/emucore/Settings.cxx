@@ -315,9 +315,9 @@ Settings::Settings()
   setPermanent("dev.arm.mips", CartridgeELF::MIPS_DEF);
 #ifdef DEBUGGER_SUPPORT
   setPermanent("dev.thumb.inccycles", "true");
-  setPermanent("dev.thumb.cyclefactor", "1.05");
+  setPermanent("dev.thumb.cyclefactor", "1.0");
   setPermanent("dev.thumb.chiptype", "0"); // = LPC2103
-  setPermanent("dev.thumb.mammode", "2");
+  setPermanent("dev.thumb.mammode", "1");
 #endif
 
   setTemporary("elf.dump", false);
