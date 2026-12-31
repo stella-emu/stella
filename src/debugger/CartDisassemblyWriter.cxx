@@ -39,6 +39,159 @@ CartDisassemblyWriter::CartDisassemblyWriter(CartDebug& cartDebug)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt16 CartDisassemblyWriter::bankAddress(uInt16 bank) const
+{
+  const Cartridge& cart = myCartDebug.myConsole.cartridge();
+  const uInt16 offset = myCartDebug.myBankInfo[bank].offset;
+
+  if(offset && myCartDebug.mySystem.addressBits() != 16)
+    return offset;
+  if(cart.segmentCount() == 1)
+    return cart.bankAddress(bank, 0xFFFF);
+
+  return 0xF000U | cart.bankAddress(bank);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void CartDisassemblyWriter::loadFile()
+{
+  const Cartridge& cart = myCartDebug.myConsole.cartridge();
+  const ByteSpan image = cart.getImage(),
+                 program = cart.getImage(Cartridge::ImageScope::PROGRAM);
+  const std::less_equal<const uInt8*> before;
+
+  if(!program.empty() && before(image.data(), program.data()) &&
+     before(program.data() + program.size(), image.data() + image.size()))
+  {
+    myFile = cart.getFile();
+    myProgramStart = I32(cart.getFileOffset() + (program.data() - image.data()));
+  }
+  else
+  {
+    myFile.assign(program.begin(), program.end());
+    myProgramStart = 0;
+  }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+std::optional<Int32> CartDisassemblyWriter::bankPosition(uInt16 bank, uInt16 address) const
+{
+  const Cartridge& cart = myCartDebug.myConsole.cartridge();
+  const Int32 size = I32(myCartDebug.myBankInfo[bank].size);
+
+  if(cart.romBankCount() > 1)
+    return myProgramStart + bank * size;
+
+  // All parts of the file in the bank must have the same distance to it
+  const Int32 start = address & myCartDebug.mySystem.addressMask();
+  std::optional<Int32> position;
+  for(const auto& window: cart.addressWindows())
+    if(window.source == Cartridge::WindowSource::PROGRAM &&
+       window.start >= start && window.start < start + size)
+    {
+      const Int32 p = myProgramStart + I32(window.offset) - (window.start - start);
+      if(position && *position != p)
+        return std::nullopt;
+      position = p;
+    }
+  return position;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Debugger::BankView CartDisassemblyWriter::copyBank(uInt16 bank, uInt16 address) const
+{
+  System& system = myCartDebug.mySystem;
+  const Cartridge& cart = myCartDebug.myConsole.cartridge();
+  const auto position = bankPosition(bank, address);
+  const uInt32 size = U32(myCartDebug.myBankInfo[bank].size);
+  Debugger::BankView view;
+
+  // Banks can be incomplete in the file
+  const auto fileByte = [&](Int32 pos) -> uInt8 {
+    return pos >= 0 && std::cmp_less(pos, myFile.size()) ? myFile[U32(pos)] : 0;
+  };
+
+  view.start = address & system.addressMask();
+  view.data.reserve(size);
+  view.flags.reserve(size);
+  view.counters.reserve(size);
+
+  // A single bank is always mapped, and doesn't have to be a part of the file
+  if(cart.romBankCount() == 1)
+  {
+    for(uInt32 addr = address; addr < address + size; ++addr)
+    {
+      view.data.push_back(system.peekOob(U16(addr)));
+      view.flags.push_back(system.getAccessFlags(U16(addr)));
+      view.counters.push_back(system.getAccessCounter(U16(addr)));
+    }
+    if(!position)
+      return view;
+  }
+  else
+    for(uInt32 i = 0; i < size; ++i)
+    {
+      view.data.push_back(fileByte(*position + I32(i)));
+      view.flags.push_back(myCartDebug.getBankAccessFlags(bank, U16(i)));
+      view.counters.push_back(cart.getBankAccessCounter(bank, U16(i)));
+    }
+
+  // Except for RAM banks, cart RAM hides the same part of each bank; the flags
+  // there belong to the RAM, and these bytes are never code
+  for(const auto& window: cart.addressWindows())
+  {
+    if(window.source != Cartridge::WindowSource::RAM ||
+       cart.getBank(window.start) >= cart.romBankCount())
+      continue;
+
+    const uInt32 end = std::min<uInt32>(window.start + window.size, view.start + size);
+    for(uInt32 addr = std::max(window.start, view.start); addr < end; ++addr)
+    {
+      const uInt32 i = addr - view.start;
+      const uInt8 value = fileByte(*position + I32(i));
+      // Code can run in RAM which was loaded from the file
+      const bool isCode = value == view.data[i] && cart.romBankCount() == 1 &&
+        Bitmask::Enum{view.flags[i]}.any_of(Device::CODE);
+
+      view.data[i] = value;
+      if(!isCode)
+      {
+        view.flags[i] = Device::DATA;
+        view.counters[i] = 0;
+      }
+    }
+  }
+  return view;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+string CartDisassemblyWriter::fileData(size_t start, size_t end) const
+{
+  static constexpr size_t BYTES_PER_LINE = 8;
+
+  string out = std::format(
+      "\n\n;***********************************************************\n"
+      ";      Data outside of the banks (${}-${} in the file)\n"
+      ";***********************************************************\n\n"
+      "    SEG     CODE\n"
+      "{}"
+      "    ORG     ${}\n\n",
+      Base::hexN(I32(start), 6), Base::hexN(I32(end - 1), 6),
+      start > 0 ? "    REND\n" : "",
+      Base::hexN(I32(start), start > 0xFFFF ? 6 : 4));
+
+  for(size_t pos = start; pos < end; pos += BYTES_PER_LINE)
+  {
+    string bytes;
+    for(size_t i = pos; i < std::min(pos + BYTES_PER_LINE, end); ++i)
+      bytes += std::format("{}${}", i > pos ? "," : "", Base::hex2(myFile[i]));
+
+    out += std::format("    .byte   {:<32}; ${}\n", bytes, Base::hexN(I32(pos), 6));
+  }
+  return out;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 string CartDisassemblyWriter::save(string path)
 {
   // We can't print the header to the disassembly until it's actually
@@ -53,7 +206,6 @@ string CartDisassemblyWriter::save(string path)
   settings.showAddresses = false;
   settings.aFlag = false; // Otherwise DASM gets confused
   settings.fFlag = DiStella::settings.fFlag;
-  settings.rFlag = DiStella::settings.rFlag;
   settings.bytesWidth = 8+1;  // same as Stella debugger
   settings.bFlag = DiStella::settings.bFlag; // process break routine (TODO)
 
@@ -61,54 +213,47 @@ string CartDisassemblyWriter::save(string path)
   disasm.list.reserve(2048);
   Cartridge& cart = myCartDebug.myConsole.cartridge();
   const uInt16 romBankCount = cart.romBankCount();
-  const uInt16 segments = cart.segmentCount();
   const bool multiBank = romBankCount > 1;
 
-  const auto segmentAddress = [segments](uInt16 segment) {
-    return U16(0xF000 + segment * (4_KB / segments));
-  };
-  vector<uInt16> oldBanks(segments);
-  for(uInt16 s = 0; s < segments; ++s)
-    oldBanks[s] = cart.getBank(segmentAddress(s));
-
-  // Map in a bank, since DiStella reads it from there, and return its origin
-  const auto showBank = [&](uInt16 bank) -> uInt16
+  // Several illegal opcodes can share a mnemonic; DASM only creates one of them,
+  // so write the others as data
+  const auto codeLine = [](const CartDebug::DisassemblyTag& tag) -> string
   {
-    if(segments > 1)
-    {
-      // Prefer the segment where the bank was last seen; some banks can't be
-      // used in every segment
-      uInt16& offset = myCartDebug.myBankInfo[bank].offset;
-      const uInt16 bankSize = cart.bankSize(bank);
-      const uInt16 lastSegment = (offset & 0x0FFFU) / bankSize;
+    static constexpr std::array<uInt8, 24> duplicates = {
+      0x1a, 0x2b, 0x34, 0x3a, 0x3c, 0x44, 0x54, 0x5a, 0x5c, 0x64, 0x74, 0x7a,
+      0x7c, 0x82, 0x89, 0xc2, 0xd4, 0xda, 0xdc, 0xe2, 0xeb, 0xf4, 0xfa, 0xfc
+    };
+    if(tag.bytes.empty() ||
+       !std::ranges::contains(duplicates, std::stoi(tag.bytes, nullptr, 16)))
+      return tag.disasm;
 
-      for(uInt16 i = 0; i < segments; ++i)
-      {
-        const uInt16 segment = (lastSegment + i) % segments;
-        if(cart.getSegmentBank(segment) != bank)
-          cart.bank(bank, segment);
-        // WD switches all segments at once, so another 'bank' may be needed
-        for(uInt16 b = 0; b < romBankCount && cart.getSegmentBank(segment) != bank; ++b)
-          cart.bank(b, segment);
-        if(cart.getSegmentBank(segment) == bank)
-          return offset = U16((offset ? offset & 0xF000U : 0xF000U) + segment * bankSize);
-      }
-    }
-    else
-      cart.bank(bank);
-
-    return cart.bankOrigin(bank);
+    string line = ".byte   $";
+    for(const char c: tag.bytes)
+      if(c == ' ')
+        line += ",$";
+      else
+        line += c;
+    return line + " ;" + tag.disasm;
   };
 
-  // prepare for switching banks
-  uInt32 origin = 0;
+  // Position in the ROM file up to which everything is written
+  size_t written = 0;
+  bool allPlaced = true;
+
+  loadFile();
+
+  // Only use copies, so that nothing in the debugger changes
+  CartDebug::AddrTypeArray disLabels{}, disDirectives{};
+  CartDebug::ReservedEquates reserved;
+  const auto userLabels = myCartDebug.myUserLabels;
+  const auto userAddresses = myCartDebug.myUserAddresses;
 
   // Get each bank's true RORG base regardless of whether that bank has been
   // visited during emulation (info.offset is only reliable for visited banks;
   // unvisited banks leave it as 0).
   vector<uInt16> bankOrigins(romBankCount);
   for(uInt16 b = 0; b < romBankCount; ++b)
-    bankOrigins[b] = showBank(b);
+    bankOrigins[b] = bankAddress(b);
 
   // Detect whether any two banks have overlapping RORG ranges.  When they do,
   // plain RORG-relative labels (e.g. LF103) would collide across banks, so we
@@ -133,13 +278,15 @@ string CartDisassemblyWriter::save(string path)
   // JTZ: SEG.U makes only sense if we want to define the SC-RAM constants
   // before the actual code, which would be here. IMO we should not get that
   // complicated.
-  //buf += "    SEG.U   RAM\n";
 
   for(int bank = 0; std::cmp_less(bank, romBankCount); ++bank)
   {
-    showBank(U16(bank));
+    // DiStella reads the bank through the debugger; the cart isn't switched, since
+    // some types only allow that once
+    myCartDebug.myDebugger.setBankView(copyBank(U16(bank), bankOrigins[bank]));
 
-    CartDebug::BankInfo& info = myCartDebug.myBankInfo[bank];
+    CartDebug::BankInfo info = myCartDebug.myBankInfo[bank];
+    info.offset = bankOrigins[bank];
 
     // Seed the address list for banks not yet visited during emulation so
     // DiStella has a valid entry point.  The reset vector in the currently-
@@ -150,7 +297,36 @@ string CartDisassemblyWriter::save(string path)
       info.addressList.push_back(seed >= 0x1000 ? seed : info.offset);
     }
 
-    myCartDebug.disassembleBank(bank);
+    // The bank may have been seen at other addresses
+    for(auto& address: info.addressList)
+      address = U16(info.offset + address % info.size);
+    for(auto& directive: info.directiveList)
+      myCartDebug.rebaseDirective(directive, info.offset, info.size);
+
+    // Leave out the start of a bank if it isn't in the file, e.g. only RAM
+    size_t start = written;
+    const auto position = bankPosition(U16(bank), info.offset);
+    if(position)
+    {
+      const Int32 first = std::max(0, -*position);
+      if(first > 0)
+      {
+        info.offset = U16(info.offset + first);
+        info.size -= first;
+
+        std::erase_if(info.addressList, [&](uInt16 a) { return a < info.offset; });
+        std::erase_if(info.directiveList, [&](const auto& d) { return d.end < info.offset; });
+        for(auto& directive: info.directiveList)
+          directive.start = std::max(directive.start, info.offset);
+        if(info.addressList.empty())
+          info.addressList.push_back(info.offset);
+      }
+      start = *position + first;
+      if(start > written)
+        buf += fileData(written, start);
+    }
+    // The position in the file matters if there is anything besides this bank
+    const bool useRorg = multiBank || (position && info.size < myFile.size());
 
     if(multiBank)
     {
@@ -177,52 +353,39 @@ string CartDisassemblyWriter::save(string path)
     // Disassemble bank with save-specific settings
     disasm.list.clear();
     const DiStella distella(myCartDebug, disasm.list, info, settings,
-                            myCartDebug.myDisLabels, myCartDebug.myDisDirectives,
-                            myCartDebug.myReserved);
+                            disLabels, disDirectives, reserved);
 
-    if(myCartDebug.myReserved.breakFound)
-      myCartDebug.addLabel("Break", myCartDebug.myDebugger.dpeek(0xfffe));
+    if(reserved.breakFound)
+    {
+      const uInt16 address = myCartDebug.myDebugger.dpeek(0xfffe);
 
-    //const uInt32 ramSize = cart.internalRamSize();
+      // Not done with addLabel(), since that also affects the listing
+      if(CartDebug::addressType(address) == CartDebug::AddrType::ROM)
+      {
+        const string label = myCartDebug.uniqueLabel("Break");
+
+        myCartDebug.myUserAddresses.emplace(label, address);
+        myCartDebug.myUserLabels.emplace(address, label);
+      }
+    }
 
     buf += "    SEG     CODE\n";
 
-    if(!multiBank)
+    if(!useRorg)
       buf += std::format("    ORG     ${}\n\n", Base::hex4(info.offset));
     else
     {
-      buf += std::format("    ORG     ${}\n", Base::hex4(origin));
+      buf += std::format("    ORG     ${}\n",
+                         Base::hexN(I32(start), start > 0xFFFF ? 6 : 4));
       buf += std::format("    RORG    ${}\n\n", Base::hex4(info.offset));
     }
 
-    // JTZ: this cannot work, except if we define the SC-RAM before the code (see above)
-    // BUT: While this may work with SC-RAM, we will most likely face major problems with
-    // schemes which have RAM-banks/segments.
-    // IMO we should not make this overly complicated, maybe only add a tweak to double
-    // SC-RAM data for autodetection
-    //if(ramSize > 0) {
-    //  buf += std::format("    ds.b    {:<8}; write port (${}-${})\n",
-    //                      ramSize, Base::hex4(info.offset),
-    //                      Base::hex4(info.offset + ramSize - 1));
-    //  buf += std::format("    ds.b    {:<8}; read port  (${}-${})\n\n",
-    //                      ramSize, Base::hex4(info.offset + ramSize),
-    //                      Base::hex4(info.offset + 2 * ramSize - 1));
-
-    //}
-
-    origin += U32(info.size);
+    written = start + info.size;
+    allPlaced = allPlaced && position;
 
     // Format in 'distella' style
     for(const auto& tag: disasm.list)
     {
-      // JTZ: Nope, see above
-      //// Skip the RAM area: it holds runtime-modified values, not the original
-      //// assembled content. DASM zero-fills the gap, keeping both 128-byte
-      //// halves identical so isProbablySC still detects the correct type.
-      //if(ramSize > 0 && tag.address >= info.offset &&
-      //   tag.address < info.offset + 2 * ramSize && bank > 0)
-      //  continue;
-
       // Add label (if any)
       if(!tag.label.empty())
         buf += std::format("{:<4}\n", tag.label);
@@ -231,11 +394,13 @@ string CartDisassemblyWriter::save(string path)
       switch(tag.type)
       {
         case Device::CODE:
-          buf += std::format("{:<32}{}{}{}", tag.disasm,
+        {
+          buf += std::format("{:<32}{}{}{}", codeLine(tag),
             tag.ccount.substr(0, 5), tag.ctotal, tag.ccount.substr(5, 2));
           if(tag.disasm.contains("WSYNC"))
             buf += "\n;---------------------------------------";
           break;
+        }
 
         case Device::ROW:
           buf += std::format(".byte   {:<32}; ${} (*)", tag.disasm.substr(6, 8*4-1),
@@ -294,10 +459,13 @@ string CartDisassemblyWriter::save(string path)
       buf += '\n';
     }
   }
-  // Some carts always switch the same segment, so check all of them
-  for(uInt16 s = 0; s < segments; ++s)
-    if(cart.getBank(segmentAddress(s)) != oldBanks[s])
-      cart.bank(oldBanks[s], s);
+  myCartDebug.myDebugger.setBankView(std::nullopt);
+
+  if(allPlaced && written < myFile.size())
+  {
+    buf += fileData(written, myFile.size());
+    written = myFile.size();
+  }
 
   // Some boilerplate, similar to what DiStella adds
   const auto timeinfo = BSPF::localTime();
@@ -383,13 +551,13 @@ string CartDisassemblyWriter::save(string path)
 
   bool addrUsed = false;
   for(uInt16 addr = 0x00; addr <= 0x0F; ++addr)
-    addrUsed = addrUsed || myCartDebug.myReserved.TIARead[addr]
+    addrUsed = addrUsed || reserved.TIARead[addr]
       || Bitmask::Enum{myCartDebug.mySystem.getAccessFlags(addr)}.any_of(Device::WRITE);
   for(uInt16 addr = 0x00; addr <= 0x3F; ++addr)
-    addrUsed = addrUsed || myCartDebug.myReserved.TIAWrite[addr]
+    addrUsed = addrUsed || reserved.TIAWrite[addr]
       || Bitmask::Enum{myCartDebug.mySystem.getAccessFlags(addr)}.any_of(Device::DATA);
   for(uInt16 addr = 0x00; addr <= 0x17; ++addr)
-    addrUsed = addrUsed || myCartDebug.myReserved.IOReadWrite[addr];
+    addrUsed = addrUsed || reserved.IOReadWrite[addr];
 
   if(addrUsed)
   {
@@ -399,7 +567,7 @@ string CartDisassemblyWriter::save(string path)
 
     // TIA read access
     for(uInt16 addr = 0x00; addr <= 0x0F; ++addr)
-      if(myCartDebug.myReserved.TIARead[addr])
+      if(reserved.TIARead[addr])
         out << std::format("{:<16}= ${}  ; (R)\n",
                            CartDebug::ourTIAMnemonicR[addr], Base::hex2(addr));
       else if (Bitmask::Enum{myCartDebug.mySystem.getAccessFlags(addr)}.any_of(Device::DATA))
@@ -409,7 +577,7 @@ string CartDisassemblyWriter::save(string path)
 
     // TIA write access
     for(uInt16 addr = 0x00; addr <= 0x3F; ++addr)
-      if(myCartDebug.myReserved.TIAWrite[addr])
+      if(reserved.TIAWrite[addr])
         out << std::format("{:<16}= ${}  ; (W)\n",
                            CartDebug::ourTIAMnemonicW[addr], Base::hex2(addr));
       else if (Bitmask::Enum{myCartDebug.mySystem.getAccessFlags(addr)}.any_of(Device::WRITE))
@@ -419,14 +587,14 @@ string CartDisassemblyWriter::save(string path)
 
     // RIOT IO access
     for(uInt16 addr = 0x00; addr <= 0x1F; ++addr)
-      if(myCartDebug.myReserved.IOReadWrite[addr])
+      if(reserved.IOReadWrite[addr])
         out << std::format("{:<16}= ${}\n",
                            CartDebug::ourIOMnemonic[addr], Base::hex4(addr + 0x280));
   }
 
   addrUsed = false;
   for(uInt16 addr = 0x80; addr <= 0xFF; ++addr)
-    addrUsed = addrUsed || myCartDebug.myReserved.ZPRAM[addr-0x80]
+    addrUsed = addrUsed || reserved.ZPRAM[addr-0x80]
       || Bitmask::Enum{myCartDebug.mySystem.getAccessFlags(addr)}.any_of(Device::DATA | Device::WRITE)
       || Bitmask::Enum{myCartDebug.mySystem.getAccessFlags(addr|0x100U)}.any_of(Device::DATA | Device::WRITE);
   if(addrUsed)
@@ -448,7 +616,7 @@ string CartDisassemblyWriter::save(string path)
         Bitmask::Enum{myCartDebug.mySystem.getAccessFlags(addr|0x100U)}
           .any_of(Device::DATA | Device::WRITE);
 
-      if(myCartDebug.myReserved.ZPRAM[addr - 0x80] &&
+      if(reserved.ZPRAM[addr - 0x80] &&
          !myCartDebug.myUserLabels.contains(addr))
       {
         if(addLine)
@@ -473,12 +641,12 @@ string CartDisassemblyWriter::save(string path)
     }
   }
 
-  if(!myCartDebug.myReserved.Label.empty())
+  if(!reserved.Label.empty())
   {
     out << "\n\n;-----------------------------------------------------------\n"
         << ";      Non Locatable Labels\n"
         << ";-----------------------------------------------------------\n\n";
-    for(const auto& [label, addr]: myCartDebug.myReserved.Label)
+    for(const auto& [label, addr]: reserved.Label)
       out << std::format("{:<16}= ${}\n", label, Base::hex4(addr));
   }
 
@@ -493,6 +661,10 @@ string CartDisassemblyWriter::save(string path)
     for(const auto& [addr, label]: myCartDebug.myUserLabels)
       out << std::format("{:<{}}= ${}\n", label, max_len, Base::hex4(addr));
   }
+
+  // Remove the 'Break' labels again
+  myCartDebug.myUserLabels = userLabels;
+  myCartDebug.myUserAddresses = userAddresses;
 
   // And finally, output the disassembly
   out << buf;
@@ -513,6 +685,11 @@ string CartDisassemblyWriter::save(string path)
       return DebuggerParser::warning(
         std::format("saved {} (multi-bank type not fully supported)",
                     node.getShortPath()));
+    // Without a fixed position of the bank, the rest of the file isn't saved
+    if(written < myFile.size())
+      return DebuggerParser::warning(
+        std::format("saved {} (only {} of {} bytes)",
+                    node.getShortPath(), written, myFile.size()));
     return std::format("saved {} OK", node.getShortPath());
   }
   catch(...)

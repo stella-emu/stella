@@ -345,8 +345,9 @@ void EventHandler::handleMouseMotionEvent(int x, int y, int xrel, int yrel,
     {
       myEvent.set(Event::MouseAxisXValue, x); // required for Lightgun controller
       myEvent.set(Event::MouseAxisYValue, y); // required for Lightgun controller
-      myEvent.set(Event::MouseAxisXMove, xrel);
-      myEvent.set(Event::MouseAxisYMove, yrel);
+      // Several motion events can arrive per frame; poll() resets the sums
+      myEvent.set(Event::MouseAxisXMove, myEvent.get(Event::MouseAxisXMove) + xrel);
+      myEvent.set(Event::MouseAxisYMove, myEvent.get(Event::MouseAxisYMove) + yrel);
     }
     mySkipMouseMotion = false;
   }

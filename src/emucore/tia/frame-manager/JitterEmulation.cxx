@@ -150,6 +150,8 @@ bool JitterEmulation::save(Serializer& out) const
     out.putInt(myLastFrameVsyncCycles);
     out.putInt(myUnstableCount);
     out.putInt(myJitter);
+
+    if(!myRandom.save(out)) return false;
   }
   catch(...)
   {
@@ -174,6 +176,8 @@ bool JitterEmulation::load(Serializer& in)
     myLastFrameVsyncCycles = in.getInt();
     myUnstableCount = in.getInt();
     myJitter = in.getInt();
+
+    if(!myRandom.load(in)) return false;
   }
   catch (...)
   {

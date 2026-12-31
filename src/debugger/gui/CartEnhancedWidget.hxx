@@ -68,6 +68,11 @@ class CartridgeEnhancedWidget : public CartDebugWidget
     virtual void bankList(uInt16 bankCount, int seg, VariantList& items);
     virtual string hotspotStr(int bank = 0, int segment = 0, bool prefix = false);
     virtual uInt16 bankSegs() const; // { return myCart.myBankSegs; }
+    // The entry shown by a bank pop-up, and what selecting another one does
+    virtual uInt16 selectedBank(int seg) const;
+    virtual void selectBank(uInt16 bank, int seg);
+    // What a single bank pop-up selects
+    virtual string_view bankName() const { return "bank"; }
 
     // Create this widget's content at placeholder positions (create-only ctor)
     void createWidgets();

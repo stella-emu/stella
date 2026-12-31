@@ -82,6 +82,13 @@ class Cartridge4A50 : public Cartridge
     void install(System& system) override;
 
     /**
+      Get what is currently mapped into the cart's address space.
+
+      @return  The windows, sorted by address, without gaps or overlaps
+    */
+    AddressWindows addressWindows() const override;
+
+    /**
       Patch the cartridge ROM.
 
       @param address  The ROM address to patch
@@ -122,6 +129,15 @@ class Cartridge4A50 : public Cartridge
 
   #ifdef DEBUGGER_SUPPORT
     /**
+      Get the address (without mirrors) of a byte which isn't mapped currently.
+
+      @param source  Either PROGRAM or RAM
+      @param offset  The offset within the source
+      @return  The read/write addresses; not valid if there are none or several
+    */
+    Common::RwAddress unmappedAddress(WindowSource source, uInt32 offset) const override;
+
+    /**
       Get debugger widget responsible for accessing the inner workings
       of the cart.
     */
@@ -144,6 +160,14 @@ class Cartridge4A50 : public Cartridge
       @param flags    A bitfield of AccessType directives for the given address
     */
     void setAccessFlags(uInt16 address, Device::AccessType flags) override;
+
+    /**
+      Increase the given address's access counter.
+
+      @param address The address to modify
+      @param flag    One flag indicating the kind of access (e.g. CODE, DATA, WRITE)
+    */
+    void increaseAccessCounter(uInt16 address, AccessType flag = NONE) override;
 
     /**
       Get cartridge RAM contents for direct external access
@@ -184,6 +208,18 @@ class Cartridge4A50 : public Cartridge
     */
     uInt8 readCart(uInt16 address) const;
     bool writeCart(uInt16 address, uInt8 value);
+
+    // Smaller images are duplicated to fill 128K
+    uInt32 imageSize() const {
+      return U32(std::clamp(std::bit_floor(mySize), 32_KB, 128_KB));
+    }
+
+  #ifdef DEBUGGER_SUPPORT
+    /**
+      Get the index of the access flags and counters for an address in ROM space
+    */
+    uInt32 accessIndex(uInt16 address) const;
+  #endif
 
     /**
       Methods to perform all the ways that banks can be switched

@@ -63,10 +63,6 @@ RomListSettings::RomListSettings(GuiObject* boss, const GUI::Font& font)
                                        RomListWidget::Cmd::GfxAsBinary);
   myShowGFXBinary->setToolTip("Check to allow editing GFX sections in binary format.");
   wid.push_back(myShowGFXBinary);
-  myUseRelocation = new CheckboxWidget(this, font, "Use address relocation",
-                                       RomListWidget::Cmd::AddressRelocation);
-  myUseRelocation->setToolTip("Check to relocate calls out of address range.");
-  wid.push_back(myUseRelocation);
 
   myColors = new ButtonWidget(this, font, "Disassembly colors" + ELLIPSIS,
                               RomListWidget::Cmd::DisasmColors);
@@ -105,8 +101,7 @@ void RomListSettings::layout()
   root->addSpace(VGAP * 3);
   root->addAuto(indentedItem(myShowTentative, indent() / 2)); root->addSpace(VGAP);
   root->addAuto(indentedItem(myShowAddresses, indent() / 2)); root->addSpace(VGAP);
-  root->addAuto(indentedItem(myShowGFXBinary, indent() / 2)); root->addSpace(VGAP);
-  root->addAuto(indentedItem(myUseRelocation, indent() / 2));
+  root->addAuto(indentedItem(myShowGFXBinary, indent() / 2));
   root->addSpace(VGAP * 3);
   root->addAuto(anchoredItem(myColors));
 
@@ -153,7 +148,6 @@ void RomListSettings::loadConfig()
   myShowTentative->setState(instance().settings().getBool("dis.resolve"));
   myShowAddresses->setState(instance().settings().getBool("dis.showaddr"));
   myShowGFXBinary->setState(instance().settings().getString("dis.gfxformat") == "2");
-  myUseRelocation->setState(instance().settings().getBool("dis.relocate"));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -200,11 +194,6 @@ void RomListSettings::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
     case RomListWidget::Cmd::GfxAsBinary:
     {
       sendCommand(cmd, myShowGFXBinary->getState(), -1);
-      break;
-    }
-    case RomListWidget::Cmd::AddressRelocation:
-    {
-      sendCommand(cmd, myUseRelocation->getState(), -1);
       break;
     }
     case RomListWidget::Cmd::DisasmColors:

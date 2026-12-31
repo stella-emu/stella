@@ -119,6 +119,15 @@ class CartridgeCDF : public CartridgeARM
     */
     uInt16 romBankCount() const override;
 
+    bool supportsSaveDisassembly() const override { return true; }
+
+    /**
+      Get what is currently mapped into the cart's address space.
+
+      @return  The windows, sorted by address, without gaps or overlaps
+    */
+    AddressWindows addressWindows() const override;
+
     /**
       Patch the cartridge ROM.
 

@@ -56,6 +56,10 @@ CartridgeEnhanced::CartridgeEnhanced(ByteSpan image, string_view md5,
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CartridgeEnhanced::install(System& system)
 {
+  // A forced type bypasses the detection, so there may not even be one bank
+  if(romBankCount() == 0)
+    throw std::runtime_error(name() + ": invalid image size");
+
   if(!myRamBankShift)
     myRamBankShift = myBankShift - 1;
 
@@ -317,6 +321,7 @@ bool CartridgeEnhanced::bank(uInt16 bank, uInt16 segment)
     const uInt16 hotSpotAddr = (hotspot & 0x1000U)
       ? (U32(hotspot) & ~U32(System::PAGE_MASK))
       : 0xFFFF;
+    const uInt16 lastHotSpotAddr = lastHotspot();
     const uInt16 plusROMAddr = myPlusROM->isValid()
       ? (0x1FF0U & ~U32(System::PAGE_MASK))
       : 0xFFFF;
@@ -334,7 +339,9 @@ bool CartridgeEnhanced::bank(uInt16 bank, uInt16 segment)
     {
       const uInt32 offset = bankOffset + (addr & myBankMask);
 
-      if(myDirectPeek && addr != hotSpotAddr && addr != plusROMAddr)
+      const bool isHotSpot = addr >= hotSpotAddr && addr <= lastHotSpotAddr;
+
+      if(myDirectPeek && !isHotSpot && addr != plusROMAddr)
         access.directPeekBase = &myImage[offset];
       else
         access.directPeekBase = nullptr;
@@ -403,12 +410,6 @@ uInt16 CartridgeEnhanced::getBank(uInt16 address) const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt16 CartridgeEnhanced::getSegmentBank(uInt16 segment) const
-{
-  return myCurrentSegOffset[segment % myBankSegs] >> myBankShift;
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt16 CartridgeEnhanced::romBankCount() const
 {
   return U16(myImage.size() >> myBankShift);
@@ -433,6 +434,50 @@ uInt16 CartridgeEnhanced::calcNumSegments() const
 bool CartridgeEnhanced::isRamBank(uInt16 address) const
 {
   return myRamBankCount > 0 && getBank(address) >= romBankCount();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Cartridge::AddressWindows CartridgeEnhanced::addressWindows() const
+{
+  // The PROGRAM scope can be just a part of the image (e.g. CV)
+  const auto programStart = U32(getImage(ImageScope::PROGRAM).data() - myImage.data());
+  const auto imageSize = U32(myImage.size());
+  AddressWindows windows;
+
+  const auto addPorts = [&](uInt16 start, uInt16 size, uInt32 offset) {
+    windows.push_back({start, size, WindowSource::RAM, offset, myRamWpHigh, !myRamWpHigh});
+    windows.push_back({U16(start + size), size, WindowSource::RAM, offset, !myRamWpHigh, myRamWpHigh});
+  };
+
+  // ROMs < 4K are mirrored, so there can be more slots than segments
+  for(uInt16 addr = ROM_OFFSET; addr < ROM_OFFSET + 4_KB; addr += myBankSize)
+  {
+    const uInt32 bankOffset = romAddressSegmentOffset(addr);
+
+    if(bankOffset >= imageSize)
+    {
+      const uInt32 ramOffset = ramAddressSegmentOffset(addr);
+
+      if(myRamBankShift == myBankShift)
+        windows.push_back({addr, myBankSize, WindowSource::RAM, ramOffset});
+      else
+        addPorts(addr, U16(1U << myRamBankShift), ramOffset);
+    }
+    else
+    {
+      // Extra RAM or registers are only mapped into the first segment
+      const uInt16 romOffset = addr == ROM_OFFSET ? myRomOffset : 0;
+
+      if(romOffset > 0 && myRamSize > 0)
+        addPorts(addr, U16(myRamSize), 0);
+      else if(romOffset > 0)
+        windows.push_back({addr, romOffset});
+
+      windows.push_back({U16(addr + romOffset), U16(myBankSize - romOffset),
+        WindowSource::PROGRAM, bankOffset + romOffset - programStart, true, false});
+    }
+  }
+  return windows;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -507,24 +552,23 @@ bool CartridgeEnhanced::load(Serializer& in)
   // Restore bank segments; bank() re-derives each offset from a bounded bank
   myCurrentSegOffset = std::move(segOffset);
   for(uInt16 i = 0; i < myBankSegs; ++i)
-    bank(getSegmentBank(i), i);
+    bank(getBank(U16(i << myBankShift)), i);
 
   return true;
 }
 
 #ifdef DEBUGGER_SUPPORT
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-Common::RwAddress CartridgeEnhanced::ramBankOrigin(uInt16 bank, uInt16 PC) const
+Common::RwAddress CartridgeEnhanced::unmappedAddress(WindowSource source, uInt32 offset) const
 {
-  if (myRamSize == 0)
-  {
-    return {};
-  }
-  else
-  {
-    // Per default we assume that the RAM is located within the ROM banks
-    const uInt16 origin = bankOrigin(bank, PC);
-    return {true, U32(origin + myReadOffset), U32(origin + myWriteOffset)};
-  }
+  // With more than two segments, a bank can be mapped into several of them
+  if(myBankSegs != 2)
+    return Cartridge::unmappedAddress(source, offset);
+
+  if(source == WindowSource::PROGRAM)
+    return {true, ROM_OFFSET + (offset & myBankMask)};
+
+  const uInt32 address = ROM_OFFSET + (offset & myRamMask);
+  return {true, address + myReadOffset, address + myWriteOffset};
 }
 #endif

@@ -29,14 +29,13 @@ CartridgeE7::CartridgeE7(ByteSpan image, string_view md5,
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CartridgeE7::initialize(ByteSpan image)
 {
-  // Allocate array for the ROM image and copy it in
-  myImage.assign(image.size(), 0);
+  // Allocate array for the ROM image (16K at most) and copy it in
+  myImage.assign(std::min(image.size(), 16_KB), 0);
 
   // E7 assumes the 8K/12K/16K layouts (4/6/8 2K banks) it was designed for;
-  // below 3 banks the hardcoded hotspot-page offset in install() lands past
-  // the end of myRomAccessBase and the ROM access counters, and romBankCount() == 0
-  // divides by zero in bank(). A forced E7 type (extension/properties/-bs)
-  // bypasses CartDetector's size gate, so this must be checked here.
+  // romBankCount() == 0 divides by zero in bank(). A forced E7 type
+  // (extension/properties/-bs) bypasses CartDetector's size gate, so this must
+  // be checked here.
   if(romBankCount() < 3)  // NOLINT(clang-analyzer-optin.cplusplus.VirtualCall)
     throw std::runtime_error("CartridgeE7: invalid image size");
 
@@ -76,7 +75,7 @@ void CartridgeE7::reset()
 
   // Install some default banks for the RAM and first segment
   bankRAM(ramBank);
-  bank(startBank());
+  bankLower(startBank());
 
   myBankChanged = true;
 
@@ -118,13 +117,15 @@ void CartridgeE7::install(System& system)
   // handled separately below since it must dispatch through peek()/poke()
   constexpr uInt16 HOTSPOT_PAGE = 0x1FE0U & ~U32(System::PAGE_MASK);
 
-  // Set the page accessing methods for the hot spots
+  // Set the page accessing methods for the hot spots, at the end of the last bank
   for(uInt16 addr = HOTSPOT_PAGE; addr < 0x2000; addr += System::PAGE_SIZE)
   {
-    access.romAccessBase = &myRomAccessBase[0x1fc0];
-    access.romCodePeekCounter = &myRomCodePeekCounter[0x1fc0];
-    access.romDataPeekCounter = &myRomDataPeekCounter[0x1fc0];
-    access.romPokeCounter = &myRomPokeCounter[0x1fc0];
+    const uInt32 index = romSize() - (0x2000 - addr);
+
+    access.romAccessBase = &myRomAccessBase[index];
+    access.romCodePeekCounter = &myRomCodePeekCounter[index];
+    access.romDataPeekCounter = &myRomDataPeekCounter[index];
+    access.romPokeCounter = &myRomPokeCounter[index];
     mySystem->setPageAccess(addr, access);
   }
 
@@ -137,7 +138,7 @@ void CartridgeE7::install(System& system)
 
   // Install some default banks for the RAM and first segment
   bankRAM(0);
-  bank(startBank());
+  bankLower(startBank());
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -146,7 +147,7 @@ void CartridgeE7::checkSwitchBank(uInt16 address)
   // Switch banks if necessary
   if(romBankCount() == 4 && (address >= 0x0FE4) && (address <= 0x0FE7))
   {
-    bank(address & 0x0003U);
+    bankLower(address & 0x0003U);
   }
   else if(romBankCount() == 6 && (address >= 0x0FE0) && (address <= 0x0FE7))
   {
@@ -154,11 +155,11 @@ void CartridgeE7::checkSwitchBank(uInt16 address)
       0, 1, 0, 1, 2, 3, 4, 5
     };
 
-    bank(banks[address & 0x0007U]);
+    bankLower(banks[address & 0x0007U]);
   }
   else if(romBankCount() == 8 && (address >= 0x0FE0) && (address <= 0x0FE7))
   {
-    bank(address & 0x0007U);
+    bankLower(address & 0x0007U);
   }
   else if((address >= 0x0FE8) && (address <= 0x0FEB))
   {
@@ -332,17 +333,27 @@ void CartridgeE7::bankRAM(uInt16 bank)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeE7::bank(uInt16 bank, uInt16)
 {
+  // The last ROM bank is always mapped to the upper 2K, and only there
+  if(bank == myRAMBank)
+    return false;
+
+  return bankLower(bank < romBankCount() ? bank : myRAMBank);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool CartridgeE7::bankLower(uInt16 index)
+{
   // Constrain to a valid bank so a corrupt value (e.g. from a tampered save
   // state) can't map page access outside the ROM image
-  bank %= romBankCount();
+  index %= romBankCount();
 
   // Remember what bank we're in
-  myCurrentBank[0] = bank;
+  myCurrentBank[0] = index;
 
   // Setup the page access methods for the current bank
-  if(bank != myRAMBank)
+  if(index != myRAMBank)
   {
-    const uInt16 offset = bank << 11U; // * BANK_SIZE (2048)
+    const uInt16 offset = index << 11U; // * BANK_SIZE (2048)
 
     // Map ROM image into first segment
     setAccess(0x1000, BANK_SIZE, offset, myImage.data(), offset, System::PageAccessType::READ);
@@ -360,13 +371,35 @@ bool CartridgeE7::bank(uInt16 bank, uInt16)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt16 CartridgeE7::getBank(uInt16 address) const
 {
-  return myCurrentBank[(address & 0xFFFU) >> 11U]; // 2K segments
+  const uInt16 segment = (address & 0xFFFU) >> 11U; // 2K segments
+
+  return segment == 0 && myCurrentBank[0] == myRAMBank
+    ? romBankCount() : myCurrentBank[segment];
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt16 CartridgeE7::getSegmentBank(uInt16 segment) const
+Cartridge::AddressWindows CartridgeE7::addressWindows() const
 {
-  return getBank(0x800 * segment);
+  using enum WindowSource;
+  constexpr auto HALF_BANK = U16(BANK_SIZE / 2);
+  const uInt32 ramOffset = HALF_BANK + (myCurrentRAM << 8U);
+  AddressWindows windows;
+
+  // Lower 2K: a ROM bank or 1K of RAM
+  if(myCurrentBank[0] == myRAMBank)
+  {
+    windows.push_back({0x1000, HALF_BANK, RAM, 0, false, true});
+    windows.push_back({0x1400, HALF_BANK, RAM, 0, true, false});
+  }
+  else
+    windows.push_back({0x1000, BANK_SIZE, PROGRAM, U32(myCurrentBank[0] * BANK_SIZE), true, false});
+
+  // Upper 2K: 256 bytes of RAM, followed by the last ROM bank
+  windows.push_back({0x1800, 0x100, RAM, ramOffset, false, true});
+  windows.push_back({0x1900, 0x100, RAM, ramOffset, true, false});
+  windows.push_back({0x1A00, 0x600, PROGRAM, U32(myCurrentBank[1] * BANK_SIZE + 0x200), true, false});
+
+  return windows;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -438,7 +471,7 @@ bool CartridgeE7::load(Serializer& in)
 
   // Set up the previously used banks for the RAM and segment
   bankRAM(myCurrentRAM);
-  bank(myCurrentBank[0]);
+  bankLower(myCurrentBank[0]);
 
   return true;
 }
@@ -457,28 +490,15 @@ uInt16 CartridgeE7::romSize() const
 
 #ifdef DEBUGGER_SUPPORT
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-Common::RwAddress CartridgeE7::ramBankOrigin(uInt16 bank, uInt16 PC) const
+Common::RwAddress CartridgeE7::unmappedAddress(WindowSource source, uInt32 offset) const
 {
-  switch (bank)
-  {
-    case 0:
-      // Lower 1KB of total RAM can only be mapped
-      // on the first 1KB of address space
-      return {true, 0x1400, 0x1000};
-    case 1:
-      {
-        // Note that this will show invalid addresses for the 3 RAM pages
-        // within the second 1KB RAM section which are currently not mapped.
-        // There is no easy way to improve this right now. It only affects
-        // the Memory View address display though.
-        const uInt16 negOffset = myCurrentRAM << 8U; // * RAM_BANK_SIZE (256)
-        return {true, U32(0x1900 - negOffset), U32(0x1800 - negOffset)};
-      }
-    default:
-      break;
-  }
+  // ROM banks (except for the last one) and 1K of RAM use the lower 2K
+  if(source == WindowSource::PROGRAM)
+    return {offset / BANK_SIZE != myRAMBank, U32(0x1000 + offset % BANK_SIZE)};
+  if(offset < BANK_SIZE / 2)
+    return {true, 0x1400 + offset, 0x1000 + offset};
 
-  // Bank currently not mapped / unknown
-  return {false, 0x1000};
+  // The other 1K consists of 256 byte banks
+  return {true, 0x1900 + (offset & 0xFFU), 0x1800 + (offset & 0xFFU)};
 }
 #endif

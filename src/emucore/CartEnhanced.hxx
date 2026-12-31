@@ -89,13 +89,6 @@ class CartridgeEnhanced : public Cartridge
     uInt16 getBank(uInt16 address = 0) const override;
 
     /**
-      Get the current bank for a bank segment.
-
-      @param segment  The segment to get the bank for
-    */
-    uInt16 getSegmentBank(uInt16 segment = 0) const override;
-
-    /**
       Query the number of banks supported by the cartridge.
     */
     uInt16 romBankCount() const override;
@@ -104,13 +97,6 @@ class CartridgeEnhanced : public Cartridge
       Query the number of RAM 'banks' supported by the cartridge.
     */
     uInt16 ramBankCount() const override;
-
-    /**
-      Query the internal offset of the RAM 'banks' in relation to the total
-      RAM and ROM banks. Sometimes the RAM banks will be internally enumerated
-      after the ROM ones.
-    */
-    uInt16 ramBankOffset() const override { return romBankCount(); }
 
     /**
       Query whether the current PC allows code execution.
@@ -141,6 +127,13 @@ class CartridgeEnhanced : public Cartridge
       @return  true, if the segment is currently mapped to a RAM bank
      */
     bool isRamBank(uInt16 address) const;
+
+    /**
+      Get what is currently mapped into the cart's address space.
+
+      @return  The windows, sorted by address, without gaps or overlaps
+    */
+    AddressWindows addressWindows() const override;
 
     /**
       Patch the cartridge ROM.
@@ -191,7 +184,14 @@ class CartridgeEnhanced : public Cartridge
       @return  The first hotspot address (usually in ROM) space or 0
     */
     uInt16 hotspot() const override { return 0; }
-    // TODO: handle cases where there the hotspots cover multiple pages
+
+    /**
+      Get the last hotspot in ROM address space, for schemes where the hotspots
+      cover multiple pages.
+
+      @return  The last hotspot address, or any one in the page of hotspot()
+    */
+    virtual uInt16 lastHotspot() const { return hotspot(); }
 
     uInt32 internalRamSize() const override { return U32(myRamSize); }
 
@@ -222,13 +222,13 @@ class CartridgeEnhanced : public Cartridge
 
   #ifdef DEBUGGER_SUPPORT
     /**
-      Determine a RAM's bank origin
+      Get the address (without mirrors) of a byte which isn't mapped currently.
 
-      @param bank  The RAM bank to query
-      @param PC    The current PC
-      @return  The origin of the bank
+      @param source  Either PROGRAM or RAM
+      @param offset  The offset within the source
+      @return  The read/write addresses; not valid if there are none or several
     */
-    Common::RwAddress ramBankOrigin(uInt16 bank, uInt16 PC = 0) const override;
+    Common::RwAddress unmappedAddress(WindowSource source, uInt32 offset) const override;
 
     /**
       Get RAM contents for direct external access

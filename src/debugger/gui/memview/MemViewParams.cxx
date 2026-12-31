@@ -410,33 +410,31 @@ Common::RwAddress MemViewParams::getAddress(int x, int y, int* bank, unsigned in
   if (bank != nullptr)
     *bank = b;
 
-  const uInt32 bankOffs = linOffset % myBankSize;
+  if (myBaseAddress & MemViewWidget::NO_ADDRESS)
+    return {};
+  if (myBaseAddress & MemViewWidget::QUERY_ROM_ADDRESS)
+    return myCartridge.addressOf(Cartridge::WindowSource::PROGRAM, linOffset);
+  if (myBaseAddress & MemViewWidget::QUERY_RAM_ADDRESS)
+    return myCartridge.addressOf(Cartridge::WindowSource::RAM, linOffset);
 
-  Common::RwAddress address = getBankOrigin(b);
-  address.read += bankOffs;
-  address.write += bankOffs;
-
-  return address;
+  return {true, myBaseAddress + linOffset};
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-Common::RwAddress MemViewParams::getBankOrigin(int bank, uInt16 PC) const
+std::optional<uInt32> MemViewParams::getOffset(uInt16 address) const
 {
-  if (myBaseAddress & MemViewWidget::QUERY_ROM_BANK_ORIGIN)
+  if (myBaseAddress & (MemViewWidget::QUERY_ROM_ADDRESS | MemViewWidget::QUERY_RAM_ADDRESS))
   {
-    return {true, (myBaseAddress & 0xFFFU) + myCartridge.bankOrigin(bank, PC)};
+    const auto source = (myBaseAddress & MemViewWidget::QUERY_ROM_ADDRESS)
+      ? Cartridge::WindowSource::PROGRAM : Cartridge::WindowSource::RAM;
+    const auto window = myCartridge.findWindow(address);
+
+    if (window && window->source == source && window->offsetAt(address) < myDataSize)
+      return window->offsetAt(address);
   }
-  else if (myBaseAddress & MemViewWidget::QUERY_RAM_BANK_ORIGIN)
-  {
-    const Common::RwAddress ramBankOrigin = myCartridge.ramBankOrigin(bank, PC);
-    return {
-      ramBankOrigin.valid,
-      (myBaseAddress & 0xFFFU) + ramBankOrigin.read,
-      (myBaseAddress & 0xFFFU) + ramBankOrigin.write
-    };
-  }
-  else
-  {
-    return {true, myBaseAddress};
-  }
+  // RIOT RAM and its mirrors
+  else if (!(myBaseAddress & MemViewWidget::NO_ADDRESS) && (address & 0x1280U) == 0x0080)
+    return address & 0x007FU;
+
+  return std::nullopt;
 }

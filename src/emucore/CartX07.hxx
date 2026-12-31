@@ -87,6 +87,8 @@ class CartridgeX07 : public CartridgeEnhanced
     }
   #endif
 
+    bool supportsSaveDisassembly() const override { return true; }
+
   public:
     /**
       Get the byte at the specified address.

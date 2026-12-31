@@ -737,7 +737,7 @@ void DebuggerParser::printTimer(uInt32 idx, bool showHeader)
   }
 
   const auto& timer = debugger.m6502().getTimer(idx);
-  const bool banked = debugger.cartDebug().romBankCount() > 1;
+  const bool banked = debugger.cartDebug().bankCount() > 1;
   const int colWidth = banked ? 12 : 15;
 
   // Helper to build a fixed-width label string for an address
@@ -812,7 +812,7 @@ string DebuggerParser::getTimerCmds()
   if(numTimers == 0)
     return {};
 
-  const bool banked = debugger.cartDebug().romBankCount() > 1;
+  const bool banked = debugger.cartDebug().bankCount() > 1;
   string out;
   out.reserve(SZT(numTimers) * 32);
 
@@ -1152,10 +1152,10 @@ void DebuggerParser::executeBCol()
 // "break"
 void DebuggerParser::executeBreak()
 {
-  const uInt32 romBankCount = debugger.cartDebug().romBankCount();
+  const uInt32 bankCount = debugger.cartDebug().bankCount();
   const uInt16 addr = (argCount == 0) ? debugger.cpuDebug().pc() : args[0];
-  // "all banks" is only ever requested explicitly (as bank 'ff'); an
-  // auto-detected current bank of 255 is a real bank, never a wildcard
+  // "all banks" is only ever requested explicitly (as bank 'ffff', or 'ff' if
+  // the cart has no such bank), never by the auto-detected current bank
   bool allBanks = false;
   uInt16 bank = 0;
 
@@ -1164,8 +1164,8 @@ void DebuggerParser::executeBreak()
   else
   {
     bank = args[1];
-    allBanks = (bank == 0xff);
-    if(bank >= romBankCount && !allBanks)
+    allBanks = bank == BreakpointMap::ANY_BANK || (bank == 0xff && bankCount <= 0xff);
+    if(bank >= bankCount && !allBanks)
     {
       commandResult << error("invalid bank");
       return;
@@ -1179,7 +1179,7 @@ void DebuggerParser::executeBreak()
     std::format_to(std::ostreambuf_iterator(commandResult),
                    "{} breakpoint at ${:04x} + mirrors",
                    set ? "set" : "cleared", addr);
-    if(romBankCount > 1)
+    if(bankCount > 1)
       std::format_to(std::ostreambuf_iterator(commandResult),
                      " in bank #{}", b);
   };
@@ -1190,7 +1190,7 @@ void DebuggerParser::executeBreak()
   }
   else
   {
-    for(int i = 0; std::cmp_less(i, romBankCount); ++i)
+    for(int i = 0; std::cmp_less(i, bankCount); ++i)
     {
       if(i) commandResult << '\n';
       formatBreak(i);
@@ -1922,7 +1922,7 @@ void DebuggerParser::executeJump()
 // "listBreaks"
 void DebuggerParser::executeListBreaks()
 {
-  const uInt32 romBankCount = debugger.cartDebug().romBankCount();
+  const uInt32 bankCount = debugger.cartDebug().bankCount();
   const auto& breakpoints = debugger.breakPoints().getBreakpoints();
   const auto& conds = debugger.m6502().getCondBreakNames();
 
@@ -1940,7 +1940,7 @@ void DebuggerParser::executeListBreaks()
 
     for(const auto& bp: breakpoints)
     {
-      if(romBankCount == 1)
+      if(bankCount == 1)
       {
         buf += debugger.cartDebug().getLabel(bp.addr, true, 4);
         buf += ' ';
@@ -2620,8 +2620,9 @@ void DebuggerParser::executeTimer()
   // timer addr addr bank          addr, addr @ bank
   // timer addr addr bank bank     addr, addr @ bank, bank
   // timer addr addr bank bank +   addr, addr + mirrors @ bank, bank
-  const uInt32 romBankCount = debugger.cartDebug().romBankCount();
-  const bool banked = romBankCount > 1;
+  // Timers can't store larger bank numbers
+  const uInt32 bankCount = std::min(debugger.cartDebug().bankCount(), 256);
+  const bool banked = bankCount > 1;
 
   bool mirrors = (argCount >= 1 && argStrings[argCount - 1] == "+") ||
                  (argCount >= 2 && argStrings[argCount - 2] == "+");
@@ -2654,7 +2655,7 @@ void DebuggerParser::executeTimer()
       outputCommandError(std::format("invalid argument '{}'", argStrings[i]), myCommand);
       return;
     }
-    if(std::cmp_greater_equal(args[i], std::max(0x80U, romBankCount - 1)))
+    if(std::cmp_greater_equal(args[i], std::max(0x80U, bankCount - 1)))
     {
       if(numAddrs == 2)
       {
@@ -2670,7 +2671,7 @@ void DebuggerParser::executeTimer()
         outputCommandError("too many bank arguments", myCommand);
         return;
       }
-      if(std::cmp_greater_equal(args[i], romBankCount))
+      if(std::cmp_greater_equal(args[i], bankCount))
       {
         commandResult << error("invalid bank");
         return;
@@ -3111,7 +3112,7 @@ const DebuggerParser::CommandArray DebuggerParser::commands = { {
     "break",
     "Break at <address> and <bank>",
     "Set/clear breakpoint on address (and all mirrors) and bank\nDefault are current PC and bank, valid address is 0 - ffff",
-    "break, break f000, break 7654 3\n         break ff00 ff (= all banks)",
+    "break, break f000, break 7654 3\n         break ff00 ff (= all banks, 'ffff' for carts with more than 255)",
     false,
     true,
     false,

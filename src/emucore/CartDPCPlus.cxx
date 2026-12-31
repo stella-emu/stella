@@ -30,6 +30,10 @@ CartridgeDPCPlus::CartridgeDPCPlus(ByteSpan image, string_view md5,
   : CartridgeARM(settings, md5),
     mySize{std::min(image.size(), 32_KB)}
 {
+  // A forced type bypasses the detection, so the 3K driver may be missing
+  if(mySize < 3_KB)
+    throw std::runtime_error("CartridgeDPCPlus: invalid image size");
+
   // Image is always 32K, but in the case of ROM < 32K, the image is
   // copied to the end of the buffer
   // Use mySize (capped at 32K) as the length so an over-sized image can
@@ -77,7 +81,7 @@ CartridgeDPCPlus::CartridgeDPCPlus(ByteSpan image, string_view md5,
     myFractionalLowMask = 0x0F0000;
 
   // Store image scopes to be accessible by getImage()
-  myImageScopes[ImageScope::FULL] = ByteSpan{myImage}.first(mySize);
+  myImageScopes[ImageScope::FULL] = ByteSpan{myImage}.last(mySize);
   myImageScopes[ImageScope::PROGRAM] = myProgramImage;
 
   this->setInitialState();  // NOLINT(clang-analyzer-optin.cplusplus.VirtualCall)
@@ -85,7 +89,7 @@ CartridgeDPCPlus::CartridgeDPCPlus(ByteSpan image, string_view md5,
   myPlusROM = std::make_unique<PlusROM>(mySettings);
 
   // Determine whether we have a PlusROM cart
-  myPlusROM->initialize(ByteSpan{myImage}.first(mySize));
+  myPlusROM->initialize(ByteSpan{myImage}.last(mySize));
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -679,6 +683,16 @@ uInt16 CartridgeDPCPlus::getBank(uInt16) const
 uInt16 CartridgeDPCPlus::romBankCount() const
 {
   return 6;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Cartridge::AddressWindows CartridgeDPCPlus::addressWindows() const
+{
+  // The registers hide the start of the bank
+  return {
+    {0x1000, 0x80},
+    {0x1080, 0xF80, WindowSource::PROGRAM, myBankOffset + 0x80U, true, false}
+  };
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

@@ -729,9 +729,12 @@
 
     <tr>
       <td><pre>-romviewer &lt;float&gt;</pre></td>
-      <td>Hide ROM Info Viewer in ROM launcher mode (0) or use the
-        given zoom level.
-        <br>Note: The zoom level is converted into a percentage in the UI.</td>
+      <td>Hide ROM Info Viewer in ROM launcher mode (0) or set its width as a
+        zoom level, where 1.0 is 320 pixels wide before any HiDPI scaling
+        (default = 1).
+        <br>Note: The zoom level is converted into a percentage of the launcher
+        width in the UI. It is corrected if too small or too large, and updated
+        when the launcher or the viewer is resized.</td>
     </tr>
 
     <tr>
@@ -918,11 +921,6 @@
     <tr>
       <td><pre>-dis.showaddr &lt;1|0&gt;</pre></td>
       <td>Show/hide program counter addresses as labels in the disassembler.</td>
-    </tr>
-
-    <tr>
-      <td><pre>-dis.relocate &lt;1|0&gt;</pre></td>
-      <td>Relocate calls out of address range in the disassembler.</td>
     </tr>
 
     <tr>

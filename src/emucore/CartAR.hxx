@@ -150,13 +150,6 @@ class CartridgeAR : public Cartridge
     uInt16 getBank(uInt16 address = 0) const override;
 
     /**
-      Get the current bank for a bank segment.
-
-      @param segment  The segment to get the bank for
-    */
-    uInt16 getSegmentBank(uInt16 segment = 0) const override;
-
-    /**
       Query the number of banks supported by the cartridge.  The RAM banks
       are included, since that is where the code runs.
     */
@@ -179,6 +172,13 @@ class CartridgeAR : public Cartridge
       @return  The bank's size
     */
     uInt16 bankSize(uInt16 bank) const override { return U16(BANK_SIZE); }
+
+    /**
+      Get what is currently mapped into the cart's address space.
+
+      @return  The windows, sorted by address, without gaps or overlaps
+    */
+    AddressWindows addressWindows() const override;
 
     /**
       Patch the cartridge ROM.
@@ -226,6 +226,20 @@ class CartridgeAR : public Cartridge
     bool canAutodetectFormat() const override { return !myIsSoundLoad; }
 
   #ifdef DEBUGGER_SUPPORT
+    /**
+      Get the address (without mirrors) of a byte which isn't mapped currently.
+
+      @param source  Either PROGRAM or RAM
+      @param offset  The offset within the source
+      @return  The read/write addresses; not valid if there are none or several
+    */
+    Common::RwAddress unmappedAddress(WindowSource source, uInt32 offset) const override;
+
+    /**
+      The pages of this cart have no counters, so the banks don't either.
+    */
+    Device::AccessCounter getBankAccessCounter(uInt16, uInt16) const override { return 0; }
+
     /**
       Get debugger widget responsible for accessing the inner workings
       of the cart.

@@ -413,6 +413,7 @@ string OSystem::manualURL(string_view anchor)
     { "DeveloperTIA",            "options"          },
     { "DeveloperVideo",          "options"          },
     { "DeveloperTimeMachine",    "options"          },
+    { "DeveloperDebugger",       "options"          },
     { "TimeMachine",             "features"         },
     { "HighScores",              "features"         },
     { "Cheats",                  "features"         },

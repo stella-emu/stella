@@ -106,7 +106,7 @@ class JitterEmulation : public Serializable
     static constexpr Int32 MIN_SCANLINE_DELTA = 1;
     static constexpr Int32 MAX_SCANLINE_DELTA = 5;
     // Acceptable vsync duration range in color clocks
-    static constexpr Int32 MIN_VSYNC_CYCLES = 76 * 3 / 4;
+    static constexpr Int32 MIN_VSYNC_CYCLES = 76 * 2 / 3;
     static constexpr Int32 MAX_VSYNC_CYCLES = 76 * 3;
     // Allowed vsync start deviation in color clocks
     static constexpr Int32 MIN_VSYNC_DELTA_1 = 1;

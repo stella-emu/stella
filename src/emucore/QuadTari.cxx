@@ -123,8 +123,9 @@ bool QuadTari::isFirst() const
   constexpr int MIN_CYCLES = 76; // minimal cycles required for stable input switch (just to be safe)
 
   if(mySystem.tia().dumpPortsCycles() < MIN_CYCLES)
-    // Random controller if read too soon after dump ports changed
-    return mySystem.randGenerator().next() % 2;
+    // Pseudo-random controller if read too soon after dump ports changed; based
+    // on the cycle, so that reads of the debugger don't disturb the emulation
+    return (U32(mySystem.cycles()) * 2654435761U) >> 31U;
   else
     // If bit 7 of VBlank is not set, read first, else second controller
     return !(mySystem.tia().registerValue(VBLANK) & 0x80U);

@@ -67,10 +67,8 @@ CartDebug::CartDebug(Debugger& dbg, Console& console, const OSystem& osystem)
   // ROM sizes greater than 4096 indicate multi-bank ROMs, but we handle only
   // 4K pieces at a time
   // ROM sizes less than 4K use the actual value
-  const auto image = myConsole.cartridge().getImage();
-
   BankInfo info;
-  info.size = std::min<size_t>(image.size(), myConsole.cartridge().bankSize());
+  info.size = myConsole.cartridge().bankSize();
 
   myBankInfo.reserve(myConsole.cartridge().romBankCount() +
                      myConsole.cartridge().ramBankCount() + 1);
@@ -83,9 +81,9 @@ CartDebug::CartDebug(Debugger& dbg, Console& console, const OSystem& osystem)
   info.size = 128;  // ZP RAM
   myBankInfo.push_back(info);
 
-  // We know the address for the startup bank right now
-  myBankInfo[myConsole.cartridge().startBank()].addressList.push_front(
-    myDebugger.dpeek(0xfffc));
+  // The start address can be in another bank than the reset vector
+  const uInt16 start = myDebugger.dpeek(0xfffc);
+  myBankInfo[myConsole.cartridge().getBank(start)].addressList.push_front(start);
   addLabel("Start", myDebugger.dpeek(0xfffc, Device::DATA));
 
   // Add system equates
@@ -122,7 +120,6 @@ CartDebug::CartDebug(Debugger& dbg, Console& console, const OSystem& osystem)
     myOSystem.settings().getBool("dis.showaddr");
   DiStella::settings.aFlag = false; // Not currently configurable
   DiStella::settings.fFlag = true;  // Not currently configurable
-  DiStella::settings.rFlag = myOSystem.settings().getBool("dis.relocate");
   DiStella::settings.bFlag = true;  // Not currently configurable
   DiStella::settings.bytesWidth = 8+1;  // TODO - configure based on window size
 }
@@ -235,6 +232,7 @@ bool CartDebug::disassembleAddr(uInt16 address, bool force)
 {
   const Cartridge& cart = myConsole.cartridge();
   const int segCount = cart.segmentCount();
+  const uInt32 bankSize = cart.bankSize();
   // ROM/RAM bank or ZP-RAM?
   const int addrBank = (address & 0x1000U)
     ? getBank(address) : I32(myBankInfo.size()) - 1;
@@ -250,13 +248,17 @@ bool CartDebug::disassembleAddr(uInt16 address, bool force)
     myDisassembly.fieldwidth = 24;
     for(int seg = 0; seg < segCount; ++seg)
     {
-      const int bank = cart.getSegmentBank(seg);
+      const int bank = cart.getBank(U16(0x1000U + bankSize * seg));
       Disassembly disassembly;
       AddrToLineList addrToLineList;
       BankInfo& info = myBankInfo[bank];
 
-      info.offset = U32(cart.bankOrigin(bank)) | U32(cart.bankSize()) * seg;
-      const uInt16 segAddress = bank == addrBank ? address : info.offset;
+      // The same bank can be mapped to several segments
+      const uInt16 mirror = bank == addrBank ? address : cart.bankAddress(bank);
+      info.offset = (mirror & 0xF000U) | bankSize * seg;
+      const uInt16 segAddress = bank == addrBank
+        ? U16(info.offset + address % bankSize)
+        : info.offset;
       // Disassemble segment
       changed |= disassemble(bank, segAddress, disassembly, addrToLineList, force);
 
@@ -290,19 +292,6 @@ bool CartDebug::disassemblePC(bool force)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-bool CartDebug::disassembleBank(int bank)
-{
-  // Provide no PC, except that a bank smaller than 4K needs one to stay in the
-  // segment it is mapped to
-  const BankInfo& info = myBankInfo[bank];
-  const uInt16 PC = (myConsole.cartridge().segmentCount() > 1 && !info.addressList.empty())
-    ? U16(info.offset + info.addressList.front() % info.size)
-    : 0xFFFF;
-
-  return disassemble(bank, PC, myDisassembly, myAddrToLineList, true);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartDebug::disassemble(int bank, uInt16 PC, Disassembly& disassembly,
                             AddrToLineList& addrToLineList, bool force)
 {
@@ -314,31 +303,32 @@ bool CartDebug::disassemble(int bank, uInt16 PC, Disassembly& disassembly,
                        (disassembly.list[pcline].disasm[0] != '.');
   const bool pagedirty = (PC & 0x1000U) ? mySystem.isPageDirty(0x1000, 0x1FFF) :
                                           mySystem.isPageDirty(0x80, 0xFF);
+  // Are we disassembling from ROM or ZP RAM?
+  BankInfo& info = myBankInfo[bank];
+  // The bank is listed in the mirror it is mostly used in, which can change
+  const uInt16 offset = (PC & 0x1000U)
+    ? myConsole.cartridge().bankAddress(bank, PC)
+    : 0;
   const bool changed = !mySystem.autodetectMode() &&
-                       (force || bankChanged || !pcfound || pagedirty);
+                       (force || bankChanged || !pcfound || pagedirty ||
+                        info.offset != offset);
   if(changed)
   {
-    // Are we disassembling from ROM or ZP RAM?
-    BankInfo& info = myBankInfo[bank];
-      //(PC & 0x1000) ? myBankInfo[getBank(PC)] :
-        //myBankInfo[myBankInfo.size()-1];
-
     // If the offset has changed, all old addresses must be 'converted'
     // For example, if the list contains any $fxxx and the address space is now
     // $bxxx, it must be changed
     const uInt16 bankSz = myConsole.cartridge().bankSize(bank);
     const auto addrMask = U16(bankSz - 1);
-    const uInt16 offset = (PC & 0x1000U)
-      ? myConsole.cartridge().bankOrigin(bank, PC)
-      : 0;
-    if (offset && (info.offset == 0 || mySystem.addressBits() == 16))
-      info.offset = offset;
+    info.offset = offset;
+    // The PC may run in another mirror than the one listed
+    if(offset)
+      PC = (PC & addrMask) + offset;
     AddressList& addresses = info.addressList;
     for(auto& i: addresses)
       i = (i & addrMask) + offset; // due to DiStella we have to limit to bank-size addresses
 
     for(auto& i: info.directiveList)
-      rebaseDirective(i, info);
+      rebaseDirective(i, info.offset, info.size);
 
     // Only add addresses when absolutely necessary, to cut down on the
     // work that Distella has to do
@@ -461,14 +451,10 @@ bool CartDebug::addDirective(Device::AccessType type,
 
   if(bank < 0)  // Do we want the current bank or ZP RAM?
   {
-    // With multiple segments, the PC can be in another one; getBank() can't be
-    // used for them, since WD returns the configuration of all segments
-    const Cartridge& cart = myConsole.cartridge();
-    const uInt16 pc = myDebugger.cpuDebug().pc(), segments = cart.segmentCount();
-    const uInt16 addr = (start & 0x1000U) ? start : pc;
-    bank = !(pc & 0x1000U) ? I32(myBankInfo.size()) - 1
-      : segments > 1 ? cart.getSegmentBank((addr & 0x0FFFU) / (4_KB / segments))
-      : getBank(addr);
+    // With multiple segments, the PC can be in another one
+    const uInt16 pc = myDebugger.cpuDebug().pc();
+    bank = (pc & 0x1000U) ? getBank((start & 0x1000U) ? start : pc)
+                          : I32(myBankInfo.size()) - 1;
   }
 
   bank = std::min(bank, I32(myBankInfo.size()) - 1);
@@ -479,7 +465,7 @@ bool CartDebug::addDirective(Device::AccessType type,
   tag.type = type;
   tag.start = start;
   tag.end = end;
-  rebaseDirective(tag, info);
+  rebaseDirective(tag, info.offset, info.size);
 
   // If the same directive and range is added, consider it a removal instead
   if(const auto it = std::ranges::find_if(list, [&tag](const auto& d) {
@@ -609,6 +595,12 @@ int CartDebug::getPCBank()
 int CartDebug::romBankCount() const
 {
   return myConsole.cartridge().romBankCount();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+int CartDebug::bankCount() const
+{
+  return myConsole.cartridge().bankCount();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1152,7 +1144,7 @@ string CartDebug::saveAccessFile(string path)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 string CartDebug::listConfig(int bank)
 {
-  const bool singleBank  = (bank >= 0 && bank < romBankCount());
+  const bool singleBank  = (bank >= 0 && bank < bankCount());
   const uInt32 startbank = singleBank ? U32(bank) : 0;
   const uInt32 endbank   = singleBank ? startbank + 1 : U32(myBankInfo.size());
 
@@ -1187,7 +1179,7 @@ string CartDebug::listConfig(int bank)
 string CartDebug::clearConfig(int bank)
 {
   uInt32 startbank = 0, endbank = U32(myBankInfo.size());
-  if(bank >= 0 && bank < romBankCount())
+  if(bank >= 0 && bank < bankCount())
   {
     startbank = bank;
     endbank = startbank + 1;
@@ -1285,24 +1277,24 @@ Device::AccessType CartDebug::getBankAccessFlags(int bank, uInt16 offset) const
   // Ask the system when the bank is mapped, since that always works
   const uInt16 segments = cart.segmentCount();
   for(uInt16 s = 0; s < segments; ++s)
-    if(cart.getSegmentBank(s) == bank)
-      return mySystem.getAccessFlags(U16(0xF000 + s * (4_KB / segments) + offset));
+    if(const auto start = U16(0xF000 + s * (4_KB / segments)); cart.getBank(start) == bank)
+      return mySystem.getAccessFlags(U16(start + offset));
 
   return cart.getBankAccessFlags(bank, offset);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void CartDebug::rebaseDirective(DirectiveTag& tag, const BankInfo& info) const
+void CartDebug::rebaseDirective(DirectiveTag& tag, uInt32 origin, size_t size) const
 {
   // Only the position within the bank counts, since the bank may be mapped to
   // another segment or mirror than when the directive was added
-  if(!(info.offset & 0x1000U) || !(tag.start & 0x1000U) || mySystem.addressBits() == 16)
+  if(!(origin & 0x1000U) || !(tag.start & 0x1000U) || mySystem.addressBits() == 16)
     return;
 
-  const uInt32 length = tag.end - tag.start, start = tag.start % info.size;
-  if(start + length < info.size)
+  const uInt32 length = tag.end - tag.start, start = tag.start % size;
+  if(start + length < size)
   {
-    tag.start = U16(info.offset + start);
+    tag.start = U16(origin + start);
     tag.end = U16(tag.start + length);
   }
 }
@@ -1322,7 +1314,7 @@ string CartDebug::getBankDirectives(int bank, bool withUser) const
   };
 
   const uInt32 origin = info.offset ? info.offset
-                                    : myConsole.cartridge().bankOrigin(U16(bank));
+                                    : myConsole.cartridge().bankAddress(U16(bank));
   vector<Device::AccessType> types(info.size);
   for(uInt32 i = 0; i < types.size(); ++i)
     types[i] = accessTypeAbsolute(getBankAccessFlags(bank, U16(i)));
@@ -1331,7 +1323,7 @@ string CartDebug::getBankDirectives(int bank, bool withUser) const
   if(withUser)
     for(DirectiveTag tag: info.directiveList)
     {
-      rebaseDirective(tag, info);
+      rebaseDirective(tag, origin, info.size);
       for(uInt32 addr = tag.start; addr <= tag.end; ++addr)
         if(addr >= origin && addr - origin < types.size())
           types[addr - origin] = tag.type;

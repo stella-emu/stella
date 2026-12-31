@@ -157,12 +157,6 @@ class RomImageWidget : public Widget
   #ifdef IMAGE_SUPPORT
     // Zoom delay timer
     uInt32 myZoomTimer{0};
-
-    // Initial zoom position
-    Common::Point myZoomPos;
-
-    // Last mouse position, used for zooming
-    Common::Point myMousePos;
   #endif
 
     // Current navigation area of the mouse

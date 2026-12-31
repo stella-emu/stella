@@ -234,7 +234,6 @@ bool RomImageWidget::changeImage(int direction)
 void RomImageWidget::toggleImageZoom()
 {
 #ifdef IMAGE_SUPPORT
-  myMousePos = Common::Point(_w / 2, myImageHeight / 2);
   myZoomMode = !myIsZoomed;
   myZoomTimer = myZoomMode ? DELAY_TIME * REQUEST_SPEED : 0;
   zoomSurfaces(!myIsZoomed);
@@ -416,8 +415,6 @@ void RomImageWidget::zoomSurfaces(bool zoomed, bool force)
     else
     {
       // Scale surface to available launcher area
-      myZoomPos = myMousePos; // remember initial zoom position
-
       const Int32 b = 3 * scaleDpi;
       const Common::Size maxSize = instance().frameBuffer().fullScreen()
         ? FrameBuffer::screenSize(dialog().window())
@@ -454,22 +451,22 @@ void RomImageWidget::positionSurfaces()
   const Int32 w = mySurface->dstRect().w();
   const Int32 h = mySurface->dstRect().h();
 
+  // The image is centered in the image area, whether zoomed or not
+  // Note: Using Int32 to avoid more casting
+  const Int32 ax = I32(s_dst.x()) + _x * scaleDpi;
+  const Int32 ay = I32(s_dst.y()) + _y * scaleDpi + 1;
+  const Int32 cx = ax + (_w * scaleDpi - w) / 2;
+  const Int32 cy = ay + (myImageHeight * scaleDpi - h) / 2;
+
   if(!myIsZoomed)
   {
     // Position image and navigation surface
-    const uInt32 x = s_dst.x() + _x * scaleDpi;
-    const uInt32 y = s_dst.y() + _y * scaleDpi + 1;
-
-    mySurface->setDstPos(x + (_w * scaleDpi - w) / 2,
-                         y + (myImageHeight * scaleDpi - h) / 2);
-    myNavSurface->setDstPos(x, y);
+    mySurface->setDstPos(cx, cy);
+    myNavSurface->setDstPos(ax, ay);
   }
   else
   {
-    // Display zoomed image centered over mouse position, considering launcher borders
-    // Note: Using Int32 to avoid more casting
-    const Int32 zx = myZoomPos.x;
-    const Int32 zy = myZoomPos.y;
+    // Keep a zoomed image larger than the image area within the launcher borders
     const Int32 b = 3 * scaleDpi;
     const bool fs = instance().frameBuffer().fullScreen();
     const Common::Size maxSize = fs
@@ -477,13 +474,8 @@ void RomImageWidget::positionSurfaces()
       : dialog().surface().dstRect().size();
     const Int32 lw = maxSize.w - b * 2;
     const Int32 lh = maxSize.h - b * 2;
-    // Position at right top
-    const Int32 x = std::min(
-      I32(s_dst.x()) + (_x + zx) * scaleDpi - w / 2 + b,
-      lw - w + b);
-    const Int32 y = std::min(
-      lh - h + b,
-      std::max(I32(s_dst.y()) + (zy + _y) * scaleDpi - h / 2 + b, b));
+    const Int32 x = std::min(cx, lw - w + b);
+    const Int32 y = std::min(std::max(cy, b), lh - h + b);
 
     mySurface->setDstPos(x, y);
     myFrameSurface->setDstPos(x - b, y - b);
@@ -534,8 +526,6 @@ void RomImageWidget::handleMouseUp(int x, int y, MouseButton b, int clickCount)
 void RomImageWidget::handleMouseMoved(int x, int y)
 {
   const Area oldArea = myMouseArea;
-
-  myMousePos = Common::Point{x, y};
 
   if(myZoomRect.contains(x, y))
     myMouseArea = Area::ZOOM;

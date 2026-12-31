@@ -74,11 +74,47 @@ class CartridgeGL : public CartridgeEnhanced
     void install(System& system) override;
 
     /**
+      Install pages for the specified bank in the system.
+
+      @param bank     The bank that should be installed in the system
+      @param segment  The segment the bank should be using
+
+      @return  true, if bank has changed
+    */
+    bool bank(uInt16 bank, uInt16 segment = 0) override;
+
+    /**
+      Get what is currently mapped into the cart's address space.
+
+      @return  The windows, sorted by address, without gaps or overlaps
+    */
+    AddressWindows addressWindows() const override;
+
+    /**
+      Save the current state of this device to the given Serializer.
+
+      @param out  The Serializer object to use
+      @return  False on any errors, else true
+    */
+    bool save(Serializer& out) const override;
+
+    /**
+      Load the current state of this device from the given Serializer.
+
+      @param in  The Serializer object to use
+      @return  False on any errors, else true
+    */
+    bool load(Serializer& in) override;
+
+    /**
       Get a descriptor for the device name (used in error checking).
 
       @return The name of the object
     */
     string name() const override { return "CartridgeGL"; }
+
+    // 6K files also contain RAM data, which isn't saved
+    bool supportsSaveDisassembly() const override { return myInitialRAM.empty(); }
 
   #ifdef DEBUGGER_SUPPORT
     /**
@@ -90,15 +126,6 @@ class CartridgeGL : public CartridgeEnhanced
     {
       return new CartridgeGLWidget(boss, lfont, nfont, *this);
     }
-
-    /**
-      Determine a RAM's bank origin
-
-      @param bank  The RAM bank to query
-      @param PC    The current PC
-      @return  The origin of the bank
-    */
-    Common::RwAddress ramBankOrigin(uInt16 bank, uInt16 PC = 0) const override;
 
     /**
       Increase the given address's access counter.  The claimed RIOT pages
@@ -137,9 +164,8 @@ class CartridgeGL : public CartridgeEnhanced
     // Initial RAM data from the cart (doesn't always exist)
     ByteArray myInitialRAM;
 
+    // Whether the PROM is visible at $1FC0
     bool myEnablePROM{false};
-
-    System::PageAccess myOrgAccess;
 
   private:
     // Following constructors and assignment operators not supported

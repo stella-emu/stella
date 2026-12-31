@@ -62,7 +62,6 @@ class RomListSettings : public Dialog, public CommandSender
     CheckboxWidget* myShowTentative{nullptr};
     CheckboxWidget* myShowAddresses{nullptr};
     CheckboxWidget* myShowGFXBinary{nullptr};
-    CheckboxWidget* myUseRelocation{nullptr};
     ButtonWidget*   myColors{nullptr};
 
   private:

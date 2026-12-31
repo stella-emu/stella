@@ -129,7 +129,7 @@ class Bankswitch
       { 1024_KB,
         Bankswitch::any_KB }, // MVC
       {  128_KB, 256_KB },    // SB
-      {  512_KB, 512_KB },    // TVBOY
+      {  512_KB,1024_KB },    // TVBOY
       {    8_KB,   8_KB },    // UA
       {    8_KB,   8_KB },    // UASW
       {    8_KB,   8_KB },    // WD
@@ -203,7 +203,7 @@ class Bankswitch
       { "MDM"     , "MDM (Menu Driven Megacart)"  },
       { "MVC"     , "MVC (Movie Cart)"            },
       { "SB"      , "SB (128-256K SUPERbank)"     },
-      { "TVBOY"   , "TV Boy (512K)"               },
+      { "TVBOY"   , "TV Boy, 208in1 (512K/1M)"    },
       { "UA"      , "UA (8K UA Ltd.)"             },
       { "UASW"    , "UASW (8K UA swapped banks)"  },
       { "WD"      , "WD (Pink Panther)"           },
@@ -311,7 +311,7 @@ class Bankswitch
     // Key-value pair used in both sorted lookup tables
     using TypeEntry = std::pair<string_view, Bankswitch::Type>;
 
-    // Comparator used with std::lower_bound on sorted TypeEntry arrays
+    // Comparator for the order of the TypeEntry arrays
     static constexpr auto entryCmp = [](const TypeEntry& a, const TypeEntry& b) {
       return BSPF::compareIgnoreCase(a.first, b.first) < 0;
     };
@@ -319,7 +319,7 @@ class Bankswitch
     // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
     // Extension table: entries MUST stay sorted case-insensitively (binary search)
     // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-    static constexpr std::array<TypeEntry, 115> ourExtensions = {{
+    static constexpr auto ourExtensions = std::to_array<TypeEntry>({
       { "03E"   , Bankswitch::Type::_03E0   },
       { "03E0"  , Bankswitch::Type::_03E0   },
       { "084"   , Bankswitch::Type::_0840   },
@@ -365,8 +365,8 @@ class Bankswitch
       { "DFS"   , Bankswitch::Type::DFSC    },
       { "DFSC"  , Bankswitch::Type::DFSC    },
       { "DPC"   , Bankswitch::Type::DPC     },
-      { "DPP"   , Bankswitch::Type::DPCP    },
       { "DPCP"  , Bankswitch::Type::DPCP    },
+      { "DPP"   , Bankswitch::Type::DPCP    },
       { "E0"    , Bankswitch::Type::E0      },
       { "E7"    , Bankswitch::Type::E7      },
       { "E78"   , Bankswitch::Type::E7      },
@@ -410,12 +410,13 @@ class Bankswitch
     #ifdef ZIP_SUPPORT
       { "zip"   , Bankswitch::Type::AUTO    }
     #endif
-    }};
+    });
+    static_assert(std::ranges::is_sorted(ourExtensions, entryCmp));
 
     // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
     // Name-to-type table: entries MUST stay sorted case-insensitively (binary search)
     // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-    static constexpr std::array<TypeEntry, 62> ourNameToTypes = {{
+    static constexpr auto ourNameToTypes = std::to_array<TypeEntry>({
       { "03E0"    , Bankswitch::Type::_03E0   },
       { "0840"    , Bankswitch::Type::_0840   },
       { "0FA0"    , Bankswitch::Type::_0FA0   },
@@ -480,7 +481,8 @@ class Bankswitch
     #ifdef CUSTOM_ARM
       { "CUSTOM"  , Bankswitch::Type::CUSTOM  }
     #endif
-    }};
+    });
+    static_assert(std::ranges::is_sorted(ourNameToTypes, entryCmp));
 
   private:
     // Following constructors and assignment operators not supported

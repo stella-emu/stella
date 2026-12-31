@@ -54,9 +54,7 @@ void FrameManager::onNextLine()
   const State previousState = myState;
   ++myLineInState;
 
-  // Promote a pending VSYNC to real once it has lasted the minimum number of
-  // scanlines.  This matches real TV behaviour: pulses shorter than 2 full
-  // scanlines are completely invisible to the state machine.
+  // A VSYNC which lasts 2 scanlines is always long enough
   if (myVsyncPending && ++myVsyncPendingLines >= 2) {
     myVsyncPending = false;
     setState(State::waitForVsyncEnd);
@@ -133,7 +131,7 @@ void FrameManager::setAdjustVSize(Int32 adjustVSize)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void FrameManager::onSetVblank(uInt64 cycles)
 {
-  if (myState == State::waitForVsyncEnd)
+  if (myState == State::waitForVsyncEnd || myVsyncPending)
   {
     if (myVblank) // VBLANK switched on
     {
@@ -150,8 +148,7 @@ void FrameManager::onSetVblank(uInt64 cycles)
 void FrameManager::onSetVsync(uInt64 cycles)
 {
   if (myVsync) {
-    // VSYNC rising edge: a TV needs 2 full scanlines of VSYNC to lock, so onNextLine()
-    // promotes this to waitForVsyncEnd only then (shorter pulses are ignored)
+    // VSYNC rising edge: only pending, until the pulse is long enough
     if (myState == State::waitForVsyncEnd || myVsyncPending) return;
 
     myVsyncStart = cycles;
@@ -161,11 +158,13 @@ void FrameManager::onSetVsync(uInt64 cycles)
     myVsyncPendingLines = 0;
   }
   else {
-    // VSYNC falling edge.
+    // VSYNC falling edge: shorter pulses than the minimum are ignored
+    if (myVsyncPending && cycles - myVsyncStart >= Metrics::minVsyncCycles)
+      setState(State::waitForVsyncEnd);
     myVsyncPending = false;
 
     if (myState != State::waitForVsyncEnd)
-      return;  // pulse never reached 2 scanlines
+      return;
 
     myVsyncEnd = cycles;
     if(myVblankStart != INT64_MAX)

@@ -74,9 +74,21 @@ void CartridgeDevCard::install(System& system)
 //}
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Cartridge::AddressWindows CartridgeDevCard::addressWindows() const
+{
+  // The image is copied into RAM on reset, and can be modified there
+  AddressWindows windows;
+  for(const auto start: WINDOWS)
+    windows.push_back({start, U16(WINDOW_SIZE), WindowSource::PROGRAM, ramOffset(start)});
+
+  return windows;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool CartridgeDevCard::patch(uInt16 address, uInt8 value)
 {
-  myRAM[ramOffset(address)] = value;
+  // The RAM is loaded from the image again on reset
+  myRAM[ramOffset(address)] = myImage[ramOffset(address)] = value;
   return true;
 }
 
@@ -109,12 +121,3 @@ bool CartridgeDevCard::load(Serializer& in)
   }
   return true;
 }
-
-#ifdef DEBUGGER_SUPPORT
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-uInt16 CartridgeDevCard::bankOrigin(uInt16 /*bank*/, uInt16 PC) const
-{
-  const uInt32 win = (U32(PC >> 12U) - 5U) / 2U;
-  return win < NUM_WINDOWS ? WINDOWS[win] : WINDOWS[0];
-}
-#endif

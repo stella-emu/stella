@@ -26,7 +26,7 @@ WrappedTextWidget::WrappedTextWidget(GuiObject* boss, const GUI::Font& font,
   : StringListWidget(boss, font, false, true),
     myText{text},
     myMaxLines{maxLines},
-    myMinLines{minLines}
+    myMinLines{std::min(minLines, maxLines)}
 {
   rewrap();
 }

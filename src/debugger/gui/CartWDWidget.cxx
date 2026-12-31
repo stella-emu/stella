@@ -24,7 +24,8 @@ using Common::Base;
 CartridgeWDWidget::CartridgeWDWidget(
       GuiObject* boss, const GUI::Font& lfont, const GUI::Font& nfont,
       CartridgeWD& cart)
-  : CartridgeEnhancedWidget(boss, lfont, nfont, cart)
+  : CartridgeEnhancedWidget(boss, lfont, nfont, cart),
+    myCartWD{cart}
 {
   initialize();
 }
@@ -46,12 +47,28 @@ string CartridgeWDWidget::description()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 string CartridgeWDWidget::hotspotStr(int bank, int, bool prefix)
 {
-  const CartridgeWD::BankOrg banks = CartridgeWD::ourBankOrg[bank];
+  const auto& banks = CartridgeWD::ourBankOrg[bank];
   return std::format("({}${}) [{}, {}, {}, {}]",
     prefix ? "hotspot " : "",
     Base::hex4(myCart.hotspot() + bank),
-    U16(banks.zero),
-    U16(banks.one),
-    U16(banks.two),
-    U16(banks.three));
+    U16(banks[0]), U16(banks[1]), U16(banks[2]), U16(banks[3]));
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+string CartridgeWDWidget::bankState()
+{
+  return std::format("Configuration #{} {}", myCartWD.myConfiguration,
+                     hotspotStr(myCartWD.myConfiguration, 0, true));
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt16 CartridgeWDWidget::selectedBank(int) const
+{
+  return myCartWD.myConfiguration;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void CartridgeWDWidget::selectBank(uInt16 bank, int)
+{
+  myCartWD.bankConfiguration(bank);
 }

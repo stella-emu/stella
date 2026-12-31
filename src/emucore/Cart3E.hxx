@@ -94,6 +94,8 @@ class Cartridge3E : public CartridgeEnhanced
     */
     string name() const override { return "Cartridge3E"; }
 
+    bool supportsSaveDisassembly() const override { return true; }
+
   #ifdef DEBUGGER_SUPPORT
     /**
       Get debugger widget responsible for accessing the inner workings

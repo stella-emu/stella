@@ -23,7 +23,7 @@ Cartridge3EX::Cartridge3EX(ByteSpan image, string_view md5,
   : Cartridge3E(image, md5, settings)
 {
   // 0xFFFA contains RAM bank count - 1;
-  myRamBankCount = image[image.size() - 6] + 1;
+  myRamBankCount = myImage[myImage.size() - 6] + 1;
   // Each RAM bank is half a ROM bank; myBankSize isn't set until install()
   myRamSize = SZT(myRamBankCount) << U32(BANK_SHIFT - 1);
 }

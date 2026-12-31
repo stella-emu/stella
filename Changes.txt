@@ -34,6 +34,9 @@
     type with 24 KB of flat RAM across six non-contiguous 4 KB windows
     (issue #1149).
 
+  * Extended TVBOY bankswitching to support the '208 in 1' multicart,
+    as well as auto-detection of this format (issue #568).
+
   * Added Memory View (Christian Hammers), a new debugger window that
     shows RIOT RAM, cartridge RAM and ROM as a live map of reads, writes
     and executed code, for most bankswitching schemes.  Breakpoints and
@@ -125,9 +128,6 @@
     - Dialogs use a smaller font when the TIA window is too small for
       the selected one (setting is unchanged), and 'Dialog too large'
       suggests a fix (issue #1200)
-    - Removed the 'Debugger' tab from Developer settings; the debugger
-      font is now in User Interface settings, and 'Trap on ghost reads'
-      is in the 'Emulation' tab
 
   * Added 'updates' commandline argument and associated UI item, which
     looks for a new Stella release once a day when the ROM launcher is
@@ -174,6 +174,7 @@
     - Crash in favorites handling (issue #1118)
     - Possible crash from onscreen messages sent by PlusROM/Supercharger
       loads (race condition)
+    - Crash when exiting while a PlusROM request is still running
     - Crash in '-profile' mode with Supercharger ROMs
     - KidVid leaking an audio stream for every song played or skipped
     - Small memory leaks in the UI
@@ -183,6 +184,8 @@
     - ROM cheats restoring wrong data when disabled, switching banks or
       changing cart RAM, and crashing on 0840, MDM and CompuMate carts
     - TV jitter and player sprite state not surviving a state load
+    - Loading a state of a TV Boy, MDM or GameLine cart mapping the wrong
+      bank or data
 
   * Fixed several controller handling problems:
     - Analog sticks were impossible to map in Input settings when the
@@ -204,6 +207,8 @@
     - 'Cancel' in Input settings now discards mapping changes
     - Driving controllers no longer steer by themselves when an analog
       stick rests off-centre
+    - Lost mouse movement when emulating trackball, paddle and driving
+      controllers, which made slow movements sluggish (issue #1079)
 
   * Renamed the dead zone settings to 'Joystick' and 'Paddle/driving' in
     the UI; 'adeadzone' is now 'paddledeadzone' (old value is kept).
@@ -234,10 +239,10 @@
     - Fixed undefined behaviour in the playfield during an extended
       HBLANK after RSYNC
     - Properly initialise HMxy shadow registers (issue #1081)
-    - VSYNC now only takes effect once it has lasted at least 2
-      scanlines, as on a real TV; shorter pulses are ignored
-    - TV jitter emulation now also considers VBLANK during VSYNC, at
-      jitter sensitivity 6 and above
+    - Very short VSYNC pulses (less than half a scanline) are now ignored,
+      as on a real TV
+    - TV jitter emulation now considers VBLANK during VSYNC (at sensitivity
+      6 and above), and accepts slightly shorter VSYNCs at low sensitivity
     - Polling SWCHA multiple times per frame now detects events and
       works as expected; fixes California Games not passing BMX event,
       and others (issue #858, #689)
@@ -257,6 +262,8 @@
     - Fixed CDFJ+/CDF fast-fetch false trigger; thanks to Andrew Davie
       (issue #1190)
     - Fixed similar DPC+ fast-fetch false trigger (issue #745)
+    - Fixed third music voice in CTY (Chetiry) cutting off held notes
+    - Fixed writes to $1FFC not switching banks for FC (issue #1216)
     - Fixed zero page indexed reads (zp,X and zp,Y) not wrapping within
       page zero, as on a real 6502; this affected the debugger's data
       source address, and could cause false FE bank switches
@@ -353,7 +360,7 @@
       instead of 32 virtual ones; fixes out-of-bounds reads and possible
       wrong addresses in the disassembly.  Bank numbers in existing scripts
       and config files must be changed
-    - Fixed access counters always being zero for Supercharger ROMs
+    - Fixed access counters always being zero for Supercharger and 4A50 ROMs
     - Fixed disassembly directives (CODE, GFX, etc.) being ignored for
       addresses in another segment than the PC (E0, E7, 3F, 3E, etc.)
     - Fixed 'saveConfig' not saving user directives, and saving wrong data
@@ -366,10 +373,12 @@
       breakpoints and traps, no longer disturbs the emulation (clearing
       timer flags, switching banks, advancing a MovieCart, etc.)
       (issue #299)
+    - Fixed debugger reads of a QuadTari changing the emulation
+      (issue #1215)
     - 'rom' command can now patch code in RIOT RAM for more cart types
       (issue #874)
-    - Fixed 'saveRom' for 4K CommaVid ROMs writing the ROM twice and losing
-      the saved RAM
+    - Fixed 'saveRom' losing data or saving wrong data for some types (CTY,
+      CV, DPC, DPC+, FA2, multicarts) and files with an unusual size
     - Fixed breakpoints in bank 255
     - Fixed Cart RAM labels for banked RAM beyond bank 0 (3E, 3E+, 3EX,
       GL), and 3EX page headings wrapping at 64K
@@ -377,6 +386,17 @@
     - Fixed reads of TIA addresses $0E/$0F shown as $1E/$1F in the
       disassembly, so files written by 'saveDis' reassemble correctly
       (issue #1211)
+    - Fixed wrong branch targets in the disassembly when a branch leaves
+      its bank (issue #1213)
+    - Fixed disassembly showing a bank at the wrong address, with labels of
+      another bank (issue #217)
+    - 'saveDis' now supports more bankswitch types (03E0, 0840, 0FA0, 3E,
+      3E+, 3EX, 3F, BUS, CDF, CM, CTY, DPC+, E0, E7, F0, FE, GL, JANE, MDM,
+      SB, TVBOY, UA, WD, X07), includes data outside of the banks, warns
+      when a file is incomplete, and no longer writes some illegal opcodes
+      and ROMs over 64K wrongly (issue #1214)
+    - Removed the 'dis.relocate' option, which gave wrong labels and broken
+      'saveDis' files for bankswitched ROMs
     - Config, DASM list and symbol files now load before autoexec scripts
       run
     - 'help' is now case-insensitive

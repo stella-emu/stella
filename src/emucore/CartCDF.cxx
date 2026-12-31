@@ -50,9 +50,9 @@ CartridgeCDF::CartridgeCDF(ByteSpan image, string_view md5,
                            const Settings& settings)
   : CartridgeARM(settings, md5)
 {
-  // Copy the ROM image into my buffer
+  // Copy the ROM image into my buffer; the smallest type uses 32K
   const size_t romSize = std::min(image.size(), 512_KB);
-  myImage.assign(romSize, 0);
+  myImage.assign(std::max(romSize, 32_KB), 0);
   std::copy_n(image.data(), romSize, myImage.data());
 
   // Detect cart version
@@ -519,6 +519,16 @@ uInt16 CartridgeCDF::getBank(uInt16) const
 uInt16 CartridgeCDF::romBankCount() const
 {
   return 7;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Cartridge::AddressWindows CartridgeCDF::addressWindows() const
+{
+  // The registers hide the start of the bank
+  return {
+    {0x1000, 0x40},
+    {0x1040, 0xFC0, WindowSource::PROGRAM, myBankOffset + 0x40U, true, false}
+  };
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

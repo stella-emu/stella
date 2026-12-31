@@ -72,6 +72,11 @@ class CartridgeMDM : public CartridgeEnhanced
     void install(System& system) override;
 
     /**
+      Reset device to its power-on state
+    */
+    void reset() override;
+
+    /**
       Install pages for the specified bank in the system.
 
       @param bank     The bank that should be installed in the system
@@ -105,6 +110,7 @@ class CartridgeMDM : public CartridgeEnhanced
     string name() const override { return "CartridgeMDM"; }
 
     uInt16 hotspot() const override { return 0x0800; }
+    bool supportsSaveDisassembly() const override { return true; }
 
   #ifdef DEBUGGER_SUPPORT
     /**

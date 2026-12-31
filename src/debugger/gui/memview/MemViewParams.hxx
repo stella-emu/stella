@@ -20,6 +20,7 @@
 
 #include "Cart.hxx"
 #include "bspf.hxx"
+#include <optional>
 #include <vector>
 
 /**
@@ -177,13 +178,12 @@ class MemViewParams
     Common::RwAddress getAddress(int x, int y, int* bank = nullptr, unsigned int* offset = nullptr) const;
 
     /**
-      Get a bank origin address for one of our shown banks.
+      Get the linear (original) offset of an address within the shown data.
 
-      @param bank   Bank number (0..myBankCount-1)
-      @param PC     If this query is regarding the current PC, pass it here to help searching
-      @return The read and write addresses plus a flag if valid
+      @param address  The address to look for
+      @return The offset, or nullopt if the address currently belongs to something else
     */
-    Common::RwAddress getBankOrigin(int bank, uInt16 PC = 0) const;
+    std::optional<uInt32> getOffset(uInt16 address) const;
 
   public:
 
