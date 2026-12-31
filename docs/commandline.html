@@ -1351,7 +1351,8 @@
       <td><pre>-dev.thumb.inccycles &lt;1|0&gt;</pre></td>
       <td>When enabled, ARM emulation cycles are added to 6507 system cycles. This
       allows detecting timer overruns, but will also distort audio.<br>
-        Note: The ARM emulation cycles are only a coarse approximation.
+        Note: The ARM cycles closely match a Harmony cart (LPC2103), usually within 1%,
+        but are not cycle exact.
       </td>
     </tr><tr>
       <td><pre>-dev.thumb.cyclefactor &lt;float&gt;</pre></td>
@@ -1360,8 +1361,8 @@
       <td><pre>-dev.thumb.chiptype &lt;-1..3&gt;</pre></td>
       <td>Selects the emulated chip type (-1 = auto-detect, 0 = LPC2101..3,
         1 = LPC2104..6 overclocked, 2 = LPC2104..6, 3 = LPC213x; default = 0). This
-        setting affects the CPU clock, the Flash memory access clock cycles and
-        the number of Flash banks.</td>
+        setting affects the CPU clock, the number of Flash banks and, if the ROM's driver
+        does not define them, the Flash memory access clock cycles.</td>
     </tr><tr>
       <td><pre>-dev.thumb.mammode &lt;-1..3&gt;</pre></td>
       <td>Selects the Memory Accelerator Module (MAM) mode (-1 = use the mode set by

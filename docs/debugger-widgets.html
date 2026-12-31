@@ -704,8 +704,8 @@ Go ahead and try to change something!</p>
 
 <h3><a name="ArmCycleCounting">ARM Cycle Counting</a></h3>
 
-<p>For ARM-based carts (DPC+, CDF and BUS), Stella approximates the number of
-cycles the cart's ARM processor spends running its code. The 'ARM emulation cycles'
+<p>For ARM-based carts (DPC+, CDF and BUS), Stella counts the cycles
+the cart's ARM processor spends running its code. The 'ARM emulation cycles'
 section is shown at the bottom of the 'States' tab (for DPC+, at the bottom of the
 DPC+ tab).</p>
 
@@ -716,27 +716,28 @@ DPC+ tab).</p>
 controls are disabled. The section contains:</p>
 
 <ul>
-<li><b>Increase 6507 cycles</b>: Adds the approximated ARM cycles to the 6507
+<li><b>Increase 6507 cycles</b>: Adds the ARM cycles to the 6507
 system cycles, as if the 6507 had to wait for the ARM code to finish. This allows
 detecting timer overruns, and makes
 <a href="debugger-prompt.html#Timers"><b>Timers</b></a> include the time spent in
 ARM code. It will also distort audio. (see <b>-dev.thumb.inccycles</b>)</li>
-<li><b>Cycle factor</b>: Corrects the approximated ARM cycles by 90% to 110%.
+<li><b>Cycle factor</b>: Corrects the ARM cycles by 90% to 110%.
 (see <b>-dev.thumb.cyclefactor</b>)</li>
-<li><b>Chip</b>: The emulated ARM chip, which defines the clock speed, the Flash
-memory access cycles and the number of Flash banks. 'AUTO' detects the chip from
-the ROM; the tooltip shows the properties of the current chip.
+<li><b>Chip</b>: The emulated ARM chip, which defines the clock speed, the number
+of Flash banks and, if the ROM's driver does not define them, the Flash memory access
+cycles. 'AUTO' detects the chip from the ROM; the tooltip shows the properties of the
+current chip.
 (see <b>-dev.thumb.chiptype</b>)</li>
 <li><b>MAM Mode</b>: When checked, locks the Memory Accelerator Module (MAM) mode
-to the selected one, instead of the mode set by the ARM code.
+to the selected one, instead of the mode set by the ROM's driver or ARM code.
 (see <b>-dev.thumb.mammode</b>)</li>
-<li><b>Cycles #</b> and <b>Instructions #</b>: The approximated ARM cycles and
+<li><b>Cycles #</b> and <b>Instructions #</b>: The ARM cycles and
 the ARM instructions executed by the second-to-last and the last ARM run.</li>
 </ul>
 
-<p>The ARM cycles are only a coarse approximation; they do not emulate the ARM
-pipeline. ELF carts use a different ARM emulation, which shows its own cycle
-counts in the 'States' tab.</p>
+<p>The ARM cycles closely match a real Harmony cart (LPC2103), usually within 1%, but
+are not cycle exact. The time for audio updates is added as an average. ELF carts
+use a different ARM emulation, which shows its own cycle counts in the 'States' tab.</p>
 
 
 <!-- /////////////////////////////////////////////////////////////////////////  -->

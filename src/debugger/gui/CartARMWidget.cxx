@@ -42,14 +42,14 @@ void CartridgeARMWidget::createCycleWidgets()
 
   myIncCycles = new CheckboxWidget(_boss, _font, "Increase 6507 cycles",
                                    Cmd::IncCyclesChanged);
-  myIncCycles->setToolTip("Increase 6507 cycles with approximated ARM cycles.");
+  myIncCycles->setToolTip("Increase 6507 cycles with ARM cycles.");
   myIncCycles->setTarget(this);
 
   myCycleFactorLbl = new LabelWidget(_boss, _font, "Cycle factor");
   myCycleFactor = new SliderWidget(_boss, _font, 10, Cmd::FactorChanged, 4, "%");
   myCycleFactor->setMinValue(90); myCycleFactor->setMaxValue(110);
   myCycleFactor->setTickmarkIntervals(4);
-  myCycleFactor->setToolTip("Correct approximated ARM cycles by factor.");
+  myCycleFactor->setToolTip("Correct ARM cycles by factor.");
   myCycleFactor->setTarget(this);
 
   const auto addCounter = [&](DataGridWidget*& grid, string_view tip) {
@@ -59,11 +59,11 @@ void CartridgeARMWidget::createCycleWidgets()
   };
 
   myCyclesLbl = new LabelWidget(_boss, _font, "Cycles #");
-  addCounter(myPrevThumbCycles, "Approximated CPU cycles of last but one ARM run.\n");
-  addCounter(myThumbCycles,     "Approximated CPU cycles of last ARM run.\n");
+  addCounter(myPrevThumbCycles, "CPU cycles of second-to-last ARM run.\n");
+  addCounter(myThumbCycles,     "CPU cycles of last ARM run.\n");
 
   myInstructionsLbl = new LabelWidget(_boss, _font, "Instructions #");
-  addCounter(myPrevThumbInstructions, "Instructions of last but one ARM run.\n");
+  addCounter(myPrevThumbInstructions, "Instructions of second-to-last ARM run.\n");
   addCounter(myThumbInstructions,     "Instructions of last ARM run.\n");
 
   VarList::push_back(items, "AUTO",                        I32(Thumbulator::ChipType::AUTO));
