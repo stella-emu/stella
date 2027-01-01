@@ -15,6 +15,15 @@ VER="$1"
 DMG="Stella-${VER}-macos.dmg"
 DISK="/Volumes/Stella"
 DEST=~/Desktop/${DMG}
+BUILD="DerivedData/release"
+APP="${BUILD}/Build/Products/Release/Stella.app"
+
+# Link-time optimization is only used here, since it makes linking much slower.
+# The separate build directory keeps the one used by Xcode intact.
+echo "Building universal application with LTO (this takes several minutes) ..."
+xcodebuild -project stella.xcodeproj -scheme Stella -configuration Release \
+  -destination 'generic/platform=macOS' -derivedDataPath "${BUILD}" \
+  -quiet LLVM_LTO=YES build || exit 1
 
 echo "Creating ${DMG} file ..."
 gunzip -c template.dmg.gz > "${DMG}"
@@ -26,7 +35,7 @@ echo "Copying documentation ..."
 ditto ../../../Announce.txt ../../../Changes.txt ../../../Copyright.txt ../../../License.txt ../../../README.md ../../../Todo.txt "${DISK}"
 
 echo "Copying application ..."
-cp -r DerivedData/stella/Build/Products/Release/Stella.app "${DISK}"
+ditto "${APP}" "${DISK}/Stella.app"
 
 echo "Updating modification times ..."
 touch "${DISK}"/Stella.app "${DISK}"/*.txt
