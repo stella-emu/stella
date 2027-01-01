@@ -605,8 +605,11 @@ unique_ptr<Cartridge> CartCreator::create(const FSNode& file, ByteSpan image,
   const string_view typeName = Bankswitch::typeToName(type);
   const string_view detectedTypeName = Bankswitch::typeToName(detectedType);
 
+  // Only use 'M' for exact sizes, since e.g. 1536K would become 1M
   const string sizeStr = (size < 1_KB)
       ? std::format("{}B", size)
+      : (size % 1_MB == 0)
+      ? std::format("{}M", size / 1_MB)
       : std::format("{}K", size / 1_KB);
 
   const bool showDetectedType = numMultiRoms &&

@@ -70,6 +70,18 @@ Common::Size CartDebugWidget::naturalSize() const
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+string CartDebugWidget::sizeString(size_t bytes)
+{
+  if(bytes < 1_KB)
+    return std::format("{} bytes", bytes);
+
+  // Only use 'MB' for exact sizes
+  return bytes % 1_MB == 0
+    ? std::format("{} bytes / {}MB", bytes, bytes / 1_MB)
+    : std::format("{} bytes / {}KB", bytes, bytes / 1_KB);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void CartDebugWidget::createBaseInformation(size_t bytes, string_view manufacturer,
         string_view desc, uInt16 maxlines)
 {
@@ -78,10 +90,7 @@ void CartDebugWidget::createBaseInformation(size_t bytes, string_view manufactur
   // labels carry no padding of their own: they join the tab's label column below,
   // and GUI::alignLabels() supplies the column and its clearance
   myROMSizeLbl = new LabelWidget(_boss, _font, "ROM size");
-  myROMSize = new EditTextWidget(_boss, _nfont, 1,
-    bytes >= 1024
-      ? std::format("{} bytes / {}KB", bytes, bytes / 1024)
-      : std::format("{} bytes", bytes));
+  myROMSize = new EditTextWidget(_boss, _nfont, 1, sizeString(bytes));
   myROMSize->setEditable(false);
 
   myManufacturerLbl = new LabelWidget(_boss, _font, "Manufacturer");

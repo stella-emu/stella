@@ -38,11 +38,8 @@ CartRamWidget::CartRamWidget(
   // NOLINTBEGIN(cppcoreguidelines-prefer-member-initializer)
   myRamSizeLbl = new LabelWidget(_boss, _font, "RAM size");
 
-  const uInt32 ramsize = cartDebug.internalRamSize();
   myRamSize = new EditTextWidget(boss, nfont, 1,
-    ramsize >= 1024
-      ? std::format("{} bytes / {}KB", ramsize, ramsize / 1024)
-      : std::format("{} bytes", ramsize));
+    CartDebugWidget::sizeString(cartDebug.internalRamSize()));
   myRamSize->setEditable(false);
 
   myDescLbl = new LabelWidget(_boss, _font, "Description");

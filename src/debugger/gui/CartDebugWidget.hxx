@@ -51,6 +51,9 @@ class CartDebugWidget : public Widget, public CommandSender
     // to be the one the column will hand it (see Layout.hxx's heightForWidth note)
     static constexpr int contentWidth(int w) { return w - HBORDER - RBORDER; }
 
+    // The text for a ROM or RAM size, shared by both cart tabs
+    static string sizeString(size_t bytes);
+
   public:
     // Reposition/resize this widget's content when its area changes; drives
     // reflow() so a cart tab re-flows live with the debugger window

@@ -158,6 +158,8 @@ void RomInfoWidget::parseProperties(const FSNode& node, bool full)
         const size_t size = image.size();
         sizeSuffix = size < 1_KB
           ? std::format(" - {}B", size)
+          : size % 1_MB == 0
+          ? std::format(" - {}M", size / 1_MB)
           : std::format(" - {}K", std::lround(size / FLT(1_KB)));
       }
       myRomInfo.push_back(std::format("Type: {}{}{}",
