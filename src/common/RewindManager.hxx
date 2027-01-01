@@ -54,7 +54,7 @@ class RewindManager
     static constexpr uInt32 MIN_BUF_SIZE = 20;
     static constexpr uInt32 MAX_BUF_SIZE = 1000;
     // Maximum size of the cart RAM in all states together
-    static constexpr uInt32 MAX_CART_RAM = 512_MB;
+    static constexpr uInt32 MAX_CART_RAM = U32(512_MB);
     static constexpr int NUM_INTERVALS = 7;
     // cycle values for the intervals
     static constexpr std::array<uInt32, NUM_INTERVALS> INTERVAL_CYCLES = {
