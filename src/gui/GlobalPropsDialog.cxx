@@ -70,7 +70,7 @@ GlobalPropsDialog::GlobalPropsDialog(GuiObject* boss, const GUI::Font& font)
   wid.push_back(myRightDiff);
 
   // Start console with buttons held down
-  myHeldLbl = new LabelWidget(this, font, "Start with the following held down:");
+  myHeldLbl = new LabelWidget(this, font, "Start with the following held down");
   myReleasedLbl = new LabelWidget(this, infofont,
                                   "(automatically released shortly after start)");
 

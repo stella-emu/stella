@@ -115,7 +115,7 @@ EmulationDialog::EmulationDialog(OSystem& osystem, DialogContainer& parent,
   wid.push_back(myConfirmExitWidget);
 
   // Save on exit
-  mySaveOnExitLbl = new LabelWidget(this, font, "When entering/exiting emulation:");
+  mySaveOnExitLbl = new LabelWidget(this, font, "When entering/exiting emulation");
   mySaveOnExitButtons[0] =
     new RadioButtonWidget(this, font, "Do nothing", mySaveOnExitGroup.get());
   wid.push_back(mySaveOnExitButtons[0]);

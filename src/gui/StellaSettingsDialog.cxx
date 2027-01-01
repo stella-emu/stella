@@ -45,11 +45,11 @@ StellaSettingsDialog::StellaSettingsDialog(OSystem& osystem,
   myHelpButton = new ButtonWidget(this, _font, "Help" + ELLIPSIS, Cmd::Help);
   wid.push_back(myHelpButton);
 
-  myGlobalLbl = new LabelWidget(this, _font, "Global settings:");
+  myGlobalLbl = new LabelWidget(this, _font, "Global settings");
   createUIOptions(wid);
   createVideoOptions(wid);
 
-  myGameSettings = new LabelWidget(this, _font, "Game settings:");
+  myGameSettings = new LabelWidget(this, _font, "Game settings");
   createGameOptions(wid);
 
   // Add Defaults, OK and Cancel buttons
@@ -471,7 +471,7 @@ void StellaSettingsDialog::switchSettingsMode()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void StellaSettingsDialog::loadControllerProperties(const Properties& props)
 {
-  // Determine whether we should enable the "Game settings:"
+  // Determine whether we should enable the "Game settings"
   // We always enable it in emulation mode, or if a valid ROM is selected
   // in launcher mode
   bool enable = false;

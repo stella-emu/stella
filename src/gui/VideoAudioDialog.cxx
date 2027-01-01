@@ -476,7 +476,7 @@ void VideoAudioDialog::addTVEffectsTab()
   CREATE_CUSTOM_SLIDER(PhosLevel, "Blend", Cmd::PhosphorBlendChanged)
 
   // Scanline intensity and interpolation
-  myTVScanLbl = new LabelWidget(pane, _font, "Scanlines:");
+  myTVScanLbl = new LabelWidget(pane, _font, "Scanlines");
 
   CREATE_CUSTOM_SLIDER(ScanIntense, "Intensity", Cmd::ScanlinesChanged)
   myTVScanIntense->setToolTip(Event::ScanlinesDecrease, Event::ScanlinesIncrease);

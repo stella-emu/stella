@@ -40,7 +40,7 @@ void FlashWidget::init(GuiObject* boss, const GUI::Font& font,
   // page ranges are filled in by loadConfig(), so they take no text here
   // NOLINTBEGIN(cppcoreguidelines-prefer-member-initializer)
   myPagesLbl = new LabelWidget(boss, font,
-                               embedded ? "Pages:" : "Pages/Ranges used:");
+                               embedded ? "Pages" : "Pages/Ranges used");
   for(uInt32 page = 0; page < MAX_PAGES; ++page)
     myPage[page] = new LabelWidget(boss, font, page ? "" : "none");
   myEEPROMEraseCurrent = new ButtonWidget(boss, font,
@@ -64,7 +64,7 @@ void FlashWidget::layoutContent(GUI::BoxLayout& col)
 
   const int VGAP = _font.getFontHeight() / 4;
 
-  // The "Pages/Ranges used:" caption, then the used-page ranges (filled in by
+  // The "Pages/Ranges used" caption, then the used-page ranges (filled in by
   // loadConfig) indented under it, then the erase button
   col.addAuto(anchoredItem(myPagesLbl));
   for(auto* page: myPage)

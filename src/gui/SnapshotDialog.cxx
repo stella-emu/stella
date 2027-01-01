@@ -52,7 +52,7 @@ SnapshotDialog::SnapshotDialog(OSystem& osystem, DialogContainer& parent,
   wid.push_back(mySnapInterval);
 
   // Header for the boolean save options
-  myWhenLbl = new LabelWidget(this, font, "When saving snapshots:", TextAlign::Left);
+  myWhenLbl = new LabelWidget(this, font, "When saving snapshots", TextAlign::Left);
 
   // Snapshot single or multiple saves
   mySnapName = new CheckboxWidget(this, font, "Use actual ROM name");

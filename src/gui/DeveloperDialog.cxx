@@ -158,7 +158,7 @@ void DeveloperDialog::addEmulationTab(const GUI::Font& font)
   wid.push_back(myPlusRomWidget);
 
   // Randomize items
-  myLoadingROMLbl = new LabelWidget(pane, font, "When loading a ROM:");
+  myLoadingROMLbl = new LabelWidget(pane, font, "When loading a ROM");
   wid.push_back(myLoadingROMLbl);
 
   myRandomBankWidget = new CheckboxWidget(pane, font, "Random startup bank");
@@ -197,7 +197,7 @@ void DeveloperDialog::addEmulationTab(const GUI::Font& font)
   wid.push_back(myUndrivenPinsWidget);
 
 #ifdef DEBUGGER_SUPPORT
-  myPortBreakLbl = new LabelWidget(pane, font, "Break on:");
+  myPortBreakLbl = new LabelWidget(pane, font, "Break on");
   myRWPortBreakWidget = new CheckboxWidget(pane, font, "Reads from write ports");
   myRWPortBreakWidget->setToolTip("Cause reads from write ports to interrupt\n"
                                   "emulation and enter debugger.");

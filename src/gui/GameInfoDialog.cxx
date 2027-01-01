@@ -406,7 +406,7 @@ void GameInfoDialog::addControllersTab()
   wid.push_back(mySwapPaddles);
 
   // Paddles
-  myPaddlesCenter = new LabelWidget(pane, _font, "Paddles center:");
+  myPaddlesCenter = new LabelWidget(pane, _font, "Paddles center");
 
   myPaddleXCenterLbl = new LabelWidget(pane, _font, "X");
   myPaddleXCenter = new SliderWidget(pane, _font, 0, Cmd::PaddleXCenterChanged, 6, "px", 0 , true);

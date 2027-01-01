@@ -141,7 +141,7 @@ void CartridgeEnhancedWidget::createPlusROM()
   if(!myCart.isPlusROM())
     return;
 
-  myPlusROMLbl = new LabelWidget(_boss, _font, "PlusROM:");
+  myPlusROMLbl = new LabelWidget(_boss, _font, "PlusROM");
 
   myPlusROMHostLbl = new LabelWidget(_boss, _font, "Host");
   myPlusROMHostWidget = new EditTextWidget(_boss, _font, 1,
@@ -162,7 +162,7 @@ void CartridgeEnhancedWidget::createPlusROM()
   myPlusROMReceiveWidget->setEditable(false);
 
   // The fields line up with the ROM info fields above them, their labels indented
-  // under the "PlusROM:" header (alignLabels narrows their column by exactly the
+  // under the "PlusROM" header (alignLabels narrows their column by exactly the
   // indent, so the fields still meet)
   const int indent = _fontWidth * 2;
 
