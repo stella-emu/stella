@@ -2802,6 +2802,7 @@
     <ClInclude Include="..\..\emucore\Sound.hxx" />
     <ClInclude Include="..\..\emucore\Switches.hxx" />
     <ClInclude Include="..\..\emucore\System.hxx" />
+    <ClInclude Include="..\..\emucore\ThumbBusDelegate.hxx" />
     <ClInclude Include="..\..\emucore\Thumbulator.hxx" />
     <ClInclude Include="..\..\debugger\gui\AudioWidget.hxx">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug-NoDebugger|x64'">true</ExcludedFromBuild>

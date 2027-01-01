@@ -445,6 +445,7 @@
     <ClInclude Include="..\..\emucore\Sound.hxx" />
     <ClInclude Include="..\..\emucore\Switches.hxx" />
     <ClInclude Include="..\..\emucore\System.hxx" />
+    <ClInclude Include="..\..\emucore\ThumbBusDelegate.hxx" />
     <ClInclude Include="..\..\emucore\Thumbulator.hxx" />
     <ClInclude Include="..\..\lib\json\json.hxx" />
     <ClInclude Include="..\..\lib\json\json_lib.hxx" />

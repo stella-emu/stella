@@ -714,6 +714,7 @@
 		DCCF53B42FFD323B00424F7F /* GuiObject.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DCCF53B32FFD323B00424F7F /* GuiObject.cxx */; };
 		DCD043A02FCDE2B10053802F /* DisasmColorsDialog.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DCD0439E2FCDE2B10053802F /* DisasmColorsDialog.hxx */; };
 		DCD043A12FCDE2B10053802F /* DisasmColorsDialog.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DCD0439F2FCDE2B10053802F /* DisasmColorsDialog.cxx */; };
+		DCD283952FFF4A1100A7C3E1 /* ThumbBusDelegate.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DCD283942FFF4A1100A7C3E1 /* ThumbBusDelegate.hxx */; };
 		DCD2839812E39F1200A808DC /* Thumbulator.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DCD2839612E39F1200A808DC /* Thumbulator.cxx */; };
 		DCD2839912E39F1200A808DC /* Thumbulator.hxx in Headers */ = {isa = PBXBuildFile; fileRef = DCD2839712E39F1200A808DC /* Thumbulator.hxx */; };
 		DCD3F7C511340AAF00DBA3AE /* Genesis.cxx in Sources */ = {isa = PBXBuildFile; fileRef = DCD3F7C311340AAF00DBA3AE /* Genesis.cxx */; };
@@ -1664,6 +1665,7 @@
 		DCCF53B32FFD323B00424F7F /* GuiObject.cxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = GuiObject.cxx; sourceTree = "<group>"; };
 		DCD0439E2FCDE2B10053802F /* DisasmColorsDialog.hxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = DisasmColorsDialog.hxx; sourceTree = "<group>"; };
 		DCD0439F2FCDE2B10053802F /* DisasmColorsDialog.cxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = DisasmColorsDialog.cxx; sourceTree = "<group>"; };
+		DCD283942FFF4A1100A7C3E1 /* ThumbBusDelegate.hxx */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = ThumbBusDelegate.hxx; sourceTree = "<group>"; };
 		DCD2839612E39F1200A808DC /* Thumbulator.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = Thumbulator.cxx; sourceTree = "<group>"; };
 		DCD2839712E39F1200A808DC /* Thumbulator.hxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = Thumbulator.hxx; sourceTree = "<group>"; };
 		DCD3F7C311340AAF00DBA3AE /* Genesis.cxx */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = Genesis.cxx; sourceTree = "<group>"; };
@@ -2481,6 +2483,7 @@
 				2DE2DF8E0627AE34006BEC99 /* Switches.cxx */,
 				DCC527CF10B9DA19005E1287 /* System.hxx */,
 				DCC527CE10B9DA19005E1287 /* System.cxx */,
+				DCD283942FFF4A1100A7C3E1 /* ThumbBusDelegate.hxx */,
 				DCD2839712E39F1200A808DC /* Thumbulator.hxx */,
 				DCD2839612E39F1200A808DC /* Thumbulator.cxx */,
 				DCE903E31DF5DCD10080A7F3 /* tia */,
@@ -3368,6 +3371,7 @@
 				DCD6FC9411C28C6F005DA767 /* PNGLibrary.hxx in Headers */,
 				DC98F35711F5B56200AA520F /* MessageBox.hxx in Headers */,
 				DCFFE59E12100E1400DFA000 /* ComboDialog.hxx in Headers */,
+				DCD283952FFF4A1100A7C3E1 /* ThumbBusDelegate.hxx in Headers */,
 				DCD2839912E39F1200A808DC /* Thumbulator.hxx in Headers */,
 				DC69670B1361FD0A0036499D /* pngdebug.h in Headers */,
 				DC0EF94C2C59578C0007F3B5 /* BusTransactionQueue.hxx in Headers */,
