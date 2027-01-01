@@ -576,10 +576,8 @@ void DebuggerDialog::addTabArea()
   addToFocusList(myTiaTab->getFocusList(), myTab, tabID);
 
   // The input/output tab (includes RIOT and INPTx from TIA)
-  tabID = myTab->addTab("I/O");
-  myRiotTab = new RiotWidget(myTab, lfont(), nfont());
-  myTab->setParentWidget(tabID, myRiotTab);
-  addToFocusList(myRiotTab->getFocusList(), myTab, tabID);
+  myRiotTabID = myTab->addTab("I/O");
+  addRiotWidget();
 
   // The Audio tab
   tabID = myTab->addTab("Audio");
@@ -589,6 +587,50 @@ void DebuggerDialog::addTabArea()
   // NOLINTEND(cppcoreguidelines-prefer-member-initializer)
 
   myTab->setActiveTab(0);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void DebuggerDialog::addRiotWidget()
+{
+  myRiotTab = new RiotWidget(myTab, lfont(), nfont());
+  myTab->setParentWidget(myRiotTabID, myRiotTab);
+  addToFocusList(myRiotTab->getFocusList(), myTab, myRiotTabID);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void DebuggerDialog::rebuildRiotTab()
+{
+  // We stay 'visible' after leaving the debugger, so ask for the actual state
+  const bool inDebugger =
+    instance().eventHandler().state() == EventHandlerState::DEBUGGER;
+
+  // loadConfig() below restores the focus
+  if(inDebugger)
+    saveConfig();
+
+  const int activeTab = myTab->getActiveTab();
+  const bool hadFocus =
+    Widget::isWidgetInList(myRiotTab->getFocusList(), myFocusedWidget);
+
+  clearFocusList(myTab, myRiotTabID);
+  myTab->clearTab(myRiotTabID);
+
+  // New widgets always join the active tab
+  myTab->setActiveTab(myRiotTabID);
+  addRiotWidget();
+  myTab->setActiveTab(activeTab, true);
+
+  if(hadFocus)
+    myFocusedWidget = myRiotTab->getFocusList().front();
+
+  // The new controllers may need more room
+  if(inDebugger)
+  {
+    relayout();
+    loadConfig();
+  }
+  else
+    layout();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

@@ -32,10 +32,6 @@ class QuadTariWidget: public ControllerWidget
 
     void loadConfig() override;
 
-    // Point the embedded widgets at a rebuilt QuadTari's controllers;
-    // false if either embedded controller type has changed
-    bool rebindEmbedded(const QuadTari& qt);
-
   protected:
     // The two embedded controllers side by side, with the active-controller
     // pointer between them; the row lays each of them out via its own setArea()
@@ -48,8 +44,6 @@ class QuadTariWidget: public ControllerWidget
     LabelWidget* myPointer{nullptr};
     ControllerWidget* myFirst{nullptr};
     ControllerWidget* mySecond{nullptr};
-    // The embedded controller types the two widgets were built for
-    Controller::Type myFirstType{}, mySecondType{};
 
     // Following constructors and assignment operators not supported
     QuadTariWidget() = delete;

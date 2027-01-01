@@ -182,6 +182,8 @@
     - Crash when exiting while a PlusROM request is still running
     - Crash in '-profile' mode with Supercharger ROMs
     - KidVid leaking an audio stream for every song played or skipped
+    - Pressing OK in some settings dialogs enabled the sound again in the
+      debugger, in menus and after muting it
     - Small memory leaks in the UI
     - '-listrominfo' output in the wrong order
     - Potential memory corruption in DPC+ and CDF (issue #127)
@@ -313,9 +315,8 @@
       so it was never auto-loaded
     - Fixed debugger Rewind/Unwind/Run tooltips showing the wrong keys
     - Fix controller widget crash in I/O tab in certain cases (issue #954)
-    - Fixed a possible crash in the I/O tab after the controller type was
-      changed; the old controller's widget is disabled until the next
-      ROM load
+    - Fixed possible crashes in the I/O tab after changing controllers;
+      the tab now always shows the current ones
     - Improve AR/Supercharger debugger area (issue #200)
     - Fixed Step and Trace (buttons and prompt commands) doing nothing
       when stepping from a breakpoint address

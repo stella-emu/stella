@@ -141,6 +141,23 @@ void Debugger::initialize()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Debugger::updateControllers()
+{
+  myDialog->rebuildRiotTab();
+
+  // As in initialize() and changeFont(): the minimum may now exceed our size
+  const Common::Size minSize = dialogMinSize();
+  auto& fb = myOSystem.frameBuffer();
+  if(myOSystem.eventHandler().state() == EventHandlerState::DEBUGGER)
+    fb.growWindowTo(minSize);
+  else
+  {
+    const Common::Size& d = fb.desktopSize(BufferType::Debugger);
+    mySize.clamp(minSize.w, d.w, minSize.h, d.h);
+  }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Debugger::detach()
 {
   // The subsystems hold their own references to the console and its system,

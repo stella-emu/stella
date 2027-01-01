@@ -128,11 +128,8 @@ bool SoundSDL::openDevice()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void SoundSDL::setEnabled(bool enable)
 {
-  if(myIsInitializedFlag)
-  {
-    mute(!enable);
-    pause(!enable);
-  }
+  // Muting and pausing belong to the current mode, and are not changed here
+  setVolume(enable ? myAudioSettings.volume() : 0, false);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -144,7 +141,8 @@ void SoundSDL::open(shared_ptr<AudioQueue> audioQueue,
     Logger::info("Sound disabled\n");
     return;
   }
-  pause(true);
+  // The current mode decides whether sound is paused, so keep it that way
+  const bool wasPaused = pause(true);
 
   const string pre_about = myAboutString;
 
@@ -174,8 +172,8 @@ void SoundSDL::open(shared_ptr<AudioQueue> audioQueue,
   if(myAboutString != pre_about)
     Logger::info(myAboutString);
 
-  // And start the SDL sound subsystem ...
-  pause(false);
+  // And start the SDL sound subsystem, unless it was paused ...
+  pause(wasPaused);
 
   Logger::debug("SoundSDL::open finished");
 }
@@ -183,10 +181,8 @@ void SoundSDL::open(shared_ptr<AudioQueue> audioQueue,
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void SoundSDL::mute(bool enable)
 {
-  if(enable)
-    setVolume(0, false);
-  else
-    setVolume(myAudioSettings.volume());
+  myMuted = enable;
+  setVolume(myAudioSettings.volume(), false);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -206,7 +202,7 @@ bool SoundSDL::pause(bool enable)
 {
   ASSERT_MAIN_THREAD;
 
-  const bool wasPaused = SDL_AudioStreamDevicePaused(myStream);
+  const bool wasPaused = std::exchange(myPaused, enable);
   if(myIsInitializedFlag)
   {
     if(enable) SDL_PauseAudioStreamDevice(myStream);
@@ -222,7 +218,7 @@ void SoundSDL::setVolume(uInt32 volume, bool persist)
 {
   if(myIsInitializedFlag && (volume <= 100))
   {
-    myVolumeFactor = myAudioSettings.enabled()
+    myVolumeFactor = myAudioSettings.enabled() && !myMuted
       ? FLT(volume) / 100.F
       : 0.F;
 
@@ -311,6 +307,8 @@ void SoundSDL::adjustVolume(int direction)
     setEnabled(true);
     myOSystem.console().initializeAudio();
   }
+  // Changing the volume also unmutes
+  myMuted = false;
   setVolume(percent);
 
   // Now show an onscreen message

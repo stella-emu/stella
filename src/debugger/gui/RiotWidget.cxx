@@ -40,7 +40,6 @@
 #include "AmigaMouseWidget.hxx"
 #include "AtariMouseWidget.hxx"
 #include "TrakBallWidget.hxx"
-#include "QuadTari.hxx"
 #include "QuadTariWidget.hxx"
 #include "Joy2BPlusWidget.hxx"
 
@@ -140,11 +139,9 @@ RiotWidget::RiotWidget(GuiObject* boss, const GUI::Font& lfont,
   // their own setArea(), so they re-flow themselves)
   myLeftControl = addControlWidget(boss, lfont,
       instance().console().leftController());
-  myLeftType = instance().console().leftController().type();
   addToFocusList(myLeftControl->getFocusList());
   myRightControl = addControlWidget(boss, lfont,
       instance().console().rightController());
-  myRightType = instance().console().rightController().type();
   addToFocusList(myRightControl->getFocusList());
 
   // TIA INPTx registers (R), left and right ports
@@ -553,11 +550,8 @@ void RiotWidget::loadConfig()
   mySelect->setState(!riot.select(), state.swchbReadBits[6] != oldstate.swchbReadBits[6]);
   myReset->setState(!riot.reset(), state.swchbReadBits[7] != oldstate.swchbReadBits[7]);
 
-  // Controllers may have been rebuilt since our last refresh
-  refreshControlWidget(myLeftControl, instance().console().leftController(),
-                       myLeftType);
-  refreshControlWidget(myRightControl, instance().console().rightController(),
-                       myRightType);
+  myLeftControl->loadConfig();
+  myRightControl->loadConfig();
 
   handleConsole();
 }
@@ -686,28 +680,6 @@ void RiotWidget::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
     default:
       break;
   }
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void RiotWidget::refreshControlWidget(ControllerWidget* widget,
-    Controller& controller, Controller::Type builtType)
-{
-  // Rebind even when unusable, so the widget never keeps a freed controller
-  widget->rebindController(controller);
-
-  // A widget may cast to the type it was built for, so any other type is
-  // left alone until the debugger is rebuilt on the next ROM load
-  bool usable = controller.type() == builtType;
-  if(usable && builtType == Controller::Type::QuadTari)
-    usable = static_cast<QuadTariWidget*>(widget)->rebindEmbedded(
-        static_cast<const QuadTari&>(controller));
-
-  // Only visible parts are re-enabled; loadConfig() then restores the rest
-  for(auto* w: widget->getFocusList())
-    w->setEnabled(usable && w->isVisible());
-
-  if(usable)
-    widget->loadConfig();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

@@ -86,6 +86,9 @@ class TabWidget : public Widget, public CommandSender
     // pane is always registered with its tab (see also setParentWidget, for
     // composite content parented directly to us)
     void setPaneWidget(int tabID, TabPaneWidget* pane);
+    // Deletes a tab's widgets, so its content can be created anew.  Nothing may
+    // still refer to them (see Dialog::clearFocusList)
+    void clearTab(int tabID);
     // A tab's content widget, or null if the dialog registered none for it
     Widget* parentWidget(int tabID);
 

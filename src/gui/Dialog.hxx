@@ -127,6 +127,9 @@ class Dialog : public GuiObject
     int addToFocusList(const WidgetArray& list) override;
     int addToFocusList(const WidgetArray& list, const TabWidget* w, int tabId);
     void addBGroupToFocusList(const WidgetArray& list) { _buttonGroup = list; }
+    // Drops every reference to the widgets of one tab, which are about to be
+    // deleted (see TabWidget::clearTab)
+    void clearFocusList(const TabWidget* w, int tabId);
     /** Registers a top-level tab widget so its per-tab focus lists are tracked */
     void addTabWidget(TabWidget* w);
     // Remember which button plays which standard role, for layoutButtonGroup()

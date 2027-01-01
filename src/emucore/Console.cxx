@@ -972,9 +972,15 @@ void Console::setControllers(string_view romMd5)
 
   myOSystem.eventHandler().setMouseControllerMode(myOSystem.settings().getString("usemouse"));
 
-  // A light gun shows the cursor; while constructing, OSystem sets it later
+  // While constructing, OSystem does the following later
   if(myOSystem.hasConsole() && &myOSystem.console() == this)
+  {
+    // A light gun shows the cursor
     myOSystem.frameBuffer().setCursorState();
+  #ifdef DEBUGGER_SUPPORT
+    myOSystem.debugger().updateControllers();
+  #endif
+  }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

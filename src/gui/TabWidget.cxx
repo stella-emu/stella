@@ -287,6 +287,17 @@ void TabWidget::setPaneWidget(int tabID, TabPaneWidget* pane)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void TabWidget::clearTab(int tabID)
+{
+  assert(0 <= tabID && std::cmp_less(tabID, _tabs.size()));
+
+  Tab& tab = _tabs[tabID];
+  tab.parentWidget = nullptr;
+  tab.isPane = false;
+  (tabID == _activeTab ? _children : tab.children).clear();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Widget* TabWidget::parentWidget(int tabID)
 {
   assert(0 <= tabID && std::cmp_less(tabID, _tabs.size()));

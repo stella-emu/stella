@@ -544,6 +544,36 @@ int Dialog::addToFocusList(const WidgetArray& list, const TabWidget* w, int tabI
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Dialog::clearFocusList(const TabWidget* w, int tabId)
+{
+  assert(w && w->getID() < _myTabList.size());
+
+  // The mouse may be over any of the widgets, including those without focus
+  if(_mouseWidget)
+  {
+    _mouseWidget->handleMouseLeft();
+    _mouseWidget = nullptr;
+  }
+  _dragWidget = nullptr;
+  tooltip().update(nullptr, Common::Point());
+
+  FocusList& focus = _myTabList[w->getID()].focus;
+  if(std::cmp_greater_equal(tabId, focus.size()))
+    return;
+
+  const WidgetArray& list = focus[tabId].list;
+  if(_focusedWidget && Widget::isWidgetInList(list, _focusedWidget))
+  {
+    _focusedWidget->lostFocus();
+    _focusedWidget = nullptr;
+  }
+  std::erase_if(_focusList,
+                [&](Widget* fw) { return Widget::isWidgetInList(list, fw); });
+
+  focus[tabId] = Focus{};
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Dialog::addTabWidget(TabWidget* w)
 {
   if(!w)

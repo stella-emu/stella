@@ -652,6 +652,8 @@ string OSystem::createConsole(const FSNode& rom, string_view md5sum, bool newrom
       myEventHandler->reset(EventHandlerState::LAUNCHER);
       return "ERROR: Couldn't create framebuffer for console";
     }
+    // A new ROM always starts with sound, even when coming from the debugger
+    mySound->mute(false);
     myConsole->initializeAudio();
 
     if(myRawStream)

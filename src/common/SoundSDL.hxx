@@ -174,6 +174,10 @@ class SoundSDL : public Sound
 
     float myVolumeFactor{1.F};  // Current volume level (0.F - 1.F)
 
+    // The states set by mute() and pause(); these survive a call to open()
+    bool myMuted{false};
+    bool myPaused{false};
+
     string myAboutString;
 
     /**

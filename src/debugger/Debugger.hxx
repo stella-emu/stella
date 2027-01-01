@@ -89,6 +89,12 @@ class Debugger : public DialogContainer
     void initialize();
 
     /**
+      The console has replaced its controllers, so the widgets showing them
+      must be replaced too.
+    */
+    void updateControllers();
+
+    /**
       Release everything that points into the console, which is about to be
       destroyed while this object lives on (the launcher keeps the debugger
       around until the next ROM replaces it).  Called by OSystem::closeConsole()
