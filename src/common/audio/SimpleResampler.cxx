@@ -65,7 +65,7 @@ void SimpleResampler::resample(float* fragment, uInt32 length)
   const bool stereoOut = myFormatTo.stereo;
   const size_t outputSamples = stereoOut ? (length >> 1U) : length;
 
-  const auto input = [this](float filtered, size_t index) -> float {
+  const auto input = [&](float filtered, size_t index) -> float {
     if constexpr (lowPass)
       return filtered;
     else
@@ -98,12 +98,12 @@ void SimpleResampler::resample(float* fragment, uInt32 length)
 
     // time >= 1 / myFormatFrom.sampleRate
     if (myTimeIndex >= myFormatTo.sampleRate) {
-      uInt32 samplesToShift = myTimeIndex / myFormatTo.sampleRate;
+      const uInt32 samplesToShift = myTimeIndex / myFormatTo.sampleRate;
       myTimeIndex %= myFormatTo.sampleRate;
 
       if constexpr (lowPass) {
         // The filter has to see every sample, including any skipped ones
-        while (samplesToShift-- > 0) {
+        for (uInt32 s = 0; s < samplesToShift; ++s) {
           if (++myFragmentIndex >= myFormatFrom.fragmentSize)
             loadNextFragment();
           filterCurrentSample();

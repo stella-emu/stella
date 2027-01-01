@@ -450,7 +450,7 @@ Cartridge::AddressWindows CartridgeEnhanced::addressWindows() const
   };
 
   // ROMs < 4K are mirrored, so there can be more slots than segments
-  for(uInt16 addr = ROM_OFFSET; addr < ROM_OFFSET + 4_KB; addr += myBankSize)
+  for(uInt16 addr = ROM_OFFSET; addr < U16(ROM_OFFSET + 4_KB); addr += myBankSize)
   {
     const uInt32 bankOffset = romAddressSegmentOffset(addr);
 

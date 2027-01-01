@@ -161,8 +161,8 @@ void CartridgeWD::bankConfiguration(uInt16 configuration)
 {
   myConfiguration = configuration % ourBankOrg.size();
 
-  for(uInt16 s = 0; s < ourBankOrg[myConfiguration].size(); ++s)
-    CartridgeEnhanced::bank(ourBankOrg[myConfiguration][s], s);
+  for(uInt16 s = 0; const uInt16 bank: ourBankOrg[myConfiguration])
+    CartridgeEnhanced::bank(bank, s++);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

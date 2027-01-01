@@ -153,7 +153,6 @@ class CartridgeWD : public CartridgeEnhanced
     uInt16 hotspot() const override { return 0x0030; }
     bool supportsSaveDisassembly() const override { return true; }
 
-  protected:
   #ifdef DEBUGGER_SUPPORT
     /**
       Query whether a ROM bank with several possible addresses can be mapped
@@ -166,6 +165,7 @@ class CartridgeWD : public CartridgeEnhanced
     bool canMapBank(uInt16 bank, uInt16 segment) const override;
   #endif
 
+  protected:
     /**
       Checks if startup bank randomization is enabled.  For this scheme,
       randomization is not supported.

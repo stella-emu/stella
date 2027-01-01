@@ -263,7 +263,7 @@ void Thumbulator::doDissRegs(uInt32 regs, string_view special)
 {
   if constexpr(DISASSEMBLY)
   {
-    string_view sep = "";
+    string_view sep;
 
     _statusMsg << '{';
     for(; regs; regs &= regs - 1, sep = ",")
@@ -314,34 +314,23 @@ void Thumbulator::write16Checked(uInt32 addr, uInt32 data)
   thumbStat(_stats.writes);
   doDbug("write16({:08x},{:08x})\n", addr, data);
 
-  switch(addr & REGION_MASK)
+  if((addr & REGION_MASK) == RAM_BASE)
   {
-    case RAM_BASE:
-      if(isInvalidRAM(addr))
-      {
-        fatalError("write16", addr, "abort - out of range");
-        return;
-      }
-      if(isProtectedRAM(addr))
-      {
-        fatalError("write16", addr, "to driver area");
-        return;
-      }
-
+    if(isInvalidRAM(addr))
+      fatalError("write16", addr, "abort - out of range");
+    else if(isProtectedRAM(addr))
+      fatalError("write16", addr, "to driver area");
+    else
       _ram[(addr - RAM_BASE) >> 1] = CONV_DATA(data);
-      return;
-
-    default:
-      if(addr == MAMCR)
-      {
-        doDbug("write16(MAMCR,{:08x}) *\n", data);
-        if(!_lockMamcr)
-          _mamcr = static_cast<MamModeType>(data & 0x3);
-        return;
-      }
-      break;
   }
-  fatalError("write16", addr, data, "abort");
+  else if(addr == MAMCR)
+  {
+    doDbug("write16(MAMCR,{:08x}) *\n", data);
+    if(!_lockMamcr)
+      _mamcr = static_cast<MamModeType>(data & 0x3);
+  }
+  else
+    fatalError("write16", addr, data, "abort");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

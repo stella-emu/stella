@@ -696,7 +696,7 @@ std::optional<size_t> Debugger::bankViewIndex(uInt16 addr) const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt8 Debugger::peek(uInt16 addr, Device::AccessType flags)
 {
-  if(const auto index = bankViewIndex(addr); index)
+  if(const auto index = bankViewIndex(addr); myBankView && index)
   {
     myBankView->flags[*index] |= flags;
     return myBankView->data[*index];
@@ -738,7 +738,7 @@ int Debugger::dpeekAsInt(int addr, Device::AccessType flags)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Device::AccessType Debugger::getAccessFlags(uInt16 addr) const
 {
-  if(const auto index = bankViewIndex(addr); index)
+  if(const auto index = bankViewIndex(addr); myBankView && index)
     return myBankView->flags[*index];
 
   return mySystem->getAccessFlags(addr);
@@ -747,7 +747,7 @@ Device::AccessType Debugger::getAccessFlags(uInt16 addr) const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Debugger::setAccessFlags(uInt16 addr, Device::AccessType flags)
 {
-  if(const auto index = bankViewIndex(addr); index)
+  if(const auto index = bankViewIndex(addr); myBankView && index)
     myBankView->flags[*index] |= flags;
   else
     mySystem->setAccessFlags(addr, flags);
@@ -756,7 +756,7 @@ void Debugger::setAccessFlags(uInt16 addr, Device::AccessType flags)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Device::AccessCounter Debugger::getAccessCounter(uInt16 addr) const
 {
-  if(const auto index = bankViewIndex(addr); index)
+  if(const auto index = bankViewIndex(addr); myBankView && index)
     return myBankView->counters[*index];
 
   return mySystem->getAccessCounter(addr);

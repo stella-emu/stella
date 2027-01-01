@@ -21,7 +21,10 @@
 
 // These values are part of the stable ABI of libcurl (see curl/curl.h)
 namespace {
-  constexpr long CURL_GLOBAL_DEFAULT = 3;
+  // NOLINTNEXTLINE(google-runtime-int): libcurl really uses this type
+  using CurlLong = long;
+
+  constexpr CurlLong CURL_GLOBAL_DEFAULT = 3;
   constexpr int CURLOPT_TIMEOUT_MS        = 155,
                 CURLOPT_CONNECTTIMEOUT_MS = 156,
                 CURLOPT_NOSIGNAL          = 99,
@@ -31,11 +34,11 @@ namespace {
                 CURLOPT_WRITEFUNCTION     = 20011,
                 CURLINFO_RESPONSE_CODE    = 0x200002;
 
-  constexpr long CONNECT_TIMEOUT_MSEC = 5000, TIMEOUT_MSEC = 10000;
+  constexpr CurlLong CONNECT_TIMEOUT_MSEC = 5000, TIMEOUT_MSEC = 10000;
   constexpr size_t MAX_REPLY_SIZE = 1024_KB;
 
   struct Curl {
-    int   (*globalInit)(long){nullptr};
+    int   (*globalInit)(CurlLong){nullptr};
     void* (*init)(){nullptr};
     int   (*setopt)(void*, int, ...){nullptr};
     int   (*perform)(void*){nullptr};
@@ -110,7 +113,7 @@ string HttpsClientUNIX::get(const string& url) const
   curl().setopt(handle, CURLOPT_WRITEFUNCTION, &appendReply);
   curl().setopt(handle, CURLOPT_WRITEDATA, static_cast<void*>(&body));
 
-  long status = 0;
+  CurlLong status = 0;
   const bool ok = curl().perform(handle) == 0 &&
                   curl().getinfo(handle, CURLINFO_RESPONSE_CODE, &status) == 0 &&
                   status == 200;

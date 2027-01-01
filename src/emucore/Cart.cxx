@@ -318,7 +318,7 @@ uInt16 Cartridge::bankMirror(uInt16 bank, uInt16 PC) const
   for(int idx = 0; idx < origins; ++idx)
     if(count[idx] > count[maxIdx])
       maxIdx = idx;
-  return U16(maxIdx << 13U);
+  return U16(U32(maxIdx) << 13U);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

@@ -30,11 +30,12 @@ class CartridgeWDWidget : public CartridgeEnhancedWidget
                       CartridgeWD& cart);
     ~CartridgeWDWidget() override = default;
 
+    string bankState() override;
+
   protected:
     string manufacturer() override { return "Wickstead Design"; }
     string description() override;
     string hotspotStr(int bank, int seg = 0, bool prefix = false) override;
-    string bankState() override;
 
     // The hotspots select a configuration for all segments, not a bank
     uInt16 bankSegs() const override { return 1; }

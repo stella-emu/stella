@@ -94,12 +94,12 @@ void BankRomCheat::patchBank(const PatchFunc& patchByte)
 
   // Some carts can't use every bank in every segment; don't patch another one
   if(!cart.bank(bank, U16((address & 0x0fffU) / (4_KB / segments))) &&
-     segments > 1 && cart.getBank(address) != bank)
+     segments > 1 && std::cmp_not_equal(cart.getBank(address), bank))
     return;
 
   for(uInt8 i = 0; i < count; ++i)
   {
-    const auto addr = U16(0xf000 | (address + i));
+    const auto addr = U16(0xf000U | U32(address + i));
 
     // The write port of cart RAM can't be read, and hence not be restored
     if(system.getPageAccessType(addr) != System::PageAccessType::WRITE)

@@ -691,7 +691,7 @@ void MemViewWidget::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
 
         if (address.valid)
         {
-          Debugger& debugger = instance().debugger();
+          const Debugger& debugger = instance().debugger();
 
           // Build debugger command
           string command;
@@ -703,7 +703,7 @@ void MemViewWidget::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
             if (myParams.myBaseAddress & QUERY_RAM_ADDRESS)
               bank = cart.ramBankCount() > 0 ? bank + cart.romBankCount() : cart.bankCount();
 
-            if (bank < cart.bankCount())
+            if (std::cmp_less(bank, cart.bankCount()))
               command = std::format("break ${:X} #{}", address.read, bank);
             else
               command = std::format("break ${:X}", address.read);

@@ -1277,7 +1277,7 @@ Device::AccessType CartDebug::getBankAccessFlags(int bank, uInt16 offset) const
   // Ask the system when the bank is mapped, since that always works
   const uInt16 segments = cart.segmentCount();
   for(uInt16 s = 0; s < segments; ++s)
-    if(const auto start = U16(0xF000 + s * (4_KB / segments)); cart.getBank(start) == bank)
+    if(const auto start = U16(0xF000 + s * (4_KB / segments)); std::cmp_equal(cart.getBank(start), bank))
       return mySystem.getAccessFlags(U16(start + offset));
 
   return cart.getBankAccessFlags(bank, offset);
