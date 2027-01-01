@@ -22,7 +22,7 @@
 namespace {
   // The first limits a stalled request, the second the request as a whole
   constexpr NSTimeInterval IDLE_TIMEOUT_SEC = 5, TIMEOUT_SEC = 10;
-  constexpr size_t MAX_REPLY_SIZE = 1024_KB;
+  constexpr size_t MAX_REPLY_SIZE = 1_MB;
 }  // namespace
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

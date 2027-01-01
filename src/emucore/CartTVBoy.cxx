@@ -21,7 +21,7 @@
 CartridgeTVBoy::CartridgeTVBoy(ByteSpan image, string_view md5,
                                const Settings& settings, size_t bsSize)
   : CartridgeEnhanced(image, md5, settings,
-                      bsSize != 0 ? bsSize : image.size() > 512_KB ? 1024_KB : 512_KB)
+                      bsSize != 0 ? bsSize : image.size() > 512_KB ? 1_MB : 512_KB)
 {
 }
 

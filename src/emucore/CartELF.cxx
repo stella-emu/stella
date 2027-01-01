@@ -156,7 +156,7 @@ namespace {
 
   void writeDebugBinary(const ElfLinker& linker)
   {
-    constexpr size_t IMAGE_SIZE = 4L * 0x00100000;
+    constexpr size_t IMAGE_SIZE = 4_MB;
     static constexpr string_view IMAGE_FILE_NAME = "elf_executable_image.bin";
 
     const auto binary = std::make_unique<uInt8[]>(IMAGE_SIZE);

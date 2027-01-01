@@ -35,7 +35,7 @@ namespace {
                 CURLINFO_RESPONSE_CODE    = 0x200002;
 
   constexpr CurlLong CONNECT_TIMEOUT_MSEC = 5000, TIMEOUT_MSEC = 10000;
-  constexpr size_t MAX_REPLY_SIZE = 1024_KB;
+  constexpr size_t MAX_REPLY_SIZE = 1_MB;
 
   struct Curl {
     int   (*globalInit)(CurlLong){nullptr};

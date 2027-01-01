@@ -86,7 +86,7 @@ class Bankswitch
       {    8_KB, 512_KB },    // _3E
       {    8_KB, 512_KB },    // _3EX
       {    8_KB,  64_KB },    // _3EP
-      {    8_KB, 16384_KB },  // _3PO
+      {    8_KB,  16_MB },    // _3PO
       {    8_KB, 512_KB },    // _3F
       {   64_KB,  64_KB },    // _4A50
       {    4_KB,   4_KB },    // _4K
@@ -127,10 +127,10 @@ class Bankswitch
       {   16_KB,  16_KB },    // JANE
       {    8_KB,
         Bankswitch::any_KB }, // MDM
-      { 1024_KB,
+      {    1_MB,
         Bankswitch::any_KB }, // MVC
       {  128_KB, 256_KB },    // SB
-      {  512_KB,1024_KB },    // TVBOY
+      {  512_KB,   1_MB },    // TVBOY
       {    8_KB,   8_KB },    // UA
       {    8_KB,   8_KB },    // UASW
       {    8_KB,   8_KB },    // WD

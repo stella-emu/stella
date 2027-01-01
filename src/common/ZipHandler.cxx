@@ -95,7 +95,7 @@ uInt64 ZipHandler::decompress(string_view name, ByteArray& image)
   // uncompressed size, forcing a huge allocation before decompression even
   // begins.  Nothing Stella reads from a ZIP exceeds MAX_FILE_SIZE; the
   // smaller limit on a ROM is checked by OSystem before the ROM is read.
-  constexpr size_t MAX_FILE_SIZE = 64 * 1024_KB;
+  constexpr size_t MAX_FILE_SIZE = 64_MB;
   if(header->uncompressedLength > MAX_FILE_SIZE)
     throw ZipException(ZipError::UNSUPPORTED);
 

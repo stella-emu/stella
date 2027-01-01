@@ -538,7 +538,7 @@ unique_ptr<Cartridge> CartCreator::create(const FSNode& file, ByteSpan image,
   }
 
   // Only 3PO supports ROMs up to Cartridge::maxSize()
-  if(image.size() > 1024_KB && type != Bankswitch::Type::_3PO)
+  if(image.size() > 1_MB && type != Bankswitch::Type::_3PO)
     throw std::runtime_error("ROM file too large");
 
   // Check for multicart first; if found, get the correct part of the image

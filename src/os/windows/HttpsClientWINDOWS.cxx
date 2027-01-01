@@ -28,7 +28,7 @@ namespace {
   // The first applies to each step of a request, the second to reading the reply
   constexpr int STEP_TIMEOUT_MSEC = 5000;
   constexpr std::chrono::seconds READ_TIMEOUT{10};
-  constexpr size_t MAX_REPLY_SIZE = 1024_KB;
+  constexpr size_t MAX_REPLY_SIZE = 1_MB;
 
   struct HandleCloser {
     void operator()(HINTERNET handle) const { WinHttpCloseHandle(handle); }

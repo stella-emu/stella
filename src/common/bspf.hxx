@@ -128,10 +128,14 @@ using IntMSpan   = MSpanOf<uInt32>;
 using sIntMSpan  = MSpanOf<Int32>;
 using FloatMSpan = MSpanOf<float>;
 
-// We use KB a lot; let's make a literal for it
+// We use KB and MB a lot; let's make literals for them
 [[nodiscard]] constexpr size_t operator ""_KB(unsigned long long size)
 {
   return SZT(size * 1024);
+}
+[[nodiscard]] constexpr size_t operator ""_MB(unsigned long long size)
+{
+  return SZT(size * 1024 * 1024);
 }
 
 // Output contents of a vector

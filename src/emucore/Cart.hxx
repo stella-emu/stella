@@ -69,7 +69,7 @@ class Cartridge : public Device
 
     // Maximum size of a ROM cart that Stella can support; only 3PO ROMs can be
     // larger than 1MB (see CartCreator::create())
-    static constexpr size_t maxSize() { return 16384_KB; }
+    static constexpr size_t maxSize() { return 16_MB; }
 
     /**
       Scope types for querying ROM image data
