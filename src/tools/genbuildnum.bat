@@ -9,7 +9,7 @@ rem      SS   tt   eeeeee  ll   ll   aaaaa  --  "An Atari 2600 VCS Emulator"
 rem  SS  SS   tt   ee      ll   ll  aa  aa
 rem   SSSS     ttt  eeeee llll llll  aaaaa
 rem
-rem Copyright (c) 1995-2026 by Bradford W. Mott, Stephen Anthony
+rem Copyright (c) 1995-2027 by Bradford W. Mott, Stephen Anthony
 rem and the Stella Team
 rem
 rem See the file "License.txt" for information on usage and redistribution of
