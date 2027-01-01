@@ -122,7 +122,8 @@ void RomInfoWidget::parseProperties(const FSNode& node, bool full)
     {
       if(node.exists() && !node.isDirectory())
       {
-        string md5;
+        // Use the known MD5, since calculating it again is slow for large ROMs
+        string md5{myProperties.get(PropType::Cart_MD5)};
         image = instance().openROM(node, md5);
         if(!image.empty())
         {
