@@ -1900,9 +1900,9 @@ size_t retro_serialize_size()
   int runahead = -1;
   if(environ_cb(RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE, &runahead))
   {
-    // maximum state size possible
+    // maximum state size possible, unless the cart has a lot of RAM
     if(runahead & 4)
-      return 0x100000;
+      return std::max(1_MB, stella.getStateSize());
   }
 
   return stella.getStateSize();
