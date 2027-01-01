@@ -590,6 +590,9 @@ namespace BSPF
       {
         if(++count == minhits)
           return true;
+        // No room for another match; don't move 'pos' past the end of the image
+        if(SZT(end - pos) <= sigsize)
+          break;
         pos += sigsize;
       }
       else
