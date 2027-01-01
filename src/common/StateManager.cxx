@@ -364,6 +364,7 @@ bool StateManager::saveState(Serializer& out)
 void StateManager::reset()
 {
   myCurrentSlot = 0;
+  myRewindManager->setup();
   myRewindManager->clear();
 
   const bool devSettings = myOSystem.settings().getBool("dev.settings");

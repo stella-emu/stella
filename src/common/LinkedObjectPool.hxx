@@ -325,7 +325,8 @@ class LinkedObjectPool
       if(capacity == myCapacity) return;
 
       myCapacity = capacity;
-      myNodes.resize(myCapacity);
+      // Start with new nodes, so that the memory used by the old ones is freed
+      myNodes = std::vector<Node>(myCapacity);
       clear();
     }
 

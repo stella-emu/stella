@@ -41,13 +41,22 @@ void RewindManager::setup()
 
   const string& prefix = myOSystem.settings().getBool("dev.settings") ? "dev." : "plr.";
 
-  mySize = std::clamp<uInt32>(
+  const uInt32 size = std::clamp<uInt32>(
       myOSystem.settings().getInt(prefix + "tm.size"), MIN_BUF_SIZE, MAX_BUF_SIZE);
+  mySize = size;
+
+  // Each state contains the cart RAM, so large RAMs only allow fewer states
+  if(const uInt32 ramSize = myOSystem.hasConsole()
+      ? myOSystem.console().cartridge().internalRamSize() : 0; ramSize > 0)
+    mySize = std::clamp(MAX_CART_RAM / ramSize, MIN_BUF_SIZE, size);
+
   if(mySize != myStateList.capacity())
     resize(mySize);
 
   myUncompressed = std::clamp<uInt32>(
-      myOSystem.settings().getInt(prefix + "tm.uncompressed"), 0, mySize);
+      myOSystem.settings().getInt(prefix + "tm.uncompressed"), 0, size);
+  // Keep the ratio, so that fewer states still reach the horizon
+  myUncompressed = myUncompressed * mySize / size;
 
   myInterval = INTERVAL_CYCLES[0];
   // NOLINTNEXTLINE(readability-qualified-auto)

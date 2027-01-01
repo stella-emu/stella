@@ -283,7 +283,9 @@ class Serializer
       }
       void ensureSize(size_t absolute) {
         if(absolute > buffer.size()) {
-          const size_t newSize = std::max(buffer.size() * 2, absolute);
+          // Double the size, but don't waste too much memory for large streams
+          const size_t newSize = std::max(absolute,
+            buffer.size() + std::min(buffer.size(), 1_MB));
           buffer.resize(newSize);
         }
       }
