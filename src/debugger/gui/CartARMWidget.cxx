@@ -77,7 +77,8 @@ void CartridgeARMWidget::createCycleWidgets()
   myChipType->setTarget(this);
 
   myLockMamMode = new CheckboxWidget(_boss, _font, "MAM Mode", Cmd::MamLockChanged);
-  myLockMamMode->setToolTip("Check to lock Memory Accelerator Module (MAM) mode.");
+  myLockMamMode->setToolTip("Check to lock Memory Accelerator Module (MAM) mode.\n"
+                            "Uncheck to use the mode set by the ROM's driver.");
   myLockMamMode->setTarget(this);
 
   items.clear();
@@ -273,6 +274,14 @@ void CartridgeARMWidget::handleMamLock()
 
   myMamMode->setEnabled(checked);
   myCart.lockMamMode(checked);
+  if(!checked)
+  {
+    // return to the mode set by the ROM's driver
+    instance().settings().setValue("dev.thumb.mammode",
+      I32(Thumbulator::MamModeType::AUTO));
+    myCart.setMamMode(Thumbulator::MamModeType::AUTO);
+    myMamMode->setSelectedIndex(U32(myCart.mamMode()));
+  }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -280,9 +289,6 @@ void CartridgeARMWidget::handleMamMode()
 {
   // override MAM mode set by ROM
   const Int32 mode = myMamMode->getSelected();
-
-  const string name = myMamMode->getSelectedName();
-  myMamMode->setSelectedName(name + "XXX");
 
   instance().settings().setValue("dev.thumb.mammode", mode);
   myCart.setMamMode(static_cast<Thumbulator::MamModeType>(mode));

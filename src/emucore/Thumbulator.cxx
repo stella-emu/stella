@@ -129,6 +129,9 @@ bool Thumbulator::runLoop()
 string Thumbulator::doRun(uInt32& cycles, bool irqDrivenAudio)
 {
   reset();
+  if(_callMamMode != MamModeType::AUTO && !_lockMamcr)
+    _mamcr = _callMamMode;
+
   while(!(_countCycles ? runLoop<true>() : runLoop<false>()));
 
   if constexpr(CYCLE_COUNT)
@@ -2264,9 +2267,7 @@ Thumbulator::ChipPropsType Thumbulator::setChipType(ChipType type)
 {
   if(type == ChipType::AUTO)
   {
-    if(_chipType != ChipType::AUTO)
-      type = _chipType;
-    else if(searchPattern(0x3016E5C0, 3)) // alternate bus location (standard = 0x3015E5C0)
+    if(searchPattern(0x3016E5C0, 3))      // alternate bus location (standard = 0x3015E5C0)
       type = ChipType::LPC213x;
     else if(_romSize <= 0x8000)            // LPC2104.. is always > 32K
       type = ChipType::LPC2101;
@@ -2282,7 +2283,6 @@ Thumbulator::ChipPropsType Thumbulator::setChipType(ChipType type)
   if(const uInt32 cycles = driverFlashCycles(); cycles > 0)
     props.flashCycles = cycles;
 
-  _chipType = type;
   _chipMHz = props.MHz;
   _flashCycles = props.flashCycles;
   _flashBanks = props.flashBanks;
@@ -2290,6 +2290,19 @@ Thumbulator::ChipPropsType Thumbulator::setChipType(ChipType type)
   setConsoleTiming(_consoleTiming);
 
   return props;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Thumbulator::setMamMode(MamModeType mode)
+{
+  _callMamMode = MamModeType::AUTO;
+  if(mode == MamModeType::AUTO)
+  {
+    _callMamMode = driverMamMode();
+    // All other drivers fully enable the MAM once, at startup
+    mode = _callMamMode == MamModeType::AUTO ? MamModeType::mode2 : _callMamMode;
+  }
+  _mamcr = mode;
 }
 
 // Notes:
@@ -2389,7 +2402,8 @@ void Thumbulator::fetchS(uInt32 addr, bool discarded)
     // Partially enabled, unconditional branches do not wait for the prefetched
     // line; BX also does not wait if there is none (measured on hardware)
     ++_totalCycles;
-  else if(line == _flashLine && _flashReady != _totalCycles + prefetchCycles())
+  else if(line == _flashLine &&
+          (_flashBanks > 1 || _flashReady != _totalCycles + prefetchCycles()))
   {
     thumbStat(_stats.mamPrefetchHits);
     captureLine(line, 1);
@@ -2542,7 +2556,6 @@ Thumbulator::MamModeType Thumbulator::driverMamMode() const
     if(found)
       return static_cast<MamModeType>(mode);
   }
-  // All other drivers fully enable the MAM at startup
-  return MamModeType::mode2;
+  return MamModeType::AUTO;
 }
 // NOLINTEND(bugprone-signed-bitwise)

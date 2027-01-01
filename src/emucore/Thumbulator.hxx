@@ -94,9 +94,7 @@ class Thumbulator
     const Stats& stats() const { return _stats; }
     uInt32 cycles() const { return _totalCycles; }
     ChipPropsType setChipType(ChipType type = ChipType::AUTO);
-    void setMamMode(MamModeType mode) {
-      _mamcr = mode == MamModeType::AUTO ? driverMamMode() : mode;
-    }
+    void setMamMode(MamModeType mode);
     void lockMamMode(bool lock) { _lockMamcr = lock; }
     MamModeType mamMode() const { return static_cast<MamModeType>(_mamcr); }
 
@@ -340,7 +338,8 @@ class Thumbulator
     FORCE_INLINE void fetchTypeN() { if constexpr(COUNT) _nextFetchN = true; }
 
     bool searchPattern(uInt32 pattern, uInt32 repeats = 1) const;
-    // Settings used by the ROM's driver (0 cycles = unknown)
+    // Settings used by the ROM's driver (AUTO = mode is not set for each call,
+    // 0 cycles = unknown)
     MamModeType driverMamMode() const;
     uInt32 driverFlashCycles() const;
 
@@ -358,7 +357,6 @@ class Thumbulator
     uInt32 _ramSize{0};
 
     ConfigureFor _configuration;
-    ChipType _chipType{ChipType::AUTO};
     ConsoleTiming _consoleTiming{ConsoleTiming::ntsc};
     double _chipMHz{70.0};
     double _timingFactor{0.0};
@@ -374,6 +372,8 @@ class Thumbulator
 
     // LPC21xx peripherals; timer 1 is used for NTSC/PAL/SECAM detection
     MamModeType _mamcr{MamModeType::mode0};
+    // Set by the driver before each call (AUTO = keep the current mode)
+    MamModeType _callMamMode{MamModeType::AUTO};
     bool _lockMamcr{false};
     Timer _timer0, _timer1;
     uInt32 _systickCtrl{0}, _systickReload{0}, _systickCount{0}, _systickCalibrate{0};
