@@ -110,9 +110,9 @@ class RomImageWidget : public Widget
     // Pending load time safety factor
     static constexpr double timeFactor = 1.2;
 
-    // Must outlast the input repeat interval, so that scrolling doesn't trigger
-    // the pending load at each step [ms]
-    static constexpr uInt64 MIN_LOAD_DELAY = 100;
+    // Must outlast the input repeat interval (90ms by default in macOS), so that
+    // scrolling doesn't trigger the pending load at each step [ms]
+    static constexpr uInt64 MIN_LOAD_DELAY = 150;
 
   private:
     // Navigation areas
