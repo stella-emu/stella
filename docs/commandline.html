@@ -1108,31 +1108,33 @@
     </tr>
 
     <tr>
-      <td><pre>-holdjoy0 &lt;U,D,L,R,F&gt;</pre></td>
-      <td>Start the emulator with the left joystick direction/button held down
-        (ie, use 'UF' for up and fire). After entering the emulation, you will
-        have to press and release the direction again to release the event.</td>
+      <td><pre>-holdjoy0 &lt;U,D,L,R,F,B,T,0-9,*,#&gt;</pre></td>
+      <td>Start the emulator with the given directions, buttons or keys of the left
+        controller held down (ie, use 'UF' for up and fire). These are 'U', 'D',
+        'L' and 'R' for the directions (left and right also turn a driving controller),
+        'F' for the fire button ('B' button of Sega Genesis and Joy 2B+, paddle A),
+        'B' for the second button (booster, 'C' button, paddle B), 'T' for the third
+        button (trigger, button '3'), and '0' to '9', '*' and '#' for the keys of a
+        keyboard controller. They are automatically released shortly after the start.</td>
     </tr>
 
     <tr>
-      <td><pre>-holdjoy1 &lt;U,D,L,R,F&gt;</pre></td>
-      <td>Start the emulator with the right joystick direction/button held down
-        (ie, use 'UF' for up and fire). After entering the emulation, you will
-        have to press and release the direction again to release the event.</td>
+      <td><pre>-holdjoy1 &lt;U,D,L,R,F,B,T,0-9,*,#&gt;</pre></td>
+      <td>Start the emulator with the given directions, buttons or keys of the right
+        controller held down (ie, use 'UF' for up and fire). See <b>-holdjoy0</b> for the
+        possible values. They are automatically released shortly after the start.</td>
     </tr>
 
     <tr>
       <td><pre>-holdselect</pre></td>
-      <td>Start the emulator with the Game Select switch held down. After entering
-        the emulation, you will have to press and release 'Select' to release the
-        event.</td>
+      <td>Start the emulator with the Game Select switch held down. It is
+        automatically released shortly after the start.</td>
     </tr>
 
     <tr>
       <td><pre>-holdreset</pre></td>
-      <td>Start the emulator with the Game Reset switch held down. After entering
-        the emulation, you will have to press and release 'Reset' to release the
-        event.</td>
+      <td>Start the emulator with the Game Reset switch held down. It is
+        automatically released shortly after the start.</td>
     </tr>
 
     <tr>

@@ -1940,30 +1940,47 @@ void EventHandler::handleConsoleStartupEvents()
   if(myOSystem.settings().getBool("holdselect"))
     hold(Event::ConsoleSelect);
 
+  // A code can have several meanings, but a controller only reads its own events
+  struct HoldItem {
+    string_view code;
+    Event::Type left, right;
+  };
+  static constexpr auto HOLD_ITEMS = std::to_array<HoldItem>({
+    { "U", Event::LeftJoystickUp,    Event::RightJoystickUp    },
+    { "D", Event::LeftJoystickDown,  Event::RightJoystickDown  },
+    { "L", Event::LeftJoystickLeft,  Event::RightJoystickLeft  },
+    { "R", Event::LeftJoystickRight, Event::RightJoystickRight },
+    { "F", Event::LeftJoystickFire,  Event::RightJoystickFire  },
+    { "B", Event::LeftJoystickFire9, Event::RightJoystickFire9 },
+    { "T", Event::LeftJoystickFire5, Event::RightJoystickFire5 },
+    { "L", Event::LeftDrivingCCW,    Event::RightDrivingCCW    },
+    { "R", Event::LeftDrivingCW,     Event::RightDrivingCW     },
+    { "F", Event::LeftDrivingFire,   Event::RightDrivingFire   },
+    { "F", Event::LeftPaddleAFire,   Event::RightPaddleAFire   },
+    { "B", Event::LeftPaddleBFire,   Event::RightPaddleBFire   },
+    { "1", Event::LeftKeyboard1,     Event::RightKeyboard1     },
+    { "2", Event::LeftKeyboard2,     Event::RightKeyboard2     },
+    { "3", Event::LeftKeyboard3,     Event::RightKeyboard3     },
+    { "4", Event::LeftKeyboard4,     Event::RightKeyboard4     },
+    { "5", Event::LeftKeyboard5,     Event::RightKeyboard5     },
+    { "6", Event::LeftKeyboard6,     Event::RightKeyboard6     },
+    { "7", Event::LeftKeyboard7,     Event::RightKeyboard7     },
+    { "8", Event::LeftKeyboard8,     Event::RightKeyboard8     },
+    { "9", Event::LeftKeyboard9,     Event::RightKeyboard9     },
+    { "*", Event::LeftKeyboardStar,  Event::RightKeyboardStar  },
+    { "0", Event::LeftKeyboard0,     Event::RightKeyboard0     },
+    { "#", Event::LeftKeyboardPound, Event::RightKeyboardPound }
+  });
   const string_view holdjoy0 = myOSystem.settings().getString("holdjoy0");
-
-  if(BSPF::containsIgnoreCase(holdjoy0, "U"))
-    hold(Event::LeftJoystickUp);
-  if(BSPF::containsIgnoreCase(holdjoy0, "D"))
-    hold(Event::LeftJoystickDown);
-  if(BSPF::containsIgnoreCase(holdjoy0, "L"))
-    hold(Event::LeftJoystickLeft);
-  if(BSPF::containsIgnoreCase(holdjoy0, "R"))
-    hold(Event::LeftJoystickRight);
-  if(BSPF::containsIgnoreCase(holdjoy0, "F"))
-    hold(Event::LeftJoystickFire);
-
   const string_view holdjoy1 = myOSystem.settings().getString("holdjoy1");
-  if(BSPF::containsIgnoreCase(holdjoy1, "U"))
-    hold(Event::RightJoystickUp);
-  if(BSPF::containsIgnoreCase(holdjoy1, "D"))
-    hold(Event::RightJoystickDown);
-  if(BSPF::containsIgnoreCase(holdjoy1, "L"))
-    hold(Event::RightJoystickLeft);
-  if(BSPF::containsIgnoreCase(holdjoy1, "R"))
-    hold(Event::RightJoystickRight);
-  if(BSPF::containsIgnoreCase(holdjoy1, "F"))
-    hold(Event::RightJoystickFire);
+
+  for(const auto& [code, left, right]: HOLD_ITEMS)
+  {
+    if(BSPF::containsIgnoreCase(holdjoy0, code))
+      hold(left);
+    if(BSPF::containsIgnoreCase(holdjoy1, code))
+      hold(right);
+  }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

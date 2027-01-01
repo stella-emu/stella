@@ -17,10 +17,14 @@
 
 #include "bspf.hxx"
 #include "Bankswitch.hxx"
+#include "ControllerDetector.hxx"
 #include "Dialog.hxx"
 #include "OSystem.hxx"
 #include "FrameBuffer.hxx"
+#include "Launcher.hxx"
 #include "PopUpWidget.hxx"
+#include "Props.hxx"
+#include "PropsSet.hxx"
 #include "Settings.hxx"
 #include "Widget.hxx"
 #include "Font.hxx"
@@ -54,27 +58,44 @@ GlobalPropsDialog::GlobalPropsDialog(GuiObject* boss, const GUI::Font& font)
   myTVType = new PopUpWidget(this, font, items);
   wid.push_back(myTVType);
 
-  // Left difficulty
-  myLeftDiffLbl = new LabelWidget(this, font, GUI::LEFT_DIFFICULTY);
+  // Settings of the two ports, side by side
+  myLeftLbl  = new LabelWidget(this, font, "Left");
+  myRightLbl = new LabelWidget(this, font, "Right");
+
+  // Difficulties
+  myDiffLbl = new LabelWidget(this, font, "Difficulty");
   items.clear();
   VarList::push_back(items, "Default", "DEFAULT");
   VarList::push_back(items, "A (Expert)", "A");
   VarList::push_back(items, "B (Novice)", "B");
-  myLeftDiff = new PopUpWidget(this, font, items);
-  wid.push_back(myLeftDiff);
+  for(auto& port: myPorts)
+  {
+    port.difficulty = new PopUpWidget(this, font, items);
+    wid.push_back(port.difficulty);
+  }
 
-  // Right difficulty
-  myRightDiffLbl = new LabelWidget(this, font, GUI::RIGHT_DIFFICULTY);
-  // ... use same items as above
-  myRightDiff = new PopUpWidget(this, font, items);
-  wid.push_back(myRightDiff);
+  // Controllers
+  myControllerLbl = new LabelWidget(this, font, "Controller");
+  items.clear();
+  VarList::push_back(items, "Default", "DEFAULT");
+  VarList::push_back(items, "Auto-detect", "AUTO");
+  using enum Controller::Type;
+  for(const auto type: {Joystick, Paddles, PaddlesIAxis, PaddlesIAxDr, BoosterGrip,
+      Driving, Keyboard, AmigaMouse, AtariMouse, TrakBall, AtariVox, SaveKey,
+      Genesis, Joy2BPlus, KidVid, Lightgun, MindLink, QuadTari})
+    VarList::push_back(items, Controller::getName(type), Controller::getPropName(type));
+  for(auto& port: myPorts)
+  {
+    port.controller = new PopUpWidget(this, font, items, Cmd::ControllerChanged);
+    wid.push_back(port.controller);
+  }
 
   // Start console with buttons held down
   myHeldLbl = new LabelWidget(this, font, "Start with the following held down");
   myReleasedLbl = new LabelWidget(this, infofont,
                                   "(automatically released shortly after start)");
 
-  // Start with console joystick direction/buttons held down
+  // Start with controller directions/buttons held down
   createHoldWidgets(font, wid);
 
   // Start in debugger mode
@@ -100,43 +121,186 @@ GlobalPropsDialog::GlobalPropsDialog(GuiObject* boss, const GUI::Font& font)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+GlobalPropsDialog::HoldItems GlobalPropsDialog::holdItems(Controller::Type type,
+                                                          Controller::Jack jack)
+{
+  switch(type)
+  {
+    using enum Controller::Type;
+    case Joystick:
+    case QuadTari:
+      return { .upDown = true, .leftRight = true, .buttons = {"Fire"} };
+    case BoosterGrip:
+      return { .upDown = true, .leftRight = true,
+               .buttons = {"Fire", "Booster", "Trigger"} };
+    case Genesis:
+      return { .upDown = true, .leftRight = true, .buttons = {"B", "C"} };
+    case Joy2BPlus:
+      return { .upDown = true, .leftRight = true, .buttons = {"B", "C", "3"} };
+    case Driving:
+      return { .leftRight = true, .buttons = {"Fire"} };
+    case Paddles:
+    case PaddlesIAxis:
+    case PaddlesIAxDr:
+      return { .buttons = {"Fire A", "Fire B"} };
+    case Keyboard:
+      return { .keypad = true };
+    case AmigaMouse:
+    case AtariMouse:
+    case TrakBall:
+    case Lightgun:
+      // These always use the fire button of the left port
+      if(jack == Controller::Jack::Left)
+        return { .buttons = {"Fire"} };
+      return {};
+    default:
+      return {};
+  }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void GlobalPropsDialog::createHoldWidgets(const GUI::Font& font, WidgetArray& wid)
 {
-  // Left joystick
-  myLeftJoyLbl    = new LabelWidget(this, font, "Left joy");
-  myJoy[kJ0Up]    = new CheckboxWidget(this, font, "");
-  myJoy[kJ0Down]  = new CheckboxWidget(this, font, "");
-  myJoy[kJ0Left]  = new CheckboxWidget(this, font, "");
-  myJoy[kJ0Right] = new CheckboxWidget(this, font, "");
-  myJoy[kJ0Fire]  = new CheckboxWidget(this, font, "Fire");
+  const auto check = [&](string_view label) {
+    return new CheckboxWidget(this, font, label);
+  };
 
-  // Right joystick
-  myRightJoyLbl   = new LabelWidget(this, font, "Right joy");
-  myJoy[kJ1Up]    = new CheckboxWidget(this, font, "");
-  myJoy[kJ1Down]  = new CheckboxWidget(this, font, "");
-  myJoy[kJ1Left]  = new CheckboxWidget(this, font, "");
-  myJoy[kJ1Right] = new CheckboxWidget(this, font, "");
-  myJoy[kJ1Fire]  = new CheckboxWidget(this, font, "Fire");
+  for(auto& port: myPorts)
+  {
+    port.holdLbl = new LabelWidget(this, font);
+    port.holdLbl->setAutoResize(true);
+
+    std::ranges::generate(port.dirs, [&] { return check(""); });
+    std::ranges::generate(port.buttons, [&] { return check(""); });
+    std::ranges::generate(port.keys, [&] { return check(""); });
+
+    for(const int dir: {kUp, kLeft, kRight, kDown})
+      wid.push_back(port.dirs[dir]);
+    for(auto* button: port.buttons)
+      wid.push_back(button);
+    for(auto* key: port.keys)
+      wid.push_back(key);
+  }
 
   // Console Select/Reset
   myConsoleLbl = new LabelWidget(this, font, "Console");
-  myHoldSelect = new CheckboxWidget(this, font, GUI::SELECT);
-  myHoldReset  = new CheckboxWidget(this, font, "Reset");
-
-  static constexpr std::array<int, 10> TAB_ORDER = {
-    kJ0Up, kJ0Left, kJ0Right, kJ0Down, kJ0Fire,
-    kJ1Up, kJ1Left, kJ1Right, kJ1Down, kJ1Fire
-  };
-  for(int i = kJ0Up; i <= kJ1Fire; ++i)
-    wid.push_back(myJoy[TAB_ORDER[i]]);
-
+  myHoldSelect = check(GUI::SELECT);
+  myHoldReset  = check("Reset");
   wid.push_back(myHoldSelect);
   wid.push_back(myHoldReset);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-unique_ptr<GUI::Layout> GlobalPropsDialog::joyLayout(LabelWidget* label,
-                                                     int base)
+void GlobalPropsDialog::detectControllers()
+{
+  const FSNode node(instance().launcher().selectedRom());
+  string md5 = instance().launcher().selectedRomMD5();
+  Properties props;
+  instance().propSet().getMD5(md5, props);
+
+  ByteArray image;
+  try
+  {
+    if(node.exists() && !node.isDirectory())
+      image = instance().openROM(node, md5);
+  }
+  catch(const std::runtime_error&)
+  {
+    // Nothing to detect; a joystick is assumed below
+  }
+
+  const bool swapPorts = props.get(PropType::Console_SwapPorts) == "YES";
+  const auto detect = [&](Port& port, PropType prop, Controller::Jack jack) {
+    port.detectedType = image.empty() ? Controller::Type::Joystick
+      : ControllerDetector::detectType(image, Controller::Type::Unknown, jack,
+                                       instance().settings());
+    port.romType = Controller::getType(props.get(prop));
+    if(port.romType == Controller::Type::Unknown)
+      port.romType = port.detectedType;
+  };
+  using enum Controller::Jack;
+  detect(myPorts[0], PropType::Controller_Left, !swapPorts ? Left : Right);
+  detect(myPorts[1], PropType::Controller_Right, !swapPorts ? Right : Left);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Controller::Type GlobalPropsDialog::controllerType(const Port& port) const
+{
+  const string& tag = port.controller->getSelectedTag().toString();
+  if(tag == "DEFAULT")
+    return port.romType;
+
+  const Controller::Type type = Controller::getType(tag);
+  return type != Controller::Type::Unknown ? type : port.detectedType;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void GlobalPropsDialog::updateHoldWidgets()
+{
+  const auto show = [](CheckboxWidget* box, bool visible) {
+    box->setVisible(visible);
+    box->setEnabled(visible);
+  };
+
+  for(const auto jack: {Controller::Jack::Left, Controller::Jack::Right})
+  {
+    const Port& port = myPorts[std::to_underlying(jack)];
+    const Controller::Type type = controllerType(port);
+    const HoldItems items = holdItems(type, jack);
+
+    port.holdLbl->setLabel(std::format("{} {}",
+      jack == Controller::Jack::Left ? "Left" : "Right", Controller::getName(type)));
+
+    show(port.dirs[kUp], items.upDown);
+    show(port.dirs[kDown], items.upDown);
+    show(port.dirs[kLeft], items.leftRight);
+    show(port.dirs[kRight], items.leftRight);
+    for(size_t i = 0; i < port.buttons.size(); ++i)
+    {
+      port.buttons[i]->setLabel(items.buttons[i]);
+      // Fit the checkbox to its new label
+      port.buttons[i]->refreshFont();
+      show(port.buttons[i], !items.buttons[i].empty());
+    }
+    for(auto* key: port.keys)
+      show(key, items.keypad);
+  }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void GlobalPropsDialog::loadHoldState(const Port& port, string_view codes)
+{
+  const auto load = [&](const auto& boxes, string_view boxCodes) {
+    for(size_t i = 0; i < boxes.size(); ++i)
+      boxes[i]->setState(BSPF::containsIgnoreCase(codes, boxCodes.substr(i, 1)));
+  };
+  load(port.dirs, DIR_CODES);
+  load(port.buttons, BUTTON_CODES);
+  load(port.keys, KEY_CODES);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+string GlobalPropsDialog::holdState(Controller::Jack jack) const
+{
+  const Port& port = myPorts[std::to_underlying(jack)];
+  string codes;
+
+  // Leave out what the current controller doesn't have
+  const auto save = [&](const auto& boxes, string_view boxCodes) {
+    for(size_t i = 0; i < boxes.size(); ++i)
+      if(boxes[i]->isVisible() && boxes[i]->getState())
+        codes += boxCodes[i];
+  };
+  save(port.dirs, DIR_CODES);
+  save(port.buttons, BUTTON_CODES);
+  save(port.keys, KEY_CODES);
+
+  return codes;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+unique_ptr<GUI::Layout> GlobalPropsDialog::portLayout(const Port& port,
+                                                      const HoldItems& items) const
 {
   using GUI::BoxLayout;
   using GUI::GridLayout;
@@ -146,30 +310,50 @@ unique_ptr<GUI::Layout> GlobalPropsDialog::joyLayout(LabelWidget* label,
 
   const int VGAP = Dialog::vGap();
 
-  // The four directions form a cross, with fire below it; every box is one
-  // standard gap from its neighbours, so the cross follows the font
-  auto cross = std::make_unique<GridLayout>(3, 4, VGAP, VGAP);
+  // The directions form a cross and the keys a keypad; every box is one
+  // standard gap from its neighbours, so both follow the font
+  const int rows = items.keypad ? 4 : items.upDown ? 3 : items.leftRight ? 1 : 0;
+  auto grid = std::make_unique<GridLayout>(3, rows, VGAP, VGAP);
   for(int col = 0; col < 3; ++col)
-    cross->columnAuto(col);
-  for(int row = 0; row < 4; ++row)
-    cross->rowAuto(row);
+    grid->columnAuto(col);
+  for(int row = 0; row < rows; ++row)
+    grid->rowAuto(row);
 
-  cross->place(1, 0, anchoredItem(myJoy[base + kJ0Up]));
-  cross->place(0, 1, anchoredItem(myJoy[base + kJ0Left]));
-  cross->place(2, 1, anchoredItem(myJoy[base + kJ0Right]));
-  cross->place(1, 2, anchoredItem(myJoy[base + kJ0Down]));
-  // Fire is the only one with a label, so it lies across the whole cross
-  cross->place(0, 3, anchoredItem(myJoy[base + kJ0Fire]), 3);
+  if(items.keypad)
+    for(int i = 0; i < I32(port.keys.size()); ++i)
+      grid->place(i % 3, i / 3, anchoredItem(port.keys[i]));
+  if(items.leftRight)
+  {
+    grid->place(0, rows / 2, anchoredItem(port.dirs[kLeft]));
+    grid->place(2, rows / 2, anchoredItem(port.dirs[kRight]));
+  }
+  if(items.upDown)
+  {
+    grid->place(1, 0, anchoredItem(port.dirs[kUp]));
+    grid->place(1, 2, anchoredItem(port.dirs[kDown]));
+  }
 
-  // Center the cross in the column, and its heading over the cross
-  auto crossRow = std::make_unique<BoxLayout>(Dir::Horizontal);
-  crossRow->addStretchSpace();
-  crossRow->addAuto(std::move(cross));
-  crossRow->addStretchSpace();
+  // The buttons are beside the cross, one per row
+  auto buttons = std::make_unique<BoxLayout>(Dir::Vertical, VGAP);
+  for(size_t i = 0; i < port.buttons.size(); ++i)
+    if(!items.buttons[i].empty())
+      buttons->addAuto(anchoredItem(port.buttons[i]));
+  const bool hasButtons = !items.buttons[0].empty();
+
+  // Center all of it in the column, below its heading
+  auto content = std::make_unique<BoxLayout>(Dir::Horizontal);
+  content->addStretchSpace();
+  if(rows > 0)
+    content->addAuto(std::move(grid));
+  if(rows > 0 && hasButtons)
+    content->addSpace(Dialog::fontWidth() * 2);
+  if(hasButtons)
+    content->addAuto(std::move(buttons));
+  content->addStretchSpace();
 
   auto column = std::make_unique<BoxLayout>(Dir::Vertical, VGAP);
-  column->addAuto(centeredItem(label));
-  column->addAuto(std::move(crossRow));
+  column->addAuto(centeredItem(port.holdLbl));
+  column->addAuto(std::move(content));
 
   return column;
 }
@@ -188,7 +372,7 @@ unique_ptr<GUI::Layout> GlobalPropsDialog::consoleLayout()
   stack->addAuto(anchoredItem(myHoldSelect));
   stack->addAuto(anchoredItem(myHoldReset));
 
-  // Centered in the column, like the joysticks' crosses beside it
+  // Centered in the column, like the controllers beside it
   auto stackRow = std::make_unique<BoxLayout>(Dir::Horizontal);
   stackRow->addStretchSpace();
   stackRow->addAuto(std::move(stack));
@@ -207,11 +391,17 @@ unique_ptr<GUI::Layout> GlobalPropsDialog::holdLayout()
   using GUI::BoxLayout;
   using Dir = BoxLayout::Dir;
 
-  // The three groups share the width equally
+  // Each group is as wide as its content, and the rest of the width goes around them
   auto row = std::make_unique<BoxLayout>(Dir::Horizontal);
-  row->addStretch(joyLayout(myLeftJoyLbl, kJ0Up));
-  row->addStretch(joyLayout(myRightJoyLbl, kJ1Up));
-  row->addStretch(consoleLayout());
+  row->addStretchSpace();
+  for(const auto jack: {Controller::Jack::Left, Controller::Jack::Right})
+  {
+    const Port& port = myPorts[std::to_underlying(jack)];
+    row->addAuto(portLayout(port, holdItems(controllerType(port), jack)));
+    row->addStretchSpace(2);
+  }
+  row->addAuto(consoleLayout());
+  row->addStretchSpace();
 
   return row;
 }
@@ -220,6 +410,7 @@ unique_ptr<GUI::Layout> GlobalPropsDialog::holdLayout()
 void GlobalPropsDialog::layout()
 {
   using GUI::BoxLayout;
+  using GUI::GridLayout;
   using GUI::anchoredItem;
   using GUI::labeledRow;
   using Dir = BoxLayout::Dir;
@@ -229,29 +420,49 @@ void GlobalPropsDialog::layout()
             HBORDER      = Dialog::hBorder(),
             VGAP         = Dialog::vGap();
 
-  // The four pop-ups share one label column; the three offering the same kind
-  // of choice also share one value-box width, so their boxes line up (the
-  // bankswitch list has far longer entries and keeps its own width)
-  GUI::alignLabels({{myBSLbl}, {myTVLbl},
-                    {myLeftDiffLbl}, {myRightDiffLbl}});
-  GUI::alignPopUps({myTVType, myLeftDiff, myRightDiff});
+  // All pop-ups share one label column, and all but one also share one value-box
+  // width, so their boxes line up (the bankswitch list has far longer entries
+  // and fills its row)
+  GUI::alignLabels({{myBSLbl}, {myTVLbl}, {myDiffLbl}, {myControllerLbl}});
+  GUI::alignPopUps({myTVType, myPorts[0].difficulty, myPorts[1].difficulty,
+                    myPorts[0].controller, myPorts[1].controller});
+
+  // The settings of the two ports, side by side
+  enum Col: uInt8 { LABEL, LEFT, GAP, RIGHT, COLS };
+  enum Row: uInt8 { HEADING, DIFFICULTY, CONTROLLER, ROWS };
+
+  auto ports = std::make_unique<GridLayout>(COLS, ROWS, 0, VGAP);
+  ports->columnAuto(LABEL).columnAuto(LEFT)
+        .columnFixed(GAP, Dialog::fontWidth()).columnAuto(RIGHT);
+  for(int r = 0; r < ROWS; ++r)
+    ports->rowAuto(r);
+  ports->place(LEFT,  HEADING, anchoredItem(myLeftLbl));
+  ports->place(RIGHT, HEADING, anchoredItem(myRightLbl));
+  ports->place(LABEL, DIFFICULTY, anchoredItem(myDiffLbl));
+  ports->place(LEFT,  DIFFICULTY, anchoredItem(myPorts[0].difficulty));
+  ports->place(RIGHT, DIFFICULTY, anchoredItem(myPorts[1].difficulty));
+  ports->place(LABEL, CONTROLLER, anchoredItem(myControllerLbl));
+  ports->place(LEFT,  CONTROLLER, anchoredItem(myPorts[0].controller));
+  ports->place(RIGHT, CONTROLLER, anchoredItem(myPorts[1].controller));
+
+  // Leave room for the tallest controller, so the dialog never changes its size
+  const int holdHeight = I32(portLayout(myPorts[0],
+    holdItems(Controller::Type::Keyboard, Controller::Jack::Left))->naturalSize().h);
 
   auto root = std::make_unique<BoxLayout>(Dir::Vertical, 0, HBORDER, VBORDER);
-  root->addAuto(labeledRow(myBSLbl, myBSType));
-  root->addSpace(VGAP * 3);
+  root->addAuto(labeledRow(myBSLbl, myBSType, 0, 0, true));
+  root->addSpace(VGAP);
   root->addAuto(labeledRow(myTVLbl, myTVType));
-  root->addSpace(VGAP);
-  root->addAuto(labeledRow(myLeftDiffLbl, myLeftDiff));
-  root->addSpace(VGAP);
-  root->addAuto(labeledRow(myRightDiffLbl, myRightDiff));
-  root->addSpace(VGAP * 3);
+  root->addSpace(VGAP * 2);
+  root->addAuto(std::move(ports));
+  root->addSpace(VGAP * 2);
   root->addAuto(anchoredItem(myHeldLbl));
   root->addAuto(anchoredItem(myReleasedLbl));
+  root->addSpace(VGAP);
+  root->addFixed(holdLayout(), holdHeight);
   root->addSpace(VGAP * 2);
-  root->addAuto(holdLayout());
-  root->addSpace(VGAP * 4);
   root->addAuto(anchoredItem(myDebug));
-  root->addSpace(VGAP * 3);
+  root->addSpace(VGAP * 2);
   root->addAuto(anchoredItem(myInfo1));
   root->addAuto(anchoredItem(myInfo2));
 
@@ -274,52 +485,53 @@ void GlobalPropsDialog::loadConfig()
   const Settings& settings = instance().settings();
 
   myBSType->setSelected(settings.getString("bs"), "AUTO");
-  myLeftDiff->setSelected(settings.getString("ld"), "DEFAULT");
-  myRightDiff->setSelected(settings.getString("rd"), "DEFAULT");
   myTVType->setSelected(settings.getString("tv"), "DEFAULT");
+  myPorts[0].difficulty->setSelected(settings.getString("ld"), "DEFAULT");
+  myPorts[1].difficulty->setSelected(settings.getString("rd"), "DEFAULT");
 
-  const string& holdjoy0 = settings.getString("holdjoy0");
-  for(int i = kJ0Up; i <= kJ0Fire; ++i)
-    myJoy[i]->setState(BSPF::containsIgnoreCase(holdjoy0, ourJoyState[i]));
-  const string& holdjoy1 = settings.getString("holdjoy1");
-  for(int i = kJ1Up; i <= kJ1Fire; ++i)
-    myJoy[i]->setState(BSPF::containsIgnoreCase(holdjoy1, ourJoyState[i]));
+  // 'bc' sets both controllers, and overrides the individual ones
+  const string& bc = settings.getString("bc");
+  const auto loadController = [&](const Port& port, string_view key) {
+    const string& name = bc.empty() ? settings.getString(key) : bc;
+    port.controller->setSelected(name.empty() ? "DEFAULT"
+      : Controller::getPropName(Controller::getType(name)), "DEFAULT");
+  };
+  loadController(myPorts[0], "lc");
+  loadController(myPorts[1], "rc");
+
+  loadHoldState(myPorts[0], settings.getString("holdjoy0"));
+  loadHoldState(myPorts[1], settings.getString("holdjoy1"));
 
   myHoldSelect->setState(settings.getBool("holdselect"));
   myHoldReset->setState(settings.getBool("holdreset"));
   myDebug->setState(settings.getBool("debug"));
+
+  detectControllers();
+  updateHoldWidgets();
+  layout();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void GlobalPropsDialog::saveConfig()
 {
   Settings& settings = instance().settings();
-  string s;
 
-  s = myBSType->getSelectedTag().toString();
-  if(s == "AUTO") s = "";
-  settings.setValue("bs", s);
+  // The default means the option isn't set at all
+  const auto save = [&](string_view key, const PopUpWidget* popup,
+                        string_view defaultTag) {
+    const string& tag = popup->getSelectedTag().toString();
+    settings.setValue(key, tag == defaultTag ? "" : tag);
+  };
+  save("bs", myBSType, "AUTO");
+  save("tv", myTVType, "DEFAULT");
+  save("ld", myPorts[0].difficulty, "DEFAULT");
+  save("rd", myPorts[1].difficulty, "DEFAULT");
+  save("lc", myPorts[0].controller, "DEFAULT");
+  save("rc", myPorts[1].controller, "DEFAULT");
+  settings.setValue("bc", "");
 
-  s = myLeftDiff->getSelectedTag().toString();
-  if(s == "DEFAULT") s = "";
-  settings.setValue("ld", s);
-
-  s = myRightDiff->getSelectedTag().toString();
-  if(s == "DEFAULT") s = "";
-  settings.setValue("rd", s);
-
-  s = myTVType->getSelectedTag().toString();
-  if(s == "DEFAULT") s = "";
-  settings.setValue("tv", s);
-
-  s = "";
-  for(int i = kJ0Up; i <= kJ0Fire; ++i)
-    if(myJoy[i]->getState())  s += ourJoyState[i];
-  settings.setValue("holdjoy0", s);
-  s = "";
-  for(int i = kJ1Up; i <= kJ1Fire; ++i)
-    if(myJoy[i]->getState())  s += ourJoyState[i];
-  settings.setValue("holdjoy1", s);
+  settings.setValue("holdjoy0", holdState(Controller::Jack::Left));
+  settings.setValue("holdjoy1", holdState(Controller::Jack::Right));
 
   settings.setValue("holdselect", myHoldSelect->getState());
   settings.setValue("holdreset", myHoldReset->getState());
@@ -331,17 +543,22 @@ void GlobalPropsDialog::saveConfig()
 void GlobalPropsDialog::setDefaults()
 {
   myBSType->setSelected("AUTO");
-  myLeftDiff->setSelected("DEFAULT");
-  myRightDiff->setSelected("DEFAULT");
   myTVType->setSelected("DEFAULT");
 
-  for(int i = kJ0Up; i <= kJ1Fire; ++i)
-    myJoy[i]->setState(false);
+  for(const auto& port: myPorts)
+  {
+    port.difficulty->setSelected("DEFAULT");
+    port.controller->setSelected("DEFAULT");
+    loadHoldState(port, "");
+  }
 
   myHoldSelect->setState(false);
   myHoldReset->setState(false);
 
   myDebug->setState(false);
+
+  updateHoldWidgets();
+  relayout();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -360,6 +577,11 @@ void GlobalPropsDialog::handleCommand(CommandSender* sender, GuiCmd::Code cmd,
     case GuiObject::Cmd::Defaults:
       setDefaults();
       saveConfig();
+      break;
+
+    case Cmd::ControllerChanged:
+      updateHoldWidgets();
+      relayout();
       break;
 
     default:

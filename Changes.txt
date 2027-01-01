@@ -166,6 +166,11 @@
     - QuadTari now saves and resets its two attached controllers
     - A new SaveKey/AtariVox no longer sometimes loads stale EEPROM data
 
+  * Power-on options now support all controllers, not just joysticks; the
+    controllers can be selected, and the items which can be held down
+    depend on them.  '-holdjoy0' and '-holdjoy1' accept more buttons and
+    keyboard controller keys (issue #233).
+
   * Fixed several long-standing bugs and crashes:
     - KidVid onscreen message showing the wrong game name
     - Launcher 'Go Up' button in the bottom bar not working (issue #1047)

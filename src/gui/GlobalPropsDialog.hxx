@@ -25,13 +25,14 @@ class PopUpWidget;
 class LabelWidget;
 class OSystem;
 
+#include "Control.hxx"
 #include "Dialog.hxx"
 #include "bspf.hxx"
 
 /**
   Dialog for temporarily overriding a ROM's power-on properties
-  (bankswitch/difficulty/TV type, held buttons) without changing its
-  saved Properties.
+  (bankswitch/difficulty/TV type, controllers, held buttons) without
+  changing its saved Properties.
 
   @author  Stephen Anthony and Thomas Jentzsch
 */
@@ -54,30 +55,68 @@ class GlobalPropsDialog : public Dialog, public CommandSender
     void handleCommand(CommandSender* sender, GuiCmd::Code cmd, int data, int id) override;
 
   private:
-    // Builds the joystick direction/fire checkboxes and the console Select/Reset ones
+    // What can be held down on a controller; a button without a label isn't there
+    struct HoldItems {
+      bool upDown{false};
+      bool leftRight{false};
+      bool keypad{false};
+      std::array<string_view, 3> buttons{};
+    };
+
+    // The controls of one controller port; the checkboxes cover all controllers,
+    // and only those of the current one are shown
+    struct Port {
+      PopUpWidget* difficulty{nullptr};
+      PopUpWidget* controller{nullptr};
+      LabelWidget* holdLbl{nullptr};
+      std::array<CheckboxWidget*, 4> dirs{nullptr};
+      std::array<CheckboxWidget*, 3> buttons{nullptr};
+      std::array<CheckboxWidget*, 12> keys{nullptr};
+
+      // Used for the 'Default' and 'Auto-detect' controllers
+      Controller::Type romType{Controller::Type::Joystick};
+      Controller::Type detectedType{Controller::Type::Joystick};
+    };
+
+    static HoldItems holdItems(Controller::Type type, Controller::Jack jack);
+
+    // Builds the checkboxes of both ports and the console Select/Reset ones
     void createHoldWidgets(const GUI::Font& font, WidgetArray& wid);
 
-    // The three groups of buttons which can be held down at power-on: a
-    // directional cross per joystick, and the console's Select/Reset
+    // Finds the controllers the selected ROM uses by default
+    void detectControllers();
+    Controller::Type controllerType(const Port& port) const;
+
+    // Shows only what the selected controllers have
+    void updateHoldWidgets();
+
+    // Converts between the checkboxes and a holdjoy0/holdjoy1 setting
+    static void loadHoldState(const Port& port, string_view codes);
+    string holdState(Controller::Jack jack) const;
+
+    // The three groups of buttons which can be held down at power-on: one
+    // per controller, and the console's Select/Reset
     unique_ptr<GUI::Layout> holdLayout();
-    unique_ptr<GUI::Layout> joyLayout(LabelWidget* label, int base);
+    unique_ptr<GUI::Layout> portLayout(const Port& port,
+                                       const HoldItems& items) const;
     unique_ptr<GUI::Layout> consoleLayout();
 
   private:
-    // Indices into myJoy/ourJoyState for each joystick's directions and fire button
-    enum: uInt8 {
-      kJ0Up, kJ0Down, kJ0Left, kJ0Right, kJ0Fire,
-      kJ1Up, kJ1Down, kJ1Left, kJ1Right, kJ1Fire
+    struct Cmd {
+      static constexpr GuiCmd::Code
+        ControllerChanged = GuiCmd::of("GlobalPropsDialog.ControllerChanged");
     };
+
+    // Indices into Port::dirs
+    enum: uInt8 { kUp, kDown, kLeft, kRight };
 
     // Power-on option pop-ups, each labelled below
     PopUpWidget* myBSType{nullptr};
-    PopUpWidget* myLeftDiff{nullptr};
-    PopUpWidget* myRightDiff{nullptr};
     PopUpWidget* myTVType{nullptr};
 
-    // Direction/fire checkboxes for both joysticks, indexed by the enum above
-    std::array<CheckboxWidget*, 10> myJoy{nullptr};
+    // Left and right port, indexed by Controller::Jack
+    std::array<Port, 2> myPorts;
+
     // Console Select/Reset checkboxes
     CheckboxWidget* myHoldSelect{nullptr};
     CheckboxWidget* myHoldReset{nullptr};
@@ -85,21 +124,21 @@ class GlobalPropsDialog : public Dialog, public CommandSender
 
     LabelWidget* myBSLbl{nullptr};
     LabelWidget* myTVLbl{nullptr};
-    LabelWidget* myLeftDiffLbl{nullptr};
-    LabelWidget* myRightDiffLbl{nullptr};
+    LabelWidget* myLeftLbl{nullptr};
+    LabelWidget* myRightLbl{nullptr};
+    LabelWidget* myDiffLbl{nullptr};
+    LabelWidget* myControllerLbl{nullptr};
     LabelWidget* myHeldLbl{nullptr};
     LabelWidget* myReleasedLbl{nullptr};
-    LabelWidget* myLeftJoyLbl{nullptr};
-    LabelWidget* myRightJoyLbl{nullptr};
     LabelWidget* myConsoleLbl{nullptr};
     LabelWidget* myInfo1{nullptr};
     LabelWidget* myInfo2{nullptr};
 
-    // Single-letter codes stored in the holdjoy0/holdjoy1 settings, indexed
-    // the same as myJoy
-    static constexpr std::array<string_view, 10> ourJoyState = {
-      "U", "D", "L", "R", "F", "U", "D", "L", "R", "F"
-    };
+    // Codes stored in the holdjoy0/holdjoy1 settings, in the order of the
+    // checkboxes in Port
+    static constexpr string_view DIR_CODES    = "UDLR";
+    static constexpr string_view BUTTON_CODES = "FBT";
+    static constexpr string_view KEY_CODES    = "123456789*0#";
 
   private:
     // Following constructors and assignment operators not supported
