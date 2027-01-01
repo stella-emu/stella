@@ -165,7 +165,7 @@ class Bankswitch
       { "3E"      , "3E (Tigervision, 32K RAM)"   },
       { "3EX"     , "3EX (Tigervision, 256K RAM)" },
       { "3E+"     , "3E+ (TJ modified 3E)"        },
-      { "3PO"     , "3PO (Newbroo 3E+, 16MB)"     },
+      { "3PO"     , "3PO (3E+, 16M ROM, 8M RAM)"     },
       { "3F"      , "3F (512K Tigervision)"       },
       { "4A50"    , "4A50 (64K 4A50 + RAM)"       },
       { "4K"      , "4K (4K Atari)"               },

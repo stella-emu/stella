@@ -27,11 +27,13 @@ using Common::Base;
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 Cartridge3EPlusWidget::Cartridge3EPlusWidget(
       GuiObject* boss, const GUI::Font& lfont, const GUI::Font& nfont,
-      Cartridge3EPlus& cart)
+      Cartridge3EPlus& cart, bool isLeaf)
   : CartridgeEnhancedWidget(boss, lfont, nfont, cart),
     myCart3EP{cart}
 {
-  initialize();
+  // Derived widgets must do this themselves
+  if(isLeaf)
+    initialize();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -199,7 +201,7 @@ void Cartridge3EPlusWidget::handleCommand(CommandSender* sender, GuiCmd::Code cm
          myBankType[segment]->getSelected() < 0)
         return;
 
-      const uInt8 bank = myBankWidgets[segment]->getSelected();
+      const uInt16 bank = myBankWidgets[segment]->getSelected();
 
       if(myBankType[segment]->getSelectedTag() == "ROM")
         myCart.bank(bank, segment);
@@ -218,6 +220,10 @@ void Cartridge3EPlusWidget::handleCommand(CommandSender* sender, GuiCmd::Code cm
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Cartridge3EPlusWidget::updateUIState()
 {
+  // 3PO offsets can need more than 4 digits
+  const int romDigits = myCart.getImage().size() > 64_KB ? 6 : 4;
+  const int ramDigits = myCart3EP.myRamSize > 64_KB ? 6 : 4;
+
   // Set description for each 1K segment state (@ each index)
   // Set contents for actual banks number and type (@ each even index)
   for(int seg = 0; std::cmp_less(seg, myCart3EP.myBankSegs); ++seg)
@@ -229,7 +235,7 @@ void Cartridge3EPlusWidget::updateUIState()
     {
       const uInt16 ramBank = bank - myCart.romBankCount();
       // Both ports access the same RAM
-      const string address = Base::hex4(ramBank << myCart3EP.myRamBankShift);
+      const string address = Base::hexN(ramBank << myCart3EP.myRamBankShift, ramDigits);
 
       myBankState[bank_off]->setText(std::format("RAM @ ${} (R)", address));
       myBankState[bank_off + 1]->setText(std::format("RAM @ ${} (W)", address));
@@ -240,9 +246,9 @@ void Cartridge3EPlusWidget::updateUIState()
     else
     {
       myBankState[bank_off]->setText(std::format("ROM @ ${}",
-          Base::hex4(bank << myCart3EP.myBankShift)));
+          Base::hexN(bank << myCart3EP.myBankShift, romDigits)));
       myBankState[bank_off + 1]->setText(std::format("ROM @ ${}",
-          Base::hex4((bank << myCart3EP.myBankShift) + myCart3EP.myBankSize / 2)));
+          Base::hexN((bank << myCart3EP.myBankShift) + myCart3EP.myBankSize / 2, romDigits)));
 
       myBankWidgets[seg]->setSelectedIndex(bank);
       myBankType[seg]->setSelected("ROM");

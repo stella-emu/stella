@@ -30,7 +30,7 @@ class Cartridge3EPlusWidget : public CartridgeEnhancedWidget
   public:
     Cartridge3EPlusWidget(GuiObject* boss, const GUI::Font& lfont,
                           const GUI::Font& nfont,
-                          Cartridge3EPlus& cart);
+                          Cartridge3EPlus& cart, bool isLeaf = true);
     ~Cartridge3EPlusWidget() override = default;
 
     void loadConfig() override;

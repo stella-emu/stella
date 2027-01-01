@@ -19,17 +19,10 @@
 #define CARTRIDGE_3PO_WIDGET_HXX
 
 class Cartridge3PO;
-class ButtonWidget;
-class EditTextWidget;
-class PopUpWidget;
 
-#include "CartEnhancedWidget.hxx"
+#include "Cart3EPlusWidget.hxx"
 
-/**
-  The 3PO cart's page in the debugger: Cartridge3EPlusWidget's, with bank
-  numbers past 255 and the outer bank register ($2F).
-*/
-class Cartridge3POWidget : public CartridgeEnhancedWidget
+class Cartridge3POWidget : public Cartridge3EPlusWidget
 {
   public:
     Cartridge3POWidget(GuiObject* boss, const GUI::Font& lfont,
@@ -39,37 +32,19 @@ class Cartridge3POWidget : public CartridgeEnhancedWidget
 
     void loadConfig() override;
 
-    string internalRamDescription() override;
-
   protected:
     string manufacturer() override { return "Newbroo Games"; }
     string description() override;
     void createBankWidgets() override;
     void layoutBankSelect(GUI::BoxLayout& col) const override;
-    void handleCommand(CommandSender* sender, GuiCmd::Code cmd, int data, int id) override;
-
-    void updateUIState();
 
   private:
     Cartridge3PO& myCart3PO;
 
-    std::array<LabelWidget*, 4> mySegLbl{nullptr};
-    std::array<LabelWidget*, 8> myAddrLbl{nullptr};
-    std::array<LabelWidget*, 4> myBankWidgetLbl{nullptr};
-    std::array<LabelWidget*, 4> myBankTypeLbl{nullptr};
-    std::array<PopUpWidget*, 4> myBankType{nullptr};
-    std::array<ButtonWidget*, 4> myBankCommit{nullptr};
-    std::array<EditTextWidget*, 8> myBankState{nullptr};
     LabelWidget* myOuterLbl{nullptr};
-    EditTextWidget* myOuterState{nullptr};
     LabelWidget* myRamOuterLbl{nullptr};
-    EditTextWidget* myRamOuterState{nullptr};
-
-    struct Cmd {
-      static constexpr GuiCmd::Code
-        RomRamChanged = GuiCmd::of("Cartridge3POWidget.RomRamChanged"),
-        ChangeBank    = GuiCmd::of("Cartridge3POWidget.ChangeBank");
-    };
+    EditTextWidget* myOuter{nullptr};
+    EditTextWidget* myRamOuter{nullptr};
 
   private:
     // Following constructors and assignment operators not supported

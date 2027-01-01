@@ -15,8 +15,6 @@
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //============================================================================
 
-#include <cstring>
-
 #include "System.hxx"
 #include "Cart3PO.hxx"
 
@@ -25,35 +23,27 @@ Cartridge3PO::Cartridge3PO(ByteSpan image, string_view md5,
                            const Settings& settings)
   : Cartridge3EPlus(image, md5, settings)
 {
-  // The cart RAM the game asks for in its header in the first 1K: "C3PO",
-  // "NB", the size, a build ID (12 bytes), then "RM" and the RAM in 512-byte
-  // banks, low byte first.  Without it, 3E+'s 64 banks (32K).  Rounded up to
-  // a power of two, as a board's RAM is, and at most 16384 banks (8MB).
-  const size_t scan = std::min<size_t>(image.size(), 1_KB);
-  for(size_t i = 0; i + 16 <= scan; ++i)
+  // The optional header in the first 1K can ask for more RAM than 3E+ has
+  static constexpr string_view key = "C3PONB";
+  const auto area = image.first(std::min(image.size(), 1_KB));
+  const auto header = std::ranges::search(area, key);
+
+  if(header.size() > 0 && area.end() - header.begin() >= 16 &&
+     header.begin()[12] == 'R' && header.begin()[13] == 'M')
   {
-    if(std::memcmp(image.data() + i, "C3PONB", 6) != 0)
-      continue;
-    if(image[i + 12] == 'R' && image[i + 13] == 'M')
-    {
-      const uInt32 want = U32(image[i + 14]) | (U32(image[i + 15]) << 8U);
-      uInt32 banks = MIN_RAM_BANKS;
-      while(banks < std::min(want, MAX_RAM_BANKS))
-        banks <<= 1U;
-      myRamBankCount = static_cast<uInt16>(banks);
-      myRamSize = SZT(banks) << RAM_BANK_SHIFT;
-    }
-    break;
+    const uInt32 banks = header.begin()[14] | (U32(header.begin()[15]) << 8U);
+
+    myRamBankCount = U16(std::bit_ceil(std::clamp<uInt32>(banks, myRamBankCount,
+                                                          MAX_RAM_BANKS)));
+    myRamSize = SZT(myRamBankCount) * RAM_BANK_SIZE;
   }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Cartridge3PO::reset()
 {
-  // The board must power up with both outer registers at 0, so a 3E+ ROM
-  // finds its banks where 3E+ puts them
-  myOuter = 0;
-  myRamOuter = 0;
+  // Both are 0 at power-up, so 3E+ ROMs work too
+  myOuter = myRamOuter = 0;
 
   Cartridge3EPlus::reset();
 }
@@ -61,30 +51,25 @@ void Cartridge3PO::reset()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool Cartridge3PO::checkSwitchBank(uInt16 address, uInt8 value)
 {
-  // Callers pass the low 13 bits: only exactly $002E, $002F, $003E and $003F
-  // switch
   switch(address)
   {
+    // The outer banks only affect later writes to $3E and $3F
     case 0x002E:
-      // The RAM outer bank number, for the next writes to $3E; no slot changes
       myRamOuter = value;
       return true;
 
     case 0x002F:
-      // The outer bank number, for the next writes to $3F; no slot changes
       myOuter = value;
       return true;
 
-    case 0x003F:
-      // ROM bank outer * 64 + D5-D0 into slot D7-D6; past the end wraps
-      bank(((U32(myOuter) << 6U) | (value & 0b111111U)) % romBankCount(), value >> 6U);
+    // Banks past the end wrap around
+    case 0x003E:
+      bank(((myRamOuter << 6U) | (value & 0b111111U)) % ramBankCount() +
+           romBankCount(), value >> 6U);
       return true;
 
-    case 0x003E:
-      // RAM bank RAM outer * 64 + D5-D0 into slot D7-D6; past the cart's RAM
-      // wraps (the ROM outer isn't used)
-      bank(((U32(myRamOuter) << 6U) | (value & 0b111111U)) % ramBankCount()
-           + romBankCount(), value >> 6U);
+    case 0x003F:
+      bank(((myOuter << 6U) | (value & 0b111111U)) % romBankCount(), value >> 6U);
       return true;
 
     default:
