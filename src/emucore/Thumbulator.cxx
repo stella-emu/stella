@@ -90,16 +90,16 @@ Thumbulator::Thumbulator(const uInt16* rom_ptr, uInt16* ram_ptr, uInt32 rom_size
   {
     case 64_KB:
     case 128_KB:
-      _ramSize = 16_KB;
+      _ramSize = U32(16_KB);
       break;
 
     case 256_KB:
     case 512_KB:
-      _ramSize = 32_KB;
+      _ramSize = U32(32_KB);
       break;
 
     default: // assuming 32 KB
-      _ramSize = 8_KB;
+      _ramSize = U32(8_KB);
       break;
   }
 
