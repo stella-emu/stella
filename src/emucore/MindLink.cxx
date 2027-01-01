@@ -20,7 +20,10 @@
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 MindLink::MindLink(Jack jack, const Event& event, const System& system)
-  : Controller(jack, event, system, Controller::Type::MindLink)
+  : Controller(jack, event, system, Controller::Type::MindLink),
+    myLeftEvent{jack == Jack::Left ? Event::LeftJoystickLeft : Event::RightJoystickLeft},
+    myRightEvent{jack == Jack::Left ? Event::LeftJoystickRight : Event::RightJoystickRight},
+    myFireEvent{jack == Jack::Left ? Event::LeftJoystickFire : Event::RightJoystickFire}
 {
 }
 
@@ -32,17 +35,32 @@ void MindLink::update()
   setPin(DigitalPin::Three, true);
   setPin(DigitalPin::Four, true);
 
-  if(!myMouseEnabled)
-    return;
+  // Recover the position from the last value sent; a trigger resets it
+  const bool lastWasP1 = myMindlinkPos >= P1_BASE;
+  int pos = myMindlinkPos == P1_TRIGGER ? 0
+    : I32(myMindlinkPos) - I32(lastWasP1 ? P1_BASE : P2_BASE);
 
-  myMindlinkPos = BSPF::clamp(
-    I32(myMindlinkPos & ~U32(TRIGGER_VALUE)) +
-     myEvent.get(Event::MouseAxisXMove) * MOUSE_SENSITIVITY, MIN_POS, MAX_POS);
+  // Trigger for start, calibration and reverse (NOT existing in original hardware!)
+  bool trigger = myEvent.get(myFireEvent) != 0;
 
-  // Additional option for trigger (NOT existing in orginal hardware!)
-  if(myEvent.get(Event::MouseButtonLeftValue) ||
-     myEvent.get(Event::MouseButtonRightValue))
-    myMindlinkPos = myMindlinkPos | U32(TRIGGER_VALUE); // starts game, calibration and reverse
+  if(myEvent.get(myLeftEvent))
+    pos -= DIGITAL_STEP;
+  if(myEvent.get(myRightEvent))
+    pos += DIGITAL_STEP;
+
+  if(myMouseEnabled)
+  {
+    pos += myEvent.get(Event::MouseAxisXMove) * MOUSE_SENSITIVITY;
+    trigger |= myEvent.get(Event::MouseButtonLeftValue) ||
+               myEvent.get(Event::MouseButtonRightValue);
+  }
+  pos = BSPF::clamp(pos, 0, MAX_POS);
+
+  // Games ignore the range of the inactive player, so alternate between both
+  if(lastWasP1)
+    myMindlinkPos = trigger ? P2_TRIGGER : P2_BASE + U32(pos);
+  else
+    myMindlinkPos = trigger ? P1_TRIGGER : P1_BASE + U32(pos);
 
 //#ifdef DEBUG_BUILD
 //  cerr << std::hex << myMindlinkPos << '\n';

@@ -1700,6 +1700,7 @@
 "Cart.Note" "Uses MindLink Controller"
 "Cart.Rarity" "Prototype"
 "Cart.Url" "http://www.atariprotos.com/2600/software/bionic/bionic.htm"
+"Console.SwapPorts" "YES"
 "Controller.Left" "MINDLINK"
 "Controller.Right" "MINDLINK"
 ""

@@ -88,6 +88,11 @@
   * Fixed controller pins 5 and 9 being swapped in the code, debugger
     widgets and event names (issue #1159, #1164).
 
+  * MindLink games can now be played with a joystick or the keyboard, and
+    not just the mouse.  Also fixed the trigger being ignored in 'Bionic
+    Breakthrough', and added support for its two-player games
+    (issue #826).
+
   * Added option for switching Stella's theme in sync with OS
     (issue #959).
 

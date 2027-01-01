@@ -20,6 +20,7 @@
 
 #include "bspf.hxx"
 #include "Control.hxx"
+#include "Event.hxx"
 
 /**
   The Atari Mindlink was an unreleased video game controller intended for
@@ -94,7 +95,7 @@ class MindLink : public Controller
     string name() const override { return "MindLink"; }
 
     /**
-      MindLink is driven by the mouse.
+      MindLink can be driven by the mouse.
     */
     bool usesMouse() const override { return true; }
 
@@ -120,25 +121,36 @@ class MindLink : public Controller
   private:
     void nextMindlinkBit();
 
-    // Range of valid values:
-    // Telepathy:           >= 0x6500 for trigger
+    // Values accepted by the games (high byte, from their code):
+    //                        Player 1           Player 2
+    //                     position trigger   position trigger
+    // Telepathy:           27-64    65-FF       -        -
     // Bionic Breakthrough:
-    //   06-22-84: >= 0x6100 & < 0x0c00 trigger calibration)
-    //   other:  : >= 0x4e00 triggers calibration
-    static constexpr int MIN_POS = 0x0b00;
-    static constexpr int MAX_POS = 0x6500;
-    static constexpr int TRIGGER_VALUE = 0x8000; // mouse button support
+    //   06-22-84:          27-4E    61-FF     0F-1F    04-0B
+    //   other:             27-4D    4E-9D     10-26    03-05
+    static constexpr uInt32 P1_BASE    = 0x2700;
+    static constexpr uInt32 P1_TRIGGER = 0x8000;
+    static constexpr uInt32 P2_BASE    = 0x1000;
+    static constexpr uInt32 P2_TRIGGER = 0x0500;
+
+    // Highest position above the base; full speed in Telepathy
+    static constexpr int MAX_POS = 0x0d00;
+    // Position change per frame for digital input
+    static constexpr int DIGITAL_STEP = 0x40;
 
   private:
-    // Position value in Mindlink controller
+    // Value sent by the Mindlink controller
     // Gets transferred bitwise (16 bits)
-    uInt32 myMindlinkPos{0x2a00};
+    uInt32 myMindlinkPos{P1_BASE};
 
     // Which bit to transfer next
     uInt32 myMindlinkShift{1};
 
     // Whether to use the mouse to emulate this controller
     bool myMouseEnabled{false};
+
+    // Joystick events of the port the controller is plugged into
+    Event::Type myLeftEvent, myRightEvent, myFireEvent;
 
   private:
     // Following constructors and assignment operators not supported
