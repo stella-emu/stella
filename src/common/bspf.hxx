@@ -59,6 +59,7 @@ template<typename T> constexpr size_t SZT(T x) { return static_cast<size_t>(x); 
 #include <algorithm>
 #include <cassert>
 #include <bit>
+#include <cstring>
 #include <iostream>
 #include <memory>
 #include <string>
@@ -555,30 +556,46 @@ namespace BSPF
   // @param signature  The byte sequence to search for as a span
   // @param minhits    The minimum number of times a signature is to be found
   // @return  True if the signature was found at least 'minhits' times, else false
-  constexpr bool searchForBytes(ByteSpan image, ByteSpan signature,
-                                size_t minhits = 1)
+  inline bool searchForBytes(ByteSpan image, ByteSpan signature,
+                             size_t minhits = 1)
   {
     const auto sigsize = signature.size();
-    if(image.size() < sigsize)
+    if(sigsize == 0 || image.size() < sigsize)
       return false;
 
+    // memchr() quickly finds the next place where a single byte occurs, and only
+    // there is the whole signature compared.  Any byte of the signature gives the
+    // same result, but a rare one gives fewer places to compare, so it's faster.
+    //
+    // Most signatures are 6502 code, starting with an opcode.  The common ones
+    // are all over a ROM (e.g. A5 is 2.7% of all bytes), while the operand
+    // after it is usually much rarer:
+    //   A5 0C 10   LDA INPT4; BPL   -> search for 0C
+    // The exception are absolute addresses, which are stored low byte first.  For
+    // e.g. $0800 this is 0, the most frequent byte of all (11%), so the opcode is
+    // the better choice:
+    //   AD 00 08   LDA $0800        -> search for AD
+    // For signatures which are text (e.g. 'TJ3E'), it doesn't matter much.
+    const size_t offset = sigsize > 1 && signature[1] != 0 ? 1 : 0;
+    const uInt8* pos = image.data() + offset;
+    const uInt8* const end = pos + (image.size() - sigsize + 1);
     auto count = 0UZ;
-    for(auto i = 0UZ; i <= image.size() - sigsize; ++i)
+    while(pos < end)
     {
-      auto j = 0UZ;
-      for(j = 0; j < sigsize; ++j)
-      {
-        if(image[i + j] != signature[j])
-          break;
-      }
-      if(j == sigsize)
+      pos = static_cast<const uInt8*>(std::memchr(pos, signature[offset], end - pos));
+      if(!pos)
+        break;
+
+      if(std::memcmp(pos - offset, signature.data(), sigsize) == 0)
       {
         if(++count == minhits)
-          break;
-        i += sigsize - 1;  // -1 because the loop will increment i
+          return true;
+        pos += sigsize;
       }
+      else
+        ++pos;
     }
-    return (count == minhits);
+    return false;
   }
 
   // Used with various map objects to accept string_view

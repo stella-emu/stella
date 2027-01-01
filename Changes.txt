@@ -437,6 +437,8 @@
     - TIA and audio processing: about 10% less CPU
     - ARM emulation: about 40% less CPU, which speeds up emulation of
       ARM games by up to ~15% (issue #945)
+    - Bankswitch and controller autodetection: more than 10 times faster,
+      most noticeable when loading or selecting large ROMs
     - LinkedObjectPool switched from std::list to std::vector (cache-friendly)
     - PNGLibrary; zero-copy loading implemented
     - JPGLibrary; files now loaded once (previously loaded twice: once for
