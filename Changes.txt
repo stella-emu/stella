@@ -34,6 +34,10 @@
     type with 24 KB of flat RAM across six non-contiguous 4 KB windows
     (issue #1149).
 
+  * Added support for '3PO' bankswitching (Newbroo Games), as well as
+    auto-detection of this format.  This extends 3E+ with outer bank
+    registers, for up to 16 MB of ROM and 8 MB of RAM (issue #1201).
+
   * Extended TVBOY bankswitching to support the '208 in 1' multicart,
     as well as auto-detection of this format (issue #568).
 
