@@ -31,13 +31,7 @@
 
 using Common::Base;
 
-// Uncomment the following to enable specific functionality
-// WARNING!!! This slows the runtime to a crawl
-// #define THUMB_DISS
-// #define THUMB_DBUG
-
 namespace {
-#ifdef THUMB_CYCLE_COUNT
   // Cycles for a data access to a peripheral register, including the bus wait
   // states (measured on LPC2103 hardware with VPBDIV = 1)
   constexpr uInt32 PERIPHERAL_CYCLES = 6;
@@ -50,34 +44,6 @@ namespace {
   uInt32 stallCycles(double armCycles)
   {
     return 2 * (U32((armCycles + DRIVER_CYCLES) / 2) + 1) + 3;
-  }
-#endif
-
-  // Disassembly/debug output, formatted only when the matching toggle is on.
-  // The std::format call lives in a discarded if-constexpr branch of a template,
-  // so when disabled nothing is built; the format string is still validated at
-  // compile time via std::format_string's consteval check.
-#ifdef THUMB_DISS
-  constexpr bool THUMB_DISS_ENABLED = true;
-#else
-  constexpr bool THUMB_DISS_ENABLED = false;
-#endif
-  template<typename... Args>
-  void doDiss(std::ostringstream& msg, std::format_string<Args...> fmt, Args&&... args)
-  {
-    if constexpr(THUMB_DISS_ENABLED)
-      msg << std::format(fmt, std::forward<Args>(args)...);
-  }
-#ifdef THUMB_DBUG
-  constexpr bool THUMB_DBUG_ENABLED = true;
-#else
-  constexpr bool THUMB_DBUG_ENABLED = false;
-#endif
-  template<typename... Args>
-  void doDbug(std::ostringstream& msg, std::format_string<Args...> fmt, Args&&... args)
-  {
-    if constexpr(THUMB_DBUG_ENABLED)
-      msg << std::format(fmt, std::forward<Args>(args)...);
   }
 
   constexpr uInt32 CONV_DATA(uInt32 d) {
@@ -93,21 +59,6 @@ namespace {
       return d;
   }
 
-#ifdef THUMB_STATS
-  constexpr bool THUMB_STATS_ENABLED = true;
-#else
-  constexpr bool THUMB_STATS_ENABLED = false;
-#endif
-
-  // The checked accesses also do the logging and statistics
-  constexpr bool FAST_ACCESS = !THUMB_DBUG_ENABLED && !THUMB_STATS_ENABLED;
-
-  FORCE_INLINE void thumbStat(uInt32& stat)
-  {
-    if constexpr(THUMB_STATS_ENABLED)
-      ++stat;
-  }
-
 }  // namespace
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -116,47 +67,45 @@ Thumbulator::Thumbulator(const uInt16* rom_ptr, uInt16* ram_ptr, uInt32 rom_size
                          bool traponfatal, double cyclefactor,
                          Thumbulator::ConfigureFor configurefor,
                          ThumbBusDelegate* bus)
-  : rom{rom_ptr},
-    romSize{rom_size},
-    cBase{c_base},
-    cStart{c_start},
-    cStack{c_stack},
-    decodedRom{std::make_unique<Op[]>(romSize / 2)},
+  : _rom{rom_ptr},
+    _romSize{rom_size},
+    _cBase{c_base},
+    _cStart{c_start},
+    _cStack{c_stack},
+    _decodedRom(_romSize / 2),
     // +1: a slot for decodeInstructionWord()'s uncached (RAM-resident code) path,
-    // whose pc falls outside [0, romSize); see execute()
-    decodedParam{std::make_unique<uInt32[]>(romSize / 2 + 1)},
-    ram{ram_ptr},
-    configuration{configurefor},
-    myBus{bus}
+    // whose pc falls outside [0, _romSize); see execute()
+    _decodedParam(_romSize / 2 + 1),
+    _ram{ram_ptr},
+    _configuration{configurefor},
+    _bus{bus}
 {
-  for(uInt32 i = 0; i < romSize / 2; ++i)
-    decodedRom[i] = decodeInstructionWord(CONV_RAMROM(rom[i]), i * 2);
+  for(uInt32 i = 0; i < _romSize / 2; ++i)
+    _decodedRom[i] = decodeInstructionWord(CONV_RAMROM(_rom[i]), i * 2);
 
-  romStart = configuration == ConfigureFor::DPCplus ? 0xc00 : 0x750; // was 0x800
-  romSpan = std::max(romSize, romStart) - romStart;
+  _romStart = _configuration == ConfigureFor::DPCplus ? 0xc00 : 0x750; // was 0x800
+  _romSpan = std::max(_romSize, _romStart) - _romStart;
 
-  switch(romSize) // CDFJ+ allows more than 8 KB RAM depending on ROM sizes
+  switch(_romSize) // CDFJ+ allows more than 8 KB RAM depending on ROM sizes
   {
     case 64_KB:
     case 128_KB:
-      ramSize = 16_KB;
+      _ramSize = 16_KB;
       break;
 
     case 256_KB:
     case 512_KB:
-      ramSize = 32_KB;
+      _ramSize = 32_KB;
       break;
 
     default: // assuming 32 KB
-      ramSize = 8_KB;
+      _ramSize = 8_KB;
       break;
   }
 
   setConsoleTiming(ConsoleTiming::ntsc);
   trapFatalErrors(traponfatal);
-#ifdef DEBUGGER_SUPPORT
   cycleFactor(cyclefactor);
-#endif
   reset();
 }
 
@@ -177,33 +126,29 @@ bool Thumbulator::runLoop()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-// NOLINTNEXTLINE(modernize-use-string-view): THUMB_DISS/THUMB_DBUG below return a real built string
 string Thumbulator::doRun(uInt32& cycles, bool irqDrivenAudio)
 {
-  _irqDrivenAudio = irqDrivenAudio;
   reset();
   while(!(_countCycles ? runLoop<true>() : runLoop<false>()));
 
-#ifdef THUMB_CYCLE_COUNT
-  _totalCycles *= _armCyclesFactor;
+  if constexpr(CYCLE_COUNT)
+  {
+    _totalCycles *= _armCyclesFactor;
 
-  // The driver's 20 kHz audio interrupt takes ~16% of the time, mostly waiting
-  // for the 6507 bus (measured on LPC2103 hardware, matches the driver source)
-  if(_irqDrivenAudio)
-    _totalCycles *= 1.187;
+    // The driver's 20 kHz audio interrupt takes ~16% of the time, mostly waiting
+    // for the 6507 bus (measured on LPC2103 hardware, matches the driver source)
+    if(irqDrivenAudio)
+      _totalCycles *= 1.187;
+  }
+  cycles = _countCycles ? stallCycles(_totalCycles / _timingFactor) : 0;
 
-  //_totalCycles = 127148; // VB during Turbo start sequence
-  cycles = _countCycles ? stallCycles(_totalCycles / timing_factor) : 0;
-#else
-  cycles = 0;
-#endif
-#if defined(THUMB_DISS) || defined(THUMB_DBUG)
-  dump_counters();
-  cout << statusMsg.view() << '\n';
-  return statusMsg.str();
-#else
+  if constexpr(DISASSEMBLY || ACCESS_LOG)
+  {
+    dumpCounters();
+    cout << _statusMsg.view() << '\n';
+    return _statusMsg.str();
+  }
   return "";
-#endif
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -218,111 +163,146 @@ void Thumbulator::setConsoleTiming(ConsoleTiming timing)
   _consoleTiming = timing;
   switch(timing)
   {
-    case ConsoleTiming::ntsc:   timing_factor = _chipMHz / NTSC;   break;
-    case ConsoleTiming::pal:    timing_factor = _chipMHz / PAL;    break;
-    case ConsoleTiming::secam:  timing_factor = _chipMHz / SECAM;  break;
+    case ConsoleTiming::ntsc:   _timingFactor = _chipMHz / NTSC;   break;
+    case ConsoleTiming::pal:    _timingFactor = _chipMHz / PAL;    break;
+    case ConsoleTiming::secam:  _timingFactor = _chipMHz / SECAM;  break;
     default:  break;  // satisfy compiler
   }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void Thumbulator::updateTimer(uInt32 cycles)
+void Thumbulator::Timer::elapse(uInt32 ticks)
 {
-#ifdef TIMER_0
-  if(T0TCR & 1) // bit 0 controls timer on/off
+  if(isCounting())
   {
-    T0TC += U32(cycles * timing_factor);
-    tim0Total = tim0Start = 0;
+    counter += ticks;
+    total = start = 0;
   }
-#endif
-  if(T1TCR & 1) // bit 0 controls timer on/off
-  {
-    T1TC += U32(cycles * timing_factor);
-    tim1Total = tim1Start = 0;
-  }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt32 Thumbulator::Timer::read(uInt32 cycle, double factor) const
+{
+  const uInt32 cycles = total + (isCounting() ? cycle - start : 0);
+
+  return U32(counter + cycles * factor);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Thumbulator::Timer::write(uInt32 value, uInt32 cycle)
+{
+  counter = value;
+  start = cycle;
+  total = 0;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Thumbulator::Timer::writeControl(uInt32 value, uInt32 cycle, uInt32 startDelay)
+{
+  const bool wasCounting = isCounting();
+
+  control = value;
+  if(isCounting() && !wasCounting)
+    start = cycle + startDelay;
+  else if(!isCounting() && wasCounting)
+    total += cycle - start;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Thumbulator::updateTimers(uInt32 cycles)
+{
+  const uInt32 ticks = U32(cycles * _timingFactor);
+
+  _timer0.elapse(ticks);
+  _timer1.elapse(ticks);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 string Thumbulator::run(uInt32& cycles, bool irqDrivenAudio)
 {
-  updateTimer(cycles);
+  updateTimers(cycles);
   return doRun(cycles, irqDrivenAudio);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-int Thumbulator::fatalError(string_view opcode, uInt32 v1, string_view msg)
+uInt32 Thumbulator::fatalError(string_view opcode, uInt32 v1, string_view msg)
 {
-  statusMsg << "Thumb ARM emulation fatal error:\n"
-            << opcode << "(" << Base::HEX8 << v1 << "), " << msg << '\n';
-  dump_regs();
-  if(trapOnFatal)
-    throw std::runtime_error(statusMsg.str());
+  _statusMsg << "Thumb ARM emulation fatal error:\n"
+             << opcode << "(" << Base::HEX8 << v1 << "), " << msg << '\n';
+  dumpRegs();
+  if(_trapOnFatal)
+    throw std::runtime_error(_statusMsg.str());
   return 0;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-int Thumbulator::fatalError(string_view opcode, uInt32 v1, uInt32 v2,
-                            string_view msg)
+uInt32 Thumbulator::fatalError(string_view opcode, uInt32 v1, uInt32 v2,
+                               string_view msg)
 {
-  statusMsg << "Thumb ARM emulation fatal error:\n"
-            << opcode << "(" << Base::HEX8 << v1 << "," << v2 << "), " << msg
-            << '\n';
-  dump_regs();
-  if(trapOnFatal)
-    throw std::runtime_error(statusMsg.str());
+  _statusMsg << "Thumb ARM emulation fatal error:\n"
+             << opcode << "(" << Base::HEX8 << v1 << "," << v2 << "), " << msg
+             << '\n';
+  dumpRegs();
+  if(_trapOnFatal)
+    throw std::runtime_error(_statusMsg.str());
   return 0;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void Thumbulator::dump_counters() const
+void Thumbulator::dumpCounters() const
 {
   cout << "\n\ninstructions " << _stats.instructions << '\n';
-#ifdef THUMB_STATS
-  cout << "reads        " << _stats.reads << '\n'
-       << "writes       " << _stats.writes << '\n'
-       << "memcycles    " << (_stats.instructions + _stats.reads + _stats.writes) << '\n';
-#endif
+  if constexpr(STATISTICS)
+    cout << "reads        " << _stats.reads << '\n'
+         << "writes       " << _stats.writes << '\n'
+         << "memcycles    " << (_stats.instructions + _stats.reads + _stats.writes) << '\n';
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void Thumbulator::dump_regs()
+void Thumbulator::doDissRegs(uInt32 regs, string_view special)
+{
+  if constexpr(DISASSEMBLY)
+  {
+    string_view sep = "";
+
+    _statusMsg << '{';
+    for(; regs; regs &= regs - 1, sep = ",")
+      _statusMsg << std::format("{}r{}", sep, std::countr_zero(regs));
+    if(!special.empty())
+      _statusMsg << sep << special;
+    _statusMsg << "}\n";
+  }
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Thumbulator::dumpRegs()
 {
   for(int cnt = 0; cnt <= 12; ++cnt)
   {
-    statusMsg << "R" << std::dec << std::setfill(' ') << std::setw(2) << std::left << cnt
-      << "= " << Base::HEX8 << reg_norm[cnt];
+    _statusMsg << "R" << std::dec << std::setfill(' ') << std::setw(2) << std::left << cnt
+      << "= " << Base::HEX8 << _regNorm[cnt];
     if((cnt + 1) % 4 == 0)
-      statusMsg << '\n';
+      _statusMsg << '\n';
     else
-      statusMsg << "  ";
+      _statusMsg << "  ";
   }
-  statusMsg << "\nSP = " << Base::HEX8 << reg_norm[13] << "  "
-            << "LR = " << Base::HEX8 << reg_norm[14] << "  "
-            << "PC = " << Base::HEX8 << reg_norm[15] << '\n';
+  _statusMsg << "\nSP = " << Base::HEX8 << _regNorm[13] << "  "
+             << "LR = " << Base::HEX8 << _regNorm[14] << "  "
+             << "PC = " << Base::HEX8 << _regNorm[15] << '\n';
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt32 Thumbulator::fetch16(uInt32 addr)
 {
-  uInt32 data = 0;
-
   // Valid ROM addresses are handled in execute()
-  switch(addr & 0xF0000000)
-  {
-    case 0x40000000: //RAM
-      if(isInvalidRAM(addr))
-        return fatalError("fetch16", addr, "abort");
+  if(isInvalidRAM(addr))
+    return fatalError("fetch16", addr, "abort");
 
-      addr &= RAMADDMASK;
-      addr >>= 1;
-      data = CONV_RAMROM(ram[addr]);
-      doDbug(statusMsg, "fetch16({:08x})={:04x}\n", addr, data);
-      return data;
+  const uInt32 idx = (addr - RAM_BASE) >> 1;
+  const uInt32 data = CONV_RAMROM(_ram[idx]);
 
-    default:  // reserved
-      break;
-  }
-  return fatalError("fetch16", addr, "abort");
+  doDbug("fetch16({:08x})={:04x}\n", idx, data);
+  return data;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -332,11 +312,11 @@ void Thumbulator::write16Checked(uInt32 addr, uInt32 data)
     fatalError("write16", addr, "abort - misaligned");
 
   thumbStat(_stats.writes);
-  doDbug(statusMsg, "write16({:08x},{:08x})\n", addr, data);
+  doDbug("write16({:08x},{:08x})\n", addr, data);
 
-  switch(addr & 0xF0000000)
+  switch(addr & REGION_MASK)
   {
-    case 0x40000000: //RAM
+    case RAM_BASE:
       if(isInvalidRAM(addr))
       {
         fatalError("write16", addr, "abort - out of range");
@@ -348,20 +328,18 @@ void Thumbulator::write16Checked(uInt32 addr, uInt32 data)
         return;
       }
 
-      addr &= RAMADDMASK;
-      addr >>= 1;
-      ram[addr] = CONV_DATA(data);
+      _ram[(addr - RAM_BASE) >> 1] = CONV_DATA(data);
       return;
 
-    case 0xE0000000: //MAMCR
     default:
-      if(addr == 0xE01FC000)
+      if(addr == MAMCR)
       {
-        doDbug(statusMsg, "write16(MAMCR,{:08x}) *\n", data);
+        doDbug("write16(MAMCR,{:08x}) *\n", data);
         if(!_lockMamcr)
-          mamcr = static_cast<MamModeType>(data & 0x3);
+          _mamcr = static_cast<MamModeType>(data & 0x3);
         return;
       }
+      break;
   }
   fatalError("write16", addr, data, "abort");
 }
@@ -372,32 +350,29 @@ void Thumbulator::write32Checked(uInt32 addr, uInt32 data)
   if(addr & 3)
     fatalError("write32", addr, "abort - misaligned");
 
-  doDbug(statusMsg, "write32({:08x},{:08x})\n", addr, data);
+  doDbug("write32({:08x},{:08x})\n", addr, data);
 
-  switch(addr & 0xF0000000)
+  switch(addr & REGION_MASK)
   {
-    case 0xF0000000: //halt
-      dump_counters();
+    case HALT_BASE:
+      dumpCounters();
       throw std::runtime_error("HALT");
 
-    case 0xE0000000: //periph
+    case PERI_BASE:
       writePeripheral(addr, data);
       return;
 
-    case 0xD0000000: //debug
+    case DEBUG_BASE:
       switch(addr & 0xFF)
       {
         case 0x00:
-          statusMsg << "[" << Base::HEX8 << read_register(14) << "]["
-                    << addr << "] " << data << '\n';
+          _statusMsg << "[" << Base::HEX8 << readRegister(14) << "]["
+                     << addr << "] " << data << '\n';
           return;
 
         case 0x10:
-          statusMsg << Base::HEX8 << data << '\n';
-          return;
-
         case 0x20:
-          statusMsg << Base::HEX8 << data << '\n';
+          _statusMsg << Base::HEX8 << data << '\n';
           return;
 
         default:
@@ -405,7 +380,7 @@ void Thumbulator::write32Checked(uInt32 addr, uInt32 data)
       }
       return;
 
-    case 0x40000000: //RAM
+    case RAM_BASE:
       write16Checked(addr+0, (data >>  0) & 0xFFFF);
       write16Checked(addr+2, (data >> 16) & 0xFFFF);
       return;
@@ -419,15 +394,15 @@ void Thumbulator::write32Checked(uInt32 addr, uInt32 data)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 FORCE_INLINE bool Thumbulator::isInvalidROM(uInt32 addr) const
 {
-  // Also true for addresses below romStart, due to the wraparound
-  return addr - romStart >= romSpan;
+  // Also true for addresses below _romStart, due to the wraparound
+  return addr - _romStart >= _romSpan;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 FORCE_INLINE bool Thumbulator::isInvalidRAM(uInt32 addr) const
 {
-  // Also true for addresses below RAMBASE, due to the wraparound
-  return addr - RAMBASE >= ramSize;
+  // Also true for addresses below RAM_BASE, due to the wraparound
+  return addr - RAM_BASE >= _ramSize;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -438,10 +413,10 @@ FORCE_INLINE bool Thumbulator::isProtectedRAM(uInt32 addr)
   // datastream information, so are not write protected.
   // Additionally for CDFJ+ the Fast Fetcher offset is not write protected.
 
-  if (addr < 0x40000000) return false;
-  addr -= 0x40000000;
+  if(addr < RAM_BASE) return false;
+  addr -= RAM_BASE;
 
-  switch(configuration) {
+  switch(_configuration) {
     case ConfigureFor::DPCplus:
       return (addr < 0x0c00) && (addr > 0x0028);
 
@@ -470,52 +445,34 @@ FORCE_INLINE bool Thumbulator::isProtectedRAM(uInt32 addr)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt32 Thumbulator::read16Checked(uInt32 addr)
 {
-  uInt32 data = 0;
   if(addr & 1)
     fatalError("read16", addr, "abort - misaligned");
   thumbStat(_stats.reads);
 
-  switch(addr & 0xF0000000)
+  switch(addr & REGION_MASK)
   {
-    case 0x00000000: //ROM
-      if(isInvalidROM(addr))
+    case ROM_BASE:
+    case RAM_BASE:
+    {
+      const bool isRAM = addr >= RAM_BASE;
+
+      if(isRAM ? isInvalidRAM(addr) : isInvalidROM(addr))
         return fatalError("read16", addr, "abort - out of range");
 
-      addr &= ROMADDMASK;
-      addr >>= 1;
-      data = CONV_RAMROM(rom[addr]);
-      doDbug(statusMsg, "read16({:08x})={:04x}\n", addr, data);
+      const uInt32 idx = (addr & ~REGION_MASK) >> 1;
+      const uInt32 data = CONV_RAMROM(isRAM ? _ram[idx] : _rom[idx]);
+
+      doDbug("read16({:08x})={:04x}\n", idx, data);
       return data;
+    }
 
-    case 0x40000000: //RAM
-      if(isInvalidRAM(addr))
-        return fatalError("read16", addr, "abort - out of range");
-
-      addr &= RAMADDMASK;
-      addr >>= 1;
-      data = CONV_RAMROM(ram[addr]);
-      doDbug(statusMsg, "read16({:08x})={:04x}\n", addr, data);
-      return data;
-
-  #ifdef THUMB_CYCLE_COUNT
-    case 0xe0000000: //peripherals
-      if(addr == 0xE01FC000) //MAMCR
+    default:
+      if(addr == MAMCR)
       {
-        doDbug(statusMsg, "read32(MAMCR{})={} *", addr, U32(mamcr));
-        data = U32(mamcr);
-        return data;
+        doDbug("read32(MAMCR{})={} *", addr, U32(_mamcr));
+        return U32(_mamcr);
       }
       break;
-
-    default:
-      break;
-  #else
-    case 0xe0000000: //peripherals
-    default:
-      doDbug(statusMsg, "read32(MAMCR{})={} *", addr, U32(mamcr));
-      data = U32(mamcr);
-      return data;
-  #endif
   }
   return fatalError("read16", addr, "abort");
 }
@@ -526,28 +483,21 @@ uInt32 Thumbulator::read32Checked(uInt32 addr)
   if(addr & 3)
     fatalError("read32", addr, "abort - misaligned");
 
-  uInt32 data = 0;
-  switch(addr & 0xF0000000)
+  switch(addr & REGION_MASK)
   {
-    case 0x00000000: //ROM
-      if(isInvalidROM(addr))
+    case ROM_BASE:
+    case RAM_BASE:
+    {
+      if(addr >= RAM_BASE ? isInvalidRAM(addr) : isInvalidROM(addr))
         return fatalError("read32", addr, "abort - out of range");
 
-      data = read16Checked(addr+0);
-      data |= read16Checked(addr+2) << 16;
-      doDbug(statusMsg, "read32({:08x})={:08x}\n", addr, data);
+      const uInt32 lo = read16Checked(addr+0);
+      const uInt32 data = lo | (read16Checked(addr+2) << 16);
+
+      doDbug("read32({:08x})={:08x}\n", addr, data);
       return data;
+    }
 
-    case 0x40000000: //RAM
-      if(isInvalidRAM(addr))
-        return fatalError("read32", addr, "abort - out of range");
-
-      data = read16Checked(addr+0);
-      data |= read16Checked(addr+2) << 16;
-      doDbug(statusMsg, "read32({:08x})={:08x}\n", addr, data);
-      return data;
-
-    case 0xE0000000:
     default:
       return readPeripheral(addr);
   }
@@ -559,9 +509,9 @@ FORCE_INLINE uInt32 Thumbulator::read16(uInt32 addr)
   if(FAST_ACCESS && (addr & 1) == 0)
   {
     if(!isInvalidRAM(addr))
-      return CONV_RAMROM(ram[(addr - RAMBASE) >> 1]);
+      return CONV_RAMROM(_ram[(addr - RAM_BASE) >> 1]);
     if(!isInvalidROM(addr))
-      return CONV_RAMROM(rom[addr >> 1]);
+      return CONV_RAMROM(_rom[addr >> 1]);
   }
   return read16Checked(addr);
 }
@@ -574,9 +524,9 @@ FORCE_INLINE uInt32 Thumbulator::read32(uInt32 addr)
     const uInt16* data = nullptr;
 
     if(!isInvalidRAM(addr))
-      data = &ram[(addr - RAMBASE) >> 1];
+      data = &_ram[(addr - RAM_BASE) >> 1];
     else if(!isInvalidROM(addr))
-      data = &rom[addr >> 1];
+      data = &_rom[addr >> 1];
     if(data)
       return CONV_RAMROM(data[0]) | (CONV_RAMROM(data[1]) << 16);
   }
@@ -587,8 +537,8 @@ FORCE_INLINE uInt32 Thumbulator::read32(uInt32 addr)
 FORCE_INLINE void Thumbulator::write16(uInt32 addr, uInt32 data)
 {
   // RAM above the driver is never protected
-  if(FAST_ACCESS && (addr & 1) == 0 && addr >= RAMBASE + DRIVERSIZE && !isInvalidRAM(addr))
-    ram[(addr - RAMBASE) >> 1] = CONV_DATA(data);
+  if(FAST_ACCESS && (addr & 1) == 0 && addr >= RAM_BASE + DRIVER_SIZE && !isInvalidRAM(addr))
+    _ram[(addr - RAM_BASE) >> 1] = CONV_DATA(data);
   else
     write16Checked(addr, data);
 }
@@ -596,12 +546,12 @@ FORCE_INLINE void Thumbulator::write16(uInt32 addr, uInt32 data)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 FORCE_INLINE void Thumbulator::write32(uInt32 addr, uInt32 data)
 {
-  if(FAST_ACCESS && (addr & 3) == 0 && addr >= RAMBASE + DRIVERSIZE && !isInvalidRAM(addr))
+  if(FAST_ACCESS && (addr & 3) == 0 && addr >= RAM_BASE + DRIVER_SIZE && !isInvalidRAM(addr))
   {
-    const uInt32 idx = (addr - RAMBASE) >> 1;
+    const uInt32 idx = (addr - RAM_BASE) >> 1;
 
-    ram[idx] = CONV_DATA(data);
-    ram[idx + 1] = CONV_DATA(data >> 16);
+    _ram[idx] = CONV_DATA(data);
+    _ram[idx + 1] = CONV_DATA(data >> 16);
   }
   else
     write32Checked(addr, data);
@@ -613,75 +563,47 @@ uInt32 Thumbulator::readPeripheral(uInt32 addr)
   // The timers must include the cycles of the current instruction's fetch
   finishFetch();
 
-  uInt32 data = 0;
   switch(addr)
   {
-  #ifdef THUMB_CYCLE_COUNT
-    case 0xE01FC000: //MAMCR
-      doDbug(statusMsg, "read32(MAMCR{})={} *", addr, U32(mamcr));
-      data = U32(mamcr);
-      return data;
-  #endif
+    case MAMCR:
+      doDbug("read32(MAMCR{})={} *", addr, U32(_mamcr));
+      return U32(_mamcr);
 
-  #ifdef TIMER_0
-    case 0xE0004004:  // T0TCR - Timer 0 Control Register
-      data = T0TCR;
-      return data;
+    case T0TCR:
+      return _timer0.control;
 
-    case 0xE0004008:  // T0TC - Timer 0 Counter
-    #ifdef THUMB_CYCLE_COUNT
-      if(T0TCR & 1)
-        // timer is counting
-        data = T0TC + (tim0Total + (_totalCycles - tim0Start)) * _armCyclesFactor;
-      else
-        // timer is disabled
-        data = T0TC + tim0Total * _armCyclesFactor;
-    #else
-      data = T0TC;
-    #endif
-      return data;
-  #endif
-    case 0xE0008004:  // T1TCR - Timer 1 Control Register
-      data = T1TCR;
-      return data;
+    case T0TC:
+      return _timer0.read(_totalCycles, _armCyclesFactor);
 
-    case 0xE0008008:  // T1TC - Timer 1 Counter
-    #ifdef THUMB_CYCLE_COUNT
-      if(T1TCR & 1)
-        // timer is counting
-        data = T1TC + (tim1Total + (_totalCycles - tim1Start)) * _armCyclesFactor;
-      else
-        // timer is disabled
-        data = T1TC + tim1Total * _armCyclesFactor;
-    #else
-      data = T1TC;
-    #endif
-      return data;
+    case T1TCR:
+      return _timer1.control;
 
-    case 0xE000E010:
-      data = systick_ctrl;
-      systick_ctrl &= (~0x00010000);
-      return data;
+    case T1TC:
+      return _timer1.read(_totalCycles, _armCyclesFactor);
 
-    case 0xE000E014:
-      data = systick_reload;
-      return data;
+    case SYSTICK_CTRL:
+    {
+      const uInt32 data = _systickCtrl;
 
-    case 0xE000E018:
-      data = systick_count;
+      _systickCtrl &= ~0x00010000U;
       return data;
-  #ifdef THUMB_CYCLE_COUNT
-    case 0xE01FC100: // APBDIV
-      _countCycles = true; // enabe cycle counting
-      return 1; // random value
-  #endif
+    }
 
-    case 0xE000E01C:
+    case SYSTICK_LOAD:
+      return _systickReload;
+
+    case SYSTICK_VAL:
+      return _systickCount;
+
+    case APBDIV:
+      // Used by ARM code to enable the cycle counting
+      enableCycleCount(true);
+      return 1;  // random value
+
+    case SYSTICK_CAL:
     default:
-      data = systick_calibrate;
-      return data;
+      return _systickCalibrate;
   }
-  return fatalError("read32", addr, "abort");
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -692,109 +614,76 @@ void Thumbulator::writePeripheral(uInt32 addr, uInt32 data)
 
   switch(addr)
   {
-    case 0xE0000000:
-      doDiss(statusMsg, "uart: [{}]\n", static_cast<char>(data&0xFF));
-      break;
-#ifdef TIMER_0
-    case 0xE0004004:  // T0TCR - Timer 0 Control Register
-    #ifdef THUMB_CYCLE_COUNT
-      if((T0TCR ^ data) & 1)
-      {
-        // timer changed counter state
-        if(data & 1)
-          // timer switched to counting
-          tim0Start = _totalCycles;
-        else
-          // timer switched to disabled
-          tim0Total += _totalCycles - tim0Start;
-      }
-    #endif
-      T0TCR = data;
+    case UART:
+      doDiss("uart: [{}]\n", static_cast<char>(data & 0xFF));
       break;
 
-    case 0xE0004008:  // T0TC - Timer 0 Counter
-    #ifdef THUMB_CYCLE_COUNT
-      tim0Start = _totalCycles;
-      tim0Total = data / _armCyclesFactor;
-    #endif
-      T0TC = data;
-      break;
-#endif
-    case 0xE0008004:  // T1TCR - Timer 1 Control Register
-    #ifdef THUMB_CYCLE_COUNT
-      if((T1TCR ^ data) & 1)
-      {
-        // timer changed counter state
-        if(data & 1)
-          // timer switched to counting (one cycle later, measured on hardware)
-          tim1Start = _totalCycles + (_countCycles ? 1 : 0);
-        else
-          // timer switched to disabled
-          tim1Total += _totalCycles - tim1Start;
-      }
-    #endif
-      T1TCR = data;
+    case T0TCR:
+      _timer0.writeControl(data, _totalCycles);
       break;
 
-    case 0xE0008008:  // T1TC - Timer 1 Counter
-    #ifdef THUMB_CYCLE_COUNT
-      tim1Start = _totalCycles;
-      tim1Total = data / _armCyclesFactor;
-    #endif
-      T1TC = data;
+    case T0TC:
+      _timer0.write(data, _totalCycles);
       break;
 
-    case 0xE000E010:
+    case T1TCR:
+      // Starts one cycle later (measured on hardware)
+      _timer1.writeControl(data, _totalCycles, _countCycles ? 1 : 0);
+      break;
+
+    case T1TC:
+      _timer1.write(data, _totalCycles);
+      break;
+
+    case SYSTICK_CTRL:
     {
-      const uInt32 old = systick_ctrl;
-      systick_ctrl = data & 0x00010007;
-      if(((old & 1) == 0) && (systick_ctrl & 1))
-      {
-        // timer started, load count
-        systick_count = systick_reload;
-      }
+      const bool wasEnabled = _systickCtrl & 1;
+
+      _systickCtrl = data & 0x00010007;
+      // timer started, load count
+      if(!wasEnabled && (_systickCtrl & 1))
+        _systickCount = _systickReload;
       break;
     }
 
-    case 0xE000E014:
-      systick_reload = data & 0x00FFFFFF;
+    case SYSTICK_LOAD:
+      _systickReload = data & 0x00FFFFFF;
       break;
 
-    case 0xE000E018:
-      systick_count = data & 0x00FFFFFF;
+    case SYSTICK_VAL:
+      _systickCount = data & 0x00FFFFFF;
       break;
 
-    case 0xE000E01C:
-      systick_calibrate = data & 0x00FFFFFF;
+    case SYSTICK_CAL:
+      _systickCalibrate = data & 0x00FFFFFF;
       break;
 
-  #ifdef THUMB_CYCLE_COUNT
-    case 0xE01FC000: //MAMCR
-      doDbug(statusMsg, "write32(MAMCR,{:08x}) *\n", data);
+    case MAMCR:
+      doDbug("write32(MAMCR,{:08x}) *\n", data);
       if(!_lockMamcr)
-        mamcr = static_cast<MamModeType>(data & 0x3);
+        _mamcr = static_cast<MamModeType>(data & 0x3);
       break;
-  #endif
+
     default:
       break;
   }
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-FORCE_INLINE uInt32 Thumbulator::read_register(uInt32 reg)
+FORCE_INLINE uInt32 Thumbulator::readRegister(uInt32 reg)
 {
   reg &= 0xF;
-  const uInt32 data = reg_norm[reg];
-  doDbug(statusMsg, "read_register({})={:08x}\n", reg, data);
+  const uInt32 data = _regNorm[reg];
+  doDbug("readRegister({})={:08x}\n", reg, data);
   return data;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 template<bool COUNT>
-FORCE_INLINE void Thumbulator::write_register(uInt32 reg, uInt32 data)
+FORCE_INLINE void Thumbulator::writeRegister(uInt32 reg, uInt32 data)
 {
   reg &= 0xF;
-  doDbug(statusMsg, "write_register({},{:08x})\n", reg, data);
+  doDbug("writeRegister({},{:08x})\n", reg, data);
   if(reg == 15)
   {
     data &= ~1;
@@ -803,22 +692,22 @@ FORCE_INLINE void Thumbulator::write_register(uInt32 reg, uInt32 data)
     incNCycles<COUNT>(data - 2, AccessType::branch);
     incSCycles<COUNT>(data, AccessType::branch);
   }
-  reg_norm[reg] = data;
+  _regNorm[reg] = data;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt32 Thumbulator::reg(uInt32 n)
 {
-  return read_register(n);
+  return readRegister(n);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Thumbulator::setReg(uInt32 n, uInt32 value)
 {
   if(_countCycles)
-    write_register<true>(n, value);
+    writeRegister<true>(n, value);
   else
-    write_register<false>(n, value);
+    writeRegister<false>(n, value);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -827,8 +716,8 @@ FORCE_INLINE void Thumbulator::do_cvflag(uInt32 a, uInt32 b, uInt32 c)
   const uInt32 rc = a + b + c;
 
   // Carry out of bit 31, and signed overflow
-  cFlag = ((a & b) | ((a | b) & ~rc)) >> 31;
-  vFlag = ((a ^ rc) & (b ^ rc)) >> 31;
+  _cFlag = ((a & b) | ((a | b) & ~rc)) >> 31;
+  _vFlag = ((a ^ rc) & (b ^ rc)) >> 31;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -879,9 +768,9 @@ Thumbulator::Op Thumbulator::decodeInstructionWord(uint16_t inst, uInt32 pc) {
     rb += 2;
     // pc can be outside the ROM (the uncached execute() path decodes RAM-
     // resident code too); an out-of-range pc shares the one reserved slot
-    // at decodedParam[romSize / 2] with the matching clamp in execute()'s
+    // at _decodedParam[_romSize / 2] with the matching clamp in execute()'s
     // read, since only one uncached decode is ever in flight at a time
-    decodedParam[std::min(pc / 2, romSize / 2)] = rb + 4;
+    _decodedParam[std::min(pc / 2, _romSize / 2)] = rb + 4;
 
     switch(op)
     {
@@ -944,9 +833,9 @@ Thumbulator::Op Thumbulator::decodeInstructionWord(uint16_t inst, uInt32 pc) {
     rb += 2;
     // pc can be outside the ROM (the uncached execute() path decodes RAM-
     // resident code too); an out-of-range pc shares the one reserved slot
-    // at decodedParam[romSize / 2] with the matching clamp in execute()'s
+    // at _decodedParam[_romSize / 2] with the matching clamp in execute()'s
     // read, since only one uncached decode is ever in flight at a time
-    decodedParam[std::min(pc / 2, romSize / 2)] = rb + 4;
+    _decodedParam[std::min(pc / 2, _romSize / 2)] = rb + 4;
 
     return Op::b2;
   }
@@ -1142,32 +1031,29 @@ Thumbulator::Op Thumbulator::decodeInstructionWord(uint16_t inst, uInt32 pc) {
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 template<bool COUNT>
-FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
-                                         // google-readability-function-size,
-                                         // hicpp-function-size)
+FORCE_INLINE bool Thumbulator::execute()  // NOLINT(readability-function-size,
+                                          // google-readability-function-size,
+                                          // hicpp-function-size)
 {
   uInt32 sp{0}, inst{0}, ra{0}, rb{0}, rc{0}, rm{0}, rd{0}, rn{0}, rs{0};
 
-  uInt32 pc = read_register(15);
+  uInt32 pc = readRegister(15);
 
   const uInt32 instructionPtr = pc - 2;
   const uInt32 instructionPtr2 = instructionPtr >> 1;
   uInt32 decodedParamIdx = instructionPtr2;
   Op decodedOp{};
 
-#ifdef THUMB_CYCLE_COUNT
   // Due to the pipeline, an instruction at 'addr' fetches the one at addr + 4
   if constexpr(COUNT)
     startFetch(instructionPtr + 4);
-#endif
 
   if(!isInvalidROM(instructionPtr)) [[likely]]
   {
-    inst = CONV_RAMROM(rom[instructionPtr2]);
-    decodedOp = decodedRom[instructionPtr2];
-    doDbug(statusMsg, "fetch16({:08x})={:04x}\n", instructionPtr2, inst);
+    inst = CONV_RAMROM(_rom[instructionPtr2]);
+    decodedOp = _decodedRom[instructionPtr2];
+    doDbug("fetch16({:08x})={:04x}\n", instructionPtr2, inst);
 
-  #ifdef THUMB_CYCLE_COUNT
     if constexpr(COUNT)
     {
       // Other than all other branches, conditional ones always wait for the fetch
@@ -1175,47 +1061,64 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
         finishFetch();
       _fetchBX = (inst & 0xFF80) == 0x4700;
     }
-  #endif
   }
   else
   {
     inst = fetch16(instructionPtr);
-    if(instructionPtr < romSize)
-      decodedOp = decodedRom[instructionPtr2];
+    if(instructionPtr < _romSize)
+      decodedOp = _decodedRom[instructionPtr2];
     else
     {
       // Code in RAM is decoded each time, and uses the one reserved slot which
       // decodeInstructionWord() clamps its uncached writes to
       decodedOp = decodeInstructionWord(U16(inst), instructionPtr);
-      decodedParamIdx = romSize / 2;
+      decodedParamIdx = _romSize / 2;
     }
   }
 
   pc += 2;
-  reg_norm[15] = pc;
-  doDiss(statusMsg, "{:08x}: {:04x} ", (pc-5), inst);
+  _regNorm[15] = pc;
+  doDiss("{:08x}: {:04x} ", (pc-5), inst);
 
   ++_stats.instructions;
 
-#ifdef COUNT_OPS
-  ++opCount[std::to_underlying(decodedOp)];
-#endif
-  switch (decodedOp) {
+  if constexpr(COUNT_OPS)
+    ++_opCount[std::to_underlying(decodedOp)];
+
+  // Conditional branches, their target was calculated when decoding them
+  const auto branchIf = [&](bool condition)
+  {
+    thumbStat(_stats.branches);
+    if(condition)
+      writeRegister<COUNT>(15, _decodedParam[decodedParamIdx]);
+  };
+  // Signed comparison
+  const auto isLess = [this] { return ((_znFlags >> 31) != 0) != (_vFlag != 0); };
+
+  // Only the first access of a block transfer is non-sequential
+  auto incBlockCycles = [this, first = true](uInt32 addr) mutable
+  {
+    if(first)
+      incNCycles<COUNT>(addr);
+    else
+      incSCycles<COUNT>(addr);
+    first = false;
+  };
+
+  switch(decodedOp)
+  {
     //ADC
     case Op::adc: {
       rd = (inst >> 0) & 0x07;
       rm = (inst >> 3) & 0x07;
-      doDiss(statusMsg, "adc r{},r{}\n", rd, rm);
-      ra = read_register(rd);
-      rb = read_register(rm);
-      rc = ra + rb;
-      if(cFlag)
-        ++rc;
-      write_register<COUNT>(rd, rc);
-      znFlags = rc;
-      if(cFlag) do_cvflag(ra, rb, 1);
-      else      do_cvflag(ra, rb, 0);
-      return 0;
+      doDiss("adc r{},r{}\n", rd, rm);
+      ra = readRegister(rd);
+      rb = readRegister(rm);
+      rc = _cFlag ? 1 : 0;
+      writeRegister<COUNT>(rd, ra + rb + rc);
+      _znFlags = ra + rb + rc;
+      do_cvflag(ra, rb, rc);
+      return false;
     }
 
     //ADD(1) small immediate two registers
@@ -1223,35 +1126,29 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rd = (inst >> 0) & 0x7;
       rn = (inst >> 3) & 0x7;
       rb = (inst >> 6) & 0x7;
-      if(rb)
-      {
-        doDiss(statusMsg, "adds r{},r{},#0x{:02x}\n", rd, rn, rb);
-        ra = read_register(rn);
-        rc = ra + rb;
-        //fprintf(stderr,"0x%08X = 0x%08X + 0x%08X\n",rc,ra,rb);
-        write_register<COUNT>(rd, rc);
-        znFlags = rc;
-        do_cvflag(ra, rb, 0);
-        return 0;
-      }
-      else
-      {
-        //this is a mov
-      }
-      break;
+      // Only after an invalid fetch, otherwise this is decoded as MOV(2)
+      if(rb == 0)
+        break;
+      doDiss("adds r{},r{},#0x{:02x}\n", rd, rn, rb);
+      ra = readRegister(rn);
+      rc = ra + rb;
+      writeRegister<COUNT>(rd, rc);
+      _znFlags = rc;
+      do_cvflag(ra, rb, 0);
+      return false;
     }
 
     //ADD(2) big immediate one register
     case Op::add2: {
       rb = (inst >> 0) & 0xFF;
       rd = (inst >> 8) & 0x7;
-      doDiss(statusMsg, "adds r{},#0x{:02x}\n", rd, rb);
-      ra = read_register(rd);
+      doDiss("adds r{},#0x{:02x}\n", rd, rb);
+      ra = readRegister(rd);
       rc = ra + rb;
-      write_register<COUNT>(rd, rc);
-      znFlags = rc;
+      writeRegister<COUNT>(rd, rc);
+      _znFlags = rc;
       do_cvflag(ra, rb, 0);
-      return 0;
+      return false;
     }
 
     //ADD(3) three registers
@@ -1259,40 +1156,34 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rd = (inst >> 0) & 0x7;
       rn = (inst >> 3) & 0x7;
       rm = (inst >> 6) & 0x7;
-      doDiss(statusMsg, "adds r{},r{},r{}\n", rd, rn, rm);
-      ra = read_register(rn);
-      rb = read_register(rm);
+      doDiss("adds r{},r{},r{}\n", rd, rn, rm);
+      ra = readRegister(rn);
+      rb = readRegister(rm);
       rc = ra + rb;
-      write_register<COUNT>(rd, rc);
-      znFlags = rc;
+      writeRegister<COUNT>(rd, rc);
+      _znFlags = rc;
       do_cvflag(ra, rb, 0);
-      return 0;
+      return false;
     }
 
     //ADD(4) two registers one or both high no flags
     case Op::add4: {
-      if((inst >> 6) & 3)
-      {
-        //UNPREDICTABLE
-      }
       rd  = (inst >> 0) & 0x7;
       rd |= (inst >> 4) & 0x8;
       rm  = (inst >> 3) & 0xF;
-      doDiss(statusMsg, "add r{},r{}\n", rd, rm);
-      ra = read_register(rd);
-      rb = read_register(rm);
+      doDiss("add r{},r{}\n", rd, rm);
+      ra = readRegister(rd);
+      rb = readRegister(rm);
       rc = ra + rb;
       if(rd == 15)
       {
         if((rc & 1) == 0)
           fatalError("add pc", pc, rc, " produced an arm address");
 
-        //rc &= ~1; //write_register may f this as well
         rc += 2;  //The program counter is special
       }
-      //fprintf(stderr,"0x%08X = 0x%08X + 0x%08X\n",rc,ra,rb);
-      write_register<COUNT>(rd, rc);
-      return 0;
+      writeRegister<COUNT>(rd, rc);
+      return false;
     }
 
     //ADD(5) rd = pc plus immediate
@@ -1300,11 +1191,11 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rb = (inst >> 0) & 0xFF;
       rd = (inst >> 8) & 0x7;
       rb <<= 2;
-      doDiss(statusMsg, "add r{},PC,#0x{:02x}\n", rd, rb);
-      ra = read_register(15);
+      doDiss("add r{},PC,#0x{:02x}\n", rd, rb);
+      ra = readRegister(15);
       rc = (ra & (~3U)) + rb;
-      write_register<COUNT>(rd, rc);
-      return 0;
+      writeRegister<COUNT>(rd, rc);
+      return false;
     }
 
     //ADD(6) rd = sp plus immediate
@@ -1312,35 +1203,35 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rb = (inst >> 0) & 0xFF;
       rd = (inst >> 8) & 0x7;
       rb <<= 2;
-      doDiss(statusMsg, "add r{},SP,#0x{:02x}\n", rd, rb);
-      ra = read_register(13);
+      doDiss("add r{},SP,#0x{:02x}\n", rd, rb);
+      ra = readRegister(13);
       rc = ra + rb;
-      write_register<COUNT>(rd, rc);
-      return 0;
+      writeRegister<COUNT>(rd, rc);
+      return false;
     }
 
     //ADD(7) sp plus immediate
     case Op::add7: {
       rb = (inst >> 0) & 0x7F;
       rb <<= 2;
-      doDiss(statusMsg, "add SP,#0x{:02x}\n", rb);
-      ra = read_register(13);
+      doDiss("add SP,#0x{:02x}\n", rb);
+      ra = readRegister(13);
       rc = ra + rb;
-      write_register<COUNT>(13, rc);
-      return 0;
+      writeRegister<COUNT>(13, rc);
+      return false;
     }
 
     //AND
     case Op::and_: {
       rd = (inst >> 0) & 0x7;
       rm = (inst >> 3) & 0x7;
-      doDiss(statusMsg, "ands r{},r{}\n", rd, rm);
-      ra = read_register(rd);
-      rb = read_register(rm);
+      doDiss("ands r{},r{}\n", rd, rm);
+      ra = readRegister(rd);
+      rb = readRegister(rm);
       rc = ra & rb;
-      write_register<COUNT>(rd, rc);
-      znFlags = rc;
-      return 0;
+      writeRegister<COUNT>(rd, rc);
+      _znFlags = rc;
+      return false;
     }
 
     //ASR(1) two register immediate
@@ -1348,280 +1239,186 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rd = (inst >> 0) & 0x07;
       rm = (inst >> 3) & 0x07;
       rb = (inst >> 6) & 0x1F;
-      doDiss(statusMsg, "asrs r{},r{},#0x{:02x}\n", rd, rm, rb);
-      rc = read_register(rm);
-      if(rb == 0)
-      {
-        if(rc & 0x80000000)
-        {
-          cFlag = 1;
-          rc = ~0U;
-        }
-        else
-        {
-          cFlag = 0;
-          rc = 0;
-        }
-      }
-      else
-      {
-        cFlag = rc & (1 << (rb-1));
-        ra = rc & 0x80000000;
-        rc >>= rb;
-        if(ra) //asr, sign is shifted in
-          rc |= (~0U) << (32-rb);
-      }
-      write_register<COUNT>(rd, rc);
-      znFlags = rc;
-      return 0;
+      doDiss("asrs r{},r{},#0x{:02x}\n", rd, rm, rb);
+      rc = readRegister(rm);
+      // A shift by 0 means 32, which gives the same as 31 (except for C)
+      _cFlag = (rc >> (rb ? rb - 1 : 31)) & 1;
+      rc = U32(I32(rc) >> (rb ? rb : 31));
+      writeRegister<COUNT>(rd, rc);
+      _znFlags = rc;
+      return false;
     }
 
     //ASR(2) two register
     case Op::asr2: {
       rd = (inst >> 0) & 0x07;
       rs = (inst >> 3) & 0x07;
-      doDiss(statusMsg, "asrs r{},r{}\n", rd, rs);
-      rc = read_register(rd);
-      rb = read_register(rs);
-      rb &= 0xFF;
-      if(rb == 0)
+      doDiss("asrs r{},r{}\n", rd, rs);
+      rc = readRegister(rd);
+      rb = readRegister(rs) & 0xFF;
+      if(rb != 0)
       {
+        _cFlag = (rc >> std::min(rb - 1, 31U)) & 1;
+        rc = U32(I32(rc) >> std::min(rb, 31U));
       }
-      else if(rb < 32)
-      {
-        cFlag = rc & (1 << (rb-1));
-        ra = rc & 0x80000000;
-        rc >>= rb;
-        if(ra) //asr, sign is shifted in
-        {
-          rc |= (~0U) << (32-rb);
-        }
-      }
-      else
-      {
-        if(rc & 0x80000000)
-        {
-          cFlag = 1;
-          rc = (~0U);
-        }
-        else
-        {
-          cFlag = 0;
-          rc = 0;
-        }
-      }
-      write_register<COUNT>(rd, rc);
-      znFlags = rc;
+      writeRegister<COUNT>(rd, rc);
+      _znFlags = rc;
       incICycles<COUNT>();
-      return 0;
+      return false;
     }
 
     //B(1) conditional branch variants:
     // (beq, bne, bcs, bcc, bmi, bpl, bvs, bvc, bhi, bls, bge, blt, bgt, ble)
-    case Op::beq: {
-      thumbStat(_stats.branches);
-      if(!znFlags)
-        write_register<COUNT>(15, decodedParam[decodedParamIdx]);
-      return 0;
-    }
+    case Op::beq:
+      branchIf(!_znFlags);
+      return false;
 
-    case Op::bne: {
-      thumbStat(_stats.branches);
-      if(znFlags)
-        write_register<COUNT>(15, decodedParam[decodedParamIdx]);
-      return 0;
-    }
+    case Op::bne:
+      branchIf(_znFlags);
+      return false;
 
-    case Op::bcs: {
-      thumbStat(_stats.branches);
-      if(cFlag)
-        write_register<COUNT>(15, decodedParam[decodedParamIdx]);
-      return 0;
-    }
+    case Op::bcs:
+      branchIf(_cFlag);
+      return false;
 
-    case Op::bcc: {
-      thumbStat(_stats.branches);
-      if(!cFlag)
-        write_register<COUNT>(15, decodedParam[decodedParamIdx]);
-      return 0;
-    }
+    case Op::bcc:
+      branchIf(!_cFlag);
+      return false;
 
-    case Op::bmi: {
-      thumbStat(_stats.branches);
-      if(znFlags & 0x80000000)
-        write_register<COUNT>(15, decodedParam[decodedParamIdx]);
-      return 0;
-    }
+    case Op::bmi:
+      branchIf(_znFlags & 0x80000000);
+      return false;
 
-    case Op::bpl: {
-      thumbStat(_stats.branches);
-      if(!(znFlags & 0x80000000))
-        write_register<COUNT>(15, decodedParam[decodedParamIdx]);
-      return 0;
-    }
+    case Op::bpl:
+      branchIf(!(_znFlags & 0x80000000));
+      return false;
 
-    case Op::bvs: {
-      thumbStat(_stats.branches);
-      if(vFlag)
-        write_register<COUNT>(15, decodedParam[decodedParamIdx]);
-      return 0;
-    }
+    case Op::bvs:
+      branchIf(_vFlag);
+      return false;
 
-    case Op::bvc: {
-      thumbStat(_stats.branches);
-      if(!vFlag)
-        write_register<COUNT>(15, decodedParam[decodedParamIdx]);
-      return 0;
-    }
+    case Op::bvc:
+      branchIf(!_vFlag);
+      return false;
 
-    case Op::bhi: {
-      thumbStat(_stats.branches);
-      if(cFlag && znFlags)
-        write_register<COUNT>(15, decodedParam[decodedParamIdx]);
-      return 0;
-    }
+    case Op::bhi:
+      branchIf(_cFlag && _znFlags);
+      return false;
 
-    case Op::bls: {
-      thumbStat(_stats.branches);
-      if(!znFlags || !cFlag)
-        write_register<COUNT>(15, decodedParam[decodedParamIdx]);
-      return 0;
-    }
+    case Op::bls:
+      branchIf(!_cFlag || !_znFlags);
+      return false;
 
-    case Op::bge: {
-      thumbStat(_stats.branches);
-      if(((znFlags & 0x80000000) && vFlag) ||
-         ((!(znFlags & 0x80000000)) && !vFlag))
-        write_register<COUNT>(15, decodedParam[decodedParamIdx]);
-      return 0;
-    }
+    case Op::bge:
+      branchIf(!isLess());
+      return false;
 
-    case Op::blt: {
-      thumbStat(_stats.branches);
-      if((!(znFlags & 0x80000000) && vFlag) ||
-         ( (znFlags & 0x80000000) && !vFlag))
-        write_register<COUNT>(15, decodedParam[decodedParamIdx]);
-      return 0;
-    }
+    case Op::blt:
+      branchIf(isLess());
+      return false;
 
-    case Op::bgt: {
-      thumbStat(_stats.branches);
-      if(znFlags &&
-         (((znFlags & 0x80000000) && vFlag) ||
-          ((!(znFlags & 0x80000000)) && !vFlag)))
-        write_register<COUNT>(15, decodedParam[decodedParamIdx]);
-      return 0;
-    }
+    case Op::bgt:
+      branchIf(_znFlags && !isLess());
+      return false;
 
-    case Op::ble: {
-      thumbStat(_stats.branches);
-      if(!znFlags ||
-         (!(znFlags & 0x80000000) && vFlag) ||
-         ( (znFlags & 0x80000000) && !vFlag))
-        write_register<COUNT>(15, decodedParam[decodedParamIdx]);
-      return 0;
-    }
+    case Op::ble:
+      branchIf(!_znFlags || isLess());
+      return false;
 
     //B(2) unconditional branch
-    case Op::b2: {
-      thumbStat(_stats.branches);
-      write_register<COUNT>(15, decodedParam[decodedParamIdx]);
-      return 0;
-    }
+    case Op::b2:
+      branchIf(true);
+      return false;
 
     //BIC
     case Op::bic: {
       rd = (inst >> 0) & 0x7;
       rm = (inst >> 3) & 0x7;
-      doDiss(statusMsg, "bics r{},r{}\n", rd, rm);
-      ra = read_register(rd);
-      rb = read_register(rm);
+      doDiss("bics r{},r{}\n", rd, rm);
+      ra = readRegister(rd);
+      rb = readRegister(rm);
       rc = ra & (~rb);
-      write_register<COUNT>(rd, rc);
-      znFlags = rc;
-      return 0;
+      writeRegister<COUNT>(rd, rc);
+      _znFlags = rc;
+      return false;
     }
 
     //BKPT
     case Op::bkpt: {
       rb = (inst >> 0) & 0xFF;
-      statusMsg << "bkpt 0x" << Base::HEX2 << rb << '\n';
-      return 1;
+      _statusMsg << "bkpt 0x" << Base::HEX2 << rb << '\n';
+      return true;
     }
 
     //BL/BLX(1) variants
     // (bl, blx_thumb, blx_arm)
     case Op::bl: {
       // branch to label
-      doDiss(statusMsg, "\n");
-      rb = inst & ((1U << 11U) - 1U);
-      if(rb & 1U << 10U) rb |= (~((1U << 11U) - 1U)); //sign extend
+      doDiss("\n");
+      rb = inst & 0x7FF;
+      if(rb & 0x400) rb |= ~0x7FFU; //sign extend
       rb <<= 12;
       rb += pc;
-      write_register<COUNT>(14, rb);
-      return 0;
+      writeRegister<COUNT>(14, rb);
+      return false;
     }
 
     case Op::blx_thumb: {
       // branch to label, switch to thumb
-      rb = read_register(14);
-      rb += (inst & ((1U << 11U) - 1U)) << 1U;
+      rb = readRegister(14);
+      rb += (inst & 0x7FF) << 1;
       rb += 2;
-      doDiss(statusMsg, "bl 0x{:08x}\n", (rb-3));
-      write_register<COUNT>(14, (pc-2) | 1);
-      write_register<COUNT>(15, rb);
-      return 0;
+      doDiss("bl 0x{:08x}\n", (rb-3));
+      writeRegister<COUNT>(14, (pc-2) | 1);
+      writeRegister<COUNT>(15, rb);
+      return false;
     }
 
     case Op::blx_arm: {
       // branch to label, switch to arm
-      //fprintf(stderr,"cannot branch to arm 0x%08X 0x%04X\n",pc,inst);
       // fxq: this should exit the code without having to detect it
       // TJ: seems to be not used
-      rb = read_register(14);
-      rb += (inst & ((1U << 11U) - 1U)) << 1U;
+      rb = readRegister(14);
+      rb += (inst & 0x7FF) << 1;
       rb &= 0xFFFFFFFC;
       rb += 2;
-      doDiss(statusMsg, "bl 0x{:08x}\n", (rb-3));
-      write_register<COUNT>(14, (pc-2) | 1);
-      write_register<COUNT>(15, rb);
-      return 0;
+      doDiss("bl 0x{:08x}\n", (rb-3));
+      writeRegister<COUNT>(14, (pc-2) | 1);
+      writeRegister<COUNT>(15, rb);
+      return false;
     }
 
     //BLX(2)
     case Op::blx2: {
       rm = (inst >> 3) & 0xF;
-      doDiss(statusMsg, "blx r{}\n", rm);
-      rc = read_register(rm);
-      //fprintf(stderr,"blx r%u 0x%X 0x%X\n",rm,rc,pc);
+      doDiss("blx r{}\n", rm);
+      rc = readRegister(rm);
       rc += 2;
       if(rc & 1)
       {
-        write_register<COUNT>(14, (pc-2) | 1);
-        write_register<COUNT>(15, rc);
-        return 0;
+        writeRegister<COUNT>(14, (pc-2) | 1);
+        writeRegister<COUNT>(15, rc);
+        return false;
       }
       else
       {
-        //fprintf(stderr,"cannot branch to arm 0x%08X 0x%04X\n",pc,inst);
         // fxq: this could serve as exit code
-        return 1;
+        return true;
       }
     }
 
     //BX
     case Op::bx: {
       rm = (inst >> 3) & 0xF;
-      doDiss(statusMsg, "bx r{}\n", rm);
-      rc = read_register(rm);
+      doDiss("bx r{}\n", rm);
+      rc = readRegister(rm);
       rc += 2;
-      //fprintf(stderr,"bx r%u 0x%X 0x%X\n",rm,rc,pc);
       if(rc & 1)
       {
         // branch to odd address denotes 16 bit ARM code
         rc &= ~1;
-        write_register<COUNT>(15, rc);
-        return 0;
+        writeRegister<COUNT>(15, rc);
+        return false;
       }
       else
       {
@@ -1629,14 +1426,14 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
         // cannot execute.  Hand it off to the bus delegate (the owning
         // cartridge), which emulates its own driver routines; it returns true
         // if it did so (execution resumes after the call) or false to stop.
-        if(myBus && myBus->armBranch(pc, *this))
+        if(_bus && _bus->armBranch(pc, *this))
         {
-          rc = read_register(14); // lr
+          rc = readRegister(14); // lr
           rc += 2;
-          write_register<COUNT>(15, rc);
-          return 0;
+          writeRegister<COUNT>(15, rc);
+          return false;
         }
-        return 1;
+        return true;
       }
     }
 
@@ -1644,68 +1441,58 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
     case Op::cmn: {
       rn = (inst >> 0) & 0x7;
       rm = (inst >> 3) & 0x7;
-      doDiss(statusMsg, "cmns r{},r{}\n", rn, rm);
-      ra = read_register(rn);
-      rb = read_register(rm);
+      doDiss("cmns r{},r{}\n", rn, rm);
+      ra = readRegister(rn);
+      rb = readRegister(rm);
       rc = ra + rb;
-      znFlags = rc;
+      _znFlags = rc;
       do_cvflag(ra, rb, 0);
-      return 0;
+      return false;
     }
 
     //CMP(1) compare immediate
     case Op::cmp1: {
       rb = (inst >> 0) & 0xFF;
       rn = (inst >> 8) & 0x07;
-      doDiss(statusMsg, "cmp r{},#0x{:02x}\n", rn, rb);
-      ra = read_register(rn);
+      doDiss("cmp r{},#0x{:02x}\n", rn, rb);
+      ra = readRegister(rn);
       rc = ra - rb;
-      //fprintf(stderr,"0x%08X 0x%08X\n",ra,rb);
-      znFlags = rc;
+      _znFlags = rc;
       do_cvflag(ra, ~rb, 1);
-      return 0;
+      return false;
     }
 
     //CMP(2) compare register
     case Op::cmp2: {
       rn = (inst >> 0) & 0x7;
       rm = (inst >> 3) & 0x7;
-      doDiss(statusMsg, "cmps r{},r{}\n", rn, rm);
-      ra = read_register(rn);
-      rb = read_register(rm);
+      doDiss("cmps r{},r{}\n", rn, rm);
+      ra = readRegister(rn);
+      rb = readRegister(rm);
       rc = ra - rb;
-      //fprintf(stderr,"0x%08X 0x%08X\n",ra,rb);
-      znFlags = rc;
+      _znFlags = rc;
       do_cvflag(ra, ~rb, 1);
-      return 0;
+      return false;
     }
 
     //CMP(3) compare high register
     case Op::cmp3: {
-      if(((inst >> 6) & 3) == 0x0)
-      {
-        //UNPREDICTABLE
-      }
       rn = (inst >> 0) & 0x7;
       rn |= (inst >> 4) & 0x8;
-      if(rn == 0xF)
-      {
-        //UNPREDICTABLE
-      }
       rm = (inst >> 3) & 0xF;
-      doDiss(statusMsg, "cmps r{},r{}\n", rn, rm);
-      ra = read_register(rn);
-      rb = read_register(rm);
+      doDiss("cmps r{},r{}\n", rn, rm);
+      ra = readRegister(rn);
+      rb = readRegister(rm);
       rc = ra - rb;
-      znFlags = rc;
+      _znFlags = rc;
       do_cvflag(ra, ~rb, 1);
-      return 0;
+      return false;
     }
 
     //CPS
     case Op::cps: {
-      doDiss(statusMsg, "cps TODO\n");
-      return 1;
+      doDiss("cps TODO\n");
+      return true;
     }
 
     //CPY copy high register
@@ -1714,66 +1501,42 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       //going to let mov handle high registers
       rd = (inst >> 0) & 0x7;
       rm = (inst >> 3) & 0x7;
-      doDiss(statusMsg, "cpy r{},r{}\n", rd, rm);
-      rc = read_register(rm);
-      write_register<COUNT>(rd, rc);
-      return 0;
+      doDiss("cpy r{},r{}\n", rd, rm);
+      rc = readRegister(rm);
+      writeRegister<COUNT>(rd, rc);
+      return false;
     }
 
     //EOR
     case Op::eor: {
       rd = (inst >> 0) & 0x7;
       rm = (inst >> 3) & 0x7;
-      doDiss(statusMsg, "eors r{},r{}\n", rd, rm);
-      ra = read_register(rd);
-      rb = read_register(rm);
+      doDiss("eors r{},r{}\n", rd, rm);
+      ra = readRegister(rd);
+      rb = readRegister(rm);
       rc = ra ^ rb;
-      write_register<COUNT>(rd, rc);
-      znFlags = rc;
-      return 0;
+      writeRegister<COUNT>(rd, rc);
+      _znFlags = rc;
+      return false;
     }
 
     //LDMIA
     case Op::ldmia: {
       rn = (inst >> 8) & 0x7;
-    #ifdef THUMB_DISS
-      statusMsg << "ldmia r" << std::dec << rn << "!,{";
-      for(ra=0,rb=0x01,rc=0;rb;rb=(rb<<1)&0xFF,++ra)
+      doDiss("ldmia r{}!,", rn);
+      doDissRegs(inst & 0xFF);
+      sp = readRegister(rn);
+      for(uInt32 regs = inst & 0xFF; regs; regs &= regs - 1)
       {
-        if(inst&rb)
-        {
-          if(rc) statusMsg << ",";
-          statusMsg << "r" << std::dec << ra;
-          rc++;
-        }
-      }
-      statusMsg << "}\n";
-    #endif
-      bool first = true;
-
-      sp = read_register(rn);
-      for(ra = 0, rb = 0x01; rb; rb = (rb << 1) & 0xFF, ++ra)
-      {
-        if(inst & rb)
-        {
-          write_register<COUNT>(ra, read32(sp));
-          if(first)
-          {
-            incNCycles<COUNT>(sp, AccessType::data);
-            first = false;
-          }
-          else
-          {
-            incSCycles<COUNT>(sp, AccessType::data);
-          }
-          sp += 4;
-        }
+        writeRegister<COUNT>(std::countr_zero(regs), read32(sp));
+        incBlockCycles(sp);
+        sp += 4;
       }
       incICycles<COUNT>(); // Note: destination PC not possible, see pop instead
       //there is a write back exception.
-      if((inst & (1 << rn)) == 0)
-        write_register<COUNT>(rn, sp);
-      return 0;
+      if((inst & (1U << rn)) == 0)
+        writeRegister<COUNT>(rn, sp);
+      return false;
     }
 
     //LDR(1) two register immediate
@@ -1782,12 +1545,12 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rn = (inst >> 3) & 0x07;
       rb = (inst >> 6) & 0x1F;
       rb <<= 2;
-      doDiss(statusMsg, "ldr r{},[r{},#0x{:02x}]\n", rd, rn, rb);
-      rb = read_register(rn) + rb;
+      doDiss("ldr r{},[r{},#0x{:02x}]\n", rd, rn, rb);
+      rb = readRegister(rn) + rb;
       rc = read32(rb);
-      write_register<COUNT>(rd, rc);
+      writeRegister<COUNT>(rd, rc);
       incLdrCycles(rb);
-      return 0;
+      return false;
     }
 
     //LDR(2) three register
@@ -1795,12 +1558,12 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rd = (inst >> 0) & 0x7;
       rn = (inst >> 3) & 0x7;
       rm = (inst >> 6) & 0x7;
-      doDiss(statusMsg, "ldr r{},[r{},r]\n", rd, rn);
-      rb = read_register(rn) + read_register(rm);
+      doDiss("ldr r{},[r{},r]\n", rd, rn);
+      rb = readRegister(rn) + readRegister(rm);
       rc = read32(rb);
-      write_register<COUNT>(rd, rc);
+      writeRegister<COUNT>(rd, rc);
       incLdrCycles(rb);
-      return 0;
+      return false;
     }
 
     //LDR(3)
@@ -1808,15 +1571,15 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rb = (inst >> 0) & 0xFF;
       rd = (inst >> 8) & 0x07;
       rb <<= 2;
-      doDiss(statusMsg, "ldr r{},[PC+#0x{:02x}] ", rd, rb);
-      ra = read_register(15);
+      doDiss("ldr r{},[PC+#0x{:02x}] ", rd, rb);
+      ra = readRegister(15);
       ra &= ~3;
       rb += ra;
-      doDiss(statusMsg, ";@ 0x{:02x}\n", rb);
+      doDiss(";@ 0x{:02x}\n", rb);
       rc = read32(rb);
-      write_register<COUNT>(rd, rc);
+      writeRegister<COUNT>(rd, rc);
       incLdrCycles(rb);
-      return 0;
+      return false;
     }
 
     //LDR(4)
@@ -1824,14 +1587,14 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rb = (inst >> 0) & 0xFF;
       rd = (inst >> 8) & 0x07;
       rb <<= 2;
-      doDiss(statusMsg, "ldr r{},[SP+#0x{:02x}]\n", rd, rb);
-      ra = read_register(13);
+      doDiss("ldr r{},[SP+#0x{:02x}]\n", rd, rb);
+      ra = readRegister(13);
       //ra&=~3;
       rb += ra;
       rc = read32(rb);
-      write_register<COUNT>(rd, rc);
+      writeRegister<COUNT>(rd, rc);
       incLdrCycles(rb);
-      return 0;
+      return false;
     }
 
     //LDRB(1)
@@ -1839,8 +1602,8 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rd = (inst >> 0) & 0x07;
       rn = (inst >> 3) & 0x07;
       rb = (inst >> 6) & 0x1F;
-      doDiss(statusMsg, "ldrb r{},[r{},#0x{:02x}]\n", rd, rn, rb);
-      rb = read_register(rn) + rb;
+      doDiss("ldrb r{},[r{},#0x{:02x}]\n", rd, rn, rb);
+      rb = readRegister(rn) + rb;
       rc = read16(rb & (~1U));
       if(rb & 1)
       {
@@ -1849,9 +1612,9 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       else
       {
       }
-      write_register<COUNT>(rd, rc & 0xFF);
+      writeRegister<COUNT>(rd, rc & 0xFF);
       incLdrbCycles(rb);
-      return 0;
+      return false;
     }
 
     //LDRB(2)
@@ -1859,16 +1622,16 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rd = (inst >> 0) & 0x7;
       rn = (inst >> 3) & 0x7;
       rm = (inst >> 6) & 0x7;
-      doDiss(statusMsg, "ldrb r{},[r{},r{}]\n", rd, rn, rm);
-      rb = read_register(rn) + read_register(rm);
+      doDiss("ldrb r{},[r{},r{}]\n", rd, rn, rm);
+      rb = readRegister(rn) + readRegister(rm);
       rc = read16(rb & (~1U));
       if(rb & 1)
       {
         rc >>= 8;
       }
-      write_register<COUNT>(rd, rc & 0xFF);
+      writeRegister<COUNT>(rd, rc & 0xFF);
       incLdrbCycles(rb);
-      return 0;
+      return false;
     }
 
     //LDRH(1)
@@ -1877,12 +1640,12 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rn = (inst >> 3) & 0x07;
       rb = (inst >> 6) & 0x1F;
       rb <<= 1;
-      doDiss(statusMsg, "ldrh r{},[r{},#0x{:02x}]\n", rd, rn, rb);
-      rb = read_register(rn) + rb;
+      doDiss("ldrh r{},[r{},#0x{:02x}]\n", rd, rn, rb);
+      rb = readRegister(rn) + rb;
       rc = read16(rb);
-      write_register<COUNT>(rd, rc & 0xFFFF);
+      writeRegister<COUNT>(rd, rc & 0xFFFF);
       incLdrCycles(rb);
-      return 0;
+      return false;
     }
 
     //LDRH(2)
@@ -1890,12 +1653,12 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rd = (inst >> 0) & 0x7;
       rn = (inst >> 3) & 0x7;
       rm = (inst >> 6) & 0x7;
-      doDiss(statusMsg, "ldrh r{},[r{},r{}]\n", rd, rn, rm);
-      rb = read_register(rn) + read_register(rm);
+      doDiss("ldrh r{},[r{},r{}]\n", rd, rn, rm);
+      rb = readRegister(rn) + readRegister(rm);
       rc = read16(rb);
-      write_register<COUNT>(rd, rc & 0xFFFF);
+      writeRegister<COUNT>(rd, rc & 0xFFFF);
       incLdrCycles(rb);
-      return 0;
+      return false;
     }
 
     //LDRSB
@@ -1903,19 +1666,17 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rd = (inst >> 0) & 0x7;
       rn = (inst >> 3) & 0x7;
       rm = (inst >> 6) & 0x7;
-      doDiss(statusMsg, "ldrsb r{},[r{},r{}]\n", rd, rn, rm);
-      rb = read_register(rn) + read_register(rm);
+      doDiss("ldrsb r{},[r{},r{}]\n", rd, rn, rm);
+      rb = readRegister(rn) + readRegister(rm);
       rc = read16(rb & (~1U));
       if(rb & 1)
       {
         rc >>= 8;
       }
-      rc &= 0xFF;
-      if(rc & 0x80)
-        rc |= ((~0U) << 8);
-      write_register<COUNT>(rd, rc);
+      rc = U32(I8(rc));
+      writeRegister<COUNT>(rd, rc);
       incLdrbCycles(rb);
-      return 0;
+      return false;
     }
 
     //LDRSH
@@ -1923,15 +1684,13 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rd = (inst >> 0) & 0x7;
       rn = (inst >> 3) & 0x7;
       rm = (inst >> 6) & 0x7;
-      doDiss(statusMsg, "ldrsh r{},[r{},r{}]\n", rd, rn, rm);
-      rb = read_register(rn) + read_register(rm);
+      doDiss("ldrsh r{},[r{},r{}]\n", rd, rn, rm);
+      rb = readRegister(rn) + readRegister(rm);
       rc = read16(rb);
-      rc &= 0xFFFF;
-      if(rc & 0x8000)
-        rc |= ((~0U) << 16);
-      write_register<COUNT>(rd, rc);
+      rc = U32(I16(rc));
+      writeRegister<COUNT>(rd, rc);
       incLdrCycles(rb);
-      return 0;
+      return false;
     }
 
     //LSL(1)
@@ -1939,55 +1698,40 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rd = (inst >> 0) & 0x07;
       rm = (inst >> 3) & 0x07;
       rb = (inst >> 6) & 0x1F;
-      doDiss(statusMsg, "lsls r{},r{},#0x{:02x}\n", rd, rm, rb);
-      rc = read_register(rm);
-      if(rb == 0)
+      doDiss("lsls r{},r{},#0x{:02x}\n", rd, rm, rb);
+      rc = readRegister(rm);
+      // A shift by 0 does not change C
+      if(rb != 0)
       {
-        //if immed_5 == 0
-        //C unaffected
-        //result not shifted
-      }
-      else
-      {
-        //else immed_5 > 0
-        cFlag = rc & (1 << (32-rb));
+        _cFlag = rc & (1U << (32-rb));
         rc <<= rb;
       }
-      write_register<COUNT>(rd, rc);
-      znFlags = rc;
-      return 0;
+      writeRegister<COUNT>(rd, rc);
+      _znFlags = rc;
+      return false;
     }
 
     //LSL(2) two register
     case Op::lsl2: {
       rd = (inst >> 0) & 0x07;
       rs = (inst >> 3) & 0x07;
-      doDiss(statusMsg, "lsls r{},r{}\n", rd, rs);
-      rc = read_register(rd);
-      rb = read_register(rs);
-      rb &= 0xFF;
-      if(rb == 0)
+      doDiss("lsls r{},r{}\n", rd, rs);
+      rc = readRegister(rd);
+      rb = readRegister(rs) & 0xFF;
+      if(rb >= 32)
       {
+        _cFlag = rb == 32 ? rc & 1 : 0;
+        rc = 0;
       }
-      else if(rb < 32)
+      else if(rb != 0)
       {
-        cFlag = rc & (1 << (32-rb));
+        _cFlag = rc & (1U << (32-rb));
         rc <<= rb;
       }
-      else if(rb == 32)
-      {
-        cFlag = rc & 1;
-        rc = 0;
-      }
-      else
-      {
-        cFlag = 0;
-        rc = 0;
-      }
-      write_register<COUNT>(rd, rc);
-      znFlags = rc;
+      writeRegister<COUNT>(rd, rc);
+      _znFlags = rc;
       incICycles<COUNT>();
-      return 0;
+      return false;
     }
 
     //LSR(1) two register immediate
@@ -1995,77 +1739,67 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rd = (inst >> 0) & 0x07;
       rm = (inst >> 3) & 0x07;
       rb = (inst >> 6) & 0x1F;
-      doDiss(statusMsg, "lsrs r{},r{},#0x{:02x}\n", rd, rm, rb);
-      rc = read_register(rm);
+      doDiss("lsrs r{},r{},#0x{:02x}\n", rd, rm, rb);
+      rc = readRegister(rm);
       if(rb == 0)
       {
-        cFlag = rc & 0x80000000;
+        _cFlag = rc & 0x80000000;
         rc = 0;
       }
       else
       {
-        cFlag = rc & (1 << (rb-1));
+        _cFlag = rc & (1U << (rb-1));
         rc >>= rb;
       }
-      write_register<COUNT>(rd, rc);
-      znFlags = rc;
-      return 0;
+      writeRegister<COUNT>(rd, rc);
+      _znFlags = rc;
+      return false;
     }
 
     //LSR(2) two register
     case Op::lsr2: {
       rd = (inst >> 0) & 0x07;
       rs = (inst >> 3) & 0x07;
-      doDiss(statusMsg, "lsrs r{},r{}\n", rd, rs);
-      rc = read_register(rd);
-      rb = read_register(rs);
-      rb &= 0xFF;
-      if(rb == 0)
+      doDiss("lsrs r{},r{}\n", rd, rs);
+      rc = readRegister(rd);
+      rb = readRegister(rs) & 0xFF;
+      if(rb >= 32)
       {
+        _cFlag = rb == 32 ? rc & 0x80000000 : 0;
+        rc = 0;
       }
-      else if(rb < 32)
+      else if(rb != 0)
       {
-        cFlag = rc & (1 << (rb-1));
+        _cFlag = rc & (1U << (rb-1));
         rc >>= rb;
       }
-      else if(rb == 32)
-      {
-        cFlag = rc & 0x80000000;
-        rc = 0;
-      }
-      else
-      {
-        cFlag = 0;
-        rc = 0;
-      }
-      write_register<COUNT>(rd, rc);
-      znFlags = rc;
+      writeRegister<COUNT>(rd, rc);
+      _znFlags = rc;
       incICycles<COUNT>();
-      return 0;
+      return false;
     }
 
     //MOV(1) immediate
     case Op::mov1: {
       rb = (inst >> 0) & 0xFF;
       rd = (inst >> 8) & 0x07;
-      doDiss(statusMsg, "movs r{},#0x{:02x}\n", rd, rb);
-      write_register<COUNT>(rd, rb);
-      znFlags = rb;
-      return 0;
+      doDiss("movs r{},#0x{:02x}\n", rd, rb);
+      writeRegister<COUNT>(rd, rb);
+      _znFlags = rb;
+      return false;
     }
 
     //MOV(2) two low registers
     case Op::mov2: {
       rd = (inst >> 0) & 7;
       rn = (inst >> 3) & 7;
-      doDiss(statusMsg, "movs r{},r{}\n", rd, rn);
-      rc = read_register(rn);
-      //fprintf(stderr,"0x%08X\n",rc);
-      write_register<COUNT>(rd, rc);
-      znFlags = rc;
-      cFlag = 0;
-      vFlag = 0;
-      return 0;
+      doDiss("movs r{},r{}\n", rd, rn);
+      rc = readRegister(rn);
+      writeRegister<COUNT>(rd, rc);
+      _znFlags = rc;
+      _cFlag = 0;
+      _vFlag = 0;
+      return false;
     }
 
     //MOV(3)
@@ -2073,363 +1807,201 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rd  = (inst >> 0) & 0x7;
       rd |= (inst >> 4) & 0x8;
       rm  = (inst >> 3) & 0xF;
-      doDiss(statusMsg, "mov r{},r{}\n", rd, rm);
-      rc = read_register(rm);
-      if((rd == 14) && (rm == 15))
-      {
-        //printf("mov lr,pc warning 0x%08X\n",pc-2);
-        //rc|=1;
-      }
+      doDiss("mov r{},r{}\n", rd, rm);
+      rc = readRegister(rm);
       if(rd == 15)
-      {
-        //rc &= ~1; //write_register may do this as well
         rc += 2;  //The program counter is special
-      }
-      write_register<COUNT>(rd, rc);
-      return 0;
+      writeRegister<COUNT>(rd, rc);
+      return false;
     }
 
     //MUL
     case Op::mul: {
       rd = (inst >> 0) & 0x7;
       rm = (inst >> 3) & 0x7;
-      doDiss(statusMsg, "muls r{},r{}\n", rd, rm);
-      ra = read_register(rd);
-      rb = read_register(rm);
-    #ifdef DEBUGGER_SUPPORT
-      // The number of internal cycles depends on the original Rd value
-      // (measured on LPC2103 hardware)
-      if((ra & 0xffffff00) == 0 || (ra & 0xffffff00) == 0xffffff00)       // -2^8 <= ra < 2^8
-      {
-        incICycles<COUNT>();
-      }
-      else if((ra & 0xffff0000) == 0 || (ra & 0xffff0000) == 0xffff0000)  // -2^16 <= ra < 2^16
-      {
-        incICycles<COUNT>(2);
-      }
-      else if((ra & 0xff000000) == 0 || (ra & 0xff000000) == 0xff000000)  // -2^24 <= ra < 2^24
-      {
-        incICycles<COUNT>(3);
-      }
-      else
-      {
-        incICycles<COUNT>(4);
-      }
-    #endif
+      doDiss("muls r{},r{}\n", rd, rm);
+      ra = readRegister(rd);
+      rb = readRegister(rm);
+      // One internal cycle for each byte of the original Rd value, ignoring
+      // leading sign bytes (measured on LPC2103 hardware)
+      rc = ra ^ U32(I32(ra) >> 31);
+      incICycles<COUNT>(std::max(1U, U32(std::bit_width(rc) + 7) / 8));
       rc = ra * rb;
-      write_register<COUNT>(rd, rc);
-      znFlags = rc;
-      return 0;
+      writeRegister<COUNT>(rd, rc);
+      _znFlags = rc;
+      return false;
     }
 
     //MVN
     case Op::mvn: {
       rd = (inst >> 0) & 0x7;
       rm = (inst >> 3) & 0x7;
-      doDiss(statusMsg, "mvns r{},r{}\n", rd, rm);
-      ra = read_register(rm);
+      doDiss("mvns r{},r{}\n", rd, rm);
+      ra = readRegister(rm);
       rc = (~ra);
-      write_register<COUNT>(rd, rc);
-      znFlags = rc;
-      return 0;
+      writeRegister<COUNT>(rd, rc);
+      _znFlags = rc;
+      return false;
     }
 
     //NEG
     case Op::neg: {
       rd = (inst >> 0) & 0x7;
       rm = (inst >> 3) & 0x7;
-      doDiss(statusMsg, "negs r{},r{}\n", rd, rm);
-      ra = read_register(rm);
+      doDiss("negs r{},r{}\n", rd, rm);
+      ra = readRegister(rm);
       rc = 0 - ra;
-      write_register<COUNT>(rd, rc);
-      znFlags = rc;
+      writeRegister<COUNT>(rd, rc);
+      _znFlags = rc;
       do_cvflag(0, ~ra, 1);
-      return 0;
+      return false;
     }
 
     //ORR
     case Op::orr: {
       rd = (inst >> 0) & 0x7;
       rm = (inst >> 3) & 0x7;
-      doDiss(statusMsg, "orrs r{},r{}\n", rd, rm);
-      ra = read_register(rd);
-      rb = read_register(rm);
+      doDiss("orrs r{},r{}\n", rd, rm);
+      ra = readRegister(rd);
+      rb = readRegister(rm);
       rc = ra | rb;
-      write_register<COUNT>(rd, rc);
-      znFlags = rc;
-      return 0;
+      writeRegister<COUNT>(rd, rc);
+      _znFlags = rc;
+      return false;
     }
 
     //POP
     case Op::pop: {
-    #ifdef THUMB_DISS
-      statusMsg << "pop {";
-      for(ra=0,rb=0x01,rc=0;rb;rb=(rb<<1)&0xFF,++ra)
+      doDiss("pop ");
+      doDissRegs(inst & 0xFF, inst & 0x100 ? "pc" : "");
+      sp = readRegister(13);
+      for(uInt32 regs = inst & 0xFF; regs; regs &= regs - 1)
       {
-        if(inst&rb)
-        {
-          if(rc) statusMsg << ",";
-          statusMsg << "r" << std::dec << ra;
-          rc++;
-        }
-      }
-      if(inst&0x100)
-      {
-        if(rc) statusMsg << ",";
-        statusMsg << "pc";
-      }
-      statusMsg << "}\n";
-    #endif
-      bool first = true;
-
-      sp = read_register(13);
-      for(ra = 0, rb = 0x01; rb; rb = (rb << 1) & 0xFF, ++ra)
-      {
-        if(inst & rb)
-        {
-          write_register<COUNT>(ra, read32(sp));
-          if(first)
-          {
-            incNCycles<COUNT>(sp, AccessType::data);
-            first = false;
-          }
-          else
-          {
-            incSCycles<COUNT>(sp, AccessType::data);
-          }
-          sp += 4;
-        }
+        writeRegister<COUNT>(std::countr_zero(regs), read32(sp));
+        incBlockCycles(sp);
+        sp += 4;
       }
       incICycles<COUNT>(); // load writeback (copied from ldmia)
       if(inst & 0x100)
       {
         rc = read32(sp);
-        if(first)
-        {
-          incNCycles<COUNT>(sp, AccessType::data);
-        }
-        else
-        {
-          incSCycles<COUNT>(sp, AccessType::data);
-        }
+        incBlockCycles(sp);
         rc += 2;
-        write_register<COUNT>(15, rc);
+        writeRegister<COUNT>(15, rc);
         sp += 4;
       }
-      write_register<COUNT>(13, sp);
-      return 0;
+      writeRegister<COUNT>(13, sp);
+      return false;
     }
 
     //PUSH
     case Op::push: {
-    #ifdef THUMB_DISS
-      statusMsg << "push {";
-      for(ra=0,rb=0x01,rc=0;rb;rb=(rb<<1)&0xFF,++ra)
-      {
-        if(inst&rb)
-        {
-          if(rc) statusMsg << ",";
-          statusMsg << "r" << std::dec << ra;
-          rc++;
-        }
-      }
-      if(inst&0x100)
-      {
-        if(rc) statusMsg << ",";
-        statusMsg << "lr";
-      }
-      statusMsg << "}\n";
-    #endif
-
-      sp = read_register(13);
-      //fprintf(stderr,"sp 0x%08X\n",sp);
-      for(ra = 0, rb = 0x01, rc = 0; rb; rb = (rb << 1) & 0xFF, ++ra)
-      {
-        if(inst & rb)
-        {
-          ++rc;
-        }
-      }
-      if(inst & 0x100) ++rc;
-      rc <<= 2;
-      sp -= rc;
-      bool first = true;
-
+      doDiss("push ");
+      doDissRegs(inst & 0xFF, inst & 0x100 ? "lr" : "");
+      sp = readRegister(13) - 4 * std::popcount(inst & 0x1FF);
       rd = sp;
-      for(ra = 0, rb = 0x01; rb; rb = (rb << 1) & 0xFF, ++ra)
+      for(uInt32 regs = inst & 0xFF; regs; regs &= regs - 1)
       {
-        if(inst & rb)
-        {
-          write32(rd, read_register(ra));
-          if(first)
-          {
-            incNCycles<COUNT>(rd, AccessType::data);
-            first = false;
-          }
-          else
-          {
-            incSCycles<COUNT>(rd, AccessType::data);
-          }
-          rd += 4;
-        }
+        write32(rd, readRegister(std::countr_zero(regs)));
+        incBlockCycles(rd);
+        rd += 4;
       }
       if(inst & 0x100)
       {
-        rc = read_register(14);
-        write32(rd, rc);
-        if(first)
-        {
-          incNCycles<COUNT>(rd, AccessType::data);
-        }
-        else
-        {
-          incSCycles<COUNT>(rd, AccessType::data);
-        }
-        if((rc & 1) == 0)
-        {
-          // FIXME fprintf(stderr,"push {lr} with an ARM address pc 0x%08X popped 0x%08X\n",pc,rc);
-        }
+        write32(rd, readRegister(14));
+        incBlockCycles(rd);
       }
-      write_register<COUNT>(13, sp);
+      writeRegister<COUNT>(13, sp);
       fetchTypeN<COUNT>(); // ??? (copied from stmia)
-      return 0;
+      return false;
     }
 
     //REV
     case Op::rev: {
       rd = (inst >> 0) & 0x7;
       rn = (inst >> 3) & 0x7;
-      doDiss(statusMsg, "rev r{},r{}\n", rd, rn);
-      ra = read_register(rn);
-      rc  = ((ra >>  0) & 0xFF) << 24;
-      rc |= ((ra >>  8) & 0xFF) << 16;
-      rc |= ((ra >> 16) & 0xFF) <<  8;
-      rc |= ((ra >> 24) & 0xFF) <<  0;
-      write_register<COUNT>(rd, rc);
-      return 0;
+      doDiss("rev r{},r{}\n", rd, rn);
+      ra = readRegister(rn);
+      rc = std::byteswap(ra);
+      writeRegister<COUNT>(rd, rc);
+      return false;
     }
 
     //REV16
     case Op::rev16: {
       rd = (inst >> 0) & 0x7;
       rn = (inst >> 3) & 0x7;
-      doDiss(statusMsg, "rev16 r{},r{}\n", rd, rn);
-      ra = read_register(rn);
-      rc  = ((ra >>  0) & 0xFF) <<  8;
-      rc |= ((ra >>  8) & 0xFF) <<  0;
-      rc |= ((ra >> 16) & 0xFF) << 24;
-      rc |= ((ra >> 24) & 0xFF) << 16;
-      write_register<COUNT>(rd, rc);
-      return 0;
+      doDiss("rev16 r{},r{}\n", rd, rn);
+      ra = readRegister(rn);
+      rc = std::rotr(std::byteswap(ra), 16);
+      writeRegister<COUNT>(rd, rc);
+      return false;
     }
 
     //REVSH
     case Op::revsh: {
       rd = (inst >> 0) & 0x7;
       rn = (inst >> 3) & 0x7;
-      doDiss(statusMsg, "revsh r{},r{}\n", rd, rn);
-      ra = read_register(rn);
-      rc  = ((ra >> 0) & 0xFF) << 8;
-      rc |= ((ra >> 8) & 0xFF) << 0;
-      if(rc & 0x8000) rc |= 0xFFFF0000;
-      else            rc &= 0x0000FFFF;
-      write_register<COUNT>(rd, rc);
-      return 0;
+      doDiss("revsh r{},r{}\n", rd, rn);
+      ra = readRegister(rn);
+      rc = U32(I16(std::byteswap(U16(ra))));
+      writeRegister<COUNT>(rd, rc);
+      return false;
     }
 
     //ROR
     case Op::ror: {
       rd = (inst >> 0) & 0x7;
       rs = (inst >> 3) & 0x7;
-      doDiss(statusMsg, "rors r{},r{}\n", rd, rs);
-      rc = read_register(rd);
-      ra = read_register(rs);
-      ra &= 0xFF;
-      if(ra == 0)
+      doDiss("rors r{},r{}\n", rd, rs);
+      rc = readRegister(rd);
+      ra = readRegister(rs) & 0xFF;
+      if(ra != 0)
       {
+        rc = std::rotr(rc, I32(ra & 0x1F));
+        _cFlag = rc & 0x80000000;
       }
-      else
-      {
-        ra &= 0x1F;
-        if(ra == 0)
-        {
-          cFlag = rc & 0x80000000;
-        }
-        else
-        {
-          cFlag = rc & (1 << (ra-1));
-          rb = rc << (32-ra);
-          rc >>= ra;
-          rc |= rb;
-        }
-      }
-      write_register<COUNT>(rd, rc);
-      znFlags = rc;
+      writeRegister<COUNT>(rd, rc);
+      _znFlags = rc;
       incICycles<COUNT>();
-      return 0;
+      return false;
     }
 
     //SBC
     case Op::sbc: {
       rd = (inst >> 0) & 0x7;
       rm = (inst >> 3) & 0x7;
-      doDiss(statusMsg, "sbc r{},r{}\n", rd, rm);
-      ra = read_register(rd);
-      rb = read_register(rm);
-      rc = ra - rb;
-      if(!cFlag) --rc;
-      write_register<COUNT>(rd, rc);
-      znFlags = rc;
-      if(cFlag) do_cvflag(ra, ~rb, 1);
-      else      do_cvflag(ra, ~rb, 0);
-      return 0;
+      doDiss("sbc r{},r{}\n", rd, rm);
+      ra = readRegister(rd);
+      rb = ~readRegister(rm);
+      rc = _cFlag ? 1 : 0;
+      writeRegister<COUNT>(rd, ra + rb + rc);
+      _znFlags = ra + rb + rc;
+      do_cvflag(ra, rb, rc);
+      return false;
     }
 
     //SETEND
     case Op::setend: {
-      statusMsg << "setend not implemented\n";
-      return 1;
+      _statusMsg << "setend not implemented\n";
+      return true;
     }
 
     //STMIA
     case Op::stmia: {
       rn = (inst >> 8) & 0x7;
-    #ifdef THUMB_DISS
-      statusMsg << "stmia r" << std::dec << rn << "!,{";
-      for(ra=0,rb=0x01,rc=0;rb;rb=(rb<<1)&0xFF,++ra)
+      doDiss("stmia r{}!,", rn);
+      doDissRegs(inst & 0xFF);
+      sp = readRegister(rn);
+      for(uInt32 regs = inst & 0xFF; regs; regs &= regs - 1)
       {
-        if(inst & rb)
-        {
-          if(rc) statusMsg << ",";
-          statusMsg << "r" << std::dec << ra;
-          rc++;
-        }
+        write32(sp, readRegister(std::countr_zero(regs)));
+        incBlockCycles(sp);
+        sp += 4;
       }
-      statusMsg << "}\n";
-    #endif
-      bool first = true;
-
-      sp = read_register(rn);
-      for(ra = 0, rb = 0x01; rb; rb = (rb << 1) & 0xFF, ++ra)
-      {
-        if(inst & rb)
-        {
-          write32(sp, read_register(ra));
-          if(first)
-          {
-            incNCycles<COUNT>(sp, AccessType::data);
-            first = false;
-          }
-          else
-          {
-            incSCycles<COUNT>(sp, AccessType::data);
-          }
-          sp += 4;
-        }
-      }
-      write_register<COUNT>(rn, sp);
+      writeRegister<COUNT>(rn, sp);
       fetchTypeN<COUNT>();
-      return 0;
+      return false;
     }
 
     //STR(1)
@@ -2438,12 +2010,12 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rn = (inst >> 3) & 0x07;
       rb = (inst >> 6) & 0x1F;
       rb <<= 2;
-      doDiss(statusMsg, "str r{},[r{},#0x{:02x}]\n", rd, rn, rb);
-      rb = read_register(rn) + rb;
-      rc = read_register(rd);
+      doDiss("str r{},[r{},#0x{:02x}]\n", rd, rn, rb);
+      rb = readRegister(rn) + rb;
+      rc = readRegister(rd);
       write32(rb, rc);
       incStrCycles<COUNT>(rb);
-      return 0;
+      return false;
     }
 
     //STR(2)
@@ -2451,12 +2023,12 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rd = (inst >> 0) & 0x7;
       rn = (inst >> 3) & 0x7;
       rm = (inst >> 6) & 0x7;
-      doDiss(statusMsg, "str r{},[r{},r{}]\n", rd, rn, rm);
-      rb = read_register(rn) + read_register(rm);
-      rc = read_register(rd);
+      doDiss("str r{},[r{},r{}]\n", rd, rn, rm);
+      rb = readRegister(rn) + readRegister(rm);
+      rc = readRegister(rd);
       write32(rb, rc);
       incStrCycles<COUNT>(rb);
-      return 0;
+      return false;
     }
 
     //STR(3)
@@ -2464,13 +2036,12 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rb = (inst >> 0) & 0xFF;
       rd = (inst >> 8) & 0x07;
       rb <<= 2;
-      doDiss(statusMsg, "str r{},[SP,#0x{:02x}]\n", rd, rb);
-      rb = read_register(13) + rb;
-      //fprintf(stderr,"0x%08X\n",rb);
-      rc = read_register(rd);
+      doDiss("str r{},[SP,#0x{:02x}]\n", rd, rb);
+      rb = readRegister(13) + rb;
+      rc = readRegister(rd);
       write32(rb, rc);
       incStrCycles<COUNT>(rb);
-      return 0;
+      return false;
     }
 
     //STRB(1)
@@ -2478,9 +2049,9 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rd = (inst >> 0) & 0x07;
       rn = (inst >> 3) & 0x07;
       rb = (inst >> 6) & 0x1F;
-      doDiss(statusMsg, "strb r{},[r{},#0x{:08x}]\n", rd, rn, rb);
-      rb = read_register(rn) + rb;
-      rc = read_register(rd);
+      doDiss("strb r{},[r{},#0x{:08x}]\n", rd, rn, rb);
+      rb = readRegister(rn) + rb;
+      rc = readRegister(rd);
       ra = read16(rb & (~1U));
       if(rb & 1)
       {
@@ -2494,7 +2065,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       }
       write16(rb & (~1U), ra & 0xFFFF);
       incStrbCycles<COUNT>(rb);
-      return 0;
+      return false;
     }
 
     //STRB(2)
@@ -2502,9 +2073,9 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rd = (inst >> 0) & 0x7;
       rn = (inst >> 3) & 0x7;
       rm = (inst >> 6) & 0x7;
-      doDiss(statusMsg, "strb r{},[r{},r{}]\n", rd, rn, rm);
-      rb = read_register(rn) + read_register(rm);
-      rc = read_register(rd);
+      doDiss("strb r{},[r{},r{}]\n", rd, rn, rm);
+      rb = readRegister(rn) + readRegister(rm);
+      rc = readRegister(rd);
       ra = read16(rb & (~1U));
       if(rb & 1)
       {
@@ -2518,7 +2089,7 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       }
       write16(rb & (~1U), ra & 0xFFFF);
       incStrbCycles<COUNT>(rb);
-      return 0;
+      return false;
     }
 
     //STRH(1)
@@ -2527,12 +2098,12 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rn = (inst >> 3) & 0x07;
       rb = (inst >> 6) & 0x1F;
       rb <<= 1;
-      doDiss(statusMsg, "strh r{},[r{},#0x{:02x}]\n", rd, rn, rb);
-      rb = read_register(rn) + rb;
-      rc=  read_register(rd);
+      doDiss("strh r{},[r{},#0x{:02x}]\n", rd, rn, rb);
+      rb = readRegister(rn) + rb;
+      rc=  readRegister(rd);
       write16(rb, rc & 0xFFFF);
       incStrCycles<COUNT>(rb);
-      return 0;
+      return false;
     }
 
     //STRH(2)
@@ -2540,12 +2111,12 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rd = (inst >> 0) & 0x7;
       rn = (inst >> 3) & 0x7;
       rm = (inst >> 6) & 0x7;
-      doDiss(statusMsg, "strh r{},[r{},r{}]\n", rd, rn, rm);
-      rb = read_register(rn) + read_register(rm);
-      rc = read_register(rd);
+      doDiss("strh r{},[r{},r{}]\n", rd, rn, rm);
+      rb = readRegister(rn) + readRegister(rm);
+      rc = readRegister(rd);
       write16(rb, rc & 0xFFFF);
       incStrCycles<COUNT>(rb);
-      return 0;
+      return false;
     }
 
     //SUB(1)
@@ -2553,26 +2124,26 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rd = (inst >> 0) & 0x7;
       rn = (inst >> 3) & 0x7;
       rb = (inst >> 6) & 0x7;
-      doDiss(statusMsg, "subs r{},r{},#0x{:02x}\n", rd, rn, rb);
-      ra = read_register(rn);
+      doDiss("subs r{},r{},#0x{:02x}\n", rd, rn, rb);
+      ra = readRegister(rn);
       rc = ra - rb;
-      write_register<COUNT>(rd, rc);
-      znFlags = rc;
+      writeRegister<COUNT>(rd, rc);
+      _znFlags = rc;
       do_cvflag(ra, ~rb, 1);
-      return 0;
+      return false;
     }
 
     //SUB(2)
     case Op::sub2: {
       rb = (inst >> 0) & 0xFF;
       rd = (inst >> 8) & 0x07;
-      doDiss(statusMsg, "subs r{},#0x{:02x}\n", rd, rb);
-      ra = read_register(rd);
+      doDiss("subs r{},#0x{:02x}\n", rd, rb);
+      ra = readRegister(rd);
       rc = ra - rb;
-      write_register<COUNT>(rd, rc);
-      znFlags = rc;
+      writeRegister<COUNT>(rd, rc);
+      _znFlags = rc;
       do_cvflag(ra, ~rb, 1);
-      return 0;
+      return false;
     }
 
     //SUB(3)
@@ -2580,104 +2151,85 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       rd = (inst >> 0) & 0x7;
       rn = (inst >> 3) & 0x7;
       rm = (inst >> 6) & 0x7;
-      doDiss(statusMsg, "subs r{},r{},r{}\n", rd, rn, rm);
-      ra = read_register(rn);
-      rb = read_register(rm);
+      doDiss("subs r{},r{},r{}\n", rd, rn, rm);
+      ra = readRegister(rn);
+      rb = readRegister(rm);
       rc = ra - rb;
-      write_register<COUNT>(rd, rc);
-      znFlags = rc;
+      writeRegister<COUNT>(rd, rc);
+      _znFlags = rc;
       do_cvflag(ra, ~rb, 1);
-      return 0;
+      return false;
     }
 
     //SUB(4)
     case Op::sub4: {
       rb = inst & 0x7F;
       rb <<= 2;
-      doDiss(statusMsg, "sub SP,#0x{:02x}\n", rb);
-      ra = read_register(13);
+      doDiss("sub SP,#0x{:02x}\n", rb);
+      ra = readRegister(13);
       ra -= rb;
-      write_register<COUNT>(13, ra);
-      return 0;
+      writeRegister<COUNT>(13, ra);
+      return false;
     }
 
     //SWI
-    case Op::swi: { // never used
-//      rb = inst & 0xFF;  // NOLINT(clang-analyzer-deadcode.DeadStores)
-//      doDiss(statusMsg, "swi 0x{:02x}\n", rb);
-//
-//      if(rb == 0xCC)
-//      {
-//        write_register<COUNT>(0, cpsr);
-//        return 0;
-//      }
-//      else
-//      {
-//#if defined(THUMB_DISS)
-//        statusMsg << "\n\nswi 0x" << Base::HEX2 << rb << '\n';
-//#endif
-          return 1;
-//      }
-    }
+    case Op::swi:  // never used
+      return true;
 
     //SXTB
     case Op::sxtb: {
       rd = (inst >> 0) & 0x7;
       rm = (inst >> 3) & 0x7;
-      doDiss(statusMsg, "sxtb r{},r{}\n", rd, rm);
-      ra = read_register(rm);
-      rc = ra & 0xFF;
-      if(rc & 0x80)
-        rc |= (~0U) << 8;
-      write_register<COUNT>(rd, rc);
-      return 0;
+      doDiss("sxtb r{},r{}\n", rd, rm);
+      ra = readRegister(rm);
+      rc = U32(I8(ra));
+      writeRegister<COUNT>(rd, rc);
+      return false;
     }
 
     //SXTH
     case Op::sxth: {
       rd = (inst >> 0) & 0x7;
       rm = (inst >> 3) & 0x7;
-      doDiss(statusMsg, "sxth r{},r{}\n", rd, rm);
-      ra = read_register(rm);
-      rc = ra & 0xFFFF;
-      if(rc & 0x8000)
-        rc |= (~0U) << 16;
-      write_register<COUNT>(rd, rc);
-      return 0;
+      doDiss("sxth r{},r{}\n", rd, rm);
+      ra = readRegister(rm);
+      rc = U32(I16(ra));
+      writeRegister<COUNT>(rd, rc);
+      return false;
     }
 
     //TST
     case Op::tst: {
       rn = (inst >> 0) & 0x7;
       rm = (inst >> 3) & 0x7;
-      doDiss(statusMsg, "tst r{},r{}\n", rn, rm);
-      ra = read_register(rn);
-      rb = read_register(rm);
+      doDiss("tst r{},r{}\n", rn, rm);
+      ra = readRegister(rn);
+      rb = readRegister(rm);
       rc = ra & rb;
-      znFlags = rc;
-      return 0;
+      _znFlags = rc;
+      return false;
     }
 
     //UXTB
     case Op::uxtb: {
       rd = (inst >> 0) & 0x7;
       rm = (inst >> 3) & 0x7;
-      doDiss(statusMsg, "uxtb r{},r{}\n", rd, rm);
-      ra = read_register(rm);
+      doDiss("uxtb r{},r{}\n", rd, rm);
+      ra = readRegister(rm);
       rc = ra & 0xFF;
-      write_register<COUNT>(rd, rc);
-      return 0;
+      writeRegister<COUNT>(rd, rc);
+      return false;
     }
 
     //UXTH
     case Op::uxth: {
       rd = (inst >> 0) & 0x7;
       rm = (inst >> 3) & 0x7;
-      doDiss(statusMsg, "uxth r{},r{}\n", rd, rm);
-      ra = read_register(rm);
+      doDiss("uxth r{},r{}\n", rd, rm);
+      ra = readRegister(rm);
       rc = ra & 0xFFFF;
-      write_register<COUNT>(rd, rc);
-      return 0;
+      writeRegister<COUNT>(rd, rc);
+      return false;
     }
 
     // Silence compiler
@@ -2689,48 +2241,33 @@ FORCE_INLINE int Thumbulator::execute()  // NOLINT(readability-function-size,
       break;
   }
 
-  statusMsg << "invalid instruction " << Base::HEX8 << pc << " "
-            << Base::HEX4 << inst << '\n';
-  return 1;
+  _statusMsg << "invalid instruction " << Base::HEX8 << pc << " "
+             << Base::HEX4 << inst << '\n';
+  return true;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-int Thumbulator::reset()
+void Thumbulator::reset()
 {
-  reg_norm.fill(0);
+  _regNorm.fill(0);
 
-  reg_norm[13] = cStack;              // SP
-  reg_norm[14] = cBase;               // LR
-  reg_norm[15] = (cStart + 2) & ~1U;  // PC (+2 for pipeline, always even)
+  _regNorm[13] = _cStack;              // SP
+  _regNorm[14] = _cBase;               // LR
+  _regNorm[15] = (_cStart + 2) & ~1U;  // PC (+2 for pipeline, always even)
 
-  znFlags = cFlag = vFlag = 0;
-  handler_mode = false;
+  _znFlags = _cFlag = _vFlag = 0;
 
-  systick_ctrl = 0x00000004;
-  systick_reload = 0x00000000;
-  systick_count = 0x00000000;
-  systick_calibrate = 0x00ABCDEF;
+  _systickCtrl = 0x00000004;
+  _systickReload = 0x00000000;
+  _systickCount = 0x00000000;
+  _systickCalibrate = 0x00ABCDEF;
 
-  // fxq: don't care about below so much (maybe to guess timing???)
-  _stats.instructions = 0;
-  statusMsg.str("");
-#ifdef THUMB_STATS
-  _stats.reads = _stats.writes
-    = _stats.nCycles = _stats.sCycles = _stats.iCycles
-    = _stats.branches = _stats.taken
-    = _stats.mamPrefetchHits = _stats.mamPrefetchMisses
-    = _stats.mamBranchHits = _stats.mamBranchMisses
-    = _stats.mamDataHits = _stats.mamDataMisses = 0;
-#endif
-#ifdef THUMB_CYCLE_COUNT
+  _statusMsg.str("");
+  _stats = {};
+
   _totalCycles = 0;
   _nextFetchN = _fetchOpen = _fetchBX = false;
   _branchLine = _prefetchLine = _dataLine = _flashLine = NO_LINE;
-#endif
-#ifdef COUNT_OPS
-  //memset(opCount, 0, sizeof(opCount));
-#endif
-  return 0;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -2742,7 +2279,7 @@ Thumbulator::ChipPropsType Thumbulator::setChipType(ChipType type)
       type = _chipType;
     else if(searchPattern(0x3016E5C0, 3)) // alternate bus location (standard = 0x3015E5C0)
       type = ChipType::LPC213x;
-    else if(romSize <= 0x8000)            // LPC2104.. is always > 32K
+    else if(_romSize <= 0x8000)            // LPC2104.. is always > 32K
       type = ChipType::LPC2101;
     else if(searchPattern(0x1026E3A0))    // 70 MHz pattern (60 MHZ = 0x1025E3A0)
       type = ChipType::LPC2104_OC;
@@ -2750,7 +2287,7 @@ Thumbulator::ChipPropsType Thumbulator::setChipType(ChipType type)
       type = ChipType::LPC2104;
   }
 
-  ChipPropsType props = ChipProps[U32(type)];
+  ChipPropsType props = CHIP_PROPS[U32(type)];
 
   // The driver sets the Flash timing at startup (confirmed on hardware)
   if(const uInt32 cycles = driverFlashCycles(); cycles > 0)
@@ -2758,17 +2295,14 @@ Thumbulator::ChipPropsType Thumbulator::setChipType(ChipType type)
 
   _chipType = type;
   _chipMHz = props.MHz;
-#ifdef THUMB_CYCLE_COUNT
   _flashCycles = props.flashCycles;
   _flashBanks = props.flashBanks;
-#endif
 
   setConsoleTiming(_consoleTiming);
 
   return props;
 }
 
-#ifdef THUMB_CYCLE_COUNT
 // Notes:
 // For exact cycle counting we have to
 // - emulate the LPC21xx prefetch, branch and data buffers
@@ -2809,9 +2343,9 @@ void Thumbulator::finishFetch(bool discarded)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool Thumbulator::fetchUnbuffered(uInt32 addr)
 {
-  if((addr & 0xC0000000) || mamcr == MamModeType::modeX)
+  if((addr & 0xC0000000) || _mamcr == MamModeType::modeX)
     ++_totalCycles;
-  else if(mamcr == MamModeType::mode0)
+  else if(_mamcr == MamModeType::mode0)
     _totalCycles += _flashCycles;
   else
     return false;
@@ -2831,7 +2365,7 @@ void Thumbulator::fetchN(uInt32 addr, bool isBranch)
   {
     // Partially enabled, the MAM mimics the timing of a Flash read
     thumbStat(_stats.mamBranchHits);
-    _totalCycles += mamcr == MamModeType::mode2 ? 1 : _flashCycles;
+    _totalCycles += _mamcr == MamModeType::mode2 ? 1 : _flashCycles;
   }
   else if(line == _flashLine)
   {
@@ -2839,7 +2373,7 @@ void Thumbulator::fetchN(uInt32 addr, bool isBranch)
     const bool isRunning = isBranch && _flashReady > _totalCycles;
 
     thumbStat(_stats.mamBranchHits);
-    captureLine(line, isRunning || mamcr == MamModeType::mode2 ? 1 : _flashCycles);
+    captureLine(line, isRunning || _mamcr == MamModeType::mode2 ? 1 : _flashCycles);
   }
   else
     readLine(line);
@@ -2861,7 +2395,7 @@ void Thumbulator::fetchS(uInt32 addr, bool discarded)
     if(_flashLine == NO_LINE && (addr & ((1U << FLASH_LINE_BITS) - 1)) == 0)
       startPrefetch(line + 1, _totalCycles);
   }
-  else if(discarded && (line == _flashLine ? mamcr == MamModeType::mode1
+  else if(discarded && (line == _flashLine ? _mamcr == MamModeType::mode1
                                            : _fetchBX && _flashLine == NO_LINE))
     // Partially enabled, unconditional branches do not wait for the prefetched
     // line; BX also does not wait if there is none (measured on hardware)
@@ -2888,7 +2422,7 @@ void Thumbulator::accessData(uInt32 addr)
     if(line == _dataLine)
     {
       thumbStat(_stats.mamDataHits);
-      _totalCycles += mamcr == MamModeType::mode2 ? 1 : _flashCycles;
+      _totalCycles += _mamcr == MamModeType::mode2 ? 1 : _flashCycles;
     }
     else
     {
@@ -2962,8 +2496,6 @@ void Thumbulator::doICycles(uInt32 m)
   _totalCycles += m;
 }
 
-#endif  // THUMB_CYCLE_COUNT
-
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 bool Thumbulator::searchPattern(uInt32 pattern, uInt32 repeats) const
 {
@@ -2973,9 +2505,9 @@ bool Thumbulator::searchPattern(uInt32 pattern, uInt32 repeats) const
   uInt32 count = 0;
 
   // The pattern is always aligned to 4
-  for(uInt32 i = 0; i < romSize/2 - 2; i += 2)
+  for(uInt32 i = 0; i < _romSize/2 - 2; i += 2)
   {
-    if(rom[i] == patternLo && rom[i + 1] == patternHi && ++count == repeats)
+    if(_rom[i] == patternLo && _rom[i + 1] == patternHi && ++count == repeats)
       return true;
   }
   return false;
@@ -2986,9 +2518,9 @@ uInt32 Thumbulator::driverFlashCycles() const
 {
   // All drivers set up the MAM with the same instructions, in any registers:
   //   mov ra, #<cycles>; str ra, [rb, #4]; mov rc, #2; str rc, [rb]
-  const uInt32 driverSize = std::min(romSize, U32(2_KB)) / 2;
+  const uInt32 driverSize = std::min(_romSize, U32(2_KB)) / 2;
   const auto word = [this](uInt32 i) {
-    return U32(CONV_RAMROM(rom[i])) | (U32(CONV_RAMROM(rom[i + 1])) << 16);
+    return U32(CONV_RAMROM(_rom[i])) | (U32(CONV_RAMROM(_rom[i + 1])) << 16);
   };
 
   for(uInt32 i = 0; i + 8 <= driverSize; i += 2)
@@ -3009,15 +2541,15 @@ Thumbulator::MamModeType Thumbulator::driverMamMode() const
   static constexpr std::array<uInt16, 8> pattern = {
     0x3000, 0xE3A0, 0x3000, 0xE582, 0xE00F, 0xE1A0, 0xFB02, 0xE3A0
   };
-  const uInt32 driverSize = std::min(romSize, U32(2_KB)) / 2;
+  const uInt32 driverSize = std::min(_romSize, U32(2_KB)) / 2;
 
   for(uInt32 i = 0; i + pattern.size() <= driverSize; i += 2)
   {
-    const uInt16 mode = CONV_RAMROM(rom[i]) & 0x3;
-    bool found = (CONV_RAMROM(rom[i]) & ~0x3) == pattern[0];
+    const uInt16 mode = CONV_RAMROM(_rom[i]) & 0x3;
+    bool found = (CONV_RAMROM(_rom[i]) & ~0x3) == pattern[0];
 
     for(uInt32 j = 1; found && j < pattern.size(); ++j)
-      found = CONV_RAMROM(rom[i + j]) == pattern[j];
+      found = CONV_RAMROM(_rom[i + j]) == pattern[j];
     if(found)
       return static_cast<MamModeType>(mode);
   }

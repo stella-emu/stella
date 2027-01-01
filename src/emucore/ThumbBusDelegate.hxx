@@ -31,8 +31,8 @@ class Thumbulator;
   Currently this covers the 32-bit ARM driver routines reached via a branch into
   code the Thumb core cannot execute.  Unlike CortexM0 (whose ELF carts service
   memory accesses via a delegate), Harmony carts never service Thumbulator memory
-  accesses -- the only non-RAM/ROM addresses are the fixed LPC2103 peripherals,
-  which are chip-level and stay inside the core -- so no read/write hooks are
+  accesses (the only non-RAM/ROM addresses are the fixed LPC2103 peripherals,
+  which are chip-level and stay inside the core), so no read/write hooks are
   needed here.
 
   @author  Stephen Anthony

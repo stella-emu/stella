@@ -32,16 +32,6 @@ class ThumbBusDelegate;
 #include "bspf.hxx"
 #include "ConsoleTiming.hxx"
 
-#ifdef DEBUGGER_SUPPORT
-  #define THUMB_CYCLE_COUNT
-  //#define COUNT_OPS
-  //#define THUMB_STATS
-#endif
-
-#ifdef THUMB_CYCLE_COUNT
-  #define TIMER_0           // enable timer 0 support (e.g. for measuring cycle count)
-#endif
-
 class Thumbulator
 {
   public:
@@ -68,13 +58,12 @@ class Thumbulator
       mode0, mode1, mode2, modeX
     };
     struct ChipPropsType {
-      string name;
+      string_view name;
       double MHz;
       uInt32 flashCycles;
       uInt32 flashBanks;
     };
-    // All fields always present (cheap) so thumbStat()'s by-reference argument
-    // binds even when THUMB_STATS is off; the increment itself is elided then.
+    // Only counts the instructions, unless STATISTICS is enabled
     struct Stats {
       uInt32 instructions{0};
       uInt32 reads{0}, writes{0};
@@ -101,41 +90,29 @@ class Thumbulator
                otherwise an empty string
     */
     string run(uInt32& cycles, bool irqDrivenAudio);
-    void enableCycleCount(bool enable) { _countCycles = enable; }
+    void enableCycleCount(bool enable) { _countCycles = CYCLE_COUNT && enable; }
     const Stats& stats() const { return _stats; }
     uInt32 cycles() const { return _totalCycles; }
     ChipPropsType setChipType(ChipType type = ChipType::AUTO);
     void setMamMode(MamModeType mode) {
-      mamcr = mode == MamModeType::AUTO ? driverMamMode() : mode;
+      _mamcr = mode == MamModeType::AUTO ? driverMamMode() : mode;
     }
     void lockMamMode(bool lock) { _lockMamcr = lock; }
-    MamModeType mamMode() const { return static_cast<MamModeType>(mamcr); }
+    MamModeType mamMode() const { return static_cast<MamModeType>(_mamcr); }
 
-  #ifdef THUMB_CYCLE_COUNT
-    void cycleFactor(double factor) { _armCyclesFactor = factor; }
+    void cycleFactor(double factor) {
+      if constexpr(CYCLE_COUNT) _armCyclesFactor = factor;
+    }
     double cycleFactor() const { return _armCyclesFactor; }
-  #else
-    void cycleFactor(double) { }
-    double cycleFactor() const { return 1.0; }
-  #endif
 
     // Register/cycle surface exposed to the bus delegate, so that cartridges
     // can emulate their own 32-bit ARM driver routines.  See ThumbBusDelegate.
-    // reg()/setReg() are defined out-of-line as read/write_register have
-    // internal linkage.
+    // Defined in the source file, like the inline functions they use.
     uInt32 reg(uInt32 n);
     void setReg(uInt32 n, uInt32 value);
-    uInt32 flashCycles() const {
-    #ifdef THUMB_CYCLE_COUNT
-      return _flashCycles;
-    #else
-      return 4;
-    #endif
-    }
-    void incArmCycles([[maybe_unused]] uInt32 cycles) {
-    #ifdef THUMB_CYCLE_COUNT
-      _totalCycles += cycles;
-    #endif
+    uInt32 flashCycles() const { return _flashCycles; }
+    void incArmCycles(uInt32 cycles) {
+      if constexpr(CYCLE_COUNT) _totalCycles += cycles;
     }
 
     /**
@@ -150,7 +127,7 @@ class Thumbulator
 
       @param enable  Enable (the default) or disable exceptions on fatal errors
     */
-    void trapFatalErrors(bool enable) { trapOnFatal = enable; }
+    void trapFatalErrors(bool enable) { _trapOnFatal = enable; }
 
     /**
       Inform the Thumbulator class about the console currently in use,
@@ -160,6 +137,21 @@ class Thumbulator
     void setConsoleTiming(ConsoleTiming timing);
 
   private:
+    // The ARM cycles are only used by the debugger and developer settings
+  #ifdef DEBUGGER_SUPPORT
+    static constexpr bool CYCLE_COUNT = true;
+  #else
+    static constexpr bool CYCLE_COUNT = false;
+  #endif
+
+    // Set these to true for development; the first two are extremely slow
+    static constexpr bool DISASSEMBLY = false;
+    static constexpr bool ACCESS_LOG  = false;
+    static constexpr bool STATISTICS  = false;
+    static constexpr bool COUNT_OPS   = false;
+
+    // The checked accesses also do the logging and statistics
+    static constexpr bool FAST_ACCESS = !ACCESS_LOG && !STATISTICS;
 
     enum class Op : uInt8 {
       invalid,
@@ -215,13 +207,11 @@ class Thumbulator
       uxth,
       numOps
     };
-    // Always defined (even without cycle counting) so the cycle-helper
-    // signatures below compile in non-debugger builds.
     enum class AccessType: uInt8 {
       branch, data
     };
-    const std::array<ChipPropsType,
-        U32(ChipType::numTypes)> ChipProps =
+    static constexpr std::array<ChipPropsType,
+        U32(ChipType::numTypes)> CHIP_PROPS =
     {{
       { "LPC2101..3",    70.0, 4, 1 }, // LPC2101_02_03
       { "LPC2104..6 OC", 70.0, 4, 2 }, // LPC2104_05_06 Overclocked
@@ -229,12 +219,27 @@ class Thumbulator
       { "LPC213x",       60.0, 3, 1 }, // LPC2132..
     }};
 
+    // Timer of the LPC21xx (see NXP UM10161, chapter 15)
+    struct Timer {
+      uInt32 control{0};  // Timer Control Register, bit 0 = timer is counting
+      uInt32 counter{0};  // Timer Counter, without the cycles of the current run
+      uInt32 start{0};    // ARM cycle when the timer got started last time
+      uInt32 total{0};    // ARM cycles before that
+
+      bool isCounting() const { return control & 1; }
+      // Adds the time between two runs
+      void elapse(uInt32 ticks);
+      uInt32 read(uInt32 cycle, double factor) const;
+      void write(uInt32 value, uInt32 cycle);
+      void writeControl(uInt32 value, uInt32 cycle, uInt32 startDelay = 0);
+    };
+
   private:
     string doRun(uInt32& cycles, bool irqDrivenAudio);
     // Returns false if the ARM code has enabled cycle counting meanwhile
     template<bool COUNT> bool runLoop();
-    uInt32 read_register(uInt32 reg);
-    template<bool COUNT> void write_register(uInt32 reg, uInt32 data);
+    uInt32 readRegister(uInt32 reg);
+    template<bool COUNT> void writeRegister(uInt32 reg, uInt32 data);
     uInt32 fetch16(uInt32 addr);
     uInt32 read16(uInt32 addr);
     uInt32 read32(uInt32 addr);
@@ -252,7 +257,7 @@ class Thumbulator
     // from the 32-bit memory accessors to keep those readable
     uInt32 readPeripheral(uInt32 addr);
     void writePeripheral(uInt32 addr, uInt32 data);
-    void updateTimer(uInt32 cycles);
+    void updateTimers(uInt32 cycles);
 
     Op decodeInstructionWord(uint16_t inst, uInt32 pc);
 
@@ -260,16 +265,36 @@ class Thumbulator
 
     // Throw a std::runtime_error exception containing an error referencing the
     // given message and variables
-    // Note that the return value is never used in these methods
-    int fatalError(string_view opcode, uInt32 v1, string_view msg);
-    int fatalError(string_view opcode, uInt32 v1, uInt32 v2, string_view msg);
+    // If that is disabled, 0 is returned as the result of an invalid read
+    uInt32 fatalError(string_view opcode, uInt32 v1, string_view msg);
+    uInt32 fatalError(string_view opcode, uInt32 v1, uInt32 v2, string_view msg);
 
-    void dump_counters() const;
-    void dump_regs();
-    template<bool COUNT> int execute();
-    int reset();
+    // Development output, not even formatted when disabled
+    template<typename... Args>
+    void doDiss(std::format_string<Args...> fmt, Args&&... args)
+    {
+      if constexpr(DISASSEMBLY)
+        _statusMsg << std::format(fmt, std::forward<Args>(args)...);
+    }
+    void doDissRegs(uInt32 regs, string_view special = "");
+    template<typename... Args>
+    void doDbug(std::format_string<Args...> fmt, Args&&... args)
+    {
+      if constexpr(ACCESS_LOG)
+        _statusMsg << std::format(fmt, std::forward<Args>(args)...);
+    }
+    static void thumbStat(uInt32& stat)
+    {
+      if constexpr(STATISTICS)
+        ++stat;
+    }
 
-  #ifdef THUMB_CYCLE_COUNT
+    void dumpCounters() const;
+    void dumpRegs();
+    // Returns true if the ARM code has finished
+    template<bool COUNT> bool execute();
+    void reset();
+
     // An instruction's fetch is only finished when it is known if it branches
     void startFetch(uInt32 addr);
     void finishFetch(bool discarded = false);
@@ -313,76 +338,53 @@ class Thumbulator
     // The fetch following a store is non-sequential
     template<bool COUNT>
     FORCE_INLINE void fetchTypeN() { if constexpr(COUNT) _nextFetchN = true; }
-  #else
-    // No-ops when cycle counting is compiled out (zero overhead).
-    template<bool COUNT>
-    void incSCycles(uInt32, AccessType = AccessType::data) {}
-    template<bool COUNT>
-    void incNCycles(uInt32, AccessType = AccessType::data) {}
-    template<bool COUNT> void incICycles(uInt32 = 1) {}
-    void incLdrCycles(uInt32) {}
-    void incLdrbCycles(uInt32) {}
-    template<bool COUNT> void incStrCycles(uInt32) {}
-    template<bool COUNT> void incStrbCycles(uInt32) {}
-    template<bool COUNT> void fetchTypeN() {}
-    void finishFetch(bool = false) {}
-  #endif
+
     bool searchPattern(uInt32 pattern, uInt32 repeats = 1) const;
     // Settings used by the ROM's driver (0 cycles = unknown)
     MamModeType driverMamMode() const;
     uInt32 driverFlashCycles() const;
 
   private:
-    const uInt16* rom{nullptr};
-    uInt32 romSize{0};
-    uInt32 cBase{0};
-    uInt32 cStart{0};
-    uInt32 cStack{0};
-    // Valid ROM addresses start at romStart, and end after romSpan bytes
-    uInt32 romStart{0}, romSpan{0};
-    uInt32 ramSize{0};
-    const unique_ptr<Op[]> decodedRom;
-    const unique_ptr<uInt32[]> decodedParam;
-    uInt16* ram{nullptr};
-    std::array<uInt32, 16> reg_norm{}; // normal execution mode, do not have a thread mode
-    uInt32 znFlags{0};
-    uInt32 cFlag{0};
-    uInt32 vFlag{0};
-    MamModeType mamcr{MamModeType::mode0};
-    bool handler_mode{false};
-    uInt32 systick_ctrl{0}, systick_reload{0}, systick_count{0}, systick_calibrate{0};
+    const uInt16* _rom{nullptr};
+    uInt32 _romSize{0};
+    uInt32 _cBase{0};
+    uInt32 _cStart{0};
+    uInt32 _cStack{0};
+    // Valid ROM addresses start at _romStart, and end after _romSpan bytes
+    uInt32 _romStart{0}, _romSpan{0};
+    vector<Op> _decodedRom;
+    vector<uInt32> _decodedParam;
+    uInt16* _ram{nullptr};
+    uInt32 _ramSize{0};
+
+    ConfigureFor _configuration;
     ChipType _chipType{ChipType::AUTO};
     ConsoleTiming _consoleTiming{ConsoleTiming::ntsc};
     double _chipMHz{70.0};
-  #ifdef THUMB_CYCLE_COUNT
-    uInt32 _flashCycles{4};
-    uInt32 _flashBanks{1};
-  #endif
-    Stats _stats{0};
-    bool _irqDrivenAudio{false};
-    uInt32 _totalCycles{0};
+    double _timingFactor{0.0};
 
-    // For emulation of LPC2103's timer 1, used for NTSC/PAL/SECAM detection.
-    // Register names from documentation:
-    // http://www.nxp.com/documents/user_manual/UM10161.pdf
-  #ifdef TIMER_0
-    uInt32 T0TCR{0};      // Timer 0 Timer Control Register
-    uInt32 T0TC{0};       // Timer 0 Timer Counter
-    uInt32 tim0Start{0};  // _totalCycles when Timer 0 got started last time
-    uInt32 tim0Total{0};  // total cycles of Timer 0
-  #endif
-    uInt32 T1TCR{0};      // Timer 1 Timer Control Register
-    uInt32 T1TC{0};       // Timer 1 Timer Counter
-    uInt32 tim1Start{0};  // _totalCycles when Timer 1 got started last time
-    uInt32 tim1Total{0};  // total cycles of Timer 1
-    double timing_factor{0.0};
+    // Services 32-bit ARM driver routines this core cannot execute itself
+    ThumbBusDelegate* _bus{nullptr};
 
-    std::ostringstream statusMsg;
-    bool trapOnFatal{true};
-    bool _countCycles{false};
+    // normal execution mode, do not have a thread mode
+    std::array<uInt32, 16> _regNorm{};
+    uInt32 _znFlags{0};
+    uInt32 _cFlag{0};
+    uInt32 _vFlag{0};
+
+    // LPC21xx peripherals; timer 1 is used for NTSC/PAL/SECAM detection
+    MamModeType _mamcr{MamModeType::mode0};
     bool _lockMamcr{false};
+    Timer _timer0, _timer1;
+    uInt32 _systickCtrl{0}, _systickReload{0}, _systickCount{0}, _systickCalibrate{0};
 
-  #ifdef THUMB_CYCLE_COUNT
+    std::ostringstream _statusMsg;
+    bool _trapOnFatal{true};
+    Stats _stats;
+    std::array<uInt32, U32(Op::numOps)> _opCount{};
+
+    bool _countCycles{false};
+    uInt32 _totalCycles{0};
     double _armCyclesFactor{1.0};
     uInt32 _fetchAddr{0};     // address of the current instruction's fetch
     bool _fetchOpen{false};   // the cycles of this fetch have not been added yet
@@ -392,34 +394,37 @@ class Thumbulator
     // The Memory Accelerator Module (MAM) has one 128-bit buffer each for branch
     // targets, prefetched code and data (NXP UM10161, chapter 4)
     static constexpr uInt32 FLASH_LINE_BITS = 4, NO_LINE = ~0U;
+    uInt32 _flashCycles{4};
+    uInt32 _flashBanks{1};
     uInt32 _branchLine{NO_LINE}, _prefetchLine{NO_LINE}, _dataLine{NO_LINE};
     // The next line is prefetched, but stays in the Flash module until it is used
     uInt32 _flashLine{NO_LINE};
     uInt32 _flashReady{0};  // _totalCycles when this is finished
-  #endif
-  #ifdef COUNT_OPS
-    uInt32 opCount[size_t(Op::numOps)]{0};
-  #endif
 
-    ConfigureFor configuration;
-
-    // Services 32-bit ARM driver routines this core cannot execute itself
-    ThumbBusDelegate* myBus{nullptr};
-
+    // Memory map; the top four address bits select the region
     static constexpr uInt32
-      ROMADDMASK = 0x7FFFF,
-      RAMADDMASK = 0x7FFF,
-      RAMBASE    = 0x40000000,
+      REGION_MASK = 0xF0000000,
+      ROM_BASE    = 0x00000000,
+      RAM_BASE    = 0x40000000,
+      DEBUG_BASE  = 0xD0000000,
+      PERI_BASE   = 0xE0000000,
+      HALT_BASE   = 0xF0000000,
       // Largest RAM area used by any driver
-      DRIVERSIZE = 0xC00,
+      DRIVER_SIZE = 0xC00;
 
-      ROMSIZE = ROMADDMASK + 1,  // 512KB
-      RAMSIZE = RAMADDMASK + 1,  // 32KB
-
-      CPSR_N = 1U << 31U,
-      CPSR_Z = 1U << 30U,
-      CPSR_C = 1U << 29U,
-      CPSR_V = 1U << 28U;
+    // Peripheral registers
+    static constexpr uInt32
+      UART         = 0xE0000000,
+      T0TCR        = 0xE0004004,  // Timer 0 Control Register
+      T0TC         = 0xE0004008,  // Timer 0 Counter
+      T1TCR        = 0xE0008004,  // Timer 1 Control Register
+      T1TC         = 0xE0008008,  // Timer 1 Counter
+      SYSTICK_CTRL = 0xE000E010,
+      SYSTICK_LOAD = 0xE000E014,
+      SYSTICK_VAL  = 0xE000E018,
+      SYSTICK_CAL  = 0xE000E01C,
+      MAMCR        = 0xE01FC000,  // MAM Control Register
+      APBDIV       = 0xE01FC100;
 
   private:
     // Following constructors and assignment operators not supported
