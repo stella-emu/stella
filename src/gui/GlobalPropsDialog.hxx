@@ -85,7 +85,7 @@ class GlobalPropsDialog : public Dialog, public CommandSender
 
     // Finds the controllers the selected ROM uses by default
     void detectControllers();
-    Controller::Type controllerType(const Port& port) const;
+    static Controller::Type controllerType(const Port& port);
 
     // Shows only what the selected controllers have
     void updateHoldWidgets();

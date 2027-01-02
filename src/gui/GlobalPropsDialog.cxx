@@ -207,6 +207,7 @@ void GlobalPropsDialog::detectControllers()
   catch(const std::runtime_error&)
   {
     // Nothing to detect; a joystick is assumed below
+    image.clear();
   }
 
   const bool swapPorts = props.get(PropType::Console_SwapPorts) == "YES";
@@ -224,7 +225,7 @@ void GlobalPropsDialog::detectControllers()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-Controller::Type GlobalPropsDialog::controllerType(const Port& port) const
+Controller::Type GlobalPropsDialog::controllerType(const Port& port)
 {
   const string& tag = port.controller->getSelectedTag().toString();
   if(tag == "DEFAULT")

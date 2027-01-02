@@ -28,7 +28,7 @@ Cartridge3PO::Cartridge3PO(ByteSpan image, string_view md5,
   const auto area = image.first(std::min(image.size(), 1_KB));
   const auto header = std::ranges::search(area, key);
 
-  if(header.size() > 0 && area.end() - header.begin() >= 16 &&
+  if(!header.empty() && area.end() - header.begin() >= 16 &&
      header.begin()[12] == 'R' && header.begin()[13] == 'M')
   {
     const uInt32 banks = header.begin()[14] | (U32(header.begin()[15]) << 8U);
@@ -64,12 +64,12 @@ bool Cartridge3PO::checkSwitchBank(uInt16 address, uInt8 value)
 
     // Banks past the end wrap around
     case 0x003E:
-      bank(((myRamOuter << 6U) | (value & 0b111111U)) % ramBankCount() +
+      bank(((U32(myRamOuter) << 6U) | (value & 0b111111U)) % ramBankCount() +
            romBankCount(), value >> 6U);
       return true;
 
     case 0x003F:
-      bank(((myOuter << 6U) | (value & 0b111111U)) % romBankCount(), value >> 6U);
+      bank(((U32(myOuter) << 6U) | (value & 0b111111U)) % romBankCount(), value >> 6U);
       return true;
 
     default:
