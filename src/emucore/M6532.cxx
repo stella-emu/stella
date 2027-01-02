@@ -73,8 +73,7 @@ void M6532::reset()
   // Edge-detect set to negative (high to low)
   myEdgeDetectPositive = false;
 
-  myPA7Sync1 = true;
-  myPA7LastStable = true;
+  myPA7Last = true;
 
   // Let the controllers know about the reset
   bindToControllers();
@@ -105,38 +104,23 @@ void M6532::bindToControllers()
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 FORCE_INLINE bool M6532::samplePA7Raw() const
 {
-  // If PA7 configured as output, RIOT drives the line
-  if(myDDRA & 0x80U) [[unlikely]]
-    return (myOutA & 0x80U) != 0;
+  // The pin is low if either the RIOT or the controller pulls it low
+  const bool riotLow = (myDDRA & ~U32(myOutA) & 0x80U) != 0;
 
-  // Otherwise sample external input
-  return myLeftPort->getPin(Controller::DigitalPin::Four);
+  return !riotLow && myLeftPort->getPin(Controller::DigitalPin::Four);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 FORCE_INLINE void M6532::updatePA7EdgeDetect()
 {
-  // --------------------------------------------------------------------------
-  // Synchronizer model:
-  //
-  // raw input -> sync1 -> sync2 -> edge detector
-  //
-  // This approximates hardware flip-flop synchronization and prevents
-  // controller jitter or frame-rate dependent edge artifacts.
-  // --------------------------------------------------------------------------
+  // An edge is visible at the next access (4 cycles later at the earliest),
+  // confirmed on hardware
+  const bool pa7 = samplePA7Raw();
 
-  // Simple 2-stage synchronizer (cheap, stable, deterministic)
-  const bool stablePA7 = myPA7Sync1;
-  myPA7Sync1 = samplePA7Raw();
-
-  // Detect transition on the stable (post-sync) signal only
-  const bool edge = (myPA7LastStable != stablePA7) &&
-                    (stablePA7 == myEdgeDetectPositive);
-
-  if(edge) [[unlikely]]
+  if(pa7 != myPA7Last && pa7 == myEdgeDetectPositive) [[unlikely]]
     myInterruptFlag |= PA7Bit;
 
-  myPA7LastStable = stablePA7;
+  myPA7Last = pa7;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -230,7 +214,7 @@ FORCE_INLINE uInt8 M6532::peekImpl(uInt16 addr)
 {
   updateEmulation();
 
-  // Only accesses by the program clock the synchronizer
+  // Only accesses by the program sample PA7
   if constexpr(!oob)
     updatePA7EdgeDetect();
 
@@ -455,8 +439,7 @@ bool M6532::save(Serializer& out) const
 
     out.putByte(myInterruptFlag);
     out.putBool(myEdgeDetectPositive);
-    out.putBool(myPA7Sync1);
-    out.putBool(myPA7LastStable);
+    out.putBool(myPA7Last);
 
     out.putByteArray(myOutTimer);
   }
@@ -502,8 +485,7 @@ bool M6532::load(Serializer& in)
 
     myInterruptFlag = in.getByte();
     myEdgeDetectPositive = in.getBool();
-    myPA7Sync1 = in.getBool();
-    myPA7LastStable = in.getBool();
+    myPA7Last = in.getBool();
 
     in.getByteArray(myOutTimer);
   }

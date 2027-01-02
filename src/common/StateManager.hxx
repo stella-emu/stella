@@ -39,7 +39,7 @@ class StateManager
 //       MovieRecord,
 //       MoviePlayback
     };
-    static constexpr string_view STATE_HEADER = "07000018state";
+    static constexpr string_view STATE_HEADER = "07000019state";
 
     /**
       Create a new StateManager.

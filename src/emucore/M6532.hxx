@@ -309,9 +309,8 @@ class M6532 : public Device
     // True is positive edge-detect, false is negative edge-detect
     bool myEdgeDetectPositive{false};
 
-    // PA7 synchronizer
-    bool myPA7Sync1{true};      // 1st flip-flop stage
-    bool myPA7LastStable{true}; // last stable sampled value
+    // State of PA7 at the last access
+    bool myPA7Last{true};
 
     // Last value written to the timer registers
     std::array<uInt8, 4> myOutTimer{};
