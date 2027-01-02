@@ -2917,6 +2917,7 @@
 "Cart.Note" "Uses the Paddle Controllers (left only)"
 "Cart.Rarity" "Prototype"
 "Cart.Url" "http://www.atariprotos.com/2600/software/sweat/sweat.htm"
+"Controller.Left" "PADDLES"
 ""
 
 "Cart.MD5" "1e0ef01e330e5b91387f75f700ccaf8f"
@@ -9237,6 +9238,7 @@
 "Cart.Note" "Uses the Paddle Controllers (left only)"
 "Cart.Rarity" "Prototype"
 "Cart.Url" "http://www.atariprotos.com/2600/software/sweat/sweat.htm"
+"Controller.Left" "PADDLES_IAXDR"
 ""
 
 "Cart.MD5" "5eeb81292992e057b290a5cd196f155d"
