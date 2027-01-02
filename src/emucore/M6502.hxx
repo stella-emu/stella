@@ -45,7 +45,7 @@ class DispatchResult;
 
   The memory accesses and cycle counts it generates are valid at the
   sub-instruction level and "false" reads are generated (such as the ones
-  produced by the Indirect,X addressing when it crosses a page boundary).
+  produced by the (Indirect),Y addressing when it crosses a page boundary).
   This provides provides better compatibility for hardware that has side
   effects and for games which are very time sensitive.
 

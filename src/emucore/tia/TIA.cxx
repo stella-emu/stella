@@ -60,7 +60,7 @@ namespace {
   constexpr bool bmBool(T v) noexcept { return Bitmask::Enum{v}.any(); }
 }  // namespace
 
-// The last possible RESx write during extended HBLANK (CPU cycle 75), choosing
+// The last possible RESx write during extended HBLANK (color clock 75), choosing
 // lateHblank (158) or hblank (159) so the strobe lands right relative to MOTCK
 static constexpr uInt8 resxLateHblankThreshold = 73;
 
@@ -1739,7 +1739,7 @@ void TIA::cycle(uInt32 colorClocks)
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 // HMOVE sends movement clocks at 1/4 the color-clock rate (myHctr's low 2 bits
-// zero); the counter saturates at 15, matching the HMxx high nibble
+// zero); after 15, the counter compared with HMxx stays at 0
 FORCE_INLINE void TIA::tickMovement()
 {
   if (!myMovementInProgress) [[likely]] return;

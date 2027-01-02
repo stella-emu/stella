@@ -32,9 +32,8 @@ class TIA;
      register (queued from a GRP1 write) later latches new -> old via
      shuffleStatus(). The effective myIsEnabled reads from old or new
      depending on whether VDEL is active.
-   - Width: comes from CTRLPF bits 5-4 (1/2/4/8), shared with the
-     playfield width control: both Playfield::ctrlpf and Ball::ctrlpf
-     are called from TIA's CTRLPF handler.
+   - Width: comes from CTRLPF bits 5-4 (1/2/4/8). TIA's CTRLPF handler
+     also calls Playfield::ctrlpf, which only uses bits 2-0.
    - Starfield: same HMOVE/regular-clock phase trick as Missile produces
      the Cosmic Ark-style width quirk.
 

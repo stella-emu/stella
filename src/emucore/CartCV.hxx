@@ -34,7 +34,7 @@ class System;
   the cartridge address space and uses a split read/write window: reads come
   from $F000-$F3FF while writes go to $F400-$F7FF (both access the same
   physical RAM, offset by $400).  There is no bankswitching; the layout is
-  fixed.  Known titles using this scheme: Jawbreaker, Rescue Terra I.
+  fixed.  Known titles using this scheme: MagiCard, Video Life.
 
   $F000-$F3FF  read port (RAM)
   $F400-$F7FF  write port (RAM)

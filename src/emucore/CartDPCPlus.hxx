@@ -31,7 +31,8 @@ class System;
   Cartridge class used for DPC+, an enhanced version of the DPC scheme from
   Pitfall II.  DPC+ uses an ARM co-processor running on a Harmony-style
   cartridge alongside the 6502.  The first 3K of the 32K ROM image holds the
-  ARM driver, which executes in-place via a Thumb emulator.  Six 4K program
+  ARM driver, whose work is done by this class.  The user's ARM code behind
+  it runs in a Thumb emulator, starting at offset $0C08.  Six 4K program
   banks hold the 6502 code, and bank switching is triggered by access to
   $1FF6-$1FFB.
 

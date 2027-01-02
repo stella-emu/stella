@@ -23,7 +23,7 @@
 
 /**
   One of the two independent TIA audio channels. Implements the frequency
-  divider, 5-bit pulse counter, 4-bit noise LFSR, and output volume
+  divider, 4-bit pulse counter, 5-bit noise LFSR, and output volume
   controlled by the AUDC/AUDF/AUDV registers.
 
   @author  Christian Speckner (DirtyHairy)
@@ -67,7 +67,7 @@ class AudioChannel : public Serializable
     }
 
     /**
-      AUDF0/1 write: set the frequency divider reload value (bits 4-0).
+      AUDF0/1 write: set the frequency divider value (bits 4-0).
      */
     void audf(uInt8 value) {
       myAudf = value & 0x1fU;
@@ -89,7 +89,7 @@ class AudioChannel : public Serializable
   private:
     // AUDC register value (waveform control, bits 3-0)
     uInt8 myAudc{0};
-    // AUDF register value (frequency divider reload, bits 4-0)
+    // AUDF register value (frequency divider, bits 4-0)
     uInt8 myAudf{0};
     // AUDV register value (volume, bits 3-0)
     uInt8 myAudv{0};
@@ -103,11 +103,11 @@ class AudioChannel : public Serializable
     // Whether the pulse counter is frozen by the current waveform type
     bool myPulseCounterHold{false};
 
-    // Frequency divider counter; reloads from AUDF when it reaches zero
+    // Frequency divider counter; restarts at 0 after reaching AUDF (or 31)
     uInt8 myDivCounter{0};
-    // 5-bit pulse counter; its low bit gates the output volume
+    // 4-bit pulse counter; its low bit gates the output volume
     uInt8 myPulseCounter{0};
-    // 4-bit noise LFSR; feedback polynomial selected by AUDC
+    // 5-bit noise LFSR; feedback polynomial selected by AUDC
     uInt8 myNoiseCounter{0};
 
   private:

@@ -31,9 +31,8 @@
   addresses: any address satisfying (address & $16E0) == $06A0 triggers bank 0,
   and (address & $16E0) == $06C0 triggers bank 1.  Known concrete hotspots are
   $0FA0/$0FC0 and their mirrors $EFA0/$EFC0 (all below $1000, since A12 is 0),
-  but the mask allows several other aliases.  This permissive matching
-  was presumably required to accommodate address-bus variations across different
-  Brazilian clone hardware.
+  but the mask allows several other aliases.  According to ale-79's analysis
+  of the board, it only decodes address lines A5-A7, A9, A10 and A12.
 
   @author  Thomas Jentzsch
 */

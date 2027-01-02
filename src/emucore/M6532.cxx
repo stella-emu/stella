@@ -260,7 +260,8 @@ FORCE_INLINE uInt8 M6532::peekImpl(uInt16 addr)
     {
       if constexpr(!oob)
       {
-        // Timer Flag is always cleared when accessing INTIM
+        // Reading INTIM clears the timer flag, except in the cycle the timer
+        // wraps (MPS 6532 datasheet)
         if(!myWrappedThisCycle)
           myInterruptFlag &= ~U32(TimerBit);
       #ifdef DEBUGGER_SUPPORT

@@ -34,7 +34,7 @@ class System;
   provided in the Cuttle Cart's manual.
 
   The Supercharger plugs into the cartridge port and loads game data
-  from audio cassette tape via the right difficulty switch input.  Game
+  from audio cassette tape, which the SC BIOS reads at $1FF9.  Game
   data arrives as one or more 8448-byte "loads", each consisting of
   8192 bytes of page data followed by a 256-byte header.
 
@@ -61,12 +61,13 @@ class System;
   hardware watches the entire address bus, not just the cart window.
 
   Multi-load games store several 8448-byte loads end-to-end in the ROM
-  image.  The BIOS reads a load number from zero-page address $80 and
-  triggers a load via hotspot $1850 (when the ROM bank is mapped into
-  the upper window).  The SC BIOS is emulated by a small stub of 6502
-  code (ourDummyROMCode) patched at runtime to honour the 'fastscbios'
-  setting and to seed the accumulator with a random value on exit, as
-  the real BIOS does.
+  image.  Unless a tape is loaded with the real BIOS, the SC BIOS is
+  emulated by a small stub of 6502 code (ourDummyROMCode).  It stores the
+  load number in zero-page address $80 and triggers a load via hotspot
+  $1850 (when the ROM bank is mapped into the upper window); this hotspot
+  is only used for the stub.  The stub is patched at runtime to honour the
+  'fastscbios' setting and to seed the accumulator with a random value on
+  exit (the real BIOS leaves its frame counter there).
 
   @author  Bradford W. Mott, Stephen Anthony
 */

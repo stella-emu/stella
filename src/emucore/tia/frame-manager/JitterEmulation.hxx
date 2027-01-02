@@ -105,10 +105,10 @@ class JitterEmulation : public Serializable
     // was: 3
     static constexpr Int32 MIN_SCANLINE_DELTA = 1;
     static constexpr Int32 MAX_SCANLINE_DELTA = 5;
-    // Acceptable vsync duration range in color clocks
+    // Range of the minimum vsync length, in CPU cycles
     static constexpr Int32 MIN_VSYNC_CYCLES = 76 * 2 / 3;
     static constexpr Int32 MAX_VSYNC_CYCLES = 76 * 3;
-    // Allowed vsync start deviation in color clocks
+    // Range of the smallest unstable vsync length change, in CPU cycles
     static constexpr Int32 MIN_VSYNC_DELTA_1 = 1;
     static constexpr Int32 MAX_VSYNC_DELTA_1 = 76 / 3;
 #ifdef VSYNC_LINE_JITTER
@@ -145,9 +145,9 @@ class JitterEmulation : public Serializable
     Int32 mySensitivity{MIN_SENSITIVITY};
     // Maximum allowed scanline delta before instability is declared
     Int32 myScanlineDelta{MAX_SCANLINE_DELTA};
-    // Maximum allowed vsync cycle count
+    // Shorter vsyncs are unstable (CPU cycles)
     Int32 myVsyncCycles{MIN_VSYNC_CYCLES};
-    // Maximum allowed vsync start deviation
+    // Vsync length changes from here on are unstable (CPU cycles)
     Int32 myVsyncDelta1{MAX_VSYNC_DELTA_1};
 #ifdef VSYNC_LINE_JITTER
     Int32 myVsyncDelta2{MIN_VSYNC_DELTA_2};

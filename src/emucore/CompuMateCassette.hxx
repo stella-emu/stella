@@ -50,8 +50,8 @@ class System;
 
   The save decoder uses per-byte UART-style resync: each byte establishes
   its own bit-period base on its start bit, so timing drift cannot
-  accumulate across bytes.  Keyboard-column CLK transitions (~6 cycles
-  apart) are filtered out before reaching the decoder.
+  accumulate across bytes.  Keyboard-column CLK transitions (~66
+  and ~105 cycles apart) are filtered out before reaching the decoder.
 
   The file format is raw program bytes only (0x604 or 0x804).  The
   943-byte 0xFF header that precedes program data on a real tape is

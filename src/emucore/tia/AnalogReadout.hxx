@@ -37,7 +37,7 @@ class AnalogReadout : public Serializable
   public:
     // How the analog input pin is connected to the external circuit
     enum class ConnectionType : uInt8 {
-      // Capacitor is discharged through R_DUMP (dump active)
+      // Capacitor discharges through R0 + resistance toward ground
       ground = 0,
       // Capacitor charges through R0 + pot resistance toward U_SUPP
       vcc = 1,
@@ -83,8 +83,8 @@ class AnalogReadout : public Serializable
     bool vblankDumped() const { return myIsDumped; }
 
     /**
-      Read INPT0–3. Returns 0x80 while the capacitor voltage is below the
-      comparator threshold (charging), then 0x00 once it crosses.
+      Read INPT0–3. Returns 0x00 while the capacitor is dumped or still
+      charging, then 0x80 once its voltage is above the comparator threshold.
      */
     uInt8 inpt(uInt64 timestamp);
 
@@ -107,15 +107,16 @@ class AnalogReadout : public Serializable
 
   public:
     /**
-      Create a grounded connection, representing an active paddle with the
-      given pot resistance.
+      Create a connection to ground through the given resistance
+      (capacitor discharges).
      */
     static constexpr Connection connectToGround(uInt32 resistance = 0) {
       return Connection{ConnectionType::ground, resistance};
     }
 
     /**
-      Create a VCC connection (capacitor charges with no pot resistance).
+      Create a VCC connection through the given resistance, e.g. the pot of
+      a paddle (capacitor charges).
      */
     static constexpr Connection connectToVcc(uInt32 resistance = 0) {
       return Connection{ConnectionType::vcc, resistance};
@@ -163,14 +164,14 @@ class AnalogReadout : public Serializable
     // Whether the dump (ground discharge) is currently active
     bool myIsDumped{false};
 
-    // RC circuit parameters
+    // RC circuit parameters (TODO: research the source of these values)
     static constexpr double
       R0 = 1.8e3,   // 1.8kΩ series resistor in the TIA analog input circuit
       C = 68e-9,    // 68nF timing capacitor
       R_DUMP = 50,  // 50Ω dump resistor
       U_SUPP = 5;   // 5V supply voltage
 
-    // Comparator trip point in scanline units
+    // Comparator trip point in scanline units (TODO: research the source)
     static constexpr double TRIPPOINT_LINES = 379;
 
   private:

@@ -30,8 +30,9 @@ class System;
   IN A FUTURE RELEASE.
 
   BUS ("Bus Stuffing") uses an ARM co-processor running on a Harmony-style
-  cartridge alongside the 6502.  The ARM binary occupies the first 4K of the
-  ROM image and is copied to RAM for execution via a Thumb emulator.  Seven 4K
+  cartridge alongside the 6502.  The ROM image starts with the ARM driver,
+  which is copied to RAM, and whose work is mostly done by this class.  The
+  user's ARM code behind it runs in ROM, in a Thumb emulator.  Seven 4K
   program banks hold the 6502 code, a 4K Display Data RAM holds graphics data,
   and 1K is reserved for C variables and the ARM stack.
 

@@ -139,7 +139,7 @@ uInt8 CartridgeFA2::ramReadWrite()
 
     5. Return 0 (in bit 6) on the next access to $1FF4, if enough time has
        passed to complete the operation on a real system (0.5 ms for read,
-       101 ms for write).
+       101 ms for write; TODO: research these times).
   */
 
   // First access sets the timer

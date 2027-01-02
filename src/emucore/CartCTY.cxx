@@ -410,7 +410,7 @@ uInt8 CartridgeCTY::ramReadWrite()
 
     5. Return 0 (in bit 6) on the next access to $1FF4, if enough time has
        passed to complete the operation on a real system (0.5 s for read,
-       1 s for write).
+       1 s for write; TODO: research these times).
   */
 
   // First access sets the timer

@@ -93,10 +93,10 @@ class System;
   +---+ +---+ +---+ +---+ +---+ +---+ +---+ +---+ +---+ +---+
 
   Function and Shift are separate keys that are read by 2 of the paddle inputs.
-  These two buttons pull the specific paddle input low when pressed.
+  The specific paddle input reads high when its button is pressed.
 
-  Because the inputs are inverted, a low indicates a pressed button, and a high
-  is an unpressed one.
+  Because the row inputs are inverted, a low indicates a pressed button, and
+  a high is an unpressed one.
 
   The audio input/output are designed to drive a tape player.  The audio output is
   buffered through an inverter and 2 resistors and a capacitor to reduce the level

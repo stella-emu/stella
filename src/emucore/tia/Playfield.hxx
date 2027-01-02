@@ -37,7 +37,7 @@ class TIA;
   Color is split left/right: in normal mode both halves use COLUPF; in
   score mode the left half uses COLUP0 and the right half COLUP1. The
   optional score-glitch quirk (myScoreHaste) shifts the boundary one
-  pixel earlier to reproduce the matchie-Pesco behavior.
+  pixel earlier to reproduce the glitched line in Matchie.
 
   @author  Christian Speckner (DirtyHairy)
 */

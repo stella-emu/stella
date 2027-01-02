@@ -85,6 +85,7 @@ uInt8 CartridgeWD::peek(uInt16 address)
     // Hotspots at $30 - $3F
     // Note that a hotspot read triggers a bankswitch after at least 3 cycles
     // have passed, so we only initiate the switch here
+    // TODO: research the source of the 3 cycles
     if((address & 0x00FFU) >= 0x30 && (address & 0x00FFU) <= 0x3F)
     {
       myCyclesAtBankswitchInit = mySystem->cycles();
